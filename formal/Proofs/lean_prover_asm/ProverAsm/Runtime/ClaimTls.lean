@@ -565,7 +565,7 @@ theorem ClaimRunTls.dispatchOwn (hd : DrainSpecMachine rt S cell off)
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T job 0 σ tbs lines (fun γ d ↦ SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False False
     (effSlots V eff m.dmem) (ownW V P) (ownQ P eff m.dmem) γ d) slot out priv J₀ I (fun _ ↦ stop) μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet (fun _ ↦ hA.stops) fun short stk mem hPl ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp (fun ⟨_, _, h⟩ ↦ h) ?_
+    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet (fun _ ↦ hA.stops) fun short stk mem hPl ↦ ⟨hA.slots stk mem, ?_⟩).1.mono fun st h ↦ h.imp (fun ⟨_, _, h⟩ ↦ h) ?_
   · exact ClaimRunTls.safe (H := Host.because short) (fun c hc m hm hg hn ↦ (hrun c hc m hm hg hn).because short) (hA.entry stk mem) (hA.pool stk mem) hPl F (hJ stk mem) hnw h0
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     obtain ⟨-, -, -, -, -, -, hwk, -⟩ := SlotReal.out hγ

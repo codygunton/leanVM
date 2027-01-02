@@ -394,7 +394,7 @@ theorem ClaimRunIn.dispatch (hd : DrainSpecMachine rt S cell off)
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T job 0 σ tbs lines (fun γ d ↦ LocalReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False W
     (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c m.dmem).get? q) γ d) slot out priv J₀ I (fun _ ↦ stop) μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet (fun _ ↦ hA.stops) fun short stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp (fun ⟨_, _, h⟩ ↦ h) ?_
+    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet (fun _ ↦ hA.stops) fun short stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).1.mono fun st h ↦ h.imp (fun ⟨_, _, h⟩ ↦ h) ?_
   · have E := hA.entry stk mem
     have hB := hA.pool stk mem
     letI : Host := Host.because short
