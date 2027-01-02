@@ -98,7 +98,7 @@ theorem once_phased (hsys : lib (Kraken.label! "syscall"))
     (hmI : Mapped s.data.dmem (sp - 424#64) 48) {v : Nat}
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (v + o m)) :
     OnceTrace r i wp tp num n M ∨
-      ∃ c m' s', n ≤ c ∧ c ≤ m' ∧ m' ≤ M ∧ (∀ k, n ≤ k → k < c → RecPre r wp num k) ∧
+      ∃ c m' s', n < c ∧ c ≤ m' ∧ m ≤ m' ∧ m' ≤ M ∧ (∀ k, n ≤ k → k < c → RecPre r wp num k) ∧
         Lift.Quiet r i F n c ∧ BufIn r i c (fun q ↦ ¬ RecW wp num q) ∧
         WordAt ((r.s c).view (arch lib Call Spawn) i) (onceAddr wp num) 4 0 ∧
         WordAt ((r.s c).view (arch lib Call Spawn) i) (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8
@@ -155,8 +155,7 @@ theorem once_phased (hsys : lib (Kraken.label! "syscall"))
     pre_span hy (X := RecW wp num) (fun q h ↦ .inr h) (fun _ h ↦ h) hF1R hLg hk (Nat.le_refl n) hb
       (quiet_anti hF1 hq) hq hb0 (by decide) hv0
   have doneA : RunsOk r i n F₁ (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M →
-      OnceTrace r i wp tp num n M := fun h ↦
-    ⟨M, fun k h1 h2 _ ↦ preA M (Nat.le_refl _) h.1.1 k h1 h2, fun k h1 h2 ↦ absurd h2 (by omega)⟩
+      OnceTrace r i wp tp num n M := fun h ↦ trace_pre hy hF1 hF1R hLg hk (Nat.le_refl M) h.1.1 hb0 hv0
   -- 0 → 14: the prologue
   rcases srW_upto hsys hsp hlib hy hstk hap hwa hG1 hcnt1 hown hF1W (fun _ h ↦ h.wr)
       (Rd := Once.OIn (sp - 536#64) (onceAddr wp num)) (Wr := InRange (sp - 536#64) 112)
@@ -512,15 +511,14 @@ theorem once_phased (hsys : lib (Kraken.label! "syscall"))
     wa_tr (wa_off hso11 (by decide) (fun q hq hx ↦ hrO q hq hx) hh9') (by decide) fun q hq ↦
       view_kept hy hp11 (rec_kept (.inl hq))
   -- from the step on, within `F₁`, the run re-anchored at `m11 + 1`
-  have hnc : n ≤ m11 + 1 := by omega
+  have hnc : n < m11 + 1 := by omega
   have hGC : Guard r i F₁ R Lg (fun _ ↦ True) (m11 + 1) (m11 + 1) M :=
-    (hG0.mono hnc (Nat.le_refl _)).restart hF1 hqnc
-  have hcntC := CountOn.restart hF1 hnc hcnt hqnc
+    (hG0.mono hnc.le (Nat.le_refl _)).restart hF1 hqnc
+  have hcntC := CountOn.restart hF1 hnc.le hcnt hqnc
   have doneC : RunsOk r i (m11 + 1) F₁ (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M →
       OnceTrace r i wp tp num n M := fun h ↦
-    ⟨m11, fun k h1 _ h3 ↦ hpreX k h1 h3, fun k h1 h2 ↦
-      post_span hy hF1R hLg hk hnc (Nat.le_refl M) (DrainWalk.quiet_restart r i n hF1 hqnc h.1.1) h.1.1
-        (bufIn_nil hb11) h0c htc k (by omega) h2⟩
+    trace_post hy hF1 hF1R hLg hk hnc (Nat.le_refl M) (fun k h1 h2 ↦ hpreX k h1 (by omega)) hqnc h.1.1
+      (bufIn_nil hb11) h0c htc
   -- 79 → 95
   rcases srW_upto hsys hsp hlib hy hstk hap hwa hGC hcntC hown hF1W (fun _ h ↦ h.wr)
       (Rd := Once.OIn (sp - 536#64) (onceAddr wp num)) (Wr := InRange (sp - 536#64) 112)
@@ -599,7 +597,7 @@ theorem once_phased (hsys : lib (Kraken.label! "syscall"))
       exact hmc9 _ List.mem_cons_self j h
     · have h' := hmf13 (j - 16) (by omega)
       rwa [show sp - 536#64 + BitVec.ofNat 64 (j - 16) = sp - 552#64 + BitVec.ofNat 64 j by bv_omega] at h'
-  refine .inr ⟨m11 + 1, m13, s13, hnc, by omega, hm13M, fun k h1 h2 ↦ hpreX k h1 (by omega), hqnc,
+  refine .inr ⟨m11 + 1, m13, s13, hnc, by omega, by omega, hm13M, fun k h1 h2 ↦ hpreX k h1 (by omega), hqnc,
     bufIn_nil hb11, h0c, htc, hp13, hc13,
     fun h ↦ hd13 (hd12 (hd11 (hd10 (hd9 (hd8 (hd7 (hd6 (hd5 (hd4 (hd3 (hd2 (hd1 h)))))))))))), hpc13', by rw [hrsp13]; bv_omega,
     (hregs13 .r13 (by decide)).trans (hret12.r13.trans hsv9.r13),

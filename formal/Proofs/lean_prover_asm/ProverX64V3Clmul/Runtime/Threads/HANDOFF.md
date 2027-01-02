@@ -2854,6 +2854,24 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     (e) `once_mem` and `once_buf` from OnceTrace. Premises: start_safe's, plus hrs, hb0 (i's buffer at n names no
     RecW byte) and hend (no StartEnd before M, so that the end at m5 forces m5 = M).
     `once_body`/`hd_init` duplicate once_phased/init_phased. Remove them once start_safe can take hrs and hb0.
+- **Worker `ThreadStart40`** (a-thstart; gate `/tmp/ts40-gate.txt` on Lucy = ts35's list + StartA2, OnceWaitTwo and
+  the six Once modules, green `--dev` and normally; axioms of `once_mem`/`once_buf`: propext, choice, Quot.sound):
+  `once_mem` and `once_buf` are proved, steps (a)–(e) above.
+  - `OnceMem.lean`: `RecOffStack L i wp num` (the named premise `hrs`, setup-owed, row in `drafts/live/SETUP-OWED.md`;
+    no landed clause gives it: `LayoutApart` leaves out the workers' array, `StartStackApart` covers the start's
+    `startDepth` bytes only; its giver is `Handed` of the setup's `malloc` plus `OwnApart (ThreadsOwn L)`),
+    `trace_pre`, `trace_post`, and `step_new`/`flush_thr`/`buf_new` (a thread none at `k`, a thread at `k + 1`, has
+    an empty buffer: so `hb0` is proved, not assumed).
+  - `OncePath.once_phased`: conclusion `n < c ∧ c ≤ m' ∧ m ≤ m'`; doneA/doneC by `trace_pre`/`trace_post`.
+  - `OnceStage.lean`: `init_phased` (hd_init on once_phased, init_out anchored at `c`), `trace23` (adv_atHd12 with
+    `F₁`, hd_back anchored at `c`; the trace to `M`, or the end at `m5` with the trace to `m5`).
+  - `OnceTrace.lean`: `StartAt.record`; `once_trace` (start_safe's premises + `hrs` + `hb0`; `F ∨ RecW` through
+    `stages_adv`, `stages_upto` to 23, then `trace23`); `OnceWin` (the window: each `k ≤ M` before which the thread
+    stood at no `StartEnd`; no premise `hend`); `onceWin_of`; `once_mem` (start_safe's premises + `hrs` + `n` the
+    thread's first moment: `0 < n`, none at `n - 1`) gives `OnceWin`; `once_buf` (from `OnceWin`: word `0` on memory
+    at `k` → the buffer names no record byte).
+  - Left: `once_body`/`hd_init` still duplicate the new versions (`start_safe` uses them; it does not take `hrs`).
+    The pool line's `Woken` from `OnceWin` is not done.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

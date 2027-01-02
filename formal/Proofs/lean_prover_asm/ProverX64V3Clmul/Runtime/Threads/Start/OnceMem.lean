@@ -3,10 +3,11 @@ import ProverX64V3Clmul.Runtime.Threads.Start.OnceSegsR
 import ProverX64V3Clmul.Runtime.Threads.Pool.Rely
 
 /-!
-# What a worker's start does to its record (threads, a thread's start)
+# A worker's start and its record: the helpers (threads, a thread's start)
 
-`once_mem`, `once_buf`: while worker `i` starts, its record's `Once` word at `onceAddr wp num` and handle word at
-`wp + 24 * num` change on memory only as `Woken` allows the others to see. Before the `xchgl` of COMPLETE
+For `once_mem`, `once_buf` (`Start/OnceTrace.lean`): while worker `i` starts, its record's `Once` word at
+`onceAddr wp num` and handle word at `wp + 24 * num` change on memory only as `Woken` allows the others to see.
+Before the `xchgl` of COMPLETE
 (`Once::call`'s 78) the word is not `0` on memory; from the moment after it, the word is `0`, the handle word the
 handle `tp`, and the thread's buffer names neither word.
 
@@ -20,13 +21,50 @@ word (`Start/OnceWalksR.lean`). Both drain the buffer. So:
   word is `1`;
 - after the `xchgl`, the same with the record again (`F ∪ RecW`): the word is `0` and the handle word `tp`.
 
-`keep_span` is the span lemma; `lock_upto` a drained step at a known moment.
+`keep_span` is the span lemma; `lock_upto` a drained step at a known moment; `trace_pre`, `trace_post` the trace
+(`OnceTrace`) before the `lock cmpxchgl` and after the `xchgl`; `buf_new` the empty buffer at a thread's first moment.
 -/
 
 namespace ProverAsm.Threads.Start
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 open ProverAsm.Threads.Pool (BufIn bufIn_next view_eq)
+
+/-- **The worker's record lies off its stack**: no byte of the record's handle and `Once` words (`RecW`) is in
+`L.stack i`. A premise of `once_mem`, owed by the pool's setup (`drafts/live/SETUP-OWED.md`): the records are a block
+`malloc` handed at the setup, whose bytes were the library's before (`Handed`), and no state of the library owns a
+byte of a thread's stack (`OwnApart (ThreadsOwn L)`). `rec_off` needs all of `L.stack i`, as `StartWrO` does. -/
+def RecOffStack [Kraken.Labels] (L : PoolLayout) (i : Nat) (wp : BitVec 64) (num : Nat) : Prop :=
+  ∀ q, RecW wp num q → ¬ InRange (L.stack i).1 (L.stack i).2 q
+
+/-! ## A thread's first moment -/
+
+section
+variable {Lx Mx Bx Gx : Type} {A : Arch Lx Mx Bx Gx}
+
+/-- **A thread that a step makes has an empty buffer**: no step but a spawn makes a thread, and the spawn gives it an
+empty buffer (`Step.spawn`). -/
+theorem step_new {j i : Nat} {S S' : Sys Lx Mx Bx Gx} (h : Step A j S S') (h0 : S.thr i = none) {t : Thr Lx}
+    (h1 : S'.thr i = some t) : S'.buf i = [] := by
+  cases h <;> simp only [Sys.set] at h1 ⊢ <;> split_ifs at h1 ⊢ <;> simp_all
+
+/-- A flush makes no thread. -/
+theorem flush_thr {j : Nat} {S S' : Sys Lx Mx Bx Gx} (h : Flush A j S S') : S'.thr = S.thr := by
+  cases h with
+  | head => unfold Sys.pop; split <;> rfl
+  | pass => rfl
+
+/-- **A thread's buffer is empty at its first moment**: none at `k`, a thread at `k + 1`. -/
+theorem buf_new (r : Run A) {i k : Nat} (h0 : (r.s k).thr i = none) {t : Thr Lx}
+    (h1 : (r.s (k + 1)).thr i = some t) : (r.s (k + 1)).buf i = [] := by
+  rcases r.next k with h | h | ⟨-, -, h⟩
+  · exact step_new h h0 h1
+  · rw [flush_thr h, h0] at h1
+    cases h1
+  · rw [h, h0] at h1
+    cases h1
+
+end
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -295,6 +333,33 @@ theorem post_span {F₂ : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp (Start
   obtain ⟨hbk, hvk⟩ := keep_span hy (fun q h ↦ rec_kept h) hXF hLg hk hna hbM hqF hq hb0 k h1 h2
   exact ⟨wordAt_mem hbk (fun q h ↦ .inr h) (by decide) (wa_tr h0 (by decide) fun q hq ↦ hvk q (.inr hq)),
     wordAt_mem hbk (fun q h ↦ .inl h) (by decide) (wa_tr ht (by decide) fun q hq ↦ hvk q (.inl hq)), hbk⟩
+
+/-- **The trace before the `lock cmpxchgl`**: from `n` to `b`, the thread's steps keeping `F₁ ⊇ F ∪ RecW`, the `Once`
+word `3` on the view and the buffer naming no byte of the record at `n`: the word is not `0` on memory up to `b`. -/
+theorem trace_pre {F₁ : BitVec 64 → Prop}
+    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hF1 : ∀ q, F q → F₁ q) (hF1R : ∀ q, RecW wp num q → F₁ q) {M : Nat} (hLg : ∀ k, k ≤ M → Lg (r.s k).lib)
+    {n : Nat} (hk : Lift.KeepOn r i F R n n M) {b : Nat} (hbM : b ≤ M) (hq : Lift.Quiet r i F₁ n b)
+    (hb0 : BufIn r i n fun q ↦ ¬ RecW wp num q)
+    (hv0 : WordAt ((r.s n).view (arch lib Call Spawn) i) (onceAddr wp num) 4 3) : OnceTrace r i wp tp num n b :=
+  ⟨b, fun k h1 h2 _ ↦ pre_span hy (X := RecW wp num) (fun q h ↦ .inr h) (fun _ h ↦ h) hF1R hLg hk (Nat.le_refl n)
+    hbM (quiet_anti hF1 hq) hq hb0 (by decide) hv0 k h1 h2, fun k h1 h2 ↦ absurd h2 (by omega)⟩
+
+/-- **The trace after the `xchgl`**: the word not `0` on memory before `c`, and from `c` to `b` the thread's steps
+keeping `F₁ ⊇ F ∪ RecW`, the buffer naming no byte of the record, the `Once` word `0` and the handle word `tp` on
+the view at `c`: the trace to `b`, switching at `c - 1`. -/
+theorem trace_post {F₁ : BitVec 64 → Prop}
+    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hF1 : ∀ q, F q → F₁ q) (hF1R : ∀ q, RecW wp num q → F₁ q) {M : Nat} (hLg : ∀ k, k ≤ M → Lg (r.s k).lib)
+    {n : Nat} (hk : Lift.KeepOn r i F R n n M) {c b : Nat} (hnc : n < c) (hbM : b ≤ M)
+    (hpre : ∀ k, n ≤ k → k < c → RecPre r wp num k) (hqc : Lift.Quiet r i F n c) (hq : Lift.Quiet r i F₁ c b)
+    (hb0 : BufIn r i c fun q ↦ ¬ RecW wp num q)
+    (h0 : WordAt ((r.s c).view (arch lib Call Spawn) i) (onceAddr wp num) 4 0)
+    (ht : WordAt ((r.s c).view (arch lib Call Spawn) i) (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8
+      tp.toNat) :
+    OnceTrace r i wp tp num n b :=
+  ⟨c - 1, fun k h1 _ h3 ↦ hpre k h1 (by omega), fun k h1 h2 ↦ post_span hy hF1R hLg hk (Nat.le_of_lt hnc) hbM
+    (DrainWalk.quiet_restart r i n hF1 hqc hq) hq hb0 h0 ht k (by omega) h2⟩
 
 end
 end
