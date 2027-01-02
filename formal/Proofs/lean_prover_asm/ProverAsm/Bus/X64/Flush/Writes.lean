@@ -154,7 +154,7 @@ theorem eventually_of_directivesW [Host] {C : WConf} {a : BitVec 64} (hW : ∀ q
   | d :: ds, k, hk, hds, s, Q, ha, h => by
     obtain ⟨hd, hk'⟩ := hk.cons
     rw [List.length_cons, sizesFrom_succ, List.zipWith_cons_cons, Directives.interp, ← Host.addrOf_succ hd] at h
-    have hl : ∀ st P, step1Env (msgEnv s a) Host.exe st P → C.tr st P := fun st P h ↦ C.lift st P (Kraken.Effects.AllAcc.mono
+    have hl : ∀ st P, step1Env (msgEnv s a) Host.exe st P → Eventually C.tr P st := fun st P h ↦ C.lift st P (Kraken.Effects.AllAcc.mono
       (fun q _ ↦ C.rdAll q) (fun q ⟨r, b, n, hb, hr, j, hj, e⟩ ↦ hW q (by
         match r, hb, hr with
         | 0, hb, _ => cases hb; rw [e]; exact Cfg.inRange_base_add hj

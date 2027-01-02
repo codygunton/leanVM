@@ -76,7 +76,7 @@ def memC (C : Label → Nat) (p : BitVec 64) : Prop :=
 def sharedK (C : Label → Nat) : BitVec 64 → Prop := sharedMem tbP (memC C) none
 
 /-- The process of `ColdFill`, with the arguments of a call of `cpu::prove`. -/
-noncomputable def mS (G C : Label → Nat) : MachineData := { regs := { rsp := 0x40000008, rsi := UInt64.ofNat progAt }, dmem := dC G C }
+noncomputable def mS (G C : Label → Nat) : MachineData := { regs := { rsp := 0x40000008, rsi := UInt64.ofNat progAt }, dmem := dC G C, fsBase := 0 }
 
 /-- The scratches: the dispatcher's, empty. -/
 noncomputable def scK (C : Label → Nat) : Scratches := ⟨fun _ ↦ tbP, C scratchDtpoffLabel, fun _ ↦ scratchEmpty⟩
@@ -160,7 +160,7 @@ theorem heap0K (hF : HostFacts G C) : HeapK ws G C σC 0x10100030 := by
 theorem nextK {σ : RtState} {h n h' : Nat} (H : HeapK ws G C σ h) (hsize : ∀ bp, ProverAsm.Runtime.WordAt (dK ws bp G C) (BitVec.ofNat 64 (h + 8)) 8 n) (h0 : 0 < n) (hn : h + n ≤ 0x1fffffe0) (hb : bumpNext h n = h')
     (h64 : h' < 2 ^ 64) : HeapK ws G C (grant σ (BitVec.ofNat 64 (h + 16)) n) h' := by
   subst hb
-  have A := HeapInv.alloc (m := { regs := {}, dmem := dK ws h G C }) (d := dK ws (bumpNext h n) G C) H.1 H.2.1 H.2.2 h0 hn (bumpK h64) (hsize _) (fun p h1 _ ↦ dK_bump h1) fun p hp ↦ dK_some (by
+  have A := HeapInv.alloc (m := { regs := {}, dmem := dK ws h G C, fsBase := 0 }) (d := dK ws (bumpNext h n) G C) H.1 H.2.1 H.2.2 h0 hn (bumpK h64) (hsize _) (fun p h1 _ ↦ dK_bump h1) fun p hp ↦ dK_some (by
     have hp : ((dK ws h G C).get? p).isSome := hp
     rw [dK_get] at hp
     by_contra hc

@@ -85,12 +85,12 @@ theorem Grown.same {rt : Runtime} {S : Nat} {G : BitVec 64 → Prop} {σ0 σ σ'
   ⟨⟨ht.1.trans h.1.1, ht.2.trans h.1.2⟩, fun b hb ↦ h.2 b (hl ▸ hb)⟩
 
 /-- An allocation. -/
-theorem Grown.alloc {rt : Runtime} {S n : Nat} {p : BitVec 64} {al : BitVec 64 → Prop} {σ0 σ σ' : RtState} {m0 m m' : MachineData} (h : Grown σ0 m0 σ)
-    (hk : KeptRel (rtRel σ0.own) m0.dmem m.dmem) (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) (ha : Allocated rt S σ σ' m m' p n al) : Grown σ0 m0 σ' := by
+theorem Grown.alloc {rt : Runtime} {S n : Nat} {p : BitVec 64} {al : BitVec 64 → Prop} {why : Prop} {σ0 σ σ' : RtState} {m0 m m' : MachineData} (h : Grown σ0 m0 σ)
+    (hk : KeptRel (rtRel σ0.own) m0.dmem m.dmem) (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) (ha : Allocated rt S σ σ' m m' p n al why) : Grown σ0 m0 σ' := by
   have ht : SameThreads σ σ' := ha.1.2.2.2.2.2.2
   refine ⟨⟨ht.1.trans h.1.1, ht.2.trans h.1.2⟩, fun b hb ↦ ?_⟩
   rcases ha.2.1 with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
-  · exact h.2 b (hl ▸ hb)
+  · exact h.2 b (hl.1 ▸ hb)
   · rw [hl] at hb
     rcases List.mem_cons.mp hb with rfl | hb
     · refine .inr fun i hi ↦ ?_

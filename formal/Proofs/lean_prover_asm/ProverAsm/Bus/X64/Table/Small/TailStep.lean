@@ -149,7 +149,7 @@ theorem seg_known {Rd Wr : BitVec 64 → Prop} {p : Ph} {bs : List (BitVec 64 ×
   · cases hc
 
 /-- **The message from the two sums.** -/
-theorem tail_step (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (hp : Placed code k) (h : AtS x k 578 st) (htb : TblAt smallTbl x)
+theorem tail_step (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (h : AtS x k 578 st) (htb : TblAt smallTbl x)
     (hR : ∀ a, x.R a → st.data.dmem.get? a = x.m0.dmem.get? a) {E F Q : BitVec 64} (oE : WObj x E 192) (aE : E.toNat % 32 = 0) (hc : reg st.data .rcx = E)
     (oF : Obj x F 96) (hF : rdF x st.data (fL 760 0) = F) (oQ : WObj x Q 48) (hQ : reg st.data .rbx = Q) (ap : Apart E 192 Q 48)
     {f0 fq : Nat → F192} {kc : F192} (v0 : VecW st.data.dmem E f0) (hq : EqS x st.data fq) (hk : ∀ c < 3, WAt st.data.dmem (off F 72) (8 * c) (limb kc c))

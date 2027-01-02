@@ -55,7 +55,7 @@ theorem rec_lib {i : Nat} {l f : Label} {fails : BitVec 64 → Prop} {c r : Mach
 
 end
 
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m m' : MachineData} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f' F n N : Nat} {p : BitVec 64}
   (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hA : Args σ T pool wp tb cell sc blocks ps m0 N) (hk : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines own m)
 include H hA hk
@@ -73,7 +73,7 @@ theorem ps_same_rt (hS : 48 ≤ F) (hn : Sr + (F + 8) ≤ S) {G Gr : BitVec 64 �
   · exact hG q hq hx
   · exact h2 (.inr (.inl hx))
 
-omit [Kraken.Labels] H hA hk in
+omit [Host] H hA hk in
 theorem ownSame_cons {b : BitVec 64 × Nat} {d d' : DataMem} (h : OwnSame [b] d d') (h' : OwnSame own d d') : OwnSame (b :: own) d d' := fun x hx ↦
   (List.mem_cons.mp hx).elim (fun e ↦ e ▸ h b (List.mem_singleton_self _)) (h' x)
 

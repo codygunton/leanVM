@@ -85,6 +85,7 @@ def layA : List (BitVec 64 × Nat) := wsA.map (fun p ↦ (p.1, 8)) ++ (List.rang
 def mA (d : DataMem) : MachineData where
   regs := { rsp := 0x21300008, rdi := 0x20010000, rsi := 0x10000520, rdx := 2 }
   dmem := d
+  fsBase := 0
 
 /-- **The caller's values.** -/
 def callA [Host] [End] (C : Label → Nat) (σ : RtState) : CallG where

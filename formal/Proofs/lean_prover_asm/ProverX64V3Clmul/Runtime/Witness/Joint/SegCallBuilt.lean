@@ -167,7 +167,7 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
           TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams (t j).data ∧
           ∃ H1, (publishVocab tb off σ0 m0 m0.dmem).Sh.At r (t j).data.dmem H1 ∧ ∀ q, HeldMem r H1 q → ¬ scratchRet (t j).data (S + segRunFrame) q ∧ ¬ WalkMem.WalkW (t j).data bl q)
         S T k ke ks seg r tab (t j) := by
-  obtain ⟨wb, t, j, r, tab, h1, h2, h3, -⟩ := seg_call_built_of (rt := (wrt B).withBudget B) (fun _ _ h ↦ ⟨_, h⟩) (fun _ _ h ↦ h) hpl hks hke hs loaded hsp hv h hi hbase hT h1 h2 h3 h4 seg
+  obtain ⟨wb, t, j, r, tab, h1, h2, h3, -⟩ := seg_call_built_of (rt := (wrt B).withBudget B) (fun _ _ h ↦ ⟨_, h⟩) (fun _ _ h ↦ h) hpl hks hke hnl htp hs loaded hsp hv h hi hbase hT h1 h2 h3 h4 seg
   exact ⟨wb, t, j, r, tab, h1, h2, h3⟩
 
 /-! ## The heap's place at the call -/
@@ -199,7 +199,7 @@ theorem seg_call_low (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (hk
         S T k ke ks true r tab (t j) ∧ (∃ hb ≤ 0x10300BD0, HeapInv r (t j).data.dmem hb) ∧
       (rspOf (t j).data).toNat ≤ (rspOf m).toNat ∧ ∀ q, ¬ σ.own q → ¬ InRange (rspOf m - 2896#64) 2896 q → (t j).data.dmem.get? q = m.dmem.get? q := by
   have hl : ∀ σ d, (lowRt B 0x10300BD0).Inv σ d → ((wrt B).withBudget B).Inv σ d := fun _ _ ⟨h, _, hi⟩ ↦ ⟨h, hi⟩
-  obtain ⟨wb, t, j, r, tab, ht, h0, ⟨a1, a2, pb, bl1, a3, a4, a5, a6, a7⟩, a8⟩ := seg_call_built_of (rt := lowRt B 0x10300BD0) (fun _ _ h ↦ ⟨_, Nat.le_refl _, h⟩) hl hpl hks hke hs loaded hsp hv
+  obtain ⟨wb, t, j, r, tab, ht, h0, ⟨a1, a2, pb, bl1, a3, a4, a5, a6, a7⟩, a8⟩ := seg_call_built_of (rt := lowRt B 0x10300BD0) (fun _ _ h ↦ ⟨_, Nat.le_refl _, h⟩) hl hpl hks hke hnl htp hs loaded hsp hv
     { h with rt := ⟨h.rt.1, ⟨_, by decide, hi⟩, h.rt.2.2⟩ } hi hbase hT h1 h2 h3 h4 true
   obtain ⟨hb, hle, hH⟩ := (a6 (fun _ ↦ False) fun _ h ↦ h.elim).rt.2.1
   refine ⟨wb, t, j, r, tab, ht, h0, ⟨a1, a2, pb, bl1, a3, a4, a5, fun W hW ↦ { a6 W hW with rt := ⟨(a6 W hW).rt.1, hl _ _ (a6 W hW).rt.2.1, (a6 W hW).rt.2.2⟩ }, a7⟩, ⟨hb, hle, hH⟩, ?_, a8 rfl⟩

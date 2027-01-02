@@ -107,7 +107,7 @@ variable {rt : Runtime} {Sr : Nat} {a : BalanceArgs}
   {X : XFacts}
 
 /-- **A call of an allocator answered `v`**, and a null answer has its cause. -/
-@[expose] def Given (l : Label) (s st : MachineState) (v : BitVec 64) : Prop := CallAnswered l s st v ∧ (v = 0 → Host.refuses)
+def Given (l : Label) (s st : MachineState) (v : BitVec 64) : Prop := CallAnswered l s st v ∧ (v = 0 → Host.refuses)
 
 theorem Given.pre {l : Label} {s0 s st : MachineState} {v : BitVec 64} (h0 : Reaches s0 s) (h : Given l s st v) : Given l s0 st v := ⟨h.1.pre h0, h.2⟩
 

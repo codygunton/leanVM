@@ -102,8 +102,9 @@ omit [Host] in
 /-- With no library beside the program a run of the thread's own steps is a run of the machine. -/
 theorem raw_of_host [Host] (hL : ∀ a, ¬ Host.library.entry a) {Q : MachineState → Prop} {s : MachineState} (hb : s.data.fsBase = Host.tp)
     (h : Eventually (step1 Host.exe) Q s) : Eventually (_root_.step1 Host.exe) Q s := by
-  have h := h.atBase hb
-  induction h with
+  have h1 := h.atBase hb
+  clear h hb
+  induction h1 with
   | done _ h => exact .done _ h.1
   | step _ _ h _ ih => exact .step _ _ (h.resolve_left fun h ↦ hL _ h.1).2 ih
 

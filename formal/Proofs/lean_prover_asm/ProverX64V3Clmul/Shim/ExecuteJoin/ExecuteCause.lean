@@ -53,8 +53,8 @@ theorem executeWithOn_of_causes (h1 : CauseOfExecute) (h2 : SetupStopHere) : Exe
   · exact ⟨j, hj, .inl h⟩
   · obtain ⟨j, hj, h | ⟨h, hn | ⟨_, hin⟩⟩ | h⟩ := h1 _ _ _ _ _ _ _ _ _ _ _ _ _ C j hj h
     · exact ⟨j, hj, .inl h⟩
-    · exact ⟨j, hj, .inr (.memory hn h)⟩
-    · exact ⟨j, hj, .inr (.taskMemory hin h)⟩
+    · exact ⟨j, hj, .inr (.memory hn ⟨h.1, h.2.1⟩)⟩
+    · exact ⟨j, hj, .inr (.taskMemory hin ⟨h.1, h.2.1⟩)⟩
     · exact h2 _ _ _ _ _ _ _ _ _ _ _ _ _ C e j hj h
   · exact h2 _ _ _ _ _ _ _ _ _ _ _ _ _ C e j hj h
 

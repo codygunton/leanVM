@@ -214,7 +214,7 @@ theorem malloc_run (hC : MallocSpec rt Sr) (E : Entry rt S σ0 m0 Q) (hS : Sr + 
   have no : ∀ {P : BitVec 64 → Prop} (a : BitVec 64), (fun _ ↦ False) a → P a := fun _ h ↦ h.elim
   rw [hn] at hc
   rcases hc with ⟨h3, h4⟩ | ⟨h3, h4, h5, h6⟩
-  · exact bad σ' st' c (h.post E hS hsp hp hh hdf (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (h4.trans h.live) h.new) h3
+  · exact bad σ' st' c (h.post E hS hsp hp hh hdf (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (h4.1.trans h.live) h.new) h3
   · refine ok σ' st' c (h.post E hS hsp hp hh hdf (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (h6.trans (by rw [h.live]; rfl)) (h.handed h4)) h3 ?_
     by_cases h8 : 2 ^ 3 ≤ n
     · exact .inl (h5 3 (by decide) h8)
@@ -252,7 +252,7 @@ theorem memalign_run (hC : PosixMemalignSpec rt Sr) (E : Entry rt S σ0 m0 Q) (h
     · have := h.kept a ho
       rw [Option.isNone_iff_eq_none.mp h4] at this
       cases this
-  · exact bad σ' st' (called_of h1 h2 hp) (h.post E hS hsp hp hh hdf (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (hl.trans h.live) h.new) h3
+  · exact bad σ' st' (called_of h1 h2 hp) (h.post E hS hsp hp hh hdf (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (hl.1.trans h.live) h.new) h3
 
 /-- **`free`** of the block `(q, n)`. -/
 theorem free_run (hC : FreeSpec rt Sr) (E : Entry rt S σ0 m0 Q) (hS : Sr + 1440 ≤ S) (h : Run rt S σ0 m0 Q σ bs st.data) (hpc : st.pc = Kraken.label! "free")

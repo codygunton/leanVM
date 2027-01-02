@@ -99,6 +99,7 @@ def entsX : List Ent := [(BitVec.ofNat 64 bcP, 4, z 4), (BitVec.ofNat 64 exP, 29
 def mX (d : DataMem) : MachineData where
   regs := { rsp := 0x3FFFFC08, rdi := 0x28000500, rsi := 0x28000400, rdx := 0x3FFFFC60, rcx := 0x3FFFFD88, r8 := 0x28000640, r9 := 1 }
   dmem := dX d
+  fsBase := 0
 
 /-- The entry of Prove that the records name: the call of `cpu::prove` itself, with the library's budget `B`. -/
 noncomputable def bX [Host] [End] (ws : List Nat) (G C : Label → Nat) (B : Nat) : ProverX64V3Clmul.Shim.Ctx := ⟨0, mQ ws G C, wrt B, stackX, σQ, 0, 0⟩

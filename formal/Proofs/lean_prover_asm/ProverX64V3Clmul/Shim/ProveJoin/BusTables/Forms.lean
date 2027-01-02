@@ -87,7 +87,7 @@ theorem esAt_limbs [Host] {d : DataMem} {a : BitVec 64} {xs : List E} (hw : NoWr
   have hq' : 24 * (q / 24) + (8 * (q % 24 / 8) + q % 8) = q := by omega
   have he : q / 24 < xs.length := by omega
   have key := inBytes_getElem? xs he (show q % 24 / 8 < 3 by omega) (show q % 8 < 8 by omega)
-  have hb := known_word (d := { dmem := d }) (h (q / 24) he (q % 24 / 8) (by omega)) (i := q % 8) (by omega)
+  have hb := known_word (d := { dmem := d, fsBase := 0 }) (h (q / 24) he (q % 24 / 8) (by omega)) (i := q % 8) (by omega)
   have hb : d.get? (limbAt a (q / 24) (q % 24 / 8) + BitVec.ofNat 64 (q % 8)) = _ := hb
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc, hq'] at hb
   rw [hq'] at key

@@ -34,7 +34,7 @@ public section
 variable [Host] {rt : Runtime} {Wr : BitVec 64 → Prop}
 
 private theorem claimW_acc : (claimW rt Wr).Acc :=
-  ⟨fun _ _ h ↦ Eventually.of_imp (WConf.claim rt Wr).lift h, fun _ _ h ↦ ⟨trivial, h⟩, fun _ _ _ _ _ _ ↦ ⟨trivial, fun h ↦ absurd trivial h⟩,
+  ⟨(WConf.claim rt Wr).lift, fun _ _ h ↦ ⟨trivial, h⟩, fun _ _ _ _ _ _ ↦ ⟨trivial, fun h ↦ absurd trivial h⟩,
     fun _ _ _ _ _ _ ↦ trivial⟩
 
 /-- **`products_into` in a claim.** -/

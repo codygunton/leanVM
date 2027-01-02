@@ -93,16 +93,16 @@ theorem eventually_none (hL : ∀ a, ¬ Host.library.entry a) (h : Eventually (s
     exact .step _ _ (fun hb ↦ have h1 := ((h hb).resolve_left fun h ↦ hL _ h.1).2; .inr ⟨hL _, step1_and h1 (step1_none h1)⟩) fun s1 ⟨hm, hk⟩ ↦ (ih s1 hm).mono fun s2 ⟨hp, hk'⟩ ↦ ⟨hp, fun q hq ↦ hk' q (hk q hq)⟩
 
 /-- The same of a contract. -/
-theorem spec_none {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : Spec e P Q) {m : MachineData} (hm : P m) (hU : NoneOf U m.dmem) :
+theorem spec_none (hL : ∀ a, ¬ Host.library.entry a) {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : Spec e P Q) {m : MachineData} (hm : P m) (hU : NoneOf U m.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∧ NoneOf U st.data.dmem) ⟨m, e⟩ :=
-  (eventually_none (h m hm)).mono fun _ ⟨h1, h2⟩ ↦ ⟨h1, fun q hq ↦ h2 q (hU q hq)⟩
+  (eventually_none hL (h m hm)).mono fun _ ⟨h1, h2⟩ ↦ ⟨h1, fun q hq ↦ h2 q (hU q hq)⟩
 
 end
 
 /-! ## A call -/
 
 section
-variable [Kraken.Labels] {σ σ' : RtState} {d : DataMem} {m m' : MachineData} {S n : Nat} {G Rel : BitVec 64 → Prop} {p : BitVec 64} {al : BitVec 64 → Prop}
+variable [Kraken.Labels] {σ σ' : RtState} {d : DataMem} {m m' : MachineData} {S n : Nat} {G Rel : BitVec 64 → Prop} {p : BitVec 64} {al : BitVec 64 → Prop} {why : Prop}
 
 omit [Kraken.Labels] in
 theorem LiveApart.addOwn (h : LiveApart σ d) (hU : NoneOf U d) : LiveApart (σ.addOwn U) d :=
@@ -141,7 +141,7 @@ omit [Kraken.Labels] in
 theorem Handed.addOwn (h : Handed S σ σ' G m m' p n) (hU : NoneOf U m'.dmem) : Handed S (σ.addOwn U) (σ'.addOwn U) G m m' p n :=
   ⟨h.1, h.2.1, fun i hi ↦ ⟨(h.2.2 i hi).1.imp_left .inl, fun ho ↦ ho.elim (h.2.2 i hi).2.1 (hU.absurd (h.1 i hi)), (h.2.2 i hi).2.2⟩⟩
 
-theorem Allocated.addOwn (h : Allocated rt S σ σ' m m' p n al) (hU : NoneOf U m'.dmem) : Allocated (rt.unmapped U) S (σ.addOwn U) (σ'.addOwn U) m m' p n al :=
+theorem Allocated.addOwn (h : Allocated rt S σ σ' m m' p n al why) (hU : NoneOf U m'.dmem) : Allocated (rt.unmapped U) S (σ.addOwn U) (σ'.addOwn U) m m' p n al why :=
   ⟨h.1.addOwn hU, h.2.1.imp id fun ⟨a, b, c⟩ ↦ ⟨a, b.addOwn hU, c⟩, h.2.2⟩
 
 end
@@ -151,41 +151,41 @@ end
 section
 variable [Host] {S : Nat} {tb : BitVec 64}
 
-theorem MallocSpec.unmapped (h : MallocSpec rt S) : MallocSpec (rt.unmapped U) S := fun σ m ⟨hp, h1⟩ ↦ by
+theorem MallocSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : MallocSpec rt S) : MallocSpec (rt.unmapped U) S := fun σ m ⟨hp, h1⟩ ↦ by
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
-  exact (spec_none (h r) ⟨hr, h1⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA⟩, c⟩, k⟩ ↦ ⟨a, b, ⟨_, hA.addOwn k⟩, c⟩
+  exact (spec_none hL (h r) ⟨hr, h1⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA⟩, c⟩, k⟩ ↦ ⟨a, b, ⟨_, hA.addOwn k⟩, c⟩
 
-theorem CallocSpec.unmapped (h : CallocSpec rt S) : CallocSpec (rt.unmapped U) S := fun σ m ⟨hp, h1⟩ ↦ by
+theorem CallocSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : CallocSpec rt S) : CallocSpec (rt.unmapped U) S := fun σ m ⟨hp, h1⟩ ↦ by
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
-  exact (spec_none (h r) ⟨hr, h1⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hz⟩, c⟩, k⟩ ↦ ⟨a, b, ⟨_, hA.addOwn k, hz⟩, c⟩
+  exact (spec_none hL (h r) ⟨hr, h1⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hz⟩, c⟩, k⟩ ↦ ⟨a, b, ⟨_, hA.addOwn k, hz⟩, c⟩
 
-theorem ReallocSpec.unmapped (h : ReallocSpec rt S) : ReallocSpec (rt.unmapped U) S := fun σ n0 m ⟨hp, h1⟩ ↦ by
+theorem ReallocSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : ReallocSpec rt S) : ReallocSpec (rt.unmapped U) S := fun σ n0 m ⟨hp, h1⟩ ↦ by
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
-  exact (spec_none (h r n0) ⟨hr, h1⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦
+  exact (spec_none hL (h r n0) ⟨hr, h1⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦
     ⟨a, b, ⟨σ'.addOwn U, hA.imp (fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2.addOwn k, a3⟩) fun ⟨a1, a2, a3, a4⟩ ↦ ⟨a1, a2.addOwn k, a3.addOwn k, a4⟩, hh⟩, c⟩
 
-theorem PosixMemalignSpec.unmapped (h : PosixMemalignSpec rt S) : PosixMemalignSpec (rt.unmapped U) S := fun σ m ⟨⟨hp, h1, h2, h3, h4, h5⟩, h6⟩ ↦ by
+theorem PosixMemalignSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : PosixMemalignSpec rt S) : PosixMemalignSpec (rt.unmapped U) S := fun σ m ⟨⟨hp, h1, h2, h3, h4, h5⟩, h6⟩ ↦ by
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
-  exact (spec_none (h r) ⟨⟨hr, h1, h2, h3, fun i hi ↦ ⟨fun ho ↦ (h4 i hi).1 (.inl ho), (h4 i hi).2⟩, h5⟩, h6⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦
+  exact (spec_none hL (h r) ⟨⟨hr, h1, h2, h3, fun i hi ↦ ⟨fun ho ↦ (h4 i hi).1 (.inl ho), (h4 i hi).2⟩, h5⟩, h6⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦
     ⟨a, b, ⟨σ'.addOwn U, hA.imp (fun ⟨a1, q, a2, a3, a4, a5, a6⟩ ↦ ⟨a1, q, a2.addOwn k, a3.addOwn, a4, a5.addOwn k, a6⟩) fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2.addOwn k, a3⟩, hh⟩, c⟩
 
-theorem FreeSpec.unmapped (h : FreeSpec rt S) : FreeSpec (rt.unmapped U) S := fun σ n m ⟨⟨hp, h1⟩, h2⟩ ↦ by
+theorem FreeSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : FreeSpec rt S) : FreeSpec (rt.unmapped U) S := fun σ n m ⟨⟨hp, h1⟩, h2⟩ ↦ by
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
-  exact (spec_none (h r n) ⟨⟨hr, h1⟩, h2⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦
+  exact (spec_none hL (h r n) ⟨⟨hr, h1⟩, h2⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦
     ⟨a, b, ⟨σ'.addOwn U, hA.imp (fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2.addOwn k, a3⟩) fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2.addOwn k, a3⟩, hh⟩, c⟩
 
-theorem TlsGetAddrSpec.unmapped (h : TlsGetAddrSpec rt S tb) : TlsGetAddrSpec (rt.unmapped U) S tb := fun σ m ⟨hp, h1⟩ ↦ by
+theorem TlsGetAddrSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : TlsGetAddrSpec rt S tb) : TlsGetAddrSpec (rt.unmapped U) S tb := fun σ m ⟨hp, h1⟩ ↦ by
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
-  exact (spec_none (h r) ⟨hr, h1⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦ ⟨a, b, ⟨σ'.addOwn U, hA.addOwn k, hh⟩, c⟩
+  exact (spec_none hL (h r) ⟨hr, h1⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦ ⟨a, b, ⟨σ'.addOwn U, hA.addOwn k, hh⟩, c⟩
 
-theorem CxaThreadAtexitSpec.unmapped (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (rt.unmapped U) S := fun σ m hp h1 h2 ↦ by
+theorem CxaThreadAtexitSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (rt.unmapped U) S := fun σ m hp h1 h2 ↦ by
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
-  exact (eventually_none (h r m hr h1 h2)).mono fun _ ⟨h3, k⟩ ↦ h3.imp_left fun ⟨a, b, ⟨σ', hA, hh⟩, c⟩ ↦ ⟨a, b, ⟨σ'.addOwn U, hA.addOwn fun q hq ↦ k q (hU q hq), hh⟩, c⟩
+  exact (eventually_none hL (h r m hr h1 h2)).mono fun _ ⟨h3, k⟩ ↦ h3.imp_left fun ⟨a, b, ⟨σ', hA, hh⟩, c⟩ ↦ ⟨a, b, ⟨σ'.addOwn U, hA.addOwn fun q hq ↦ k q (hU q hq), hh⟩, c⟩
 
 /-- `getenv`'s contract at `DBG_PROF`. -/
-theorem GetenvDbgProfSpec.unmapped (h : GetenvDbgProfSpec rt S) : GetenvDbgProfSpec (rt.unmapped U) S := fun σ m ⟨hp, h1, h2, h3, h4, h5⟩ ↦ by
+theorem GetenvDbgProfSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : GetenvDbgProfSpec rt S) : GetenvDbgProfSpec (rt.unmapped U) S := fun σ m ⟨hp, h1, h2, h3, h4, h5⟩ ↦ by
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
-  exact (spec_none (h r) ⟨hr, h1, h2, h3, h4, fun i hi ↦ ⟨fun ho ↦ (h5 i hi).1 (.inl ho), (h5 i hi).2⟩⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦
+  exact (spec_none hL (h r) ⟨hr, h1, h2, h3, h4, fun i hi ↦ ⟨fun ho ↦ (h5 i hi).1 (.inl ho), (h5 i hi).2⟩⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦
     ⟨a, b, ⟨σ'.addOwn U, hA.addOwn k, hh⟩, c⟩
 
 end
@@ -201,31 +201,31 @@ public section
 variable {rt : Runtime} {U : BitVec 64 → Prop} [Host] {S : Nat} {tb : BitVec 64}
 
 /-- **The 14 contracts of the C library.** -/
-theorem CContracts.unmapped (h : CContracts rt S tb) : CContracts (rt.unmapped U) S tb := by
+theorem CContracts.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : CContracts rt S tb) : CContracts (rt.unmapped U) S tb := by
   have hi : ∀ σ d, (rt.unmapped U).Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q := by
     rintro _ d ⟨r, rfl, h, -⟩
     exact ⟨r, d, h, fun _ hq ↦ ⟨.inl hq, rfl⟩⟩
-  exact ⟨h.memcpy.of_inv hi, h.memmove.of_inv hi, h.memset.of_inv hi, h.bcmp, h.malloc.unmapped, h.calloc.unmapped, h.realloc.unmapped, h.memalign.unmapped, h.free.unmapped, h.futexWake, h.tls.unmapped, h.plt,
-    h.log10.of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, h, fun _ hq ↦ .inl hq⟩), h.cxa.unmapped⟩
+  exact ⟨h.memcpy.of_inv hi, h.memmove.of_inv hi, h.memset.of_inv hi, h.bcmp, h.malloc.unmapped hL, h.calloc.unmapped hL, h.realloc.unmapped hL, h.memalign.unmapped hL, h.free.unmapped hL, h.futexWake, h.tls.unmapped hL, h.plt,
+    h.log10.of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, h, fun _ hq ↦ .inl hq⟩), h.cxa.unmapped hL⟩
 
-theorem callSpec_none {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : CallSpec Comes l P Q) {m : MachineData} (hm : P m) (hU : NoneOf U m.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∧ NoneOf U st.data.dmem) ⟨m, Kraken.label! l⟩ := spec_none (P := P) (Q := Q) h hm hU
+theorem callSpec_none (hL : ∀ a, ¬ Host.library.entry a) {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : CallSpec Comes l P Q) {m : MachineData} (hm : P m) (hU : NoneOf U m.dmem) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∧ NoneOf U st.data.dmem) ⟨m, Kraken.label! l⟩   := spec_none hL (P := P) (Q := Q) h hm hU
 
 /-- **The calls for random bytes.** -/
-theorem HrkCallsWith.unmapped {e : BitVec 64} {V : Seen} (h : HrkCalls rt S e V) : HrkCalls (rt.unmapped U) S e V := by
+theorem HrkCallsWith.unmapped (hL : ∀ a, ¬ Host.library.entry a) {e : BitVec 64} {V : Seen} (h : HrkCalls rt S e V) : HrkCalls (rt.unmapped U) S e V := by
   have io : ∀ {r : RtState} {G : BitVec 64 → Prop} {ag : MachineData → Prop} {m m' : MachineData}, NoneOf U m'.dmem → IoPostWith rt (fun _ _ _ _ ↦ True) S r G ag m m' →
       IoPostWith (rt.unmapped U) (fun _ _ _ _ ↦ True) S (r.addOwn U) G ag m m' := fun k ⟨⟨σ', h1, h2, h3, h4, _⟩, h5⟩ ↦ ⟨⟨σ'.addOwn U, h1.addOwn k, h2.addOwn, h3, h4, fun _ ↦ trivial⟩, h5⟩
   have by_ : ∀ {r : RtState} {m : MachineData} {a : BitVec 64} {n : Nat}, CallerBytes (r.addOwn U) S m a n → CallerBytes r S m a n := fun h ↦ ⟨h.1, h.2.1, fun i hi ↦ ⟨fun ho ↦ (h.2.2 i hi).1 (.inl ho), (h.2.2 i hi).2⟩⟩
   refine ⟨fun σ m ⟨hp, h1⟩ ↦ ?_, fun σ m ⟨h0, ⟨hp, h1⟩, h2, h3, h4⟩ ↦ ?_, fun σ m ⟨⟨hp, h1⟩, h2, h3, h4, h5⟩ ↦ ?_, fun σ m ⟨⟨hp, h1⟩, h2, h3⟩ ↦ ?_, fun σ m ⟨⟨hp, h1⟩, h2, h3⟩ ↦ ?_⟩ <;>
     obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
   · exact (h.errno r m ⟨hr, h1⟩).mono fun _ ⟨a, b, c, e, ⟨f1, f2, f3⟩, g⟩ ↦ ⟨a, b, c, e, ⟨f1, f2, fun i hi ↦ .inl (f3 i hi)⟩, g⟩
-  · exact (callSpec_none (h.getrandom r) ⟨h0, ⟨hr, h1⟩, h2, h3, by_ h4⟩ hU).mono fun _ ⟨⟨a, b, c, e⟩, k⟩ ↦ ⟨a, b, io k c, e⟩
-  · exact (callSpec_none (h.syscall r) ⟨⟨hr, h1⟩, h2, h3, h4, by_ h5⟩ hU).mono fun _ ⟨⟨a, b, c, e⟩, k⟩ ↦ ⟨a, b, io k c, e⟩
-  · exact (callSpec_none (h.read r) ⟨⟨hr, h1⟩, h2, by_ h3⟩ hU).mono fun _ ⟨⟨a, b, c, e⟩, k⟩ ↦ ⟨a, b, io k c, e⟩
-  · exact (callSpec_none (h.open64 r) ⟨⟨hr, h1⟩, by_ h2, h3⟩ hU).mono fun _ ⟨⟨a, b, c, e⟩, k⟩ ↦ ⟨a, b, io k c, e⟩
+  · exact (callSpec_none hL (h.getrandom r) ⟨h0, ⟨hr, h1⟩, h2, h3, by_ h4⟩ hU).mono fun _ ⟨⟨a, b, c, e⟩, k⟩ ↦ ⟨a, b, io k c, e⟩
+  · exact (callSpec_none hL (h.syscall r) ⟨⟨hr, h1⟩, h2, h3, h4, by_ h5⟩ hU).mono fun _ ⟨⟨a, b, c, e⟩, k⟩ ↦ ⟨a, b, io k c, e⟩
+  · exact (callSpec_none hL (h.read r) ⟨⟨hr, h1⟩, h2, by_ h3⟩ hU).mono fun _ ⟨⟨a, b, c, e⟩, k⟩ ↦ ⟨a, b, io k c, e⟩
+  · exact (callSpec_none hL (h.open64 r) ⟨⟨hr, h1⟩, by_ h2, h3⟩ hU).mono fun _ ⟨⟨a, b, c, e⟩, k⟩ ↦ ⟨a, b, io k c, e⟩
 
 /-- **The pinned `drain` meets its contract on a host of one thread.** -/
-theorem drain_unmapped {k kc ks ko kd B off : Nat} {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
+theorem drain_unmapped (hL : ∀ a, ¬ Host.library.entry a) {k kc ks ko kd B off : Nat} {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks) (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd) (htn : NoWrap (addrOf topologyLabel) topoBytes) :
     DrainSpec ((wrt B).unmapped U) S (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off := by
@@ -234,7 +234,7 @@ theorem drain_unmapped {k kc ks ko kd B off : Nat} {N : Names} (hp : NativeRustc
     generalize addrOf workerIdDtpoffLabel = x at hce
     generalize BitVec.ofNat 64 tlsBase = y at hce ⊢
     bv_omega
-  have C : CContracts ((wrt B).unmapped U) B (BitVec.ofNat 64 tlsBase) := (cContracts (B := B) (S := B) hp hno hc hs).unmapped
+  have C : CContracts ((wrt B).unmapped U) B (BitVec.ofNat 64 tlsBase) := (cContracts (B := B) (S := B) hp hno hc hs).unmapped hL
   have L : LoneLib ((wrt B).unmapped U) (BitVec.ofNat 64 tlsBase) := ⟨(loneLib_pinned (B := B) hp hno hc hs ho).mem.of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, d, h, fun _ hq ↦ ⟨.inl hq, rfl⟩⟩), C.plt, C.tls, C.cxa, C.memalign, C.malloc, C.calloc, C.free, C.realloc⟩
   refine (DrainWalk.drain_alone hd ho L C.futexWake ?_ htn htb hpre hce hrt hoff P hen hex hqo hq hsafe).mono ?_
   · rintro _ _ d ⟨r, rfl, h, -⟩ ⟨r', rfl, h', -⟩ q ho
@@ -256,7 +256,7 @@ variable [Host] {k : Nat} {U : BitVec 64 → Prop}
 
 /-- **All of the runtime's contracts for the witness's runtime that owns `U`**, with the premises and the stacks of `cold_contracts_at`. What that theorem does not show this one does not either: with two threads the setup of the
 pool never returns on this host, and `drain` is run by one thread. -/
-theorem cold_contracts_unmapped (U : BitVec 64 → Prop) (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = addrOf currentDtpoffLabel) (htn : NoWrap (addrOf topologyLabel) topoBytes) (hP : addrOf poolLabel ≠ 0)
+theorem cold_contracts_unmapped (hL : ∀ a, ¬ Host.library.entry a) (U : BitVec 64 → Prop) (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = addrOf currentDtpoffLabel) (htn : NoWrap (addrOf topologyLabel) topoBytes) (hP : addrOf poolLabel ≠ 0)
     {Sl lib Sc B Sw : Nat} (h1 : Sl + 400 ≤ Sc) (h2 : 416 ≤ Sc) (h3 : Sc + 896 ≤ B) (h5 : B + 51888 ≤ Sw) (h6 : B = Sl + 1312)
     (hstk : ∀ rt : Runtime, rt.budget = B → ProverAsm.Runtime.Spawn.StackLeft rt Sc Sw lib) (off : Nat) :
     SpawnExternal ((wrt B).unmapped U) Sc Sl off refAttrs noKeys Sw lib StartRefused ∧
@@ -272,7 +272,7 @@ theorem cold_contracts_unmapped (U : BitVec 64 → Prop) (hp : ColdPlaced k) (hc
   obtain ⟨_, haf⟩ := hp.affinity
   obtain ⟨⟨_, a1⟩, ⟨_, a2⟩, ⟨_, a3⟩, -, ⟨_, a5⟩, ⟨_, a6⟩, ⟨_, a7⟩, ⟨_, a8⟩⟩ := hp.threads
   obtain ⟨_, hst⟩ := hp.start
-  have CC : ∀ S, CContracts ((wrt B).unmapped U) S (BitVec.ofNat 64 tlsBase) := fun S ↦ (cContracts (B := B) (S := S) hlib hno hmc hms).unmapped
+  have CC : ∀ S, CContracts ((wrt B).unmapped U) S (BitVec.ofNat 64 tlsBase) := fun S ↦ (cContracts (B := B) (S := S) hlib hno hmc hms).unmapped hL
   have C := CC Sl
   have L : LibraryAt ((wrt B).unmapped U) Sl (BitVec.ofNat 64 tlsBase) := ⟨C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake, C.tls, C.plt, C.log10, C.cxa⟩
   have hlc : SpawnLibc ((wrt B).unmapped U) refAttrs Sc := spawnLibc_threads a1 a2 a3 a5 a6 a7
@@ -283,7 +283,7 @@ theorem cold_contracts_unmapped (U : BitVec 64 → Prop) (hp : ColdPlaced k) (hc
     obtain ⟨Sa, hSa⟩ : ∃ Sa, B = 832 + 80 + Sa + 176 := ⟨B - 1088, by omega⟩
     have := TopoStop.topologyInit_stops (tb := BitVec.ofNat 64 tlsBase) t1 t2 t3 t4 (OnceWalk.onceCall_spec hon) (CC Sa).malloc (CC Sa).free hp.opens (st haf)
     rwa [← hSa] at this
-  exact ⟨H, runtimeContracts_of_library hp.setup L h1 h2 h3 ⟨Nat.le_refl _, hcur B, fun _ ↦ trivial⟩ rfl hT (fun _ _ _ ↦ drain_unmapped hlib hno hmc hms hon hdr htn) (Nat.le_trans (Nat.le_add_right B 51888) h5) hP H,
+  exact ⟨H, runtimeContracts_of_library hp.setup L h1 h2 h3 ⟨Nat.le_refl _, hcur B, fun _ ↦ trivial⟩ rfl hT (fun _ _ _ ↦ drain_unmapped hL hlib hno hmc hms hon hdr htn) (Nat.le_trans (Nat.le_add_right B 51888) h5) hP H,
     poolInitIn_of_library hp.setup L h1 h2 h3 hP H⟩
 
 end

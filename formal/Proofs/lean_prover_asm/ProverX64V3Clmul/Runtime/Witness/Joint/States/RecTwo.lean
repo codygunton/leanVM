@@ -213,6 +213,7 @@ def rsR : List (BitVec 64 × Nat) := [(aPs, 288), (aStackVec, 24), (aBasis, 160)
 def mR (d : DataMem) : MachineData where
   regs := { rsp := 0x21300008, rdi := 0x20090000, rsi := 16, rdx := 0x20070000, rcx := 0x200B0000, r8 := 0x200B1000, r9 := 0x20080000 }
   dmem := d
+  fsBase := 0
 
 end
 

@@ -140,8 +140,7 @@ theorem HAt.rspB (h : HAt x k A new P g st) {o : Nat} (hs : A.S.reg .rsp = some 
     BitVec.ofInt_natCast]
 
 section
-omit [Host]
-variable [Kraken.Labels] {d d' : MachineData} {Sg : Nat}
+variable {d d' : MachineData} {Sg : Nat}
 
 theorem Ok.low (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (hS : Sg + x.F ≤ x.S) {q : BitVec 64} :
     (scratch d Sg q → scratch x.m0 x.S q ∧ ¬ x.Fr q) ∧ (scratchRet d Sg q → scratchRet x.m0 x.S q) := by

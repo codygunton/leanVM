@@ -65,7 +65,8 @@ theorem exec_premises_from [Host] {B T Sw : Nat} {σ : RtState} {x : ProverAsm.S
     {H : BitVec 64 → Prop} {m : MachineData} (list : PlacedCode.ListPlaced) (more : PlacedCode.MorePlaced) (start : PublishStart (wrt B) tb off T x program bl x.rho σ H m)
     (loaded : ExecLoaded (fun q ↦ callMine T m q ∨ HeldMem σ H q) σ m tb off) (made : ProverX64V3Clmul.Shim.StartProgram x program) (valid : ProverAsm.Statement.ValidInput x)
     (halts : ∃ ex, LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex) (runtime : RuntimeContracts (wrt B) B Sw tb (tb + addrOf workerIdDtpoffLabel) off)
-    (df : ProverX64V3Clmul.DispKit.LibDf (wrt B) B tb off) (getenv : GetenvDbgProfSpec (wrt B) B) (worker : B + 51888 ≤ Sw) (lock : NoWrap (addrOf envLockLabel) 12) :
+    (df : ProverX64V3Clmul.DispKit.LibDf (wrt B) B tb off) (getenv : GetenvDbgProfSpec (wrt B) B) (worker : B + 51888 ≤ Sw) (lock : NoWrap (addrOf envLockLabel) 12)
+    (noLib : ∀ a, ¬ Host.library.entry a) (thread : Host.tp = ProverAsm.Runtime.LibcWitness.modelTp) :
     ∃ (k ks ke km : Nat) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit), ExecPremises B k ks ke km Sw σ x program bl tb off T H m m1 y es := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced list
   obtain ⟨⟨k, hk⟩, ⟨ks, hks⟩, ⟨km, hkm⟩, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced list more
@@ -91,8 +92,8 @@ theorem exec_premises_from [Host] {B T Sw : Nat} {σ : RtState} {x : ProverAsm.S
     worker := by
       show B + 6128 + 2096 ≤ Sw
       omega
-    noLib := P.noLib
-    thread := P.thread }⟩
+    noLib := noLib
+    thread := thread }⟩
 
 /-- **A call of `cpu::prove` by the C entry (`CallPremises`) gives them.** -/
 theorem exec_premises_of [Host] {T Sw kp cd : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl Lw : List ProverAsm.Model.End.HeapBlock}
@@ -101,7 +102,7 @@ theorem exec_premises_of [Host] {T Sw kp cd : Nat} {σ : RtState} {x : ProverAsm
       ExecPremises 1312 k ks ke km Sw σ x program bl tb off T H m m1 y es := by
   have hlock : (envLockLabel, 12) ∈ proveImageAll.statics := by decide +kernel
   exact exec_premises_from P.list P.more (publish_start P.call.pre P.call.shared P.call.apart P.rate P.link.path) P.call.loaded P.made P.valid P.halts P.runtime P.df P.getenv P.worker
-    ((P.call.shared.image.imageLink P.link.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩)))
+    ((P.call.shared.image.imageLink P.link.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩))) P.noLib P.thread
 
 theorem exec_premises : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List ProverAsm.Model.End.HeapBlock)
     (tb : BitVec 64) (off S0 : Nat) (H : BitVec 64 → Prop) (m : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit),

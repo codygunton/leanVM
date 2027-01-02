@@ -56,7 +56,7 @@ variable [Host] [End] (G C : Label → Nat) (k : Nat)
 @[irreducible] noncomputable def dC : DataMem := storeAll (dU G C k hU) [(0x400000#64, 128, envWs.flatMap w)]
 
 /-- The machine at the trampoline's entry. -/
-noncomputable def mC : MachineData := { regs := { rsp := 0x700008, rdi := 0x400000, rsi := 0, rdx := 2 }, dmem := dC G C k }
+noncomputable def mC : MachineData := { regs := { rsp := 0x700008, rdi := 0x400000, rsi := 0, rdx := 2 }, dmem := dC G C k, fsBase := 0 }
 
 /-- The bytes that the claim reads. -/
 def readC (q : BitVec 64) : Prop :=

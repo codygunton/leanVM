@@ -104,10 +104,10 @@ theorem pm_step {Stp : MachineState → Prop} (hst : ∀ st, AllocStop st → St
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hst _ (.inr ⟨hpc.1, by
+  · exact .done _ (.inl (.inr (hst _ ⟨.inr ⟨hpc.1, by
       rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]
       show BitVec.ofNat 64 8 ≠ 0
-      decide⟩))))
+      decide⟩, ProverAsm.Runtime.cause_of_null hcase ((ProverAsm.Bus.X64.LayoutTables.zero_test (.var 21) hc.1).mp rfl)⟩)))
   · -- the vector loop
     have h17 : ¬ bs.length < 17 := by simpa [SBool.eval, Sym.eval, ult_iff, h3] using hc.1
     have hbuf := hz hc.2.2.1 rfl

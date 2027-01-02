@@ -46,7 +46,7 @@ theorem pm_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m
   · exact .done _ (.inl (.inr ⟨.inr ⟨hpc.1, by
       rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) regPm]
       show (8#64) ≠ 0
-      decide⟩, cause_of_null hcase (h25 hc.1)⟩))
+      decide⟩, cause_of_null hcase ((ProverAsm.Bus.X64.LayoutTables.zero_test (.var 25) hc.1).mp rfl)⟩))
   · have hc1 := hc.1
     change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 25) (g 25)) (BitVec.ofNat 64 0) = false at hc1
     rw [and64, ProverAsm.Bus.X64.LayoutTables.eq64] at hc1

@@ -29,7 +29,7 @@ def windowsCode (sym tab l3 l4 : Label) (n : Nat) : List Directive :=
   (.instr (.regular .W64 .W64 (.cmp (.reg (.low .rdi .W64)) (.imm (.int64 (Int64.ofNat (n - 1))))))),
   (.instr (.regular .W64 .W64 (.jcc .a l3))),
   (.instr (.regular .W64 .W64 (.lea (.low .rax .W64) (.mk (some .rip) none (.sub (.label tab) .after_current_instruction) none)))),
-  (.instr (.regular .W64 .W64 (.mov (.reg (.low .rsi .W64)) (.regOrMem (.mem (.mk (some (.reg .rax)) (some (.mk .rdi .W64)) (.int64 (Int64.ofNat (64 * n))) none))))))),
+  (.instr (.regular .W64 .W64 (.mov (.reg (.low .rsi .W64)) (.regOrMem (.mem (.mk (some (.reg .rax)) (some (.mk .rdi .W64)) (.int64 (Int64.ofNat (64 * n))) none)))))),
   (.instr (.regular .W64 .W64 (.cmp (.reg (.low .rsi .W64)) (.imm (.int64 3))))),
   (.instr (.regular .W64 .W64 (.jcc .nc l4))),
   (.instr (.regular .W64 .W64 (.shl (.reg (.low .rdi .W64)) (.imm8 (.int64 6))))),
