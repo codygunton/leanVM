@@ -137,7 +137,7 @@ def WalkT (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVe
   WalkW m bl g pg n p ∨ InRange pgt (8 * n) p ∨ ∃ i < n, InRange (pg i) (cellBytes * pageCells) p
 
 /-- The jump tables' regions, `4` bytes an entry. -/
-def segJtRegions [Kraken.Labels] : List Region :=
+def segJtRegions [Host] : List Region :=
   [(addrOf (segJtLabel 0), 4 * (segJtTargets 0).length),
     (addrOf (segJtLabel 1), 4 * (segJtTargets 1).length)]
 
@@ -380,7 +380,7 @@ def SegWalkSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit
 are data memory, do not wrap around and are apart from the runtime's GOT slots, none of them the
 runtime's, on the call's stack or in a block; no byte of a block is on the call's stack. The drop's
 pushes and `free` then change none of the headers it still reads. -/
-def OutPlace [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (bl : List Region) : Prop :=
+def OutPlace [Host] (σ : RtState) (m : MachineData) (S : Nat) (bl : List Region) : Prop :=
   Mapped m.dmem (reg m .rdi) outBytes ∧ NoWrap (reg m .rdi) outBytes ∧
     GotApart (reg m .rdi) outBytes ∧
     (∀ p, InRange (reg m .rdi) outBytes p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions bl p) ∧

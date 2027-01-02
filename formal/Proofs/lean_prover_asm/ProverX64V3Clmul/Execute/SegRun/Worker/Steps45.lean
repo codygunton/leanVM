@@ -140,9 +140,8 @@ theorem slotAddr_eval {env : Env} {cc : Nat} (hg : Ghosts c env.vars cc) :
   rw [hg.base, hg.c26, BitVec.mul_comm, ← BitVec.ofNat_mul]
   rfl
 
-variable [Host] {k : Nat}
+variable {k : Nat}
 
-omit [Host] in
 /-- **The aliases of a cut with the slot at region 16** (`slot`, `outW`): the later cuts', and
 `slotAddr` the slot's base. -/
 theorem slot_aliases {B : Cut2} (hrs : B.rs.take 16 = segRs) (h16 : B.rs[16]? = some (166, 584))

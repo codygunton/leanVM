@@ -103,7 +103,7 @@ def Rd [Host] (j : SegJob T) (e : DataMem) (q : BitVec 64) : Prop :=
       InRange (j.E.pl + 72#64) 8 q ∨ (∃ prog, WordAt e (j.E.pl + 72#64) 8 prog ∧ sitesFoot e (BitVec.ofNat 64 prog) q) ∨ j.X q
 
 /-- What the claims read, but for the blocks that they share. -/
-def Rd0 [Kraken.Labels] (j : SegJob T) (e : DataMem) (q : BitVec 64) : Prop := j.Rd e q ∧ ¬ InRegions (j.F e) q
+def Rd0 [Host] (j : SegJob T) (e : DataMem) (q : BitVec 64) : Prop := j.Rd e q ∧ ¬ InRegions (j.F e) q
 
 /-- The pages' bytes. -/
 def Pages (j : SegJob T) (q : BitVec 64) : Prop := ∃ i < j.n, InRange (j.pg i) (cellBytes * pageCells) q
@@ -174,7 +174,7 @@ end
 public section
 
 /-- A constant of the callees is one of the walk's. -/
-theorem const_walk [Kraken.Labels] {q : BitVec 64} (h : ConstByte q) : InRegions walkConsts q := by
+theorem const_walk [Host] {q : BitVec 64} (h : ConstByte q) : InRegions walkConsts q := by
   rcases h with ⟨l, hl, hin⟩ | hin | hin
   · refine ⟨(addrOf l, 16), ?_, hin⟩
     unfold walkConsts
