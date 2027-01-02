@@ -44,21 +44,22 @@ theorem caller_ends_together : ∃ (_ : Host) (rt : Runtime) (T Sw k cd : Nat) (
     -- `executor_at_caller`, and with the pool set up `executor_at_caller_warm`, `executor_at_caller_set`
     @ExecutorPlaced callerShape _ (TopoOwn e rt tb) (PoolOwn e rt tb off) Unit e (progCtx k rt T σ m) tb off (rt.budget + 5896) k H x ex hex program bl ∧
     @ExecutorPlaced callerShape _ (fun _ ↦ False) (fun _ ↦ False) Unit e (progCtx k rt T σ m) tb off (rt.budget + 5896) k H x ex hex program bl := by
-  obtain ⟨_, rt, T, Sw, k, cd, σ, x, program, bl, tb, off, H, m, Lw, P, hT⟩ := programCall_witness
+  obtain ⟨_, rt, T, Sw, k, cd, σ, x, program, bl, tb, off, H, m, Lw, P, hT, hL, hb⟩ := programCall_witness
   obtain ⟨_, _, _, _, _, E⟩ := P.secs
   obtain ⟨ex, hex⟩ := P.halts
-  obtain ⟨e, ht, h0⟩ := trace_exists ⟨m, Host.addrOf k⟩
-  have hs : @SetupsSet instLabelsOfHost m.dmem := @SetupsSet.mk instLabelsOfHost _ ⟨_, hT⟩ P.warm
-  have _ := executor_at_caller_warm (Block := Unit) P.warm P.reads P.list P.more P.prove P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.preOwned P.inputsOwned P.blocksLive P.valid P.rate ht h0 hex
+  obtain ⟨e, ht, h0⟩ := trace_exists (fun _ h ↦ absurd h (hL _)) ⟨m, Host.addrOf k⟩
+  have hbase : (e 0).data.fsBase = Host.tp := by rw [h0]; exact hb
+  have hs : SetupsSet m.dmem := ⟨⟨_, hT⟩, P.warm⟩
+  have _ := executor_at_caller_warm (Block := Unit) P.warm P.reads P.list P.more P.prove P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.preOwned P.inputsOwned P.blocksLive P.valid P.rate ht hbase h0 hex
   exact ⟨_, rt, T, Sw, k, cd, σ, x, program, bl, tb, off, H, m, Lw, ex, hex, e, P, ht, h0,
     prove_from_caller_of_execute P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid P.rate hex,
-    each_execution_from_caller P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid ht h0,
-    warm_execution_from_caller P.warm P.reads P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid P.rate ht h0 hex,
-    set_execution_from_caller (@SetupsSet.topo instLabelsOfHost _ hs) P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid P.rate ht h0 hex,
-    publication_own_caller P.reads P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid P.rate ht h0 hex,
-    publication_own_caller_warm P.warm P.reads P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid P.rate ht h0 hex,
-    executor_at_caller P.reads P.list P.more P.prove P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.preOwned P.inputsOwned P.blocksLive P.valid P.rate ht h0 hex,
-    executor_at_caller_set hs P.reads P.list P.more P.prove P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.preOwned P.inputsOwned P.blocksLive P.valid P.rate ht h0 hex⟩
+    each_execution_from_caller P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid ht hbase h0,
+    warm_execution_from_caller P.warm P.reads P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid P.rate ht hbase h0 hex,
+    set_execution_from_caller hs.topo P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid P.rate ht hbase h0 hex,
+    publication_own_caller P.reads P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid P.rate ht hbase h0 hex,
+    publication_own_caller_warm P.warm P.reads P.list P.more P.prove P.execution P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.valid P.rate ht hbase h0 hex,
+    executor_at_caller P.reads P.list P.more P.prove P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.preOwned P.inputsOwned P.blocksLive P.valid P.rate ht hbase h0 hex,
+    executor_at_caller_set hs P.reads P.list P.more P.prove P.link E P.runtime P.df P.getenv P.stack P.worker P.call.pre.2.1 P.call P.ofInput P.spelled P.preOwned P.inputsOwned P.blocksLive P.valid P.rate ht hbase h0 hex⟩
 
 end
 

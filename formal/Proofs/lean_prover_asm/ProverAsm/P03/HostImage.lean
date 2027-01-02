@@ -283,7 +283,7 @@ below the end of `.bss` or at `2 ^ 40` and above. -/
 theorem mine_sub {L : PoolLayout} {H : List (BitVec 64 × Nat)} {q : BitVec 64} :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
     Mine L H q → InRange (L.stack 0).1 (L.stack 0).2 q ∨ InRange (L.tls 0).1 (L.tls 0).2 q ∨
-      InRange ((L.tls 0).1 + L.errnoOff) 4 q ∨ (∃ b ∈ H, InRange b.1 b.2 q) ∨ q.toNat < imageEnd ∨
+      InRange (L.tb 0 + L.errnoOff) 4 q ∨ (∃ b ∈ H, InRange b.1 b.2 q) ∨ q.toNat < imageEnd ∨
       2 ^ 40 ≤ q.toNat := by
   rintro ⟨h | h | h | h | h, -⟩
   · exact .inl h

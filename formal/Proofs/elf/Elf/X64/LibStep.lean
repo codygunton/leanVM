@@ -10,7 +10,7 @@ A contract of the library, such as `Spec (label! "malloc") P Q`, is a premise of
 - `toLib`: each run of the program alone is a run beside `L`. So a proof that uses no contract carries over.
 - `spec_ofHost`: the contracts that code of the library meets, on a host of its own with no entries, hold beside another program.
 - `ofHost_live`: a call whose return address holds nothing in the model host has an answer, and ONE answer meets all the contracts.
-- `mute_spec`: a library that never answers meets each contract. This is why an end theorem has the premise `HostLib.Live`.
+- `mute_spec`: a library that never answers meets each contract. So a theorem says nothing on a host whose library is mute on a call that the run reaches (`HostLib.Live`).
 -/
 
 namespace NativeRustcX64.LibStep

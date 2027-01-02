@@ -8,6 +8,9 @@ autoImplicit = false
 relaxedAutoImplicit = false
 # A theorem for each host takes `[Host]`; the linter would have a global instance instead.
 weak.linter.concreteInstances = false
+# The mode of `#guard_axioms`: `lean_prover_asm`'s normal build closes its heavy checks by native evaluation, and the end theorems here have those axioms too.
+# The kernel build of `lean_prover_asm` (`lake-build.py --kernel-checks`) has the kernel decide them.
+weak.proverAsm.kernelChecks = false
 
 # B2.8, the prover's end package: the hypotheses that `lean_prover_asm`'s end theorems name and
 # `lean_vm` proves, discharged where both are in scope. Neither project requires the other.

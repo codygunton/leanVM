@@ -33,10 +33,10 @@ public section
 Limit: the contract of the random keys (`RandomStateMasked`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established.
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_any_call_closed_on_block {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_any_call_closed_on_block {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     {kt size top off : Nat}
     -- Checks on the layout and the file.
-    (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true)
+    (hX : lay.structuralOkExt spec X = true) {Lb Rf tp} (hok : proverFileOk spec lay X bs = true)
     (hfst : proverFirstOk spec lay X bs kt size top = true) (hoff : layoutAddr spec lay X scratchDtpoffLabel = some off) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb blk cell : BitVec 64} {Sw : Nat} {M : BitVec 64 → Prop}

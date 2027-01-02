@@ -126,8 +126,9 @@ def Log10Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- The word of the image's writable data that holds `__dso_handle`. `std`'s `register` passes its address to `__cxa_thread_atexit_impl`. -/
 def dsoHandleWordLabel : Label := "_rust_extern_with_linkage_68c81ae915296b05___dso_handle"
 
-/-- **A call of `__cxa_thread_atexit_impl` ends the process, as the C library has no memory for the destructor's record**: the machine is at `abort` (`LibAbort`), which is the library's answer to the call entered at
-`m`, with RSP below the call's, and a request for memory was refused (`Host.refuses`). That request is the library's own, inside this call, and no step of the run shows it: the library is one step. Read in glibc 2.41:
+/-- **A call of `__cxa_thread_atexit_impl` ends the process**: the library answered with `abort` in this call (glibc does so when it gets no memory for the record). The machine is at `abort` (`LibAbort`), which is the
+library's answer to the call entered at `m`, with RSP below the call's. That a request for memory was refused is not shown: it would be the library's own, inside this call, and the library is one step. The end names
+`Host.refuses`, which is a cause only at a host whose `refuses` is a fact of the run. Read in glibc 2.41:
 the function asks `calloc` for one record of 32 bytes (`calloc(1, 32)`); on `0` it calls `__libc_fatal`, which writes a message to `stderr` and calls `abort`. It is assumed that the system answers that write, that the
 lock on the list of loaded objects is released in the end, and that this lock is intact. Std's own abort is not meant: it is no answer of this call. -/
 def DtorNoMemory [Host] (m : MachineData) (st : MachineState) : Prop :=
@@ -135,7 +136,7 @@ def DtorNoMemory [Host] (m : MachineData) (st : MachineState) : Prop :=
 
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
-stack, or the process ends at this call for want of memory (`DtorNoMemory`). RDX is an address in the program's image, as at the only call (`dsoHandleWordLabel`): with `0` there glibc can
+stack, or the library answers with `abort` in this call (`DtorNoMemory`). RDX is an address in the program's image, as at the only call (`dsoHandleWordLabel`): with `0` there glibc can
 follow a null pointer. The record is the runtime's (`σ'.own`), never a block handed to the program, so the live
 blocks are unchanged, and the hole is left alone (`HoleKept`), as for `__tls_get_addr`. EAX is `0`.
 
