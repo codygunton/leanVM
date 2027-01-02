@@ -495,7 +495,8 @@ def StopsOk [Kraken.Labels] (stop : MachineState → Prop) : Prop :=
   (∀ st, stop st → AtStop st) ∧
     ((∀ st, stop st → AbortStop st) ∨ ∀ st, st.pc = Kraken.label! resumeUnwindLabel → stop st)
 
-/-- **The same host, with `short` for what a refused request for memory proves.** The program, the library and the thread are the same. Only the null answers that a claim may get carry another cause. -/
+/-- **The same host, with `short` for what a refused request for memory proves.** The program, the library and the thread are the same. Only the null answers that a claim may get, and the library's own abort for want of memory for a
+destructor's record (`DtorNoMemory`), carry another cause. -/
 @[reducible] def _root_.Host.because [H : Host] (short : Prop) : Host := { H with refuses := short }
 
 /-- **A claim of the dispatch stopped, at `st`, and if that was for want of memory, a request of a claim of this dispatch got none.**
