@@ -100,6 +100,27 @@ section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
+omit [Host] in
+/-- The start's thread-local labels end in `@DTPOFF`, as lists of characters. -/
+theorem startTls_suffix : ∀ w ∈ startTlsWords, "@DTPOFF".toList <:+ w.1.toList := by
+  decide +kernel
+
+/-- **The start's thread-locals are in the thread's block** (`StartTlsIn`), from `ThreadsAt`'s `TlsIn` and the labels'
+`StartTlsFit`: each word lies between its place and the block pointer. -/
+theorem startTlsIn_of {L : PoolLayout} {i : Nat} (hT : TlsIn L) (hi : i < L.T) (hf : StartTlsFit) :
+    StartTlsIn L i (L.tb i) := by
+  intro w hw q hq
+  obtain ⟨a, ha, hle⟩ := hf w hw
+  have hl : w.1.endsWith "@DTPOFF" = true := by
+    rw [String.endsWith_eq_endsWith_toSlice, String.Slice.endsWith_string_iff, String.copy_toSlice]
+    exact startTls_suffix w hw
+  refine hT i hi w.1 a hl ha q ?_
+  have e : addrOf w.1 = a.toBitVec := by
+    show (Kraken.label! w.1).toBitVec = _
+    rw [Kraken.Labels.label!_of_label? ha]
+  simp only [blockOf, e, InRange] at hq ⊢
+  omega
+
 /-- **A thread's start is safe** (`StartSafe`'s conclusion, `start_safe`): for the library's contracts at the layout's
 `errno` offset (`LibContracts … L.errnoOff B K`, `StartSafe`'s `LibModel`) and the start's internal premises, thread
 `i`, standing at `n` at a place of its start with `StartSafe`'s premises, is at `StartSafeAt` at `M`: it runs there
@@ -137,7 +158,7 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0)
     (ht0 : (r.s n).thr i = some t0) (hrun : t0.mode = .run)
-    (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i t0.tb)
+    (hstk : StartStackIn L i rt sp) (hfit : StartTlsFit)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hca : StartCountApart L i box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
     (hwa : StartWordsApart L i t0.tb box tp dp p wp np nl num)
@@ -151,6 +172,7 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
     StartSafeAt r i n F sp t0.tb p wp tp x0 num M := by
   -- thread `i` is one of `L`'s, its block `L`'s
   obtain ⟨hi, htbL⟩ := hTh.1 (r.s n) (hr0 ▸ reach_run r n) i t0 ht0
+  have htls : StartTlsIn L i t0.tb := by rw [htbL]; exact startTlsIn_of hTh.2.2.2 hi hfit
   have hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg :=
     { hC with ok := hok, spawnLib := hspL, spawnMem := hspM, spawnOff := hspO }
   have hLB : StartLibs lib Call Spawn rt L.errnoOff B K (LgBox Call Lg box) :=
@@ -159,7 +181,7 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
   have hlib : TextOk lib := hC.text
   have hR : RegTail lib := regTail_of hkr hkrT
   have hstko : ∀ g q, StkOf L i q → ¬ Call.own g q := stk_not_own hO hi
-  have hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q := fun g q hq ↦
+  have hEo : ∀ g q, InRange ((L.tb i) + L.errnoOff) 4 q → ¬ Call.own g q := fun g q hq ↦
     hO g q ⟨i, hi, .inr (.inr hq)⟩
   have hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q := fun k q hk hq ↦
     hy.not_own_mapped (hLg (k + 1) hk) (.inr hq)
@@ -256,12 +278,12 @@ theorem startSafe_of {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState Data
         StartNoRead r i F L box 0 M) :
     StartSafe lib Call Spawn rt L S0 Lg R F := by
   intro hTh _ hO _hSp r hr0 i M t0 sp box tp dp p wp np x0 num nl o hLg hy hFW hx0 hal ht0 hmode
-    hstk htls hap hca hba hwa hmid hst hend hk hox hcnt hbo hbl
+    hstk hfit hap hca hba hwa hmid hst hend hk hox hcnt hbo hbl
   obtain ⟨B, K, hC, hrun⟩ := hrun
   obtain ⟨hlive, hkeys, hgot, hblk, hnr⟩ := hrun r hr0 i M t0 sp box tp dp p wp np x0 num nl (o 0) ht0 hstk hmid
     hst hend
   exact start_safe hok hspL hspM hspO hln hkts hkst hklz hks hkh hkr hkd hkg hkl hki hko hkc hkrT hTh hC hO r hr0
-    hLg (Nat.zero_le M) hy hFW hx0 hal ht0 hmode hstk htls hap hca hba hwa hmid hk hox hcnt hbo hbl hlive hkeys hgot
+    hLg (Nat.zero_le M) hy hFW hx0 hal ht0 hmode hstk hfit hap hca hba hwa hmid hk hox hcnt hbo hbl hlive hkeys hgot
     hblk hnr
 
 end
