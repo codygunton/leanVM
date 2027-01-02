@@ -13,6 +13,7 @@ import ProverX64V3Clmul.Execute.SegRun.Top.NarrowStops
 import ProverX64V3Clmul.Execute.SegRun.Top.PoolShare
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverAsm.Contract.Prove.SegSerial
+import ProverX64V3Clmul.Runtime.BodyOff
 import ProverAsm.Heavy
 
 /-!
@@ -52,7 +53,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.Trace (Emit)
 open ProverX64V3Clmul
 open ProverAsm.Runtime.Spawn (StartRefused)
-open ProverX64V3Clmul.DispKit (NamedSetupStop PoolSetupEnd SetupConditions SetupSystem OrOff Runs SetupsEnd Trace setupStops_ends)
+open ProverX64V3Clmul.DispKit (NamedSetupStop PoolSetupEnd SetupConditions SetupSystem OrOff Runs SetupsEnd Trace setupStops_ends LibraryAnswers RuntimeCode runtimeCode_iff FirstAt InBody cutHost PoolCodeAt siteOk off_site offOk_mk instr_noLib label_noLib)
 open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Execute.SegRun.Top
@@ -70,27 +71,34 @@ abbrev NamedStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off kl
 /-! ## The premises of each clause at a state -/
 
 /-- **The premises of the first clause at the state `st`**, for the call `c` of `segments::run` and the walk from `x` to `stop`. `L`: the library's stack. -/
-structure WalkMeets [Host] (rt : Runtime) (L : Nat) (c : SegRun.Top.Ctx) (x : WalkState GPow) (stop : ProverAsm.Model.Execute.Stop) (st : MachineState) : Prop where
+structure WalkMeets [H : Host] (rt : Runtime) (L : Nat) (c : SegRun.Top.Ctx) (x : WalkState GPow) (stop : ProverAsm.Model.Execute.Stop) (st : MachineState) : Prop where
   rt : c.rt = rt
   room : L + 3344 ≤ c.S
   place : ∃ k, Placed ExecuteMem.code k ∧ st.pc = Host.addrOf k
   /-- The model's walk gives no error. -/
   model : ∃ b m r ks, ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .ok (b, m, r, ks)
   bounds : WalkMem.WalkIn stop x
+  base : st.data.fsBase = Host.tp
+  /-- The return address is in none of the functions that the walk runs, and no entry of the library. -/
+  back : (∀ F ∈ Isa.OnceCall.code :: WalkMem.walkMemCode, ∀ j, Placed F j → ¬ InBody j F.length (retOf st.data)) ∧ ¬ Host.library.entry (retOf st.data)
   pre : ∃ σ es bl tb, WalkMem.WalkMemPre c.K c.rt c.S σ c.plan c.prog x es stop bl tb st.data
 
 /-- **The premises of the second clause at the state `st`**, for the pass from `s`, but those on the model's pass. -/
-structure HeadMeets [Host] (rt : Runtime) (L : Nat) (tls : BitVec 64) (c : SegRun.Top.Ctx) (s : WalkState GPow) (st : MachineState) : Prop where
+structure HeadMeets [H : Host] (rt : Runtime) (L : Nat) (tls : BitVec 64) (c : SegRun.Top.Ctx) (s : WalkState GPow) (st : MachineState) : Prop where
   rt : c.rt = rt
   thread : c.σ0.tls 0 = tls
   room : L + 3344 ≤ c.S
   code : Placed SegmentsRun.code c.k
   call : CallFacts c
+  base : st.data.fsBase = Host.tp
+  /-- The linkage table's entry of `__tls_get_addr` does not pass the launch. -/
+  stub : @PltJmp (cutHost H (c.k + 2006)) "__tls_get_addr"
   bounds : LoopBy s
   start : Leave.StartPre c ∧ PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ s = c.x0 ∧ st.data = c.m0 ∧ st.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb st
 
 /-- **The premises of the third clause at the state `st`**, for the dispatch of `p` in the pass from `s`, but that the segments all run. -/
 structure JoinMeets [Host] (rt : Runtime) (L Sw : Nat) (tls cell : BitVec 64) (off kl : Nat) (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (st : MachineState) : Prop where
+  base : st.data.fsBase = Host.tp
   runtime : c.rt = rt
   thread : c.σ0.tls 0 = tls
   code : Placed SegmentsRun.code c.k
@@ -100,7 +108,7 @@ structure JoinMeets [Host] (rt : Runtime) (L Sw : Nat) (tls cell : BitVec 64) (o
   short : ShortTexts c
   events : EventsRoom c.plan
   launch : ∃ (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (ob : BitVec 64), LaunchSeed c s t yp p n es bl own σ tb ob st ∧
-    ((∃ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem L Sw tls cell off) ∨ (∃ I line Sd, ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem L Sw tls off) ∧ SetupConditions rt tls off kl StartRefused st)
+    ((∃ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem L Sw tls cell off) ∨ (∃ I line Sd, ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem L Sw tls off) ∧ SetupConditions rt tls off kl StartRefused st ∧ PoolCodeAt (c.k + 2131) rt tls off kl)
 
 /-- **After the walk to the mark's iteration `k`, `m` more calls of the walk, each with the premises of the first clause**, and then `Fin`; in the place of each of them `Out`. The places are those of `r`. -/
 def LaterMeets [Host] (rt : Runtime) (L : Nat) (r : Nat → MachineState) (c : SegRun.Top.Ctx) (pc mk : Nat) (Out Fin : MachineState → Prop) : Nat → Nat → Nat → Prop
@@ -115,7 +123,7 @@ structure PassMeets [Host] (rt : Runtime) (L Sw : Nat) (tls cell : BitVec 64) (o
 
 /-- **Each clause of `P06EventsFixed` applies in the execution `r` from its place `n` on.** `Stp`: the stops. -/
 structure EventsAtRun [Host] (Stp : MachineState → Prop) (rt : Runtime) (L Sw : Nat) (tls cell : BitVec 64) (off kl : Nat) (r : Nat → MachineState) (n : Nat) : Prop where
-  outer : RuntimeContracts rt L Sw tls cell off ∧ EventsLinked pinnedFns off ∧ ProverX64V3Clmul.DispKit.LibDf rt L tls off
+  outer : LibraryAnswers rt L tls ∧ RuntimeCode rt L Sw tls cell off ∧ EventsLinked pinnedFns off ∧ WakeAnswers rt
   passes : ∃ i, n ≤ i ∧ (Stp (r i) ∨ ∃ e, HeadMeets rt L tls e e.x0 (r i) ∧ r i = ⟨e.m0, Host.addrOf e.k⟩ ∧ ∀ (k : Nat) (s : WalkState GPow), PassHead e.plan e.threads e.x0 k s →
     ∃ j, i ≤ j ∧ (Stp (r j) ∨ ∃ c, Later e c ∧ PassMeets rt L Sw tls cell off kl r c s j))
 
@@ -123,36 +131,35 @@ end
 
 public section
 
-variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {L Sw off kl : Nat} {tls cell : BitVec 64} {c : SegRun.Top.Ctx} {st : MachineState} {s t v yp x : WalkState GPow} {p : Prediction Arg} {n : Nat}
+variable [H : Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {L Sw off kl : Nat} {tls cell : BitVec 64} {c : SegRun.Top.Ctx} {st : MachineState} {s t v yp x : WalkState GPow} {p : Prediction Arg} {n : Nat}
 
 /-! ## The premises are all -/
 
 /-- **The first clause gives its conclusion at this state.** -/
-theorem WalkMeets.goes {stop : ProverAsm.Model.Execute.Stop} (h : WalkMeets rt L c x stop st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off) :
-    ∃ σ es bl, Eventually (step1 Host.exe) (fun st' ↦ AllocationAbort st' ∨ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ WalkMem.WalkMemPost c.K rt c.S σ c.plan c.prog x es stop bl st.data st'.data) st := by
-  obtain ⟨rfl, h1, ⟨k, hk, hpc⟩, ⟨b, m, r, ks, hw⟩, hin, σ, es, bl, tb, hpre⟩ := h
+theorem WalkMeets.goes {stop : ProverAsm.Model.Execute.Stop} (h : WalkMeets rt L c x stop st) (hL : LibraryAnswers rt L tls) (hP : RuntimeCode rt L Sw tls cell off) (hF : EventsLinked fns off) :
+    ∃ σ es bl, FirstAt (· = retOf st.data) (fun st' ↦ AllocationAbort st' ∨ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ WalkMem.WalkMemPost c.K rt c.S σ c.plan c.prog x es stop bl st.data st'.data) st := by
+  obtain ⟨rfl, h1, ⟨k, hk, hpc⟩, ⟨b, m, r, ks, hw⟩, hin, hb, ⟨hc, hl⟩, σ, es, bl, tb, hpre⟩ := h
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = Host.addrOf k := hpc
-  exact ⟨σ, es, bl, (p06_eventsFixed hRC hF hdk).1 c.K c.S k h1 hk σ c.plan c.prog x es stop bl tb b m r ks hw hin d hpre⟩
+  exact ⟨σ, es, bl, (p06_eventsFixed hL hP hF).1 c.K c.S k h1 hk σ c.plan c.prog x es stop bl tb b m r ks hw hin d hb hc hl hpre⟩
 
 /-- **The second clause gives its conclusion at this state**, where the model's pass has a dispatch. -/
-theorem HeadMeets.goes (h : HeadMeets rt L tls c s st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off)
+theorem HeadMeets.goes (h : HeadMeets rt L tls c s st) (hL : LibraryAnswers rt L tls) (hP : RuntimeCode rt L Sw tls cell off) (hF : EventsLinked fns off)
     (hw : Walk (execDriver c.plan).toInterp .first s (.ok (true, t))) (hp : prep (execDriver c.plan) c.threads t (.ready p n v)) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
+    FirstAt (· = Host.addrOf (c.k + 2006)) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) st :=
-  (p06_eventsFixed hRC hF hdk).2.1 c s t v p n st h.rt h.thread h.room h.code h.call h.bounds h.start hw hp
+  (p06_eventsFixed hL hP hF).2.1 c s t v p n st h.stub h.base h.rt h.thread h.room h.code h.call h.bounds h.start hw hp
 
-/-- **The third clause gives its conclusion at this state**, where the segments all run. -/
-theorem JoinMeets.goes {s' : WalkState GPow} {gs : List SegOut} (h : JoinMeets rt L Sw tls cell off kl c s t yp p n st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off)
-    (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) :
-    ∃ (es : List Emit) (ob : BitVec 64) (σ : RtState), Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs c) st ∨
-      Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
-        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs (c.rebase σ1 pn)) warm) st := by
-  obtain ⟨h1, h2, h3, ⟨kw, h4⟩, h5, h6, h7, h8, es, bl, own, σ, tb, ob, h9, h10⟩ := h
-  have g := (p06_eventsFixed hRC hF hdk).2.2 c kw s t yp p n es bl own σ tb st ob s' gs h1 h2 h3 h4 h5 h6 h7 h8 h9 hrun
-  rcases h10 with ⟨P, l, W⟩ | ⟨⟨I, line, Sd, W⟩, hC⟩
+/-- **The third clause gives its conclusion on each execution `r` from this state**, where the segments all run. -/
+theorem JoinMeets.goes {s' : WalkState GPow} {gs : List SegOut} {r : Nat → MachineState} (h : JoinMeets rt L Sw tls cell off kl c s t yp p n st) (hL : LibraryAnswers rt L tls) (hP : RuntimeCode rt L Sw tls cell off) (hF : EventsLinked fns off) (hw : WakeAnswers rt)
+    (hr : Trace r) (h0 : r 0 = st) (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) :
+    ∃ (es : List Emit) (ob : BitVec 64) (σ : RtState), JoinsFirst L Sw cell off s t yp p n es ob gs c r 0 ∨
+      ∃ i, (NamedSetupStop rt tls off kl StartRefused st (r i) ∨ ∃ σ1 pn, ColdSetupAt c σ σ1 pn st (r i) ∧ JoinsFirst L Sw cell off s t yp p n es ob gs (c.rebase σ1 pn) r i) ∧ ∀ l < i, (r l).pc ≠ Host.addrOf (c.k + 2131) := by
+  obtain ⟨hb, h1, h2, h3, ⟨kw, h4⟩, h5, h6, h7, h8, es, bl, own, σ, tb, ob, h9, h10⟩ := h
+  have g := (p06_eventsFixed hL hP hF).2.2 c kw s t yp p n es bl own σ tb st ob s' gs r hw hr h0 hb h1 h2 h3 h4 h5 h6 h7 h8 h9 hrun
+  rcases h10 with ⟨P, l, W⟩ | ⟨⟨I, line, Sd, W⟩, hC, hcode⟩
   · exact ⟨es, ob, σ, .inl (g.1 P l W)⟩
-  · exact ⟨es, ob, σ, .inr (g.2 I line Sd kl W hC)⟩
+  · exact ⟨es, ob, σ, .inr (g.2 I line Sd kl W hC hcode)⟩
 
 /-! ## The premises hold -/
 
@@ -163,39 +170,77 @@ theorem eventsLinked_of [Host] {Z : BitVec 64 → Prop} {σ : RtState} {m : Mach
   simp only [runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl <;> exact A.align (by decide +kernel)
 
+/-- After the directive `i` of `f` the code goes on with an instruction, or with a label before one. -/
+private def goesOn (f : List Directive) (i : Nat) : Bool :=
+  match f[i]? with
+  | some (Kraken.Directive.instr _) => true
+  | some (Kraken.Directive.label _) => match f[i + 1]? with | some (Kraken.Directive.instr _) => true | _ => false
+  | _ => false
+
+/-- The functions that the walk runs are other ones than `f`, in which its return address is. -/
+private theorem back_of {f : List Directive} {k i : Nat} {m : MachineData} (hp : Placed f k) (hg : (goesOn f i && siteOk f i) = true) (ha : ((Isa.OnceCall.code :: WalkMem.walkMemCode).all fun F ↦ apart F f) = true) (hr : retOf m = Host.addrOf (k + i)) :
+    (∀ F ∈ Isa.OnceCall.code :: WalkMem.walkMemCode, ∀ j, Placed F j → ¬ InBody j F.length (retOf m)) ∧ ¬ Host.library.entry (retOf m) := by
+  obtain ⟨hg, hs⟩ := Bool.and_eq_true_iff.1 hg
+  rw [hr]
+  refine ⟨fun F hF j hj ↦ off_site (offOk_mk (List.all_eq_true.1 ha F hF) hs (Nat.le_refl _)) hj hp, ?_⟩
+  unfold goesOn at hg
+  split at hg
+  · next _ h => exact instr_noLib hp h
+  · next _ h =>
+    split at hg
+    · next _ h1 => exact label_noLib hp h h1
+    · cases hg
+  · cases hg
+
+omit [Host] in
+private theorem seg_backs : ([56, 98, 373, 1134].all fun i ↦ goesOn SegmentsRun.code i && siteOk SegmentsRun.code i) = true ∧ ((Isa.OnceCall.code :: WalkMem.walkMemCode).all fun F ↦ apart F SegmentsRun.code) = true := by
+  constructor <;> heavy_decide
+
+omit [Host] in
+private theorem once_back : (goesOn ExecuteExecuteOnce.code 1250 && siteOk ExecuteExecuteOnce.code 1250) = true ∧ ((Isa.OnceCall.code :: WalkMem.walkMemCode).all fun F ↦ apart F ExecuteExecuteOnce.code) = true := by
+  constructor <;> heavy_decide
+
+omit [Host] in
+private theorem walkRet_mem (k : Nat) : ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.walkRet k ∈ [56, 98, 373, 1134] := by
+  unfold ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.walkRet
+  split
+  · simp
+  · split <;> simp
+
 /-- A call of the walk in the execution has the premises of the first clause. -/
-private theorem walkMeets_of {r : Nat → MachineState} {i v ke : Nat} {stop : ProverAsm.Model.Execute.Stop} (h : WalkOnTrace r c i x stop v) (hrt : c.rt = rt) (hS : L + 3344 ≤ c.S) (hke : Placed ExecuteMem.code ke)
+private theorem walkMeets_of {r : Nat → MachineState} {i v ke : Nat} {stop : ProverAsm.Model.Execute.Stop} (h : WalkOnTrace r c i x stop v) (hi : i ∈ [56, 98, 373, 1134]) (hks : Placed SegmentsRun.code c.k) (hb : ∀ q, (r q).data.fsBase = Host.tp) (hrt : c.rt = rt) (hS : L + 3344 ≤ c.S) (hke : Placed ExecuteMem.code ke)
     (hw : ∃ b m r ks, ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .ok (b, m, r, ks))
     (hin : ∀ {σ es bl tb}, WalkMem.WalkMemPre c.K c.rt c.S σ c.plan c.prog x es stop bl tb (r v).data → WalkMem.WalkIn stop x) : WalkMeets rt L c x stop (r v) :=
-  let ⟨h1, _, σ, es, bl, tb, h2, _⟩ := h
-  ⟨hrt, hS, ⟨ke, hke, h1.trans (hke.label (j := 0) ExecuteMem.entry_at)⟩, hw, hin h2, σ, es, bl, tb, h2⟩
+  let ⟨h1, h3, σ, es, bl, tb, h2, _⟩ := h
+  ⟨hrt, hS, ⟨ke, hke, h1.trans (hke.label (j := 0) ExecuteMem.entry_at)⟩, hw, hin h2, hb v, back_of hks (List.all_eq_true.1 seg_backs.1 i hi) seg_backs.2 h3, σ, es, bl, tb, h2⟩
 
 /-- The later calls of the walk have them. -/
-private theorem laterMeets_of {r : Nat → MachineState} {pc mk ke : Nat} {Out Fin Fin' : MachineState → Prop} (hrt : c.rt = rt) (hS : L + 3344 ≤ c.S) (hke : Placed ExecuteMem.code ke) (hs : LoopBy s)
+private theorem laterMeets_of {r : Nat → MachineState} {pc mk ke : Nat} {Out Fin Fin' : MachineState → Prop} (hks : Placed SegmentsRun.code c.k) (hb : ∀ q, (r q).data.fsBase = Host.tp) (hrt : c.rt = rt) (hS : L + 3344 ≤ c.S) (hke : Placed ExecuteMem.code ke) (hs : LoopBy s)
     (hok : ∀ z, Reaches (execInterp c.plan) s z → ∀ stop, ∃ b m r ks, ProverAsm.Model.Execute.walk c.plan stop z.2.2 z.1 z.2.1 = .ok (b, m, r, ks)) (hm : interpMark c.plan pc = some mk) (hF : ∀ q, Fin (r q) → Fin' (r q)) :
     ∀ {m k w : Nat} {x : WalkState GPow}, Reaches (execInterp c.plan) s x → LaterOnTrace r c pc mk Out Fin m k x w → LaterMeets rt L r c pc mk Out Fin' m k w
   | 0, _, _, _, _, h => h.imp fun q ⟨h1, h⟩ ↦ ⟨h1, h.imp_right (hF q)⟩
   | _ + 1, _, _, _, hr, h => h.imp fun _ ⟨h1, h⟩ ↦ ⟨h1, h.imp_right fun ⟨x', a1, a2, h⟩ ↦
       have hr' := hr.trans a1.reaches
-      ⟨x', walkMeets_of a2 hrt hS hke (hok x' hr' _) fun hp ↦ .at_mark hp.planWF hp.streamsLen hm (hs.sizes.reaches hr'), laterMeets_of hrt hS hke hs hok hm hF hr' h⟩⟩
+      ⟨x', walkMeets_of a2 (walkRet_mem _) hks hb hrt hS hke (hok x' hr' _) fun hp ↦ .at_mark hp.planWF hp.streamsLen hm (hs.sizes.reaches hr'), laterMeets_of hks hb hrt hS hke hs hok hm hF hr' h⟩⟩
 
 /-- **A pass in the execution has the premises of each clause.** -/
-private theorem passMeets_of {Setup : MachineState → Prop} {r : Nat → MachineState} {S Sd j ke : Nat} (h : PassOnTrace Setup off r c s j) (C : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hrt : c.rt = rt)
+private theorem passMeets_of {Setup : MachineState → Prop} {r : Nat → MachineState} {S Sd j ke : Nat} (h : PassOnTrace Setup off r c s j) (hb : ∀ q, (r q).data.fsBase = Host.tp) (hplt : @PltJmp (cutHost H (c.k + 2006)) "__tls_get_addr") (C : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hrt : c.rt = rt)
     (htls : c.σ0.tls 0 = tls) (hcell : cell = tls + addrOf workerIdDtpoffLabel) (hS : rt.budget + 3344 ≤ c.S) (hSw : S + SegRun.workerFrame ≤ Sw) (hke : Placed ExecuteMem.code ke) (hk : ShortTexts c) (he : EventsRoom c.plan)
-    (hU : c.E.writes c.m0 (addrOf poolLabel) → ∀ q, SetupConditions rt tls off kl StartRefused (r q))
+    (hU : c.E.writes c.m0 (addrOf poolLabel) → (∀ q, SetupConditions rt tls off kl StartRefused (r q)) ∧ PoolCodeAt (c.k + 2131) rt tls off kl)
     (hok : ∀ z, Reaches (execInterp c.plan) s z → ∀ stop, ∃ b m r ks, ProverAsm.Model.Execute.walk c.plan stop z.2.2 z.1 z.2.1 = .ok (b, m, r, ks)) : PassMeets rt rt.budget Sw tls cell off kl r c s j := by
   subst hrt htls hcell
-  obtain ⟨hb, hh, v, hv, hw, q, hq, hr⟩ := h
+  obtain ⟨hlb, hh, v, hv, hw, q, hq, hr⟩ := h
   have hC : CallFacts c := ⟨C.join.lib.pre, C.join.lib.layout, C.join.lib.kit⟩
-  refine ⟨⟨rfl, rfl, hS, C.code, hC, hb, .inr hh⟩, v, hv, walkMeets_of hw rfl hS hke (hok s (.refl _) _) fun _ ↦ .first hb.sizes, q, hq, hr.imp_right fun ⟨y, mk, a1, a2, a3, a4⟩ ↦ ?_⟩
+  refine ⟨⟨rfl, rfl, hS, C.code, hC, hb j, hplt, hlb, .inr hh⟩, v, hv, walkMeets_of hw (by simp) C.code hb rfl hS hke (hok s (.refl _) _) fun _ ↦ .first hlb.sizes, q, hq, hr.imp_right fun ⟨y, mk, a1, a2, a3, a4⟩ ↦ ?_⟩
   have hr' := a1.reaches
-  refine ⟨y, mk, walkMeets_of a3 rfl hS hke (hok y hr' _) fun hp ↦ .at_mark hp.planWF hp.streamsLen a2 (hb.sizes.reaches hr'), laterMeets_of (Fin' := fun st ↦ ∃ t yp p n, JoinMeets c.rt c.rt.budget Sw (c.σ0.tls 0) (c.σ0.tls 0 + addrOf workerIdDtpoffLabel) off kl c s t yp p n st) rfl hS hke hb hok a2 (fun q ⟨t, yp, p, n, Sc, _, h⟩ ↦ ?_) hr' a4⟩
+  refine ⟨y, mk, walkMeets_of a3 (by simp) C.code hb rfl hS hke (hok y hr' _) fun hp ↦ .at_mark hp.planWF hp.streamsLen a2 (hlb.sizes.reaches hr'), laterMeets_of (Fin' := fun st ↦ ∃ t yp p n, JoinMeets c.rt c.rt.budget Sw (c.σ0.tls 0) (c.σ0.tls 0 + addrOf workerIdDtpoffLabel) off kl c s t yp p n st) C.code hb rfl hS hke hlb hok a2 (fun q ⟨t, yp, p, n, Sc, _, h⟩ ↦ ?_) hr' a4⟩
   have hN : AtLaunch c s t yp p n (r q) := by
     rcases h with ⟨es, bl, own, σ, tb, ob, ⟨σ0, d0, lv0, bl0, it, bp, hm, pg, h⟩, -⟩ | ⟨es, bl, own, σ, tb, ob, ⟨σ0, d0, lv0, bl0, it, bp, hm, pg, h⟩, -⟩
     · exact ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, h⟩
     · exact ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, h⟩
-  obtain ⟨-, es, bl, own, σ, tb, ob, g1, g2⟩ := launch_facts C F hb hN hSw
-  exact ⟨t, yp, p, n, rfl, rfl, C.code, F.closure, hC, F.env, hk, he, es, bl, own, σ, tb, ob, g1, g2.imp_right fun ⟨I, line, h⟩ ↦ ⟨⟨I, line, _, h⟩, hU (h.writes _ (.inl (.inl (.inl (inRange_self (by decide)))))) q⟩⟩
+  obtain ⟨-, es, bl, own, σ, tb, ob, g1, g2⟩ := launch_facts C F hlb hN hSw
+  exact ⟨t, yp, p, n, hb q, rfl, rfl, C.code, F.closure, hC, F.env, hk, he, es, bl, own, σ, tb, ob, g1, g2.imp_right fun ⟨I, line, h⟩ ↦ have g := hU (h.writes _ (.inl (.inl (.inl (inRange_self (by decide))))))
+    ⟨⟨I, line, _, h⟩, g.1 q, g.2⟩⟩
 
 variable {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {tb : BitVec 64} {S Sc k ks ke : Nat} {Hm : DataMem → BitVec 64 → Prop} {ex : Execution x.prog} {r : Nat → MachineState}
 
@@ -221,17 +266,20 @@ theorem events_at_own
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set, an approved limit.
-    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hA : LibraryAnswers b.rt b.rt.budget tb) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- A valid input, on which the statement's executor halts.
     (hv : ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- Only for a process with no pool: the conditions of the two setups.
     (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩)
+    -- The linkage table's entry of `__tls_get_addr` does not pass the launch, and the setup of `POOL`, with no pool, not the join.
+    (hplt : @PltJmp (cutHost H (ks + 2006)) "__tls_get_addr") (hcode : PoolUninit b.m0.dmem → PoolCodeAt (ks + 2131) b.rt tb off kl)
     {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock} {σ0 : RtState} {m0 m : MachineData}
     -- The call of `execute_once` in the execution `r` from Prove's entry.
     (A : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hn : r n = ⟨m, Kraken.label! executeOnceLabel⟩) :
     EventsAtRun (NamedStop b tb off kl) b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off kl r n := by
-  refine ⟨⟨B.contracts, eventsLinked_of hl hm A.loaded, B.df⟩, ?_⟩
+  refine ⟨⟨hA, (runtimeCode_iff hA).2 ⟨B.contracts, B.df⟩, eventsLinked_of hl hm A.loaded, hA.wake⟩, ?_⟩
+  have hb : ∀ q, (r q).data.fsBase = Host.tp := fun q ↦ (hr.base q).trans hbase
   have hN := fun hu ↦ namedEnds (hC hu) hu hr h0
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨-, -, -, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced hl hm
@@ -272,7 +320,7 @@ theorem events_at_own
     room := by rw [C.stack]; exact h3 }
   have hCF : CallFacts c := ⟨L1.join.lib.pre, L1.join.lib.layout, L1.join.lib.kit⟩
   have hroom : b.rt.budget + 3344 ≤ c.S := by rw [C.stack]; omega
-  refine ⟨j, hj, .inr ⟨c, ⟨C.rt, C.tls, hroom, L1.code, hCF, C.seed ▸ loopBy_seed, .inl ⟨C.pre, hpool, rfl, by rw [hcj], by rw [hcj]⟩⟩, hcj, fun k s hp ↦ ?_⟩⟩
+  refine ⟨j, hj, .inr ⟨c, ⟨C.rt, C.tls, hroom, L1.code, hCF, hb j, by rw [C.k]; exact hplt, C.seed ▸ loopBy_seed, .inl ⟨C.pre, hpool, rfl, by rw [hcj], by rw [hcj]⟩⟩, hcj, fun k s hp ↦ ?_⟩⟩
   have hfit' := hfit
   rw [← C.plan, ← C.seed] at hfit'
   rw [← C.tls] at L1
@@ -287,8 +335,8 @@ theorem events_at_own
   · exact ⟨j', hj', .inl (stop_on j' (h.resolve_right fun hn ↦ hn (runs j')))⟩
   have hK' : FewKit c'.K := a1.kit ▸ hK ▸ ⟨tightKit_bare R', hnl⟩
   rw [C.tls] at L2
-  refine ⟨j', hj', .inr ⟨c', a1, passMeets_of h L2 F2 (a1.rt.trans C.rt) (a1.main.trans C.tls) rfl (by rw [a1.stack]; exact hroom) h2 hke (shortTexts_of_few hK')
-    (by rw [a1.plan]; exact hfit'.room) (fun h q ↦ setupConditions_later (hC (hw2 h)) (runs q)) fun z hz stop ↦ ?_⟩⟩
+  refine ⟨j', hj', .inr ⟨c', a1, passMeets_of h hb (by rw [a1.code, C.k]; exact hplt) L2 F2 (a1.rt.trans C.rt) (a1.main.trans C.tls) rfl (by rw [a1.stack]; exact hroom) h2 hke (shortTexts_of_few hK')
+    (by rw [a1.plan]; exact hfit'.room) (fun h ↦ ⟨fun q ↦ setupConditions_later (hC (hw2 h)) (runs q), by rw [a1.code, C.k]; exact hcode (hw2 h)⟩) fun z hz stop ↦ ?_⟩⟩
   rw [a1.plan, C.plan] at hz ⊢
   rw [C.plan, C.seed] at hp
   exact walk_ok_pass hv A.made hser hp hz stop
@@ -330,11 +378,11 @@ theorem serial_at_own (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteE
   rw [← hk] at seed
   obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hbase hn
   · exact ⟨j, hj, .inl (stop_on j (h.resolve_right fun hn ↦ hn (runs j)))⟩
-  obtain ⟨-, -, pb, bl', -, hpc, -, -, hpre⟩ := h
+  obtain ⟨-, -, pb, bl', -, hpc, hret, -, hpre⟩ := h
   let c : SegRun.Top.Ctx :=
     { K := WalkMem.fixedKit (eoReadsOf (callOf (b.rt.withBudget b.rt.budget) (S + segRunFrame) σ0 program m) wb pb) WalkMem.rowsHeld, KSreads := fun _ ↦ False, KSentries := fun _ _ _ ↦ True,
       E := topoEnv fun _ ↦ False, rt := b.rt, S := S + 2448, σ0 := r1, plan := onePlan program, prog := x.prog, threads := T, x0 := firstState x program, es0 := [], bl0 := bl', tb0 := t', m0 := (r j).data, k := ks }
-  refine ⟨j, hj, .inr ⟨c, rfl, by show _ ≤ S + 2448; omega, ⟨ke, hke, hpc⟩, ?_, walkIn_seed, r1, [], bl', t', hpre⟩⟩
+  refine ⟨j, hj, .inr ⟨c, rfl, by show _ ≤ S + 2448; omega, ⟨ke, hke, hpc⟩, ?_, walkIn_seed, (hr.base j).trans hbase, back_of hpl once_back.1 once_back.2 hret, r1, [], bl', t', hpre⟩⟩
   obtain ⟨⟨b', m', r', ks'⟩, h⟩ := walk_ok_reached hser (.refl _) .never
   exact ⟨b', m', r', ks', h⟩
 

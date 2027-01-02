@@ -21,7 +21,7 @@ open LeanVM.Semantics (KeccakState)
 open ProverX64V3Clmul
 open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverAsm.Runtime.Spawn (StartRefused)
-open ProverX64V3Clmul.DispKit (FirstAt cutHost LibraryAnswers RuntimeCode InBody)
+open ProverX64V3Clmul.DispKit (FirstAt cutHost LibraryAnswers RuntimeCode InBody PoolCodeAt Trace)
 open ProverX64V3Clmul.Execute.WalkMem (walkMemCode)
 open ProverX64V3Clmul.DispKit (NamedSetupStop SetupConditions eventually_tied namedSetupStop_of setupStops_ends)
 open ProverX64V3Clmul.Execute
@@ -38,9 +38,17 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy CallLib LaunchLib)
 - `LibDf`: only `bcmp` and the two setups are asked to return with the direction flag clear. That no step of the process sets it (`DfKept`) is not asked: it is false for a C library that copies backwards;
 - with no pool, `SetupConditions`, which no theorem gives for a process.
 
+**Premises for "no state before is at this address"**, each on the addresses that code passes:
+- `LibraryAnswers`: a call of the C library is one step to its return, as its contract says; `WakeAnswers`: a futex wake also with the model's own budget of stack, where `libcStack` is more;
+- clause 1: the walk's return address is in none of the functions that it runs; clause 2: the linkage table's entry of `__tls_get_addr` does not pass the launch;
+- clause 3, with no pool: `PoolCodeAt`. The code and the library of `POOL`'s setup have their contracts also where the join is data, so the setup, the library and a new thread's start do not pass the join. That is an assumption on the library and on a new thread's start.
+
 **The ends.** The launch comes with the pool's state. With no pool the stops inside the setup have names. One of them, a refused thread, is where the code sees the refusal, before it aborts, so it is not a stop entry itself.
 
 From the launch to the join a dispatch stops only at a failed allocation (`JoinedOrAbort`): no claim panics.
+
+**The first arrival.** In clauses 1 and 2 no state before the end is at the end's address. Clause 3 speaks of one execution `r` from the launch. A place of `r` before the join, and at the join's address, is inside a dispatch to the pool that `r` has made (`InDispatch`): `drain` was called, and the end that `drain`'s contract
+names is still to come. Nothing is said of the addresses that a dispatch passes before this end. With no pool, no place before the lock after the setup is at the join's address.
 
 `Frozen.P06.events_at_prove`: at the prover's own calls the premises of each clause hold, at each pass, under the premises of that theorem.
 
@@ -63,17 +71,17 @@ def completedEvents [H : Host] (fns : List (Kraken.Label × List Directive)) (rt
     Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) → prep (execDriver c.plan) c.threads t (.ready p n v) →
     FirstAt (· = Host.addrOf (c.k + 2006)) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry) ∧
-  -- From the launch the dispatch comes to the join, where each slot has the model's segment.
+  -- From the launch the dispatch comes to the join, where each slot has the model's segment. In the execution `r` no place before is at the join's address, but inside the dispatch to the pool.
   (∀ (c : SegRun.Top.Ctx) (kw : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr)
-    (st : MachineState) (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut),
-    c.rt = rt → c.σ0.tls 0 = tls → Placed SegmentsRun.code c.k → Placed ExecuteRunClosure0.code kw → CallFacts c → (∃ W, c.E = ExecOnce.topoEnv W) →
+    (st : MachineState) (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut) (r : Nat → MachineState),
+    WakeAnswers rt → Trace r → r 0 = st → st.data.fsBase = Host.tp → c.rt = rt → c.σ0.tls 0 = tls → Placed SegmentsRun.code c.k → Placed ExecuteRunClosure0.code kw → CallFacts c → (∃ W, c.E = ExecOnce.topoEnv W) →
     ShortTexts c → EventsRoom c.plan →
     LaunchSeed c s t yp p n es bl own σ tb ob st → RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
-    (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs c) st) ∧
-    -- With no pool, under the conditions of the two setups: first the setup of the pool, or a stop inside it at an end with a name.
-    ∀ I line Sd kl, ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off → SetupConditions rt tls off kl StartRefused st →
-      Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
-        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs (c.rebase σ1 pn)) warm) st)
+    (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → JoinsFirst libcStack workerStack cell off s t yp p n es ob gs c r 0) ∧
+    -- With no pool, under the conditions of the two setups: first the setup of the pool, or a stop inside it at an end with a name. No place before is at the join's address.
+    ∀ I line Sd kl, ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off → SetupConditions rt tls off kl StartRefused st → PoolCodeAt (c.k + 2131) rt tls off kl →
+      ∃ i, (NamedSetupStop rt tls off kl StartRefused st (r i) ∨ ∃ σ1 pn, ColdSetupAt c σ σ1 pn st (r i) ∧ JoinsFirst libcStack workerStack cell off s t yp p n es ob gs (c.rebase σ1 pn) r i) ∧
+        ∀ l < i, (r l).pc ≠ Host.addrOf (c.k + 2131))
 
 theorem completedEvents_eq [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) :
     Deployment.P06.Target.completedEvents fns rt libcStack workerStack tls cell off = Frozen.P06.P06EventsFixed fns rt libcStack workerStack tls cell off := rfl

@@ -82,7 +82,7 @@ open ProverX64V3Clmul.DispKit (LibraryContracts LibraryShape ProveStacks)
 
 public section
 
-variable [Host] {off Sw kl : Nat} {b : ProverX64V3Clmul.Shim.Ctx} {Lc : LibraryShape b.rt} {x : Input} {R M : BitVec 64 → Prop} {t : Option GPowHdr} {tb eno : BitVec 64} {V : Seen} {S Sc cd k ks ke : Nat} {ex : Execution x.prog} {r : Nat → MachineState}
+variable [H : Host] {off Sw kl : Nat} {b : ProverX64V3Clmul.Shim.Ctx} {Lc : LibraryShape b.rt} {x : Input} {R M : BitVec 64 → Prop} {t : Option GPowHdr} {tb eno : BitVec 64} {V : Seen} {S Sc cd k ks ke : Nat} {ex : Execution x.prog} {r : Nat → MachineState}
 
 /-- **P.06, the seed of the run**, from the C library's contracts. `hC`: only for a process with no pool, and only for the names of the setups' ends. If the setup of `POOL` does not return, the run is at one of these seven ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not start (its thread-local key, or no memory for a destructor's record); the C library had no memory for a destructor's record of the calling thread; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
@@ -116,7 +116,7 @@ theorem events_at_prove_library (Block : Type)
     (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0)
     -- The library and the stacks. `hge`: an approved limit.
-    (C : LibraryContracts b.rt Lc Sw tb off) (hS : ProveStacks b.rt b.S Sw (S + segRunFrame + frameSize)) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (C : LibraryContracts b.rt Lc Sw tb off) (hS : ProveStacks b.rt b.S Sw (S + segRunFrame + frameSize)) (hA : ProverX64V3Clmul.DispKit.LibraryAnswers b.rt b.rt.budget tb) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hrule : CallRule b.m0)
     -- The call.
@@ -124,10 +124,12 @@ theorem events_at_prove_library (Block : Type)
     -- One execution from the entry, and its calls that ask for random bytes.
     (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V)
     -- Only for a process with no pool.
-    (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) :
+    (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩)
+    -- The linkage table's entry of `__tls_get_addr` does not pass the launch of a dispatch, and the setup of `POOL`, with no pool, not the join.
+    (hplt : @PltJmp (ProverX64V3Clmul.DispKit.cutHost H (ks + 2006)) "__tls_get_addr") (hcode : PoolUninit b.m0.dmem → ProverX64V3Clmul.DispKit.PoolCodeAt (ks + 2131) b.rt tb off kl) :
     ∃ n, EventsAtRun (NamedStop b tb off kl) b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off kl r n ∨ BeforeOnce Block b tb off M x V eno r n ∨
       ∃ p j, n ≤ j ∧ (NamedStop b tb off kl (r j) ∨ ∃ c, WalkMeets b.rt b.rt.budget c (firstState x p) .never (r j)) :=
-  Frozen.P06.events_at_prove Block hf hl hm hp hcd hpl hks hke L hlk hxo hmask hT0 (C.prove hl hS) hge h1 h2 h3 hrule I hMx hv hρ hex hr hbase h0 hL hC
+  Frozen.P06.events_at_prove Block hf hl hm hp hcd hpl hks hke L hlk hxo hmask hT0 (C.prove hl hS) hA hge h1 h2 h3 hrule I hMx hv hρ hex hr hbase h0 hL hC hplt hcode
 
 end
 

@@ -92,7 +92,7 @@ end
 
 public section
 
-variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {startStack L Sw off kl : Nat} {tls cell : BitVec 64}
+variable [H : Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {startStack L Sw off kl : Nat} {tls cell : BitVec 64}
 
 /-! ## The premises are all -/
 
@@ -207,7 +207,7 @@ theorem events_at_prove (Block : Type)
     (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0)
     -- The library and the stacks. `hge`: an approved limit.
-    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hA : ProverX64V3Clmul.DispKit.LibraryAnswers b.rt b.rt.budget tb) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hrule : CallRule b.m0)
     -- The call.
@@ -215,12 +215,14 @@ theorem events_at_prove (Block : Type)
     -- One execution from the entry, and its calls that ask for random bytes.
     (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V)
     -- Only for a process with no pool.
-    (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) :
+    (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩)
+    -- The linkage table's entry of `__tls_get_addr` does not pass the launch of a dispatch, and the setup of `POOL`, with no pool, not the join.
+    (hplt : @PltJmp (ProverX64V3Clmul.DispKit.cutHost H (ks + 2006)) "__tls_get_addr") (hcode : PoolUninit b.m0.dmem → ProverX64V3Clmul.DispKit.PoolCodeAt (ks + 2131) b.rt tb off kl) :
     ∃ n, EventsAtRun (NamedStop b tb off kl) b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off kl r n ∨ BeforeOnce Block b tb off M x V eno r n ∨
       ∃ p j, n ≤ j ∧ (NamedStop b tb off kl (r j) ∨ ∃ c, WalkMeets b.rt b.rt.budget c (firstState x p) .never (r j)) := by
   obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B hrule I hMx hρ hr hbase h0 hL hmask hT0
   · cases seg with
-    | true => exact ⟨n, .inl (events_at_own hf hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr hbase h0 (by rw [← hpc]))⟩
+    | true => exact ⟨n, .inl (events_at_own hf hl hm hpl hks hke L B hA hge h1 h2 h3 hv hex hC hplt hcode A hr hbase h0 (by rw [← hpc]))⟩
     | false => exact ⟨n, .inr (.inr ⟨p, serial_at_own hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr hbase h0 (by rw [← hpc])⟩)⟩
   · exact ⟨n, .inr (.inl h)⟩
 

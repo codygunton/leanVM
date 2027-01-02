@@ -56,6 +56,9 @@ So neither of the two texts gives the other.
 
 **The ends with no pool**: the frozen text allows the ends of the setups' contracts (`TopologyInitEnd`, with any stop entry; `PoolInitEnd`). This text names the ends (`NamedSetupStop`), and takes `SetupConditions` for it, only at a launch with no pool. No theorem gives `SetupConditions` for a process.
 
+**The first arrival.** In the first two clauses no state before the end is at the end's address. The third clause speaks of one execution `r` from the launch (`JoinsFirst`): each of its places before the join that is at the join's address is inside a dispatch to the pool that `r` has made (`InDispatch`), whose end is still to come. With no
+pool, no place before the lock after the setup is at the join's address. This takes that the setup's code, the library and a new thread's start do not pass the join (`PoolCodeAt`).
+
 **What it says more**: the launch comes with the pool's state (`PoolAt`), which gives the premises of the third clause (`launch_facts`).
 
 **At the prover's own calls** (`EventsAtProve.lean`, `SeedAtProve.lean`): `events_at_prove` shows all premises of each clause, at each pass.

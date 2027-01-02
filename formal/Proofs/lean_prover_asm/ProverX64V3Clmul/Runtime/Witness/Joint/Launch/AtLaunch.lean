@@ -1,6 +1,8 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.Launch.Join
 import ProverX64V3Clmul.Execute.Frozen.P06.EventsFixed
 import ProverX64V3Clmul.Execute.SegRun.Top.SitePlace
+import ProverAsm.Witness.ModelLibrary
+import ProverX64V3Clmul.Execute.SegRun.Top.HostCtx
 import ProverAsm.Heavy
 
 /-!
@@ -12,6 +14,8 @@ The pass of `Pass.lean` before its two segments run: no output has a block yet.
 - `loop_short`, `loop_room`: the texts and the events of the loop's program are few;
 - **`launch_goes_met`**: the call of the loop meets all premises of the clause of `P06EventsFixed` from the entry to the launch;
 - **`warm_met`**: the launch meets all premises of its clause from the launch to the join, with the pool set up.
+
+Both states are on one host, whose C library is no code but answers as its contracts say (`ModelLibrary.lean`). There is an execution from each of its states. The states are built on `host2`, which has the same labels and addresses.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint.Launch
@@ -199,46 +203,118 @@ theorem warm_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf 
 
 end
 
+/-! ## The host whose library answers -/
+
+section
+open ProverAsm.Witness.ColdLib
+
+/-- **`host2`'s program beside a C library that answers each call in any way that its contract allows.** -/
+@[instance_reducible] noncomputable def hostL (tls : BitVec 64) : Host := hostM (wrt 1312) tls fun _ _ ↦ True
+
+/-- **The premises on the host that the three clauses share**, for the runtime `wrt 1312`, where a worker has 53200 bytes of stack. -/
+structure OuterMet [Host] (rt : Runtime) (L Sw : Nat) (tls cell : BitVec 64) (off : Nat) : Prop where
+  answers : DispKit.LibraryAnswers rt L tls
+  code : DispKit.RuntimeCode rt L Sw tls cell off
+  linked : EventsLinked pinnedFns off
+  wake : WakeAnswers rt
+
+theorem same_hostL {tls : BitVec 64} : HostSameAt ExecuteMem.code (hostL tls) host2 := same_hostM
+
+/-- **They hold there.** -/
+theorem outer_met {tls : BitVec 64} {off : Nat} (hF : @EventsLinked host2 pinnedFns off) : @OuterMet (hostL tls) (wrt 1312) 1312 53200 tls (tls + @addrOf (@instLabelsOfHost host2) workerIdDtpoffLabel) off := by
+  have hA : @DispKit.LibraryAnswers (hostL tls) (wrt 1312) 1312 tls := answersM _
+  refine @OuterMet.mk (hostL tls) _ _ _ _ _ _ hA ?_ ?_ (@DispKit.LibraryAnswers.wake (hostL tls) _ _ _ hA)
+  · have h := codeM (rt := wrt 1312) (tb := tls) (gives := fun _ _ ↦ True) (current2 _) (fun _ ↦ trivial) (DrainWalk.ownFixed_witness _) (Sl := 0) (lib := 0) (Sc := 416) (Sw := 53200) (by omega) (by omega) (Nat.le_refl _) (by
+      unfold ProverAsm.Runtime.Spawn.StackLeft ProverAsm.Runtime.Spawn.threadStack
+      decide) off
+    rw [labelsM] at h
+    exact h
+  · obtain ⟨⟨h1, -⟩, h2, h3, h4, h5⟩ := hF
+    refine @EventsLinked.mk (hostL tls) _ _ ⟨h1, fun f hf ↦ (List.mem_append.1 hf).elim (@listM _ _ _ f) (@moreM _ _ _ f)⟩ ?_ ?_ ?_ ?_ <;> rw [labelsM]
+    · exact h2
+    · exact h3
+    · exact h4
+    · exact h5
+
+/-- **There is an execution from each state.** -/
+theorem trace_hostL {tls : BitVec 64} (s : MachineState) : ∃ r, @DispKit.Trace (hostL tls) r ∧ r 0 = s := traceM wrt_erase wrt_errno (fun _ h ↦ h.imp fun _ h ↦ ⟨h, trivial⟩) (fun _ _ _ ↦ trivial) s
+
+/-- The stub of `__tls_get_addr` holds its contract also where a directive of the program is data. -/
+theorem stub_hostL {tls : BitVec 64} (n : Nat) : @PltJmp (DispKit.cutHost (hostL tls) n) "__tls_get_addr" := @Meets.plt (DispKit.cutHost (hostL tls) n) _ _ _ (@Meets.mask (hostL tls) _ _ _ meetsM _)
+
+end
+
 /-! ## The premises -/
 
-/-- **All premises of the clause of `P06EventsFixed` from the launch to the join hold together**, with the pool of two threads set up; the outer premises too. -/
-theorem warm_met : ∃ (_ : Host) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat),
-    (RuntimeContracts rt libcStack workerStack tls cell off ∧ EventsLinked pinnedFns off ∧ ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off) ∧
+/-- **All premises of the clause of `P06EventsFixed` from the launch to the join hold together**, with the pool of two threads set up, and an execution from this state; the outer premises too. -/
+theorem warm_met : ∃ (_ : Host) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat), OuterMet rt libcStack workerStack tls cell off ∧
     ∃ (c : SegRun.Top.Ctx) (kw : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr)
-      (st : MachineState) (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut) (P : PoolPlace) (l : Nat → BitVec 64 × Nat), (c.threads = 2 ∧ gs.length = 2) ∧
+      (st : MachineState) (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut) (r : Nat → MachineState) (P : PoolPlace) (l : Nat → BitVec 64 × Nat), (c.threads = 2 ∧ gs.length = 2) ∧
+      DispKit.Trace r ∧ r 0 = st ∧ st.data.fsBase = Host.tp ∧
       c.rt = rt ∧ c.σ0.tls 0 = tls ∧ NativeRustcX64.Placed SegmentsRun.code c.k ∧ NativeRustcX64.Placed ExecuteRunClosure0.code kw ∧ CallFacts c ∧ (∃ W, c.E = ExecOnce.topoEnv W) ∧ ShortTexts c ∧ EventsRoom c.plan ∧
       LaunchSeed c s t yp p n es bl own σ tb ob st ∧ RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
       WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off := by
-  obtain ⟨_, c, tls, off, Sw, P, l, R, -, S0⟩ := real_exists
+  obtain ⟨c, tls, off, Sw, P, l, R, hB, S0⟩ := real_at
+  let _ : Host := ProverAsm.Witness.ColdLib.host2
   obtain ⟨σ0, xb, d0, E, S1, -⟩ := entry_of R (warm_carried R.layout) S0
   obtain ⟨σ, d, H, S, -, -⟩ := launch_of R E (warm_carried (E.lib R).2.layout) (E.warm S1) false nofun
-  obtain ⟨kw, hkw⟩ := R.launch.closure
   have hb : Pass.bs 22 (SegRun.Top.Ctx.threads (call2 c σ0 d0)) = ProverAsm.Model.Segments.bounds 22 (segmentCount 22 2) := (ec_bs R).trans bounds_eq.symm
-  exact ⟨_, _, c.rt.budget, Sw, tls, _, off, ⟨R.runtime, R.linked, R.df⟩, call2 c σ0 d0, kw, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ [], σ, _, machine (call2 c σ0 d0) 2006 d, obA, _, [outK 5, outK 13], _, l,
-    ⟨R.threads, rfl⟩, rfl, (congrFun E.ok.so.threads.1 0).trans R.tls0, (E.lib R).2.placed, hkw, callFacts R E, ⟨_, rfl⟩, loop_short, loop_room, launched R E H, hb ▸ segs_run, warm_of R E H S⟩
+  have hrt : c.rt = wrt 1312 := by
+    obtain ⟨B, h⟩ := R.rt
+    obtain rfl : B = 1312 := by rw [h] at hB; exact hB
+    exact h
+  obtain ⟨w1, w2, w3, w4, w5, w6⟩ := warm_of R E H S
+  have O := outer_met (tls := tls) R.linked
+  have Q := same_hostL (tls := tls)
+  obtain ⟨kw, hkw⟩ := @EventsLinked.segRun (hostL tls) _ _ O.linked ExecuteRunClosure0.code (List.mem_append_right _ (.head _))
+  obtain ⟨r, hr, h0⟩ := trace_hostL (tls := tls) (machine (call2 c σ0 d0) 2006 d)
+  refine ⟨hostL tls, wrt 1312, 1312, 53200, tls, _, off, O, (call2 c σ0 d0).to Q.toHostSame, kw, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ [], σ, _, machine (call2 c σ0 d0) 2006 d, obA, _, [outK 5, outK 13], r, _, l,
+    ⟨R.threads, rfl⟩, hr, h0, R.base, hrt, (congrFun E.ok.so.threads.1 0).trans R.tls0, ProverAsm.Witness.ColdLib.placedM_at (f := ProverAsm.Witness.Place.Execute4.fSegmentsRun) segs_fn (E.lib R).2.placed, hkw, ?_, ⟨_, ExecOnce.topoEnv_to Q.toHostSame⟩, ?_, loop_room, ?_, hb ▸ segs_run, ?_⟩
+  · rw [CallFacts.hostSame _ _ Q]
+    exact callFacts R E
+  · rw [ShortTexts.hostSame _ _ Q.toHostSame]
+    exact loop_short
+  · rw [LaunchSeed.hostSame _ _ Q]
+    exact launched R E H
+  · rw [WarmLaunch.hostSame _ _ Q.toHostSame]
+    exact ⟨w1, w2, w3, w4, w5, by have h1 := w6.1; have h3 := w6.2.2; rw [hB] at h1 h3 ⊢; exact ⟨h1, by show 1312 + 6128 + SegRun.workerFrame ≤ 53200; decide, h3⟩⟩
 
 /-- **All premises of the clause from the entry to the launch hold together**, at the entry, with the pool of two threads set up. -/
-theorem launch_goes_met : ∃ (_ : Host) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat),
-    (RuntimeContracts rt libcStack workerStack tls cell off ∧ EventsLinked pinnedFns off ∧ ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off) ∧
-    ∃ (c : SegRun.Top.Ctx) (s t v : WalkState GPow) (p : Prediction Arg) (n : Nat) (entry : MachineState), c.threads = 2 ∧
+theorem launch_goes_met : ∃ (H : Host) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat), OuterMet rt libcStack workerStack tls cell off ∧
+    ∃ (c : SegRun.Top.Ctx) (s t v : WalkState GPow) (p : Prediction Arg) (n : Nat) (entry : MachineState), c.threads = 2 ∧ @PltJmp (DispKit.cutHost H (c.k + 2006)) "__tls_get_addr" ∧ entry.data.fsBase = Host.tp ∧
       c.rt = rt ∧ c.σ0.tls 0 = tls ∧ libcStack + 3344 ≤ c.S ∧ NativeRustcX64.Placed SegmentsRun.code c.k ∧ CallFacts c ∧ LoopBy s ∧
       (Leave.StartPre c ∧ PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb entry) ∧
       Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) ∧ prep (execDriver c.plan) c.threads t (.ready p n v) := by
-  obtain ⟨_, c, tls, off, Sw, P, l, R, -, S0⟩ := real_exists
+  obtain ⟨c, tls, off, Sw, P, l, R, hB, S0⟩ := real_at
+  let _ : Host := ProverAsm.Witness.ColdLib.host2
   obtain ⟨σ0, xb, d0, E, S1, -⟩ := entry_of R (warm_carried R.layout) S0
   have S := E.warm S1
   have hT : (call2 c σ0 d0).threads = 2 := R.threads
-  exact ⟨_, _, c.rt.budget, Sw, tls, _, off, ⟨R.runtime, R.linked, R.df⟩, call2 c σ0 d0, St 0, St 0, St 5, pred, 22, ⟨(call2 c σ0 d0).m0, Host.addrOf (call2 c σ0 d0).k⟩, hT, rfl, (congrFun E.ok.so.threads.1 0).trans R.tls0,
-    by show c.rt.budget + 3344 ≤ c.S; rw [R.stack]; omega, (E.lib R).2.placed, callFacts R E, loopBy0, .inl ⟨(E.lib R).1, S.site.rest S.clear E.ok.links (by rw [hT]; decide), rfl, rfl, rfl⟩, first, by rw [hT]; exact ready⟩
+  have hrt : c.rt = wrt 1312 := by
+    obtain ⟨B, h⟩ := R.rt
+    obtain rfl : B = 1312 := by rw [h] at hB; exact hB
+    exact h
+  have Q := same_hostL (tls := tls)
+  refine ⟨hostL tls, wrt 1312, 1312, 53200, tls, _, off, outer_met R.linked, (call2 c σ0 d0).to Q.toHostSame, St 0, St 0, St 5, pred, 22, ⟨(call2 c σ0 d0).m0, Host.addrOf (call2 c σ0 d0).k⟩, hT, stub_hostL _, R.base, hrt, (congrFun E.ok.so.threads.1 0).trans R.tls0,
+    by show 1312 + 3344 ≤ c.S; rw [R.stack]; omega, ProverAsm.Witness.ColdLib.placedM_at (f := ProverAsm.Witness.Place.Execute4.fSegmentsRun) segs_fn (E.lib R).2.placed, ?_, loopBy0, .inl ⟨?_, ?_, rfl, rfl, (ProverAsm.Witness.ColdLib.addrM _).symm⟩, first,
+    by show prep _ c.threads _ _; rw [R.threads]; exact ready⟩
+  · rw [CallFacts.hostSame _ _ Q]
+    exact callFacts R E
+  · rw [Leave.StartPre.hostSame _ _ Q]
+    exact (E.lib R).1
+  · show @PoolRest (hostL tls) ((call2 c σ0 d0).to Q.toHostSame) (call2 c σ0 d0).σ0 (call2 c σ0 d0).tb0 (call2 c σ0 d0).bl0 (call2 c σ0 d0).m0.dmem
+    rw [PoolRest.hostSame _ _ Q.toHostSame]
+    exact S.site.rest S.clear E.ok.links (by rw [hT]; decide)
 
-/-- **So the clauses speak of runs with two threads**: the entry comes to a launch of two segments, and a launch to its join, or to a refused allocation. -/
-theorem events_two : (∃ (_ : Host) (c : SegRun.Top.Ctx) (entry : MachineState), c.threads = 2 ∧ Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨ c.At 2006 st) entry) ∧
-    ∃ (_ : Host) (c : SegRun.Top.Ctx) (launch : MachineState), c.threads = 2 ∧ c.At 2006 launch ∧ Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨ c.At 2131 st) launch := by
+/-- **So the clauses speak of runs with two threads**: the entry comes to a launch of two segments for the first time, and an execution from a launch comes to its join, or to a refused allocation. -/
+theorem events_two : (∃ (_ : Host) (c : SegRun.Top.Ctx) (entry : MachineState), c.threads = 2 ∧ DispKit.FirstAt (· = Host.addrOf (c.k + 2006)) (fun st ↦ AllocationAbort st ∨ c.At 2006 st) entry) ∧
+    ∃ (_ : Host) (c : SegRun.Top.Ctx) (r : Nat → MachineState), c.threads = 2 ∧ DispKit.Trace r ∧ c.At 2006 (r 0) ∧ ∃ j, AllocationAbort (r j) ∨ c.At 2131 (r j) := by
   constructor
-  · obtain ⟨_, rt, lS, wS, tls, cell, off, ⟨h1, h2, h3⟩, c, s, t, v, p, n, entry, hT, a1, a2, a3, a4, a5, a6, a7, a8, a9⟩ := launch_goes_met
-    exact ⟨_, c, entry, hT, ((p06_eventsFixed h1 h2 h3).2.1 c s t v p n entry a1 a2 a3 a4 a5 a6 a7 a8 a9).mono fun _ h ↦ h.imp_right fun ⟨_, _, _, _, _, _, h, _⟩ ↦ h.1.at'⟩
-  · obtain ⟨_, rt, lS, wS, tls, cell, off, ⟨h1, h2, h3⟩, c, kw, s, t, yp, p, n, es, bl, own, σ, tb, st, ob, s', gs, P, l, hT, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11⟩ := warm_met
-    exact ⟨_, c, st, hT.1, a9.1.at', (((p06_eventsFixed h1 h2 h3).2.2 c kw s t yp p n es bl own σ tb st ob s' gs a1 a2 a3 a4 a5 a6 a7 a8 a9 a10).1 P l a11).mono fun _ h ↦ h.imp_right fun ⟨_, _, _, _, h⟩ ↦ h.1.ran.base.at'⟩
+  · obtain ⟨_, rt, lS, wS, tls, cell, off, O, c, s, t, v, p, n, entry, hT, b1, b2, a1, a2, a3, a4, a5, a6, a7, a8, a9⟩ := launch_goes_met
+    exact ⟨_, c, entry, hT, ((p06_eventsFixed O.answers O.code O.linked).2.1 c s t v p n entry b1 b2 a1 a2 a3 a4 a5 a6 a7 a8 a9).mono fun _ h ↦ h.imp_right fun ⟨_, _, _, _, _, _, h, _⟩ ↦ h.1.at'⟩
+  · obtain ⟨_, rt, lS, wS, tls, cell, off, O, c, kw, s, t, yp, p, n, es, bl, own, σ, tb, st, ob, s', gs, r, P, l, hT, b1, b2, b3, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11⟩ := warm_met
+    obtain ⟨j, -, h, -⟩ := ((p06_eventsFixed O.answers O.code O.linked).2.2 c kw s t yp p n es bl own σ tb st ob s' gs r O.wake b1 b2 b3 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10).1 P l a11
+    exact ⟨_, c, r, hT.1, b1, b2 ▸ a9.1.at', j, h.imp_right fun ⟨_, _, _, _, h⟩ ↦ h.1.ran.base.at'⟩
 
 #guard_axioms warm_met
 #guard_axioms launch_goes_met
