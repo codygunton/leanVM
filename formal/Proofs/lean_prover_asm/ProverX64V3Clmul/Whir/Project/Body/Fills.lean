@@ -1,9 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Whir.Project.Body.Fill
-public import ProverX64V3Clmul.Whir.Project.Body.Cuts3
+public import ProverX64V3Clmul.Whir.Project.Body.Checks1
 public import Elf.X64.Sym.WalkCmd
-public meta import ProverX64V3Clmul.Whir.Project.Body.Cuts3
+public meta import ProverX64V3Clmul.Whir.Project.Body.Checks1
 public meta import Elf.X64.Sym.WalkCmd
 import ProverAsm.Heavy
 
@@ -21,10 +21,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk W124 := run code jt cutsS c124.i c124.S
-sym_walk W148 := run code jt cutsS c148.i c148.S
-sym_walk W236 := run code jt cutsS c236.i c236.S
-sym_walk W251 := run code jt cutsS c251.i c251.S
+sym_walk W124 := run code jl0 cutsS c124.i c124.S
+sym_walk W148 := run code jl0 cutsS c148.i c148.S
+sym_walk W236 := run code jl0 cutsS c236.i c236.S
+sym_walk W251 := run code jl0 cutsS c251.i c251.S
 
 end
 
@@ -41,6 +41,8 @@ theorem fillC_e : (edgeC 11984 (σ8 32) c236 c236 W236.S0 [(33, 0, 8 * 32)] = tr
 
 /-- **The pending dots are cleared.** -/
 noncomputable def fillQ : FillCode 24 3 w264 c124 c148 c165 where
+  jt := jl0
+  cuts := cutsS
   S80 := W124.S0
   S8E := W124.S1
   S81 := W124.S1
@@ -58,6 +60,8 @@ noncomputable def fillQ : FillCode 24 3 w264 c124 c148 c165 where
 
 /-- **The folds' tags are cleared.** -/
 noncomputable def fillC : FillCode 32 1 w219 c236 c251 c256 where
+  jt := jl0
+  cuts := cutsS
   S80 := W236.S0
   S8E := W236.S1
   S81 := W236.S1
