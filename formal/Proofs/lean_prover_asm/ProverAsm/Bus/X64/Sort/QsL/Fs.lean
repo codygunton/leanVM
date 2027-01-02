@@ -176,11 +176,12 @@ theorem fs_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
     have hv20 : reg st1.data .rdi = off (reg m0 .rdi) (s.sz * pre.length) := (hm.regs .rdi _ rdi).trans e20
     refine Eventually.mono (call_at (B := rq s)
       (P' := fun g' d => PRq s E rt S L σ xs m0 g' d ∧ (g' 43).toNat < (g 21).toNat) hpre hS hS' hA hA0 hAd hregs
-      hP.now rfl rfl hb0 rfl hm hrsp hpc (hq hP.lim.1 σc Lp) hPc rfl hok hl (G := G) hG
-      (fun r b n hr hb i hi hGi => ?_) (fun a ha => ?_) (fun d2 hq2 => ?_)
+      hP.now rfl rfl hb0 rfl hm hrsp hpc (hq hP.lim.1 σc Lp) hPc rfl hok hl (G := G)
+      (fun a h => .inl (hG a h)) (fun r b n hr hb i hi hGi => ?_) (fun a ha => .inl ?_) (fun d2 hq2 => ?_)
       (fun d2 σc' hq2 hrt2 hpost hdf2 => ?_)) fun st2 h => h.imp (fun ⟨g', hA2⟩ => ⟨g', AtQ.withP hA2 hA2.p.1,
         hA2.p.2⟩) id
     · -- a region the call writes: `v[0]`, in its written ranges
+      have hGi' := hGi
       rw [hGd, inRange_iff (by rw [tv]; omega), tv, hLl] at hGi
       have hk0 : kk ≠ 0 := fun h0 => by rw [h0] at hGi; omega
       have hz' : zero = false := by cases zero; rfl; exact absurd (hz.mp rfl) hk0
@@ -195,10 +196,20 @@ theorem fs_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
         rw [e40 hz', toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
           toNat_add_ofNat _ _ (by omega), t20] at hGi
         omega
-      | 0, _ =>
-        have : (0 : Nat) ∉ A.born := by
-          rw [show A.born = (bcut s false zero).born from rfl, bcut_born]; cases zero <;> simp
-        exact absurd hb this
+      | 0, hr =>
+        -- the frame: off the slice
+        exfalso
+        have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+        have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
+        have hr' : (A.regions g)[0]? = some (b, n) := hr
+        rw [Cut.regions_get, hA0, Option.map_some, Option.some.injEq, Prod.mk.injEq, b17] at hr'
+        obtain ⟨rfl, rfl⟩ := hr'
+        have hF := ProverAsm.Bus.X64.LayoutTables.rsp_sub (x := rspOf m0) (n := 96) (by omega)
+        refine (sl_byte hpre (hG _ hGi')).2.2 ?_
+        unfold scratchRet
+        rw [inRange_iff (by rw [ProverAsm.Bus.X64.LayoutTables.rsp_sub hS0]; omega),
+          ProverAsm.Bus.X64.LayoutTables.rsp_sub hS0, toNat_add_ofNat _ _ (by rw [hF]; omega), hF]
+        omega
       | r + 3, hr =>
         rw [show (A.regions g)[r + 3]? = ((bcut s false zero).regions g)[r + 3]? from rfl, Cut.regions_get,
           bcut_rs] at hr

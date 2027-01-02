@@ -41,8 +41,8 @@ theorem runOk_of_owned [CallShape] {b : ProverX64V3Clmul.Shim.Ctx} {r : Run} (h 
 theorem _root_.ProverAsm.Contract.Prove.CallRestart.of_owned {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off : Nat} {R M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {σ : RtState}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {st : MachineState} (h : CallRestart (owned L) b tb cell off x R M t σ program bl st) :
     CallRestart shimRepr b tb cell off x R M t σ program bl st := by
-  obtain ⟨σ', m1, m, L', d, Z, h1, h2, h3, r, g, s, h4, h5, h6, h7⟩ := h
-  exact ⟨σ', m1, m, L', d, { Z with post := fun σ1 m2 hn ↦ startPost_of_owned (Z.post σ1 m2 hn) }, h1, h2, h3, r, g, s, h4, h5, runOk_of_owned h6, h7⟩
+  obtain ⟨σ', m1, m, L', d, Z, h1, h2, h3, h8, r, g, s, h4, h5, h6, h7⟩ := h
+  exact ⟨σ', m1, m, L', d, { Z with post := fun σ1 m2 hn ↦ startPost_of_owned (Z.post σ1 m2 hn) }, h1, h2, h3, h8, r, g, s, h4, h5, runOk_of_owned h6, h7⟩
 
 end
 

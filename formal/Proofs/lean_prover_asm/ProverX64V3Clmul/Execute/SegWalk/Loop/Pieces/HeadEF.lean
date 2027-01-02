@@ -65,11 +65,11 @@ theorem hints_none {s : LS} (hl : c.plan.lists s.r.pc = none) :
 
 /-- **The step limit** (`hwE`, 175): the step limit or the segment given up to the error exit, else
 the iteration's locals, then the dispatch without a list or on to the list (208). -/
-theorem head_e (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code k) (hE : ExecErrorNewE E c.rt c.hS) {n : Nat}
+theorem head_e (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} (hE : HeadFails c a n → ExecErrorNewE E c.rt c.hS)
     {st : MachineState}
     (h : HeadMid k c a 175 n (fun s ↦ reached (segInterp c.plan) c.stop (xOf a s) = false) st) :
-    Eventually E.tr (fun st ↦ ErrSt k c a st ∨ E.Stp st ∨
-      (∃ s0 : LS, s0.r.steps = n ∧ DispSt k c a s0 st) ∨ At208 k c a n st) st := by
+    Eventually E.tr (fun st ↦ (HeadFails c a n ∧ ErrSt k c a st) ∨ (HeadFails c a n ∧ E.Stp st) ∨
+      (∃ s0 : LS, s0.r.steps = n ∧ c.plan.hintsAt s0.r.pc = [] ∧ DispSt k c a s0 st) ∨ At208 k c a n st) st := by
   obtain ⟨hpc, s, hI, hn, hr10, hhead, hpcLt, w12, w184, hrax, hnr⟩ := h
   have hon := hI.on
   have hL := hI.loopIn hCI
@@ -135,11 +135,12 @@ theorem head_e (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code
       (maxSteps ≤ s.r.steps ∨ s.mem.seg.abandoned = true) → Match env S st'.data →
       Stop.Ok env k st' (.call execErrorNewLabel 10477) →
       run code headJt [10251] 10477 hSA = some [⟨[], S', .at 10251⟩] → CopyS S' →
-      Eventually E.tr (fun st ↦ ErrSt k c a st ∨ E.Stp st ∨
-        (∃ s0 : LS, s0.r.steps = n ∧ DispSt k c a s0 st) ∨ At208 k c a n st) st' :=
+      Eventually E.tr (fun st ↦ (HeadFails c a n ∧ ErrSt k c a st) ∨ (HeadFails c a n ∧ E.Stp st) ∨
+        (∃ s0 : LS, s0.r.steps = n ∧ c.plan.hintsAt s0.r.pc = [] ∧ DispSt k c a s0 st) ∨ At208 k c a n st) st' :=
     fun hS hc hm' hpc' hret hS' ↦
-      (head_err hR hF hpl hE hL hon hI.acc.toAcc hM.own (hfail hc) hm' hpc' hS (by decide) (by decide) hret
-        hS').monoR fun _ h ↦ h.elim .inl fun h ↦ .inr (.inl h)
+      have hf : HeadFails c a n := ⟨s, hM.rel, hn, .inr hc⟩
+      (head_err hR hF hpl (hE hf) hL hon hI.acc.toAcc hM.own (hfail hc) hm' hpc' hS (by decide) (by decide) hret
+        hS').monoR fun _ h ↦ h.elim (fun h ↦ .inl ⟨hf, h⟩) fun h ↦ .inr (.inl ⟨hf, h⟩)
   -- On: the iteration's locals.
   have hgo : ∀ {st' : MachineState}, Match env hwE.S0 st'.data →
       LoopInv c a s st'.data ∧ IterLocals c pc s.r.fp st'.data.dmem ∧
@@ -208,7 +209,7 @@ theorem head_e (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code
     obtain ⟨hI', hiter, hr10', -⟩ := hgo hm'
     have hl : c.plan.lists pc = none :=
       (atv_eq_zero hon.held.plan hpcLt).1 (of_decide_eq_true h1)
-    exact .done _ (.inr (.inr (.inl ⟨s, hn, hpc', s, hpass ((hlim h3).2 rfl) h2,
+    exact .done _ (.inr (.inr (.inl ⟨s, hn, by simp only [ProverAsm.Model.Execute.Plan.hintsAt]; rw [hl], hpc', s, hpass ((hlim h3).2 rfl) h2,
       hints_none hl, rfl, ⟨rfl, rfl, rfl⟩, hI'.on, hI'.acc, hiter, hr10'⟩)))
   · -- The list: on to 208.
     dsimp only at h1 h2; rw [cEA] at h1; rw [cEB] at h2
@@ -222,8 +223,8 @@ theorem head_e (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code
 slot `792`; none to the dispatch, else its hints' pointers to slots `472` and `512`, RSI `0`, to
 the hint loop's body. -/
 theorem head_f (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} {st : MachineState} (h : At208 k c a n st) :
-    Eventually E.tr (fun st ↦ E.Stp st ∨
-      ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ DispSt k c a s0 st)) st := by
+    Eventually E.tr (fun st ↦ False ∨
+      ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ (c.plan.hintsAt s0.r.pc = [] ∧ DispSt k c a s0 st))) st := by
   obtain ⟨hpc, s, hI, hn, hr10, pass, hpcLt, hiter, hrax, hat0⟩ := h
   have hon := hI.on
   have hL := hI.loopIn hCI
@@ -357,7 +358,10 @@ theorem head_f (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} 
       unfold ProverAsm.Model.Execute.Plan.hintsAt
       simp only [hl, h0, List.foldlM_nil]
       rfl
-    exact .done _ (.inr ⟨s, hn, .inr ⟨hpc', s, pass, hfold, rfl, ⟨rfl, rfl, rfl⟩, hI'.on, hI'.acc,
+    have hnil : c.plan.hintsAt pc = [] := by
+      unfold ProverAsm.Model.Execute.Plan.hintsAt
+      simp only [hl, h0]
+    exact .done _ (.inr ⟨s, hn, .inr ⟨hnil, hpc', s, pass, hfold, rfl, ⟨rfl, rfl, rfl⟩, hI'.on, hI'.acc,
       hiter', hr10'⟩⟩)
   · -- The hints: the hint loop's body.
     dsimp only at h1; rw [cFZ] at h1

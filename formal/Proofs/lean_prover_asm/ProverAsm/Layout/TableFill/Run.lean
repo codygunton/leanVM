@@ -226,13 +226,19 @@ theorem fin_run {st : MachineState} (A : AtFin C k c (rspOf c.m0 - BitVec.ofNat 
 variable {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
 include hF
 
-omit hC in
-/-- **The dispatch**, from the site's start with `IN_TASK` set and the pool ready. -/
-theorem pool_run (h56 : 56 ≤ C.fsz) (hs : C.toSiteC.Ok) (hrb : C.regs = [(.rbp, .kept)]) (hw : c.cold = none)
-    {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
-    (hbud : c.rt.budget ≤ Sd + drainFrame) (hD : FillDispatchAt c.rt Sd c.cell c.sc.off c.kind Stp) {st : MachineState}
-    (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.start)) (hT : 2 ≤ c.T) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
+omit hC hp in
+/-- **The dispatch's premises at the site's start**, with `IN_TASK` set, the pool ready and two threads or more: the caller, the
+way from the entry, and the job. -/
+theorem pool_site (h56 : 56 ≤ C.fsz) (hs : C.toSiteC.Ok) (hw : c.cold = none)
+    {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp)
+    (hD : FillDispatchAt c.rt Sd c.cell c.sc.off c.kind Stp) {st : MachineState}
+    (A : AtTest C c F y σc st) (hT : 2 ≤ c.T) :
+    Caller C.toSiteC c.rt c.S Sd c.σ c.T c.pool c.wp c.cell c.sc [] (Kraken.label! C.tramp) c.m0 F ∧
+    Way c.rt c.σ c.T c.pool c.wp c.cell (addrOf C.vt) c.sc [] c.m0 c.sc.lines σc st.data.dmem ∧
+    JobAt C.toSiteC c.rt c.S Sd c.σ c.T c.pool c.wp c.cell c.sc c.m0 F c.sc.lines σc
+      (fillJob c.kind y.data (addrOf C.vt) c.a.height) (FillBytes c.kind y c.a (gPowBlocks c.m0.dmem))
+      (fun _ ↦ FillRd c.kind y c.a (gPowBlocks c.m0.dmem)) (fillW c.kind c.a) (fillEff c.kind c.a)
+      (InRegions (fillColRegions c.kind c.a)) Stp st.data := by
   have N := A.now
   have E := A.env
   have hfl := A.filled
@@ -275,7 +281,24 @@ theorem pool_run (h56 : 56 ≤ C.fsz) (hs : C.toSiteC.Ok) (hrb : C.regs = [(.rbp
     have := A.lt
     simp only [runRows]
     omega
-  have hJ := fillJob_at he hN.vt hs H hT W N E A.lt hn hD hst
+  exact ⟨H, W, fillJob_at he hN.vt hs H hT W N E A.lt hn hD hst⟩
+
+omit hC in
+/-- **The dispatch**, from the site's start with `IN_TASK` set and the pool ready. -/
+theorem pool_run (h56 : 56 ≤ C.fsz) (hs : C.toSiteC.Ok) (hrb : C.regs = [(.rbp, .kept)]) (hw : c.cold = none)
+    {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
+    (hbud : c.rt.budget ≤ Sd + drainFrame) (hD : FillDispatchAt c.rt Sd c.cell c.sc.off c.kind Stp) {st : MachineState}
+    (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.start)) (hT : 2 ≤ c.T) :
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
+  have N := A.now
+  have E := A.env
+  have hfl := A.filled
+  have hsv := A.saved
+  have H := caller he hN hw (by omega)
+  rw [← hF] at H
+  have hlow := H.low
+  have hhigh := H.high
+  obtain ⟨-, W, hJ⟩ := pool_site he hN hF h56 hs hw hst hD A hT
   refine (ProverAsm.Layout.FnSite.site_run hs hp H hT W (fun _ _ _ r hr ↦ absurd hr List.not_mem_nil) hpc A.rsp A.df
       A.envR hbud hso
     (by show Kraken.label! (fillTrampoline c.kind) = _; rw [hN.tramp]) hJ).mono fun st' hx ↦ hx.imp_right fun ⟨σ1, l1, X⟩ ↦ ?_

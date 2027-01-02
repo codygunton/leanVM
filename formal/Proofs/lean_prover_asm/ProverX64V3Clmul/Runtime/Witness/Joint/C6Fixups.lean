@@ -15,7 +15,7 @@ pool's contract, `FinPre`, `FixPre`, the counts apart and their sums below `2 ^ 
 - The pool has two threads, and is that of `TwoState.lean`.
 - The heap has one more block, 3584 bytes at `qF`. It holds two outputs and what they point to. Each output has one row of `XOR`, two fixups, on the row's first two counts, and an
   overlay with the delta `3 + j`.
-- The frame, `steps` (empty) and the `RowSet` (empty) are in the call's free bytes.
+- The frame, `steps` (empty), the `RowSet` (empty) and the run's state are in the call's free bytes.
 
 **What it does not show**: that a run of the prover comes to this state. Two outputs are one task, which the code runs in place, so the state is not one that dispatches on the pool.
 -/
@@ -61,11 +61,14 @@ def blkW (i : Nat) : BitVec 64 := BitVec.ofNat 64 (((outL 0 ++ outL 1 ++ itemL 0
 
 /-- The frame's words; `it`: the address of `IN_TASK`. -/
 def frW (it : BitVec 64) (i : Nat) : BitVec 64 :=
-  if i = 8 then it else BitVec.ofNat 64 (([(16, 2), (24, 0x10000520), (104, 0x10000520 + 584 * 2), (272, 0x20002000), (984, 2 ^ 55 - 2), (992, 0x20002040)].lookup (8 * i)).getD 0)
+  if i = 8 then it else BitVec.ofNat 64 (([(16, 2), (24, 0x10000520), (104, 0x10000520 + 584 * 2), (120, 0x20002100), (272, 0x20002000), (984, 2 ^ 55 - 2), (992, 0x20002040)].lookup (8 * i)).getD 0)
 
-/-- The call's data: 512 zero bytes for `steps`, the `RowSet` and the run's count, and the frame. -/
+/-- The words of the call's data: `steps` and the `RowSet`, empty, the run's count, `0`, at `0x180`, and its `Vec` in the run's state at `0x100`. -/
+def qW (i : Nat) : BitVec 64 := if i = 36 then 0x20002180#64 else if i = 37 then 1 else 0
+
+/-- The call's data: 512 bytes for `steps`, the `RowSet` and the run's state and count, and the frame. -/
 def esF (it : BitVec 64) : List Ent :=
-  [(0x20002000#64, 0x200, (List.range 0x200).map (wf fun _ ↦ 0)), (0x20100000#64, 2448, (List.range 2448).map (wf (frW it)))]
+  [(0x20002000#64, 0x200, (List.range 0x200).map (wf qW)), (0x20100000#64, 2448, (List.range 2448).map (wf (frW it)))]
 
 /-- The allocation's words: the bump word and the block's header. -/
 def hdrF : List Ent := [(0x10000000#64, 8, (List.range 8).map (wf fun _ ↦ 0x10001320#64)), (0x10000518#64, 8, (List.range 8).map (wf fun _ ↦ 0xE00#64))]
@@ -140,9 +143,9 @@ def fF [End] : FinG where
   seg j := BitVec.ofNat 64 (itA j)
   P := 1
   S := 568
-  Sr := 0
-  Sm := 0
-  Sa := 0
+  Sr := 568
+  Sm := 568
+  Sa := 568
   Sap := 336
   Sw := 0
   Sd := 208
@@ -227,7 +230,7 @@ theorem holdsB : ∀ i < 0xE00, dF.get? (qF + BitVec.ofNat 64 i) = some (wf blkW
   unfold dF
   exact holds_mem (fun e he ↦ (blk_len e he).1) (by simp only [blkF, List.map_cons, List.map_nil]; decide) (List.mem_singleton_self _)
 
-theorem holdsQ : ∀ i < 0x200, dF.get? (0x20002000#64 + BitVec.ofNat 64 i) = some (wf (fun _ ↦ 0) i) := fun i hi ↦ by
+theorem holdsQ : ∀ i < 0x200, dF.get? (0x20002000#64 + BitVec.ofNat 64 i) = some (wf qW i) := fun i hi ↦ by
   rw [dF_off (by rw [show (0x20002000#64 + BitVec.ofNat 64 i).toNat = 0x20002000 + i by bv_omega]; omega)]
   exact holds_mem (dataF itT).len (dataF itT).lay List.mem_cons_self i hi
 
@@ -240,7 +243,7 @@ end
 /-- A word of the block, at an address without variables. -/
 macro "b_at" : tactic => `(tactic| exact rd holdsB (by decide +kernel))
 
-/-- A word of the zero bytes. -/
+/-- A word of the call's data. -/
 macro "q_at" : tactic => `(tactic| exact rd holdsQ (by decide +kernel))
 
 theorem m0_mem (d : DataMem) : (m0F d).dmem = d := rfl
@@ -626,9 +629,9 @@ theorem stat_firm (h : Statics q ∨ InRange cellW 8 q) : (fF).Firm q ∧ ¬ (fF
 theorem finStack : (fF).FinStack where
   frame := ⟨by show 568 + 8 ≤ (0x20100000#64).toNat; decide, by show (0x20100000#64).toNat + 2448 ≤ _; decide⟩
   align := by show (0x20100000#64).toNat % 16 = 0; decide
-  sr := Nat.zero_le _
-  sm := Nat.zero_le _
-  sa := Nat.zero_le _
+  sr := Nat.le_refl _
+  sm := Nat.le_refl _
+  sa := Nat.le_refl _
   sap := by show 336 + 232 ≤ 568; decide
   sw := Nat.zero_le _
   sd := by show 208 + drainFrame ≤ 336; decide

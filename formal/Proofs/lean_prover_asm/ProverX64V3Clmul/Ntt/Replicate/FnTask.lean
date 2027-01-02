@@ -70,7 +70,7 @@ theorem ntask_lt (h : X.Pre rt) : ntask X.cap < 2 ^ 64 ∧ ntask X.cap ≤ X.hel
 /-- **`IN_TASK` tested and set, and the split**. -/
 theorem task_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ1 : RtState} {st : MachineState}
     (hA : AtTask k rt X σ1 st) {Q : MachineState → Prop}
-    (inline : ∀ st', AtGo 176 k rt X σ1 st' → Eventually (step1 Host.exe) Q st')
+    (inline : ∀ st', (ntask X.cap < 2 ∨ X.T % 2 ^ 64 < 2) → AtGo 176 k rt X σ1 st' → Eventually (step1 Host.exe) Q st')
     (pool : ∀ st', 2 ≤ X.T → 2 ≤ ntask X.cap → AtGo 68 k rt X σ1 st' → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
@@ -237,11 +237,21 @@ theorem task_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ1 : 
     rw [hL16] at hc
     exact absurd hc (by decide)
   · -- One task or none: inline.
-    obtain ⟨hm, -, hpc'⟩ := h1
-    exact inline st1 (out _ (by simp) st1 hm 176 hpc')
+    obtain ⟨hm, ⟨hc2, -⟩, hpc'⟩ := h1
+    change CmpOp.apply .ult .W64 ((Sym.bin .mul .W64 (.reg .r15) (.reg .rbx)).eval env)
+      (BitVec.ofNat 64 2) = true at hc2
+    rw [hmul, Trace.ult_apply hn64 (by decide)] at hc2
+    exact inline st1 (.inl (of_decide_eq_true hc2)) (out _ (by simp) st1 hm 176 hpc')
   · -- One thread: inline.
-    obtain ⟨hm, -, hpc'⟩ := h1
-    exact inline st1 (out _ (by simp) st1 hm 176 hpc')
+    obtain ⟨hm, ⟨hc1, -⟩, hpc'⟩ := h1
+    change (CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (env.load 1 8 8) (env.load 1 0 8))
+      (BitVec.ofNat 64 1) || CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (env.load 1 8 8)
+        (env.load 1 0 8)) (BitVec.ofNat 64 1)) = true at hc1
+    rw [hL8, hL0, Trace.add_ofNat_apply, show BitVec.ofNat 64 (eff + perf) =
+      BitVec.ofNat 64 ((eff + perf) % 2 ^ 64) from BitVec.eq_of_toNat_eq (by simp), Trace.ult_apply (Nat.mod_lt _ (by decide)) (by decide),
+      Trace.eq_apply (Nat.mod_lt _ (by decide)) (by decide)] at hc1
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at hc1
+    exact inline st1 (.inr (by rw [show X.T = eff + perf by omega]; omega)) (out _ (by simp) st1 hm 176 hpc')
   · -- The pool.
     obtain ⟨hm, ⟨hc1, hc2, -⟩, hpc'⟩ := h1
     change (CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (env.load 1 8 8) (env.load 1 0 8))

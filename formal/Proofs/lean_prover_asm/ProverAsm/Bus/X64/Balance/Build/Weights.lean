@@ -190,7 +190,7 @@ theorem base776 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {Q : (Nat →
     · exact hBL
     · rename_i hne
       obtain ⟨-, h44, -, -, hlv⟩ := hlay l hl
-      obtain ⟨hlive, hnew⟩ := hlv.resolve_left hne
+      obtain ⟨⟨hlive, -⟩, hnew⟩ := hlv.resolve_left hne
       exact Blocks.insB hBL hd hlive (Nat.mul_pos (by decide) (List.length_pos_iff.mpr hne)) hnew
   have hBL : Blocks σ0 m0 σ st.data (L776 a g) :=
     hBl 2 (by decide) (hBl 1 (by decide) (hBl 0 (by decide) (Blocks.insB hB0 hd h33l (by show (0 : Nat) < 256; decide)
@@ -209,10 +209,9 @@ theorem base776 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {Q : (Nat →
     · exact hself
   have hdy : ∀ q ∈ cB.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ cB.born ∧ ∃ j n, cB.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n) := fun q hq => by
-    simp only [cB, dirtyF, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl
+    simp only [cB, dirtyE, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl
     · exact .inl ⟨rfl, by decide⟩
-    · exact .inr (.inl ⟨rfl, le_refl _⟩)
     · exact .inr (.inr ⟨by decide, 30, 240, rfl, le_refl _⟩)
     · exact .inr (.inr ⟨by decide, 79, 384, rfl, le_refl _⟩)
   have h30 := g30_eq h.toBalanceEntry hargs

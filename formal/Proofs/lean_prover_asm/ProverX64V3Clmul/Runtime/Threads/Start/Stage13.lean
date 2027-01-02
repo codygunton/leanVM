@@ -6,8 +6,9 @@ import ProverX64V3Clmul.Runtime.Threads.Start.Switch
 
 `adv_atFree`: at `free`'s entry (`StartAt.atFree`, stage `15`), RDI the box, the thread frees the box. This is the
 switch of `Start/Switch.lean` (`free_upto`): it waits within `boxRel box R`, the box a live block of 24 bytes of the
-library's states there (`BoxBlock`, what `free`'s contract asks); `free`'s step (`stepAt_free`, `AllocCalls`) is
-within `boxRel` from those states, and its end, back at 67, is within `R` (`StartAt.at67`, stage `16`).
+library's states there (`StageLib` at its entry, the others keeping it, `BoxOthers`: what `free`'s contract asks);
+`free`'s step (`stepAt_free`, `AllocCalls`) is within `boxRel` from those states, and its end, back at 67, is within
+`R` (`StartAt.at67`, stage `16`).
 
 After it the box's bytes are the library's, so no fact of the start names them: of the box's facts the closure's
 data is carried (`StartClosure`), and every other fact's region is off the box (`factsOff_box`, from `StartBoxApart`
@@ -111,17 +112,17 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     (hk : Lift.KeepOn r i F R n n M) (hg : ∀ k, k ≤ M → Lg (r.s k).lib) (hbo : BoxOn r i F sp box n M)
-    (hblk : BoxBlock r i sp box B n M) (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
+    (hbx : BoxOthers r i F sp box B n M) (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
     {Rs : Nat → DataMem → DataMem → Prop} (hR15 : Rs 15 = boxRel box R) (hR16 : Rs 16 = R) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) Rs rt sp box tp dp p wp np x0 num nl o M 15 := by
+    AdvanceL r i n tb F (StartRd L i box tp dp p wp np nl num) Rs rt sp box tp dp p wp np x0 num nl o K B M 15 := by
   subst htbL
-  intro s m hmM hp hs
+  intro s m hmM hp hs hL0
   rw [hR15] at hp
   cases hs with
   | @atFree _ _ k hpl common pc ret rsp rbp rbx rdi r12 r14 r15 df boxW hooks current record count dtors =>
@@ -222,10 +223,11 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
         exact (hwrB g hg (view s d).data rdi q hq).elim (fun h ↦ .inl (hstk q (hreg q (scratch_ret h))))
           fun h ↦ .inr (.inl h))
   have hlive : BoxLive sp s := .inr (.inr (.inr ⟨.inl fun hc ↦ not_lib_codePc hlib hR hc hl, hrlive⟩))
-  rcases free_upto hsys hsp r i n hyB.trans hk hg hbo hblk (fun g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg)
+  rcases free_upto hsys hsp r i n hyB.trans hk hg hbo hbx (fun g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg)
       (F₂ := fun q ↦ F q ∨ (¬ scratchRet s.data rt.budget q ∧ ¬ InRange box 24 q))
       (K := StartKept L i box tp dp p wp np nl num) (fun _ h ↦ .inl h) hy.keep (fun g hg q hq ↦ hy.not_own hg hq)
-      (Ok := StartPlace lib) hS hAt (place_lib hl) hlive hp hmM (hnr.mono hp.1.1.1 (Nat.le_refl _)) with
+      (Ok := StartPlace lib) hS hAt (place_lib hl) hlive hp hmM (hL0.2 (by decide))
+      (hnr.mono hp.1.1.1 (Nat.le_refl _)) with
     hrun | ⟨m', s', hm', hm'M, hmid, hp', hq1, hK1, hmp1, hst1⟩
   · exact .inl hrun
   have hnm : n ≤ m := hp.1.1.1
@@ -282,7 +284,8 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
   exact .inr (.inr ⟨16, view s' ((r.s (m' + 1)).view (arch lib Call Spawn) i), m' + 1, by decide, by omega,
     by omega, by rw [hR16]; exact hp1, StartAt.at67 hpl common1 hmid.1 hmid.2.1 ((hsv .rbp rfl).trans rbp)
       ((hsv .r12 rfl).trans r12) ((hsv .r14 rfl).trans r14) ((hsv .r15 rfl).trans r15) hmid.2.2.2.1
-      (closure_trX hX hoff1 boxW.closure) hooks1 current1 (record_trX hX hoff1 record) hc1 hd1⟩)
+      (closure_trX hX hoff1 boxW.closure) hooks1 current1 (record_trX hX hoff1 record) hc1 hd1,
+    fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide)⟩)
 
 end
 

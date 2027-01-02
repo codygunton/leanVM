@@ -661,9 +661,10 @@ public section
 
 /-- **`Pieces.entry`**: from `WalkMemPre` at the entry, the prologue reaches the loop's head in
 `LoopInv`, the step limit `max(steps, MAX_STEPS)`. -/
-theorem entry_piece [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
-    (hpl : Placed ExecuteMem.code k) (hbaby : BabyBlocksPos) : EntryOk K rt S k := by
-  intro σ plan prog x es stop bl tb m hin P
+theorem entry_goes [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
+    (hpl : Placed ExecuteMem.code k) (hbaby : BabyBlocksPos) {σ plan prog x es stop bl tb m} (hin : WalkIn stop x) (P : WalkMemPre K rt S σ plan prog x es stop bl tb m) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ (ph : PlanHdr) (s : LS), st.pc = Host.addrOf (k + 126) ∧ (s.mem, s.r, s.ks) = x ∧
+      LoopInv (entryCtx K rt S m plan prog ph stop) ⟨σ, x, es, bl, tb⟩ (stepLimit x.2.1.steps) s st.data) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨ph, hsh, hprog⟩ := P.shared
   obtain ⟨hm0, hs, ent, hc, pcs, rh, hk, hM, hR, hE, h240, hrs, hla, hH, hbl, hform⟩ := P.objs
   have O : EntryObjs K m (entryLS σ x es tb hm0 hs ent hc pcs rh hk) :=
@@ -674,8 +675,12 @@ theorem entry_piece [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
     (by
       refine ⟨fun st' hl ↦ ?_, trivial⟩
       obtain ⟨hm', -, hpc'⟩ := hl
-      exact .done _ (.inr ⟨entryCtx K rt S m plan prog ph stop, stepLimit x.2.1.steps,
-        rfl, rfl, rfl, rfl, rfl, rfl, rfl, hpc', _, P.leaf_inv hin hbaby hsh hprog O hbl hm', rfl⟩))
+      exact .done _ ⟨ph, _, hpc', rfl, P.leaf_inv hin hbaby hsh hprog O hbl hm'⟩)
+
+/-- **`Pieces.entry`**. -/
+theorem entry_piece [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
+    (hpl : Placed ExecuteMem.code k) (hbaby : BabyBlocksPos) : EntryOk K rt S k := fun _ _ _ _ _ _ _ _ _ hin P ↦
+  (entry_goes hpl hbaby hin P).mono fun _ ⟨_, _, hpc, hx, hI⟩ ↦ .inr ⟨_, _, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hpc, _, hI, congrArg (·.2.1.steps) hx⟩
 
 end
 

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Rms.Facts
 public import ProverAsm.Bus.X64.Rms.Ctl
 public import ProverAsm.Bus.X64.Products.Closure.KitStep
+public import ProverAsm.Runtime.X64.WriteConf
 
 /-!
 # `round_message_scalar`'s window: a leaf at the next cut
@@ -16,7 +17,7 @@ left is the target's new regions (`Fresh2`), its aliases and its own facts.
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (lab)
@@ -115,6 +116,18 @@ theorem rstep (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤
     exact hA.fixed.base_eq
   exact stepF hA hA0 hB0 (fun q hq => by rw [hAd q hq]) hBd (fun a h1 h2 => frame_W hI hS a h1 h2) hm hpc hok hfr hal
     (by rw [hBb]; exact bounds_ok hI hS hb0 (lab_next hA hAl hBl hok _)) hQ
+
+/-- **What a walk of the window writes**: its frame and the message, at every cut. -/
+theorem wr_at {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)] (hS : 728 ≤ S) {A : Cut2} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 728 Out H A P g st) (h : wrIn A.toCut [(17, 736), (5, 96)] = true := by decide) : A.toCut.WIn C.Wr g := by
+  refine wIn_of h fun p hp => ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl
+  · exact wIn_frame (outs := [(reg m0 .rdi, 96)]) hA.fixed hS
+  · show ∀ i < 96, C.Wr (g 5 + BitVec.ofNat 64 i)
+    rw [show g 5 = reg m0 .rdi from hA.fixed.regs .rdi]
+    exact wIn_out (m0 := m0) (S := S) (outs := [(reg m0 .rdi, 96)]) (List.mem_singleton_self _)
 
 end
 

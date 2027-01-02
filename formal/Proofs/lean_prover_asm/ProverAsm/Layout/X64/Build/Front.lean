@@ -471,7 +471,7 @@ theorem front_openC {G : Stage} [StopOkC G Stp a]
           (PD rt S σ0 (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) st := fun hA ↦
     (cZ_step hp h hSr htls hplt hA).bind fun s ⟨g, hA⟩ ↦ (cT_step hp h hS8 hA).bind fun s ⟨g, hA⟩ ↦
     (cD_step hp h hS8 hA).bind fun s hs ↦ by
-      rcases hs with ⟨g, hA⟩ | hs
+      rcases hs with ⟨-, g, hA⟩ | hs
       · exact (inline_run hp h hS8 hA).mono fun e ⟨g, hA⟩ ↦ .inl (.inl ⟨g, { hA with p := inline_front h hA.p }⟩)
       · obtain ⟨hT, g, hn, hA⟩ := hs
         refine .done _ (.inl (.inr ⟨hT, g, ?_, hA⟩))
@@ -498,11 +498,11 @@ theorem front_open (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
       2 ≤ threadsOf cold T ∧ ∃ g, 4096 < a.run.span ∧ AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP
         (PD rt S σ0 (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
             Stp e) ⟨m0, Host.addrOf (k + 118)⟩ :=
-  haveI : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], []⟩ Stp a :=
+  haveI : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], [], []⟩ Stp a :=
     StopOkC.of_stopOk (fun s hs _ he ↦ by
       obtain rfl := List.mem_singleton.1 hs
       exact he) fun _ hd ↦ absurd hd List.not_mem_nil
-  front_openC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], []⟩) List.mem_cons_self hp h hSr hmal htls
+  front_openC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], [], []⟩) List.mem_cons_self hp h hSr hmal htls
     hplt
 
 omit [StopOk Stp a] in
@@ -541,11 +541,11 @@ theorem front_runF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed
     Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339F
       (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
           Stp e) ⟨m0, Host.addrOf (k + 118)⟩ :=
-  haveI : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], []⟩ Stp a :=
+  haveI : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], [], []⟩ Stp a :=
     StopOkC.of_stopOk (fun s hs _ he ↦ by
       obtain rfl := List.mem_singleton.1 hs
       exact he) fun _ hd ↦ absurd hd List.not_mem_nil
-  front_runC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], []⟩) List.mem_cons_self hp hpT h hSr hmal
+  front_runC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], [], []⟩) List.mem_cons_self hp hpT h hSr hmal
     htls hplt hd h40 hSd hbud
 
 /-- **From the build's start (118) to `split_stack`'s start (339)**, for a pool that is ready: every thread count and

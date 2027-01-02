@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.ReserveFs
 public import ProverAsm.Transcript.X64Tier.Push
 public import ProverAsm.Contract.Bus.BalanceCallees
 public import ProverAsm.Heavy
@@ -264,9 +265,14 @@ def Ret (c : PsCall) (S : Nat) (bs : List UInt8) (st : MachineState) : Prop :=
   st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
     SendPost c.rt S c.σ c.sponge c.proof c.openings c.h bs c.m0 st.data
 
-/-- `send` returned as `SendSpec` says, or stopped. -/
-def Done (c : PsCall) (S : Nat) (bs : List UInt8) (st : MachineState) : Prop :=
-  Ret c S bs st ∨ AtStop st
+/-- `send` returned as `SendSpec` says, or the run is at one of its stops `W`. -/
+def Done (W : MachineState → Prop) (c : PsCall) (S : Nat) (bs : List UInt8) (st : MachineState) : Prop :=
+  Ret c S bs st ∨ W st
+
+/-- **The call of `do_reserve_and_handle`** as `send` makes it, for a proof with no room for 24 bytes more, its stops `W`. -/
+def ReserveTo (W : MachineState → Prop) (c : PsCall) (Sr : Nat) : Prop :=
+  ∀ m, (ProverAsm.Statement.RawVec.ReservePreFor 1 1 false c.rt Sr c.σ c.h.proof m ∧ (reg m .rsi).toNat = c.proof.length ∧ (reg m .rdx).toNat = 24 ∧ c.h.proof.cap.toNat < c.proof.length + 24) →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ProverAsm.Statement.RawVec.ReservePostFor 1 1 c.rt Sr c.σ c.h.proof m st.data) ∨ W st) ⟨m, Kraken.label! reserveSym⟩
 
 /-- The frame's alignment fact, for an environment whose region 0 is the frame. -/
 theorem align_bound (he : Entry c S bs) {env : Env} {n : Nat}
@@ -584,10 +590,24 @@ theorem room_of {x : BitVec 64} {y : Nat} (hy : y ≤ x.toNat)
     simp [this] at h2
   omega
 
+omit [Host] in
+theorem noRoom_of {x : BitVec 64} {y : Nat} (hy : y ≤ x.toNat)
+    (h : (BitVec.ult (x - BitVec.ofNat 64 y) (BitVec.ofNat 64 23) ||
+      (x - BitVec.ofNat 64 y == BitVec.ofNat 64 23)) = true) : x.toNat < y + 24 := by
+  have hx := x.isLt
+  have hs : (x - BitVec.ofNat 64 y).toNat = x.toNat - y := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  rcases Bool.or_eq_true_iff.mp h with h1 | h1
+  · have h1' : (x - BitVec.ofNat 64 y).toNat < 23 := by simpa [BitVec.ult] using h1
+    omega
+  · have h1' : (x - BitVec.ofNat 64 y).toNat = 23 := by rw [beq_iff_eq.mp h1]; rfl
+    omega
+
 /-- **From the entry**: with room for the words, `slot`; else the call of `do_reserve_and_handle`,
 then `post`. -/
-theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : ReserveSpec c.rt Sr)
-    (hSr : Sr + 48 ≤ S) : Eventually (step1 Host.exe) (Done c S bs) ⟨c.m0, Host.addrOf k⟩ := by
+theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} {W : MachineState → Prop} (hR : ReserveTo W c Sr)
+    (hSr : Sr + 48 ≤ S) : Eventually (step1 Host.exe) (Done W c S bs) ⟨c.m0, Host.addrOf k⟩ := by
   have hA := (entry_at (k := k) he).toRel (rel := rtRel fun p => c.σ.own p ∨ InRegions c.old p)
   set E := entry.envAt k (g0 c.m0) c.m0 with hE
   have hregE : E.regions =
@@ -634,7 +654,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : Res
       not_inRange_of_apart (Apart.symm he.pre.aSP) nP he.pre.stk_apart.1
         (by simp only [stateSize, psSize] at hi ⊢; omega) (PsPre.scratch_stk h)
   refine At2.walk hp hA wEntry ⟨rfl, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+    ⟨fun st1 ⟨hm, hfc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   swap
   · -- room for the words: `slot`
     have hso0 := fw hm w1_lim
@@ -680,6 +700,11 @@ theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : Res
           (by simp only [stackRegion]; rw [hr1SN, hstk]; omega)
     have hpre := reserve_pre he.pre hk (hso0.mono fun _ h => .inl h) (hm.df.trans hA.p)
       (by rw [hr1N]; omega) (by rw [hr1N]; omega) hin hrdi hrsi (by rw [hr1N]; have := he.pre.2.1; omega)
+    have hfull : c.h.proof.cap.toNat < c.proof.length + 24 := by
+      have hc1 := hfc.1
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at hc1
+      rw [hlo.1, hlo.2.2] at hc1
+      exact noRoom_of hle hc1
     let Rc : BitVec 64 → Prop := fun a => c.σ.own a ∨ scratch st1.data Sr a ∨ InRegions c.old a ∨
       (st1.data.dmem.get? a).isNone
     -- the call's footprint misses the regions
@@ -725,7 +750,8 @@ theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : Res
         obtain ⟨rfl, rfl⟩ := hr
         exact nRcQ he.clear_x (Apart.symm (he.pre.stk_apart.2 _ (List.mem_cons_self ..))) i hi
       | r + 3, hr => rw [hregE] at hr; simp at hr
-    refine Eventually.bind (At2.callS (Stp := AtStop) (B := post) hA hm hpc (hR c.σ c.h.proof) hpre rfl
+    refine Eventually.bind (At2.callS (Stp := W) (B := post) hA hm hpc (Pc := fun m ↦ ProverAsm.Statement.RawVec.ReservePreFor 1 1 false c.rt Sr c.σ c.h.proof m ∧ (reg m .rsi).toNat = c.proof.length ∧ (reg m .rdx).toNat = 24 ∧ c.h.proof.cap.toNat < c.proof.length + 24)
+      (Qc := ProverAsm.Statement.RawVec.ReservePostFor 1 1 c.rt Sr c.σ c.h.proof) hR ⟨hpre, hrsi, hrdx, hfull⟩ rfl
       (σ := σWords) (res := []) (resM := []) (p := 3) (lim := [(0, 0, 48)]) (clim := [(1, 240, 256)])
       (cp := []) (Rc := Rc) call_ok fun st2 hq => ?_)
       fun st2 h => h.elim (fun hA2 => (post_step hp he hA2).mono fun _ h => .inl h) fun hs => .done _ (.inr hs)
@@ -769,11 +795,24 @@ theorem send_spec (hp : Placed code k) {rt : Runtime} {Sr : Nat} (hR : ReserveSp
   intro σ sponge proof openings h bs m ⟨hpre, hlen, hbs⟩
   have hl : Kraken.label! sendLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  exact entry_step (c := ⟨rt, S, σ, sponge, proof, openings, h, m⟩) hp ⟨hpre, hlen, hbs, by omega⟩ hR hSr
+  exact entry_step (c := ⟨rt, S, σ, sponge, proof, openings, h, m⟩) hp ⟨hpre, hlen, hbs, by omega⟩ (fun m h' => hR σ h.proof m h'.1) hSr
+
+/-- **`send`, with its stops**: from `do_reserve_and_handle`'s contract for a condition `q`. Where `q` holds the stop is a refused allocation, for a proof shorter than `2 ^ 61` bytes. -/
+theorem send_allocIf (hp : Placed code k) {rt : Runtime} {Sr : Nat} {q : Prop} (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveStop q rt Sr) (hSr : Sr + 48 ≤ S)
+    (σ : RtState) (sponge : LeanVM.Protocol.Compile.Sponge) (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (bs : List UInt8) (hq : q → proof.length < 2 ^ 61) :
+    SpecOrAllocIf q (Kraken.label! sendLabel) (SendPre rt S σ sponge proof openings h bs) (SendPost rt S σ sponge proof openings h bs) := by
+  intro m ⟨hpre, hlen, hbs⟩
+  have hl : Kraken.label! sendLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
+  rw [hl, Nat.add_zero]
+  exact entry_step (c := ⟨rt, S, σ, sponge, proof, openings, h, m⟩) hp ⟨hpre, hlen, hbs, by omega⟩ (fun m ⟨h1, h2, h3, h4⟩ => hR σ h.proof m h1 fun hc => by
+    have := hq hc
+    simp only at h2 h4
+    omega) hSr
 end
 
 end
 
 #guard_axioms send_spec
+#guard_axioms send_allocIf
 
 end ProverAsm.Bus.X64.BalanceCallees.Send

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Fams.Cuts
 public import ProverAsm.Bus.X64.Products.Closure.KitTask
+public import ProverAsm.Bus.X64.Products.Closure.KitWrites
 public import ProverAsm.Bus.X64.Products.Facts
 
 /-!

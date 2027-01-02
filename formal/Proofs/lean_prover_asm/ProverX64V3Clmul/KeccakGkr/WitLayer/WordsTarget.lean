@@ -194,6 +194,8 @@ open NativeRustcX64 ProverAsm.Runtime LeanVM.Parameters LeanVM.Semantics LeanVM.
 open ProverAsm.Model.KeccakGkr.Witness
 open ProverX64V3Clmul ProverX64V3Clmul.KeccakGkr
 
+@[expose] public section
+
 /-- **C9.05, the words of a layer.** In one sentence: on the witness that `from_committed` rebuilds from the
 committed column, `Witness::layer(round, g)` returns a pointer to block `g` of the input states for round
 `0`, and of the states before χ of that round for rounds `1` to `24`, for real blocks and for the padding.
@@ -237,6 +239,8 @@ theorem LayerReturnsStates_holds [Host] : LayerReturnsStates := by
     rw [hbl, BitVec.testBit_toNat]
     exact fromCommitted_layer hv _ hcol hpad hr hg hj hi ht
   · exact absurd hhas hn
+
+end
 
 end Deployment.C9.Target
 

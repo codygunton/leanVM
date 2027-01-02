@@ -43,7 +43,8 @@ So neither of the two texts gives the other.
 
 **At the prover's own calls** (`EventsAtProve.lean`, `SeedAtProve.lean`): `events_at_prove` shows all premises of each clause, at each pass.
 
-**Not shown**: a state on a model host that meets all premises of one clause.
+**A state on a model host with two threads meets all premises of each clause**: `Runtime/Witness/Joint/FixedCalls.lean` has one for the serial walk, `Runtime/Witness/Joint/Launch/AtLaunch.lean` one from the entry to the launch and one from
+the launch with the pool set up, and `Runtime/Witness/Joint/Launch/ColdLaunch.lean` one from the launch with no pool.
 -/
 
 namespace Frozen.P06
@@ -264,13 +265,13 @@ private theorem lin_of_orig {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : 
     exact hM.pages.ptr i hi
 
 /-- **The launch's facts from the ready dispatch frame**, at each pass. -/
-private theorem lin_fixed {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es : List Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {ob : BitVec 64}
+theorem lin_fixed {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es : List Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {ob : BitVec 64}
     {st : MachineState} (hC : CallFacts c) (hS : LaunchSeed c s t yp p n es bl own σ tb ob st) : ∃ pg r, Prep.LIn c s t yp p n es bl own σ tb ob pg r st := by
   obtain ⟨hb, hpass, hPE, -, hMK, hO, ⟨it, hs, -⟩, -, -, -, -, -, ⟨bp, h112, hwe, -⟩, -, hpar, hH, hM⟩ := hS
   exact lin_of_orig hC.layout (.of_entry hC.pre) hb hpass hPE hMK hO ⟨it, hs⟩ ⟨bp, h112, hwe⟩ hpar hH hM
 
 /-- The claims of the call `c` stop only at a failed allocation. -/
-private theorem claims_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) {c : SegRun.Top.Ctx} {kw Sd S : Nat} (hrt : c.rt = rt)
+theorem claims_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) {c : SegRun.Top.Ctx} {kw Sd S : Nat} (hrt : c.rt = rt)
     (hps : Placed ExecuteRunClosure0.code kw) (hroom : ClaimRoom' libcStack workerStack Sd S) (hs : ShortTexts c) (he : EventsRoom c.plan) :
     Prep.ClaimRuns AllocationAbort c (Sd - SegRun.workerFrame) := by
   obtain ⟨⟨⟨hbud, -⟩, -⟩, -⟩ := hRC
@@ -300,9 +301,9 @@ private theorem warm_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
     show WordAt _ (P.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
     rw [h1]
     exact hclear⟩
-  exact (Prep.launch_joined_at Prep.allocAbort_ok hcl hp L hcnt AS hw (fun _ ↦ hF.scratch) (S := P.Sd - SegRun.workerFrame)
+  exact (Prep.launch_joined_of (N := False) Prep.allocAbort_ok hcl hp L hcnt AS hw nofun (S := P.Sd - SegRun.workerFrame)
     (by omega) (by omega) (hdr _ (by omega) r2) hR.1 hR.2 (fun q hq ↦ A.ctx.stat (.inl (.inl (topo_reads hE _ q hq)))) hbx).mono fun st' h ↦
-      h.elim .inl fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)
+      h.elim .inl fun ⟨nb, σ', tb', h1, _, _, h2, h3, h4⟩ ↦ .inr ⟨bl, own ++ nb, σ', tb', h1, h1.ran.site, h3, h2, h4 s' gs hrun⟩
 
 open ProverAsm.Contract.Prove.EntryImage in
 /-- **The dispatch with no pool.** -/

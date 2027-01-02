@@ -14,7 +14,7 @@ R13 a group on), or, the last group done, to the exit `ex` (directive 2220).
 namespace ProverAsm.Bus.X64.Products.VMessage
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees
 open ProverAsm.Bus.X64.ProductsInto (badd beq64)
@@ -27,13 +27,14 @@ public section
 section
 variable [Host] {rt : Runtime} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- **The loop's head**: the next group's body, or the exit after the last. -/
 theorem h_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) head
       (fun g d => LP S values ones eq task m0 j (j + 1) g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       AtL k S values ones eq task m0 lc (j + 1) (j + 1) (fun _ => True) st ∨
       AtL k S values ones eq task m0 ex j (j + 1) (fun _ => j + 1 = lastG values task) st) st := by
   obtain ⟨⟨⟨hB, hQ⟩, ⟨h22, h21, h19⟩, hI⟩, -⟩ := hA.p
@@ -45,7 +46,7 @@ theorem h_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     apply Bool.eq_iff_iff.mpr
     simp only [beq_iff_eq, decide_eq_true_eq]
     exact ⟨fun e => ofNat_inj (by omega) hlg e, fun e => by rw [e]⟩
-  refine At2.walk hp hA (cuts := [lc.i, 2220]) (jt := jt) wHd ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := [lc.i, 2220]) (jt := jt) wHd ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the last group done: the exit
     have c := hc.1

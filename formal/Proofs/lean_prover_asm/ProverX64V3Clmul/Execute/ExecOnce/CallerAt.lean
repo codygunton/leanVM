@@ -143,7 +143,7 @@ theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedWithOf.caller [CallShape
     exact ⟨KeptState.at_cut hl A.shared.image hr hb B.image K Y hf htb hoff hP hpl, E.kept hc Y⟩
   refine ⟨hrun, ?_⟩
   exact h.imp_right fun ⟨p, _, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, hx⟩ ↦
-    let ⟨σb, T, pool, wp, sc, _, w, _, _, _, _, P, _, _, _, _, K, hf, Y, hx⟩ := hx
+    let ⟨σb, T, pool, wp, sc, _, w, _, _, _, _, P, _, _, _, _, K, hf, Y, _, hx⟩ := hx
     ⟨p, σb, T, pool, wp, sc, w, P, (kept P K hf Y).1, (kept P K hf Y).2, hx.mono fun _ ⟨p, σd, _, P', _, _, _, _, _, _, K', hf', Y'⟩ ↦
       .inr ⟨p, σd, P', kept P' K' hf' Y'⟩⟩⟩⟩
 

@@ -226,16 +226,19 @@ theorem output_at (h1 : AllIn R 0x20004000 96) (h2 : AllIn R 0x20005000 216) (h3
       blockW_holds (by rw [length_blockW]; exact h4), f192_at hv fun i hi ↦ ?_⟩
   exact h1.at (o := 8 * outWs.length) (by decide) (by show 8 * 9 + i < 96; omega)
 
-/-- **The committed column is in memory.** -/
-theorem column_at (h : AllIn R 0x20040000 262144) : SliceAt 8 8 (KAt R) (dT G C entK) 0x20040000 colV.toList := by
+/-- **The committed column is in memory**, for any data of a call that have it. -/
+theorem column_of {es : List Ent} (hc : HoldsAt (dT G C es) (BitVec.ofNat 64 0x20040000) (colV.toList.flatMap K.toBytes)) (h : AllIn R 0x20040000 262144) : SliceAt 8 8 (KAt R) (dT G C es) 0x20040000 colV.toList := by
   have hl : colV.toList.length = 2 ^ 15 := by rw [Array.length_toList, colV_size]
   refine ⟨by decide, by decide, by rw [hl]; decide, fun i hi ↦ ?_⟩
-  have hx := at_flat length_bytesK (col_holds (G := G) (C := C)) i hi
+  have hx := at_flat length_bytesK hc i hi
   rw [hl] at hi
   rw [BitVec.ofNat_add]
   refine nat_at (UInt64.toNat_lt _) ?_ fun j hj ↦ h.at (by decide) (by omega)
   rw [ProverAsm.Commit.X64.Ood.leBytes_lane]
   exact hx
+
+/-- The same for the call's own data. -/
+theorem column_at (h : AllIn R 0x20040000 262144) : SliceAt 8 8 (KAt R) (dT G C entK) 0x20040000 colV.toList := column_of col_holds h
 
 theorem ps_zero {k n : Nat} (h : k + n ≤ 288) : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20090000 + BitVec.ofNat 64 k) (List.replicate n 0) := fun i hi ↦ by
   rw [List.length_replicate] at hi
