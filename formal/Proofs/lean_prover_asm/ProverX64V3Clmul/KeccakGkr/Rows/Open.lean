@@ -94,7 +94,8 @@ end OpenCall
 - `inst`, `eq`: the instance point has a coordinate for each variable of the steps, and the table is its equality table. The table claims (C9.12);
 - `instance`: the sums and weights of the two claims at the instance point are the specification's. `AtInstance::new` in C9.12 (`instanceAt_new`);
 - `proof`: the proof so far is short, by which no buffer of it has too large a size. The bound on the whole proof;
-- `ready`, `inTask`, `thread`: the pool is set up, with one thread too, and `IN_TASK` is the thread's. Prove's entry. -/
+- `ready`, `inTask`, `thread`: the pool is set up, with one thread too, and `IN_TASK` is the thread's. Prove's entry;
+- `args`: the three words of the arguments on the stack, which the code reads again after its dispatches, are in no memory that the runtime hands out or that the call or a dispatch may write. The caller's frame. -/
 structure OpenEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : OpenCall) (m : MachineData) : Prop where
   pre : OpenKPre rt S a.σ a.X a.lines a.Rd a.shape a.col a.claim a.pb a.wb a.moved a.ca a.ea a.ia a.sponge a.proof a.openings a.heap m
   image : OpenImage a.σ a.X a.lines S a.pb a.wb a.moved a.ca a.ea a.ia a.heap m
@@ -110,6 +111,8 @@ structure OpenEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 6
   ready : PoolReady a.σ a.X.T a.X.p a.X.wp a.X.cell a.sc m.dmem
   inTask : a.X.it = tb + addrOf inTaskDtpoffLabel
   thread : a.X.tbs 0 = tb ∧ a.X.cell = cell ∧ a.X.off = off
+  args : ∀ p, InRange (rspOf m + 8#64) 24 p → ¬ a.σ.own p ∧ ¬ InRegions ((reg m .rdi, 48) :: (a.ca, 456) :: (a.ea, 24) :: (a.ia, 72) :: ProverX64V3Clmul.KeccakGkr.Prove.claimBlocks a.pb a.wb ++ a.moved.taken) p ∧
+    ¬ InRange (reg m .rsi) psSize p ∧ ¬ InRegions a.heap.blocks p ∧ ¬ a.X.Shared a.lines m.dmem p
 
 /-- **The entry has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, its arguments' regions, the transcript and its blocks. The precondition says it through `Disp.Shared`. -/
 theorem OpenEntry.sharedApart [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {a : OpenCall} {m : MachineData} (H : OpenEntry rt S tb cell off a m) :

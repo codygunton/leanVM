@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 # `open::open`: its call, its contract, its ends (x86-64)
 
 - `OCall`: a call of `open`: the runtime, the stack, the shape, the committed column, the claim, the moved arguments, the transcript, the entry state;
-- `OCall.input`: the specification's data of this opening, in the values that the code is given;
+- `OCall.input`: the specification's data of this opening;
 - `OEntry`: the entry: `OpenKPre` and `OpenImage`, and the facts that the code needs besides;
 - `OpenRefused`: the one failure of a run: a refused allocation, named by its call;
 - `OpenAbortSpec`: the contract for the callers: `open` returns with `OpenKPost`, or the run is at the handler of a refused allocation.
@@ -43,7 +43,7 @@ open LeanVM.Protocol.Verifier (KeccakClaim)
 /-! ## The call -/
 
 /-- **A call of `open`** on `2^(P + 4)` steps, entered at `m0` with `N` bytes of stack: the runtime and its state, the dispatch's parameters and lines, the read bytes `Rd`, the committed column, the claim with its
-two blocks, the moved arguments, the addresses on the stack (the claim, `eq`, the `AtInstance`), the transcript. -/
+two blocks, the weights `cW` and `bW` of the two claims at the instance point, the moved arguments, the addresses on the stack (the claim, `eq`, the `AtInstance`), the transcript. -/
 structure OCall where
   rt : Runtime
   N : Nat
@@ -54,6 +54,8 @@ structure OCall where
   P : Nat
   col : Array K
   cl : KeccakClaim
+  cW : Nat → Nat → E
+  bW : Nat → Nat → E
   pb : BitVec 64 × Nat
   wb : BitVec 64 × Nat
   mv : OpenMoved
@@ -79,9 +81,8 @@ abbrev n : Nat := 2 ^ c.nv
 /-- The shape: `2^(P + 4)` steps, a committed state every `12` rounds. -/
 def shape : ProverAsm.Model.KeccakGkr.Shape := ⟨c.P + 4, 12⟩
 
-/-- **The specification's data of this opening**, in the values that the code is given: the weights at the instance point are the tables of the `AtInstance`. -/
-def input : OpenInput :=
-  ⟨fun i ↦ c.col.getD i 0, c.P, c.cl, c.mv.eq, fun o z ↦ c.mv.ai.committedWeights.getD (64 * o + z) 0, fun o z ↦ c.mv.ai.blockWeights.getD (64 * o + z) 0⟩
+/-- **The specification's data of this opening.** -/
+def input : OpenInput := ⟨fun i ↦ c.col.getD i 0, c.P, c.cl, c.mv.eq, c.cW, c.bW⟩
 
 /-- The result's address (RDI). -/
 abbrev out : BitVec 64 := reg c.m0 .rdi
@@ -112,7 +113,7 @@ end OCall
 - `column`: the column has the `64` slots, so no slice of it is out of range;
 - `point`, `weights`, `mu`: the claim's shape. The last layer;
 - `eq`: the equality table has an entry for each step;
-- `inst`: the sums at the instance point are the step sums of the two tables of weights there, and each table has the `64` entries of the `64` slots. `AtInstance::new`;
+- `inst`: the sums and the two tables of weights at the instance point are the specification's. `AtInstance::new` (`instanceAt_new`);
 - `proof`: the proof so far is short, by which no buffer of it has too large a size;
 - `ready`, `inTask`: the pool is set up, with one thread too, and `IN_TASK` is the thread's;
 - `args`: the three words of the arguments on the stack, which the code reads again after its dispatches, are in no memory that the call or a dispatch may write. The caller's frame. -/
