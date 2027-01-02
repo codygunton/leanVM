@@ -139,6 +139,8 @@ def rA : List (Reg64 × Sym) := [(.r14, .var 62), (.r12, b0S), (.r15, .var 66)]
 def c191 : Cut2 := cut 191 [] [] [] (rA ++ [(.rbp, .var 70), (.rax, .var 71), (.rbx, .lit 64), (.r13, .lit 1536)]) w191 (ret := 204)
 /-- All sums but the last are zero. -/
 def w204 : List Write := loc 152 (.var 71) :: loc 368 (.lit 64) :: w191
+/-- The block is there, and the last element is not the only one. -/
+def c198 : Cut2 := cut 198 [] [] [(110, 24)] (rA ++ [(.rbp, .var 70), (.rbx, .lit 64), (.r13, .lit 1536)]) w204 [] [(.var 71, 33, -1512)] (ret := 204)
 def c204 : Cut2 := cut 204 [] [] [(110, 24)] (rA ++ [(.rbp, .var 70), (.rbx, .var 71), (.r13, .lit 1536)]) w204 [] [(.var 71, 33, -1512)] (ret := 217)
 
 /-- After the pending dots' allocation. -/

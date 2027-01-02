@@ -20,9 +20,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- Kraken's numbering of the closure's directives: the walks' jump table. -/
-abbrev jt : List (Nat × Nat) := jumpTable code
-
 sym_walk W0 := run code jt cutsS c0.i c0.S
 sym_walk WQf := run code jt cutsS (cQ false).i (cQ false).S
 sym_walk WQt := run code jt cutsS (cQ true).i (cQ true).S
@@ -32,6 +29,7 @@ sym_walk W83 := run code jt cutsS c83.i c83.S
 sym_walk W104 := run code jt cutsS c104.i c104.S
 sym_walk W165 := run code jt cutsS c165.i c165.S
 sym_walk W191 := run code jt cutsS c191.i c191.S
+sym_walk W198 := run code jt cutsS c198.i c198.S
 sym_walk W204 := run code jt cutsS c204.i c204.S
 sym_walk W217 := run code jt cutsS c217.i c217.S
 sym_walk W256 := run code jt cutsS c256.i c256.S
@@ -63,16 +61,16 @@ theorem eQf : edgeC 11984 (sQ WQf.S3) (cQ false) c56 WQf.S3 = true := by decide 
 theorem eQt : edgeC 11984 (sQ WQt.S3) (cQ true) c56 WQt.S3 = true := by decide +kernel
 theorem e56a : edgeC 11984 (s56 W56.S0) c56 c74 W56.S0 = true := by decide +kernel
 theorem e56b : edgeC 11984 (s56 W56.S1) c56 c74 W56.S1 = true := by decide +kernel
-theorem e56c : edgeC 11984 (s56 W56.S2) c56 c74 W56.S1 = true := by decide +kernel
 theorem e74 : edgeC 11984 s74 c74 c83 W74.S0 = true := by decide +kernel
 theorem e83 : callC 11984 s83 [(.rax, 70)] c83 c104 W83.S4 [] [] = true ∧ W83.S4.reg .rsp = some (.ptr 0 0) := by decide +kernel
 theorem e104a : edgeC 11984 [(110, .var 70)] c104 c165 W104.S2 = true := by decide +kernel
 theorem e104b : edgeC 11984 (sFill W104.S3 70) c104 c148 W104.S3 = true := by decide +kernel
 theorem e104c : edgeC 11984 (sFill W104.S4 70) c104 c124 W104.S4 = true := by decide +kernel
 theorem e165 : callC 11984 [] [(.rax, 71)] c165 c191 W165.S0 [(33, 0, 24)] [] = true ∧ W165.S0.reg .rsp = some (.ptr 0 0) ∧ W165.S0.reg .rdi = some (.lit 1536) := by decide +kernel
-theorem e191 : callC 11984 [(110, .bin .add .W64 (.var 71) (.lit 1512))] [] c191 c204 W191.S1 [] [] = true ∧ W191.S1.reg .rsp = some (.ptr 0 0) ∧ W191.S1.reg .rdi = some (.var 71) ∧
-    W191.S1.reg .rdx = some (.lit 1512) ∧ W191.S1.reg .rsi = some (.lit 0) := by decide +kernel
-theorem e204 : callC 11984 [] [(.rax, 72)] c204 c217 W204.S0 [(33, 0, 24)] [] = true ∧ W204.S0.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem e191 : edgeC 11984 [(110, .bin .add .W64 (.var 71) (.lit 1512))] c191 c198 W191.S1 = true := by decide +kernel
+theorem e198 : callC 11984 [] [] c198 c204 W198.S0 [(33, 0, 24)] [] = true ∧ W198.S0.reg .rsp = some (.ptr 0 0) ∧ W198.S0.reg .rdi = some (.var 71) ∧
+    W198.S0.reg .rdx = some (.lit 1512) ∧ W198.S0.reg .rsi = some (.lit 0) := by decide +kernel
+theorem e204 : callC 11984 [] [(.rax, 72)] c204 c217 W204.S1 [(33, 0, 24)] [] = true ∧ W204.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
 theorem e217a : edgeC 11984 [(110, .var 72)] c217 c256 W217.S1 = true := by decide +kernel
 theorem e217b : edgeC 11984 (sFill W217.S2 72) c217 c251 W217.S2 = true := by decide +kernel
 theorem e217c : edgeC 11984 (sFill W217.S3 72) c217 c236 W217.S3 = true := by decide +kernel

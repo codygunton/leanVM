@@ -85,7 +85,10 @@ def c3554 : Cut2 := cut 3554 [] [] [] (rR ++ [(.r10, .var 110)]) svW vC
 def c3362 : Cut2 := cut 3362 [] [] [] rT svW vC
 def c4007 : Cut2 := cut 4007 [] [] [] [(.rbp, .var 70), (.r14, .var 62)] stb
 
-def cutsS : List Nat := [23, 28, 56, 74, 83, 124, 148, 165, 177, 236, 251, 256, 264, 295, 361, 3316, 3370, 3389, 3408, 3411, 3416, 3456, 3501, 3536, 3404, 3546, 3560, 3564, 3567, 3575, 3581, 3554, 3362, 3644, 4007]
+def cutsS : List Nat := [23, 28, 56, 74, 83, 124, 148, 165, 177, 198, 236, 251, 256, 264, 295, 361, 3316, 3370, 3389, 3408, 3411, 3416, 3456, 3501, 3536, 3404, 3546, 3560, 3564, 3567, 3575, 3581, 3554, 3362, 3644, 4007]
+
+/-- Kraken's numbering of the closure's directives: the walks' jump table. -/
+abbrev jt : List (Nat × Nat) := jumpTable ProjectClosure0.code
 
 end
 
