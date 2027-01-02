@@ -2902,6 +2902,28 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     draft's counts were wrong: 3665 pieces / 1320896 bytes; `bind_now` now the certificate's parse fact), plus the
     trusted wording (Design/X64 HostImage docstring, TCB ELF-BIND-NOW row; Main's go). rebuild2-n's next owner merges
     rebuild2-gen then hostimg-rec and builds `ProverAsmP03` by name.
+- **Worker `ThreadStart42`** (the start slot, agreed with `PoolInv11`; a-startslot on a-poolinv):
+  - `Start/BufNew.lean` (`step_new`, `buf_new`): byte-identical here (a-thstart `64a0d889bc`, OnceMem imports it and
+    dropped its copy and `flush_thr`, which is `Lift.flush_thr`) and on a-startslot, so both merge clean.
+  - a-startslot `0204104862` (merged by PoolInv11 as a-poolinv `1168fbeb80`): `Inv/ClassifyStart.lean` birth case:
+    `step_born`/`born_spawn` (a thread's first moment is `who k`'s `Step.spawn`), `born_entry` (x86 `SpawnOk`: RDX,
+    RDI = RCX, block and stack, view = memory), `born_bufIn`.
+  - a-startslot `52713f2e83` + merge of `1168fbeb80`: `start_arrive`/`arrive_endStop` (`.start` is GHOST, as a claim is;
+    x86 `Cls` needs one field, (c1): at Closure0Closure1Closure12's directive 51, `ph = idle`, `rem = R13`, `wk`; the
+    arrival is idle with rem 0, or an end of the process; the fatal end moves to `t.st` under the named premise that
+    the return word agrees with the view); `start_entries` on any byte set `O` (F-union: own ∪ box24 ∪ tp8, agreed);
+    `start_next` removed. `Examples/StartTwo.lean` (`two_start`): thread 0 spawns two workers in two steps (a
+    `pthread_create` meeting `SpawnOk`, the library's state holding both boxes); by `step_born` + `SpawnOk` each has an
+    empty buffer, reads memory, runs at `thread_start`'s entry (BoxLive) with its box in RDI. Host-free; no premise.
+  - Agreed with PoolInv11 (who wires them into InvW/`StartSlot`): one ghost start record `sg i` and one clause `St`
+    (kept bytes off the library and others' buffers; box off everything while live, a block of `B`; the count word
+    `v + o`; DTORS unbuffered, its key live; the start's keys live; `Call.ok`) and a slot field `keep` giving
+    `start_safe`'s five keeps per other move at `k' < k`; `Kl` from `St` up to `k + 1`. Owed in PoolInv11's
+    `Classified` pass, as named premises: (d1) every phase's move names only Trk ∪ own ∪ pv ∪ the library's, never
+    `C.ro`; (d2) `x64Own`'s array disjunct cut to each worker's own record (not `ThreadRo`, which is trusted);
+    (d4) DTORS set only from 0 by a locked step, no other's key deleted; the count only decremented, never buffered.
+  - Open: the slot's wiring (PoolInv11); a two-worker example whose workers MOVE in their starts needs the wired
+    invariant (the keeps of each other's moves), so `two_start` stops at their births.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
