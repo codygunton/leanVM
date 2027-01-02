@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.Sort.Stop
 public import ProverAsm.Bus.X64.Sort.InsBlocks.Head
 
 /-!
@@ -32,7 +33,7 @@ def σCI : List (Nat × Sym) := [(26, .var 21), (27, .var 23), (28, .bin .add .W
 /-- Where a run of `insertion_sort_shift_left<&LeafBlock>` ends. -/
 abbrev DoneB [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ps : List Nat) (key : Nat → Nat) (m0 : MachineData) :
     MachineState → Prop :=
-  Done rt S σ UsizeAt 8 (· = stableSort key ps) ps m0
+  DoneS NoStop rt S σ UsizeAt 8 (· = stableSort key ps) ps m0
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {ps : List Nat} {key : Nat → Nat}

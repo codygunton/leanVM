@@ -169,6 +169,7 @@ theorem bindStage_abort [Host] {s0 st : MachineState} (h : StageStop bindStage s
     simp only [bindStage, List.mem_cons, List.not_mem_nil, or_false] at mem
     rcases mem with rfl | rfl <;> exact ends.2
   | claim mem => cases mem
+  | record mem => cases mem
 
 /-- **The contract with the one end `AllocAbort`**, as a caller takes it. -/
 theorem BindSpec.abort [Host] {rt : Runtime} {S : Nat} (H : BindSpec rt S) {σ : RtState} {a : Args} {sponge : Sponge} {proof : List UInt8}

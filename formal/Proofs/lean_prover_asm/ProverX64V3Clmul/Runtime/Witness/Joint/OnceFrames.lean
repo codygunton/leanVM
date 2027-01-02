@@ -2,6 +2,10 @@ module
 
 public import ProverX64V3Clmul.Shim.ExecuteWithSecond
 public import ProverX64V3Clmul.Shim.CpuProveCalls
+public import ProverX64V3Clmul.Execute.ExecOnce.PublishThroughSecond
+public import ProverX64V3Clmul.Runtime.Witness.Joint.ExecutionEntry
+public import ProverX64V3Clmul.Runtime.TraceBack
+import ProverX64V3Clmul.Runtime.OnRun
 import all ProverX64V3Clmul.Shim.CpuProve
 import all ProverX64V3Clmul.Shim.ExecuteWith
 
@@ -10,6 +14,8 @@ import all ProverX64V3Clmul.Shim.ExecuteWith
 
 The two functions write only their frames: a byte off the call's stack, off the caller's result and off the GOT slots
 is at `execute_once`'s call as at `cpu::prove`'s. The contracts allow more (`SegCall`); here are the two walks themselves.
+
+**`once_reached`**: an execution from `cpu::prove`'s call comes to the one of `execute_once`, with its precondition. The runtime's memory and `TOPOLOGY` are as at the start.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
@@ -101,6 +107,37 @@ theorem once_same (h : CpuProve.AtWith k m0 w) (h' : ExecuteWith.AtFirstOnce k' 
     | 2, hr => cases hr; exact fun h ↦ h3 "memcpy" (by decide) (in_of h)
     | 3, hr => cases hr; exact fun h ↦ h3 "free" (by decide) (in_of h)
 
+open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Layout in
+open ProverAsm.Model.End.Repr (CallShape callRepr) in
+/-- **From the call of `cpu::prove` to that of `execute_once`**, for a runtime `rt` and a stack of `So` bytes at the second call. -/
+theorem once_reached [CallShape] {kp kw S So Th off : Nat} {rt : Runtime} {tb : BitVec 64} {σs σ : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
+    {bl : List ProverAsm.Model.End.HeapBlock} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kw) (hst : PublishStart rt tb off S x program bl x.rho σ H m0)
+    (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H S σ program bl m0) (hb : TablesBuilt m0.dmem) (hmc : MemcpySpec rt (S - 1024)) (hSo : So + 1696 ≤ S) (hT : TopologyAt Th m0.dmem) :
+    ∃ (t : Nat → MachineState) (j : Nat), ProverX64V3Clmul.DispKit.Trace t ∧ t 0 = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ (t j).pc = Kraken.label! executeOnceLabel ∧
+      ExecuteOncePre (publishVocab tb off σ m0 m0.dmem) (fun q ↦ callMine S m0 q ∨ HeldMem σ H q) σ m0 callRepr rt So σ H x program bl true (t j).data ∧
+      (∀ p, σ.own p → (t j).data.dmem.get? p = m0.dmem.get? p) ∧ (rspOf (t j).data).toNat = (rspOf m0).toNat - 1696 ∧ TopologyAt Th (t j).data.dmem := by
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨m0, Kraken.label! cpuProveLabel⟩
+  obtain ⟨j, -, w, g1, g2, g3, -⟩ := (publish_through_second (Sc := S - 1024) (So := So) (Block := Unit) (N := fun _ _ ↦ True) (e := ProverAsm.Witness.ExecutionEntry.run0 Unit) (ks := ProverAsm.Witness.ExecutionEntry.lanes0) hp hw hst hsh hb hmc
+    (by omega) (by omega)).along_trace ht h0
+  obtain ⟨p1, -, -, -, -, -, -, -, -, -, p2, -⟩ := hst.pre
+  have hr : S ≤ (rspOf m0).toNat := p1.1.1
+  have hr' : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := p1.1.2.1
+  have same : ∀ {a : BitVec 64}, ¬ scratchRet m0 S a → ¬ InRange (reg m0 .rdi) 296 a → (∀ l ∈ runtimeSyms, ¬ InRange (gotAddr l) 8 a) → (t j).data.dmem.get? a = m0.dmem.get? a :=
+    once_same g1 g2 (by omega) hr hr'
+  have h1 := hst.shared
+  refine ⟨t, j, ht, h0, g2.2.1, { g3 with prog := (ProverAsm.Model.End.programAt_only.1 g3.prog).1, inputs := g3.inputs }, fun p hp ↦ same (fun hx ↦ p1.2.2.2.1 p hx hp) (fun hx ↦ ?_) fun l hl hx ↦ ?_,
+    once_stack g1 g2 (by omega), ProverX64V3Clmul.Runtime.TopologyAt.of_agree hT fun i hi ↦ ?_⟩
+  · obtain ⟨i, hi, rfl⟩ := range_exists hx
+    exact ((p2 _ (List.mem_cons_self ..)).2.2 i hi).1 hp
+  · obtain ⟨i, hi, rfl⟩ := range_exists hx
+    exact (p1.2.2.2.2.1.1 l hl).2.2 i hi hp
+  · have hH := (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σ m0).topology h1.1 _ (show InRange (addrOf topologyLabel) 24 _ from inRange_offset (Nat.lt_of_lt_of_le hi (by decide : topoBytes ≤ 24)))
+    refine same (h1.2 _ (.inl hH)).1 ((h1.2 _ (.inl hH)).2 _ (List.mem_cons_self ..)) fun l hl hx ↦ ?_
+    obtain ⟨n, hn, he⟩ := range_exists hx
+    exact ((readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σ m0).Sh.off h1.1 _ hH).2.2 l hl n hn (by rw [← he]; unfold InRange; simp)
+
 end
+
+#guard_axioms once_reached
 
 end ProverX64V3Clmul.Runtime.Witness.Joint

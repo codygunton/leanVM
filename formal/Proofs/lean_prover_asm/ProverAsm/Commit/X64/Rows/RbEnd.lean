@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # `additive_ntt_f64::rows` of a codeword that is not kept
 
-- `BtSite.fin`: from the end of the last dispatch (2161) to the return, where `RowsPost` holds;
+- `BtSite.fin`: from the end of the last dispatch (2161) to the return, where `RowsPostOff` holds;
 - `rows_rebuilt`: the whole arm of tag 2, from the entry to the return, to a failed allocation or to the C library's `abort`.
 -/
 
@@ -17,7 +17,7 @@ namespace ProverAsm.Commit.X64.Rows
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
-open ProverX64V3Clmul.Runtime (AllocAbort ReserveStopFor)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort ReserveStopFor)
 open ProverAsm.Commit.X64.RebuildNext (NextSpec)
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.Transpose (pcsReserveSym)
@@ -166,7 +166,7 @@ theorem at2161 (R : Br2At (h.site.call parts.length) (h.job ev tb) k 2161 0 st1.
 theorem fin (hbs : bs = btL cap n ps X g) (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (R : Br2At (h.site.call parts.length) (h.job ev tb) k 2161 0 st1.data st) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st'.data) st := by
+      RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 st'.data) st := by
   have hlenR := h.cut.p.1.runs.length_le
   have hcnt := h.arm0.cnt_lt
   have hsz := h.arm0.size
@@ -306,12 +306,12 @@ theorem fin (hbs : bs = btL cap n ps X g) (hp : Placed code k) (hfree : FreeSpec
       · exact ho hq
       · exact not_none_of_some hm hq
       · exact h.site.more.dispatch.2.1 _ (Ood.inScratch_regions hj (.inr hq)) hstk
-  · refine (hs3'.post (fun q hq => .inl hq) hE.saved.regs hE.df hsz hm3 h8 ((hl _).mpr ⟨hoN, holive⟩)
+  · refine hs3'.post (fun q hq => .inl hq) hE.saved.regs hE.df hsz hm3 h8 ((hl _).mpr ⟨hoN, holive⟩)
       ((h2.notOld hoB).imp id fun hx => by
         obtain ⟨i, hi, he⟩ := List.mem_map.mp hx
-        exact ⟨i, List.mem_range.mp hi, he.symm⟩)
+        exact ⟨i, List.mem_range.mp hi, he.symm⟩) (h2.noline _ hoB)
       (fun i hi => ⟨h2.new _ hoB i hi, (h2.block hoB (inRange_lt hi)).2.2.2.2.1⟩)
-      ⟨hrows.1, fun j hj => ?_⟩ hE.cap hE.ptr hE.len).1
+      ⟨hrows.1, fun j hj => ?_⟩ hE.cap hE.ptr hE.len
     rw [hout j (by rwa [Twiddle.length_flatMap_toBytes, length_rowsOut] at hj)]
     exact hrows.2 j hj
 
@@ -334,7 +334,7 @@ theorem rows_rebuilt {ka kf kr kb kl kd N0 Sd Sc : Nat} (hp : Placed code k) (hm
     (hok : ∀ deep maxG nl, Rebuilt rt S σ0 N start deep maxG nl n lane msg ps m0 →
       RebuildOk N start deep maxG nl n msg.length) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st ∨ LibAbort st) ⟨m0, Host.addrOf k⟩ := by
+      RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ MemoryAbort st) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨deep, maxG, nl, hW⟩ := Rebuilt.of_pre hpre hmore h2
   have hN : ∃ ev tb, NttAt m0.dmem (reg m0 .rsi) ev tb N := by
     obtain ⟨-, -, -, -, ev, tb, hN, -⟩ := hpre

@@ -40,6 +40,7 @@ theorem allocStage_alloc {calls : List (Label × Nat)} {s0 st : MachineState} (h
     exact .inr at_
   | sub mem => cases mem
   | claim mem => cases mem
+  | record mem => cases mem
 
 /-- **`MerkleBuilder::new`**: its return, or a null answer of one of its four allocations. -/
 theorem new_named (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code k) (hent : Kraken.label! newLabel = Host.addrOf k)

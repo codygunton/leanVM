@@ -115,7 +115,7 @@ theorem between (B : Base thr σ K m0 4096) : Between thr K σ m0 σ (atCall x A
 
 theorem proper_prove (B : Base thr σ K m0 4096) (h : Small x A) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (h1 : 2 ^ 31 ≤ ra.toNat) (h2 : ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ Kraken.label! l) :
     ProperProve thr K σ (args x A) (atCall x A ra m0) :=
-  properProve_base (Sw := thr.Sw) B (Nat.le_refl _) (.refl _ _ _) h hv hf (by decide) (by decide) (by decide) (by decide) (fun _ _ _ _ _ _ ↦ off_code h1 _) h2
+  properProve_base (Sw := thr.Sw) B (Nat.le_refl _) (.refl _ _ _) h hv hf (by decide) (by decide) (by decide) (fun _ _ _ _ _ _ ↦ off_code h1 _) h2
 
 theorem proper_execute (B : Base thr σ K m0 4096) (h : Small x A) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (h1 : 2 ^ 31 ≤ ra.toNat) :
     Proper thr K σ (args x A) (atCall x A ra m0) :=

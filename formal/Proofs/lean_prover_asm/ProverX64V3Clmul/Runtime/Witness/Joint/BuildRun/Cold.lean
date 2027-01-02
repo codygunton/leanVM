@@ -55,8 +55,11 @@ variable [Host] {G C : Label → Nat} {S B : Nat} {q : BitVec 64} {σ : RtState}
 /-- A block of the caller. -/
 abbrev callerB : BitVec 64 × Nat := (0x10100040, 0x710)
 
-/-- **The runtime's state after the blocks**, over the cold process's. -/
-abbrev Grown (G C : Label → Nat) (σ : RtState) (d : DataMem) : Prop := Granted σC σ (dC G C) d (nexts hp0 (0x710 :: sizes)) (blocksAt hp0 (0x710 :: sizes))
+/-- **The runtime's state after the blocks**, over the cold process's, with the bump value `top`. -/
+abbrev GrownTo (top : Nat) (G C : Label → Nat) (σ : RtState) (d : DataMem) : Prop := Granted σC σ (dC G C) d top (blocksAt hp0 (0x710 :: sizes))
+
+/-- The same where nothing else is given out. -/
+abbrev Grown (G C : Label → Nat) (σ : RtState) (d : DataMem) : Prop := GrownTo (nexts hp0 (0x710 :: sizes)) G C σ d
 
 omit [Host] in
 theorem blocks0 : blocksAt hp0 (0x710 :: sizes) = callerB :: (runR ++ (layoutH hpL LN).map toB) ∧ nexts hp0 (0x710 :: sizes) = hE := by
@@ -76,7 +79,7 @@ theorem grown (hF : HostFacts G C) : ∃ σ d, Grown G C σ d := by
   · exact sizes_pos n hn
 
 section
-variable (H : Grown G C σ d)
+variable {top : Nat} (H : GrownTo top G C σ d)
 include H
 
 theorem live_iff {b : BitVec 64 × Nat} : b ∈ σ.live ↔ (b ∈ runR ∨ b ∈ (layoutH hpL LN).map toB) ∨ (b = callerB ∨ b ∈ σC.live) := by

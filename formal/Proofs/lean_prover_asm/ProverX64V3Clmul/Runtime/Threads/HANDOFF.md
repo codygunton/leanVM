@@ -2760,6 +2760,29 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     (decide), `ProverAsm/P03/StartA2.lean`, normal builds (P03: ask Main), row C12.09 'yes'. The plan owner's new
     rule: each example's library is NOT empty (`exG` holds the box).
   - Example (b) C12.15 and `once_mem`/`once_buf`: not started.
+- **Worker `ThreadStart37`**:
+  - (a2) committed, a-thstart 1e641c8af2 (gate list + StartA2 `--dev` and normal, P03 StartA1 green).
+  - rebuild2-secs = 1158a2a53a (pushed; RebuildSix merges it): 5ce7ee792b `HostImage` from `Host.secs` (filter of
+    sections that start at an entry of `Host.library`, in HostImage, since a classical filter in mkX64HostExt's `secs`
+    would make it noncomputable for RealRun), `AllocCalls`' third conjunct (no live block has a byte of the image:
+    `LIB-BLOCKS-OFF-IMAGE`), `img_not_own`/`block_not_img`/`handed_img`, Witness, TCB-runtime.md (also
+    `ELF-BIND-NOW`); 1158a2a53a repairs Start/AtexitCall, LibExamples, DrainEndsEx, OneHostClash on rebuild2.
+    AltLib2 fixes Pool/Live.lean:145 (the conjunct's `.2.1` projection) in its FS commit on top.
+  - **Uncommitted in a-hostsecs**: `ProverAsm/P03/HostImage.lean` (recorded-host lemmas: pieces 2322 / 50253 bytes /
+    apart / below 0x1a6da8, `pieces_alloc` (each in an allocated section but the @TLSLD [0,16)), `pieces_tdata`,
+    `secs_perm`, `secs_count`, `hostImage_iff`, `statics_image`, `block_off`, `mine_sub`, `bind_now`) and its glob in
+    lakefile.toml ProverAsmP03. Never built: rebuild2's P02Cert/P03 chain is red (StopsHost.lean:111, generated
+    Objects.lean AddrExpr, P03/Stub). P02Cert/P03Rec were generated there (gen.py, generate.py after a pfv build of the
+    generator's imports; running build.sh directly fails on read-only .ilean). P03/{Stub,End,Model,Refuted} in the
+    worktree are copies from rebuild2-rc e493e2291e, not mine: revert them before committing. 611611 tells when the
+    chain builds; then build +ProverAsm.P03.HostImage, commit it with the glob, tell RebuildSix.
+  - Facts found: .data/.bss statics ARE pieces of Xs (each its label + .nops); [0,16) TLSLD piece; no .tdata piece;
+    the file has DT_FLAGS BIND_NOW and DT_FLAGS_1 NOW|PIE.
+  - Example (b) C12.15, first part: `Runtime/Witness/Joint/OnceWaitTwo.lean` `waits_two` (joint host, pool-of-two
+    memory of `Field.lean`, the word RUNNING `1` at 0x20002000 set by the thread in the closure; all premises of
+    `onceWaiterWaits` at the second thread's entry, and its futex wait). Left: `onceWaiterResumes`' premises at a return
+    of that wait (needs `ErrnoLocationSpec (wrt 64)` on hostS: `LibcWitness/Pinned/Entropy.errno_spec`, and the return
+    state u from `WaitReady`), `dlogOnceAcquire`'s (TABLE on the joint layout), then `once_mem`/`once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

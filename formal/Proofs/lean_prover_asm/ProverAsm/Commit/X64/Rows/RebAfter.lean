@@ -466,7 +466,7 @@ theorem after (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ 
         have hm := hla2.2.2 x.blk (h2.live _ (mC _ (List.mem_map_of_mem hx)))
         have h1 : 0 < 8 * x.r := hm.2.2.2.2.1
         have h2 : 8 * x.r < 2 ^ 64 := by
-          have : 8 * x.r < 2 ^ 61 := hm.2.2.2.1
+          have : 8 * x.r < 2 ^ 56 := hm.2.2.2.1
           omega
         omega }
   refine (frees_run F1 RP rfl hp hfree hSr hGg rfl (h.rebT.g52) A1).bind fun st2 ⟨g2, A2⟩ => ?_
@@ -503,7 +503,7 @@ theorem after (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ 
   have hGg3 : GotG { m0 with dmem := st2.data.dmem } (gF (sc.tbs 0 + addrOf inTaskDtpoffLabel) g) := ⟨hGg.g18, hGg.g19, hGg.g20, hGg.g57⟩
   have hm3 := h3.since.disp.1.2.1.2.2 _ (h3.live _ List.mem_cons_self)
   refine (recs_run F2 hp hfree hSr hGg3 rfl h.rebT.g42 h.rebT.cap0 (by
-    have h1 : 48 * cap < 2 ^ 64 := by have : 48 * cap < 2 ^ 61 := hm3.2.2.2.1; omega
+    have h1 : 48 * cap < 2 ^ 64 := by have : 48 * cap < 2 ^ 56 := hm3.2.2.2.1; omega
     omega) A2').mono fun st3 ⟨g3, A3⟩ => ?_
   obtain ⟨σ4, hl4, h4, hk4⟩ := frees_site h3 hW mR3 n1' (L' := [
       (g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)), (g 24, 8 * ps.length)]) rfl hGg3 A3

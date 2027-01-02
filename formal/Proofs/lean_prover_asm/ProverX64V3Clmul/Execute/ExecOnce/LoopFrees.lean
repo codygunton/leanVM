@@ -13,7 +13,7 @@ whose block starts at its buckets, `24 (mask + 1)` bytes rounded up to 16 below 
 - `c993_step`: `pops`' buffer freed if there is one;
 - `and_neg16`, `tab_start`: the block's start as the code computes it;
 - `c1009_step`: the table freed if there is one. The code skips the call for a table of no bytes too, which none is: a
-  live block has fewer than `2 ^ 61` bytes;
+  live block has fewer than `2 ^ 56` bytes;
 - `frees_step`: both.
 -/
 

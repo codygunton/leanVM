@@ -7,8 +7,8 @@ public import ProverAsm.Heavy
 /-!
 # `ipnsort<(usize, usize)>`'s contract
 
-`ipnsort_spec`: given its `quicksort`'s contract for limits up to `127` with the same stack, at least `8` bytes of it
-(the pushed RBX), the ingested code placed on the host meets `IpnsortUUSpec`. The cuts are `IpnKey`'s table, the
+`ipnsort_nostop`: given its `quicksort`'s contract for limits up to `127` with the same stack, at least `8` bytes of it
+(the pushed RBX), the ingested code placed on the host returns, the slice sorted. The cuts are `IpnKey`'s table, the
 reverse's after `fin`: `rv` by its index `2j` (ghost 24), then `tl`.
 -/
 
@@ -41,13 +41,13 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List (Nat × Nat)} {m0 : MachineData}
 
 /-- **Each cut's step.** -/
-theorem cut_step (hq : QuicksortSpec quicksortUULabel rt S PairAt 16 LexLe 127) (hp : Placed code k)
+theorem cut_step {L : Nat} (hq : QuicksortS NoStop quicksortUULabel rt S PairAt 16 LexLe L) (hL : ∀ E : Env, E.vars 4 = BitVec.ofNat 64 xs.length → (limS.eval E).toNat % 2 ^ 32 ≤ L) (hp : Placed code k)
     (hpre : Pre elem rt S σ xs m0) (hS : 8 ≤ S) (n : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : AtP elem k S xs m0 (node elem tail n) (fact elem rt σ xs m0 (tfact rt σ xs m0) n) g st) :
-    Eventually (step1 Host.exe) (Next elem k S rt σ xs m0 tail (tfact rt σ xs m0) tμ (μ tμ n g st.data)) st := by
+    Eventually (step1 Host.exe) (NextS NoStop elem k S rt σ xs m0 tail (tfact rt σ xs m0) tμ (μ tμ n g st.data)) st := by
   have h24 : ∀ g' : Nat → BitVec 64, (g' 24).toNat < 2 ^ 64 := fun g' => (g' 24).isLt
   match n, hA with
-  | 0, hA | 1, hA | 2, hA => exact scan_cut_step (C := elem) (Cd := scanCode) hq hp hpre hS (by decide) hA
+  | 0, hA | 1, hA | 2, hA => exact scan_cut_step (C := elem) (Cd := scanCode) hq hL hp hpre hS (by decide) hA
   | 3, hA =>
     exact Eventually.mono (fin_step hp hpre hS hA) fun st' h =>
       h.imp id fun ⟨g', h⟩ => ⟨4, g', h, by show 2 ^ 64 - _ + 1 < 2 ^ 65; omega⟩
@@ -61,18 +61,25 @@ theorem cut_step (hq : QuicksortSpec quicksortUULabel rt S PairAt 16 LexLe 127) 
     exact Eventually.mono (tl_step revCode hp hpre hS (Lt := Lt) (R := frame) lt_le (fun _ _ _ => lexLe_trans) hA)
       fun _ h => .inl h
 
-/-- **`ipnsort<(usize, usize)>` meets its contract**, given its `quicksort`'s for limits up to `127`. -/
-theorem ipnsort_spec (hp : Placed code k) (hq : QuicksortSpec quicksortUULabel rt S PairAt 16 LexLe 127)
-    (hS : 8 ≤ S) : IpnsortUUSpec rt S := by
-  intro σ xs m0 hpre
+/-- **`ipnsort<(usize, usize)>` of `xs` returns, the slice sorted**, given its `quicksort`'s for limits up to `L`. -/
+theorem ipnsort_at {L : Nat} (hp : Placed code k) (hq : QuicksortS NoStop quicksortUULabel rt S PairAt 16 LexLe L)
+    (hL : ∀ E : Env, E.vars 4 = BitVec.ofNat 64 xs.length → (limS.eval E).toNat % 2 ^ 32 ≤ L)
+    (hS : 8 ≤ S) : SpecS NoStop (Kraken.label! ipnsortUULabel) (SortPre rt S σ PairAt 16 21 xs)
+      (SortPost rt S σ PairAt 16 (List.Pairwise LexLe) xs) := by
+  intro m0 hpre
   have hl : Kraken.label! ipnsortUULabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  exact table_spec (Cd := scanCode) hp hpre hS (cut_step hq hp hpre hS)
+  exact table_spec (Cd := scanCode) hp hpre hS (cut_step hq hL hp hpre hS)
+
+/-- **`ipnsort<(usize, usize)>` returns, the slice sorted**, given its `quicksort`'s for limits up to `127`. -/
+theorem ipnsort_nostop (hp : Placed code k) (hq : QuicksortS NoStop quicksortUULabel rt S PairAt 16 LexLe 127)
+    (hS : 8 ≤ S) : SortS NoStop ipnsortUULabel rt S PairAt 16 21 (List.Pairwise LexLe) :=
+  fun _ _ => ipnsort_at hp hq (fun E _ => lim_le E) hS
 
 end
 
 end
 
-#guard_axioms ipnsort_spec
+#guard_axioms ipnsort_nostop
 
 end ProverAsm.Bus.X64.Sort.IpnUU

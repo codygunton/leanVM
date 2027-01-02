@@ -295,7 +295,7 @@ theorem table_pre_two {rt : Runtime} (hi : rt.Inv σ d) (hF : HostFacts G C) (hT
     tab_shape, tab_cols, rfl, ⟨show ptA.toNat + 24 * 4 ≤ 2 ^ 64 by decide, hd (ptA, 96, es (List.replicate 4 1)) (List.mem_of_getElem? (i := 0) rfl)⟩, Nat.le_of_eq tab_n, ps_tab H hd hF,
     ⟨htab, fun q ⟨r, hr0, hq⟩ ⟨r', hr', hq'⟩ => ?_⟩, fun v hv => H.slot hF (v := (v.1, vtableCall, v.2)) (tableSlots v hv),
     ⟨hs.low_off (panic_low hF).1, fun q ⟨r0, h0, hq⟩ ⟨r, h, hin⟩ => ?_⟩, H.rodata hm fun r h => ?_, tab_regions H hF hT hS, scratchPre hT fun r h => (kinds r h).imp_right (Or.imp_right (hst r)),
-    scratch_off hT hs, H.shared hF hT hm kinds hst hs, H.index hF oodIndex_mem.1, H.index hF oodIndex_mem.2, H.inTask hF hT⟩
+    fun _ h ↦ hs.scratch hF hT h, H.shared hF hT hm kinds hst hs, H.index hF oodIndex_mem.1, H.index hF oodIndex_mem.2, H.inTask hF hT⟩
   · have := (NativeRustcX64.Sym.inRange_iff (by decide : (0x20001000#64).toNat + 24 ≤ 2 ^ 64)).mp (ProverAsm.Runtime.inRange_add (a := 0x20001000#64) hi)
     have e : (0x20001000#64).toNat = 0x20001000 := rfl
     show (0x20001000#64 + BitVec.ofNat 64 i).toNat < _
@@ -346,7 +346,7 @@ theorem table_two : ∃ (_ : End) (k : Nat) (σ : RtState) (d : DataMem), HoleOf
   have hU : ∀ q, InHole q → 0x40001000 ≤ q.toNat := fun q hq => Nat.le_trans (by decide) hq.1
   have hinv : holeLib.Inv (σ.addOwn InHole) d := ⟨σ, rfl, ⟨_, hi⟩, fun q hq => H.none (hU q hq)⟩
   exact ⟨inferInstance, k, σ.addOwn InHole, d, holeOff_lib, hC, hk, by decide, tab_n,
-    table_pre_two (H.addOwn hU) hd hinv hostFacts2 ColdFill.threads2 (by decide), tb_eq.symm, show 2 < 2 ^ 56 by decide, show 56 < 2 ^ 32 by decide⟩
+    table_pre_two (H.addOwn hU) hd hinv hostFacts2 ColdFill.threads2 (by decide), tb_eq.symm, show 2 < 2 ^ 56 by decide, show 56 < 2 ^ 32 by decide, by decide +kernel, by decide +kernel⟩
 
 /-- **So each row of `table_sumcheck::prove` says something there**: from this state the run comes to the row's cut, or an allocation was refused. With `need a` as `r < a.n` it is each of the four rounds. -/
 theorem table_two_runs : ∃ (_ : End) (k : Nat) (σ : RtState) (d : DataMem), ∀ need Cut, FromTable holeLib holeLib.budget workerStack tbP cellW scT.off need Cut → need argsT →

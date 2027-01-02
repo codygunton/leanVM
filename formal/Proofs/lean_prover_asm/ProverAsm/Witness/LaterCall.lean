@@ -1014,7 +1014,6 @@ theorem input0 (hF : HostFacts G C) (k : Nat) : ProveInput (b0 k G C) wInput arg
       exact ⟨Nat.not_lt_zero _, fun h ↦ by have := stk h; omega, EntryLoaded.not_own (by omega)⟩
     buf := fun _ hp ↦ absurd hp (Nat.not_lt_zero _)
     outWrap := show (0x28000300#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := got_args hF rfl
     live := fun _ h ↦ nomatch h }
 
@@ -1080,7 +1079,6 @@ theorem inputL (hF : HostFacts G C) (k : Nat) : ProveInput (bL k G C) wInput inp
       exact ⟨Nat.not_lt_zero _, fun h ↦ by have := stack_atL h; omega, own (by omega)⟩
     buf := fun _ hp ↦ absurd hp (Nat.not_lt_zero _)
     outWrap := show (0x28000300#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := fun p hp ↦ hp.elim (fun hp ↦ WarmProve.got_byte hF (by unfold inputR at hp; omega)) fun hp ↦ got_args hF (m := mL G C) rfl p (.inr hp)
     live := fun a ha ↦ by
       have hst : StackOk (bL k G C).m0 (ProverX64V3Clmul.Shim.frameSize + (bL k G C).S) := by

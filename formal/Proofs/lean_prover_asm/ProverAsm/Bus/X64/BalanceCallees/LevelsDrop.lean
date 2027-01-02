@@ -92,9 +92,9 @@ theorem load_eq {σ : RtState} {m0 : MachineData} (h : LevelsDropPre rt S σ m0)
     LayoutTables.load_word (by rw [hb]; exact hmap.shift (by omega)), hb]
   exact (LayoutTables.word_of_usizeAt h8).trans (LayoutTables.word_of_usizeAt h0).symm
 
-/-- **`drop_glue::<levels>` meets `LevelsDropSpec`** with `S ≥ 40` bytes of stack. -/
-theorem levelsDrop_spec (hp : Placed code k) (hS : 40 ≤ S) : LevelsDropSpec rt S := by
-  intro σ m0 hpre
+/-- **`drop_glue::<levels>` returns** as `LevelsDropPost` says, with `S ≥ 40` bytes of stack. -/
+theorem levelsDrop_ends (hp : Placed code k) (hS : 40 ≤ S) (σ : RtState) : Spec (Kraken.label! levelsDropLabel) (LevelsDropPre rt S σ) (LevelsDropPost rt S σ) := by
+  intro m0 hpre
   have hl : Kraken.label! levelsDropLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have hf := fpre_of hpre
@@ -113,7 +113,7 @@ theorem levelsDrop_spec (hp : Placed code k) (hS : 40 ≤ S) : LevelsDropSpec rt
     obtain ⟨h1, h2, h3, -, hpost, -⟩ :=
       exit_rt_rt hf (oldOk_nil S objs m0) hS hA (entry_regions 40 objs 0 [1] m0) hm hpc exit_ok exit_lim
         exit_lim' (ProverAsm.Runtime.CallRule.df hpre.2.1) hrt
-    refine .done _ (.inl ⟨h1, h2, hpost.mono_rt fun a h => ?_, h3⟩)
+    refine .done _ ⟨h1, h2, hpost.mono_rt fun a h => ?_, h3⟩
     rcases h with (⟨j, hj, -⟩ | ⟨r, hr, -⟩)
     · cases hj
     · cases hr
@@ -125,6 +125,10 @@ theorem levelsDrop_spec (hp : Placed code k) (hS : 40 ≤ S) : LevelsDropSpec rt
   · exact absurd e0 hc
   · exact absurd e88 hc.1
   · exact absurd e192 hc.1
+
+/-- **`drop_glue::<levels>` meets `LevelsDropSpec`** with `S ≥ 40` bytes of stack. -/
+theorem levelsDrop_spec (hp : Placed code k) (hS : 40 ≤ S) : LevelsDropSpec rt S :=
+  fun σ m0 hpre => (levelsDrop_ends hp hS σ m0 hpre).mono fun _ h => .inl h
 
 end
 

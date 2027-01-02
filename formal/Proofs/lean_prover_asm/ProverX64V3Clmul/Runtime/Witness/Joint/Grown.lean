@@ -508,32 +508,10 @@ theorem At.shared {L ro : List (BitVec 64 × Nat)} (hL : ∀ r ∈ L, Arg ns r �
     · exact hr.2
 
 /-- **The scratches are off the stack.** -/
-theorem At.regsOff : ∀ r ∈ (scW C).regions 2, OffStack m S r.1 r.2 := fun r hr ↦ by
-  have hm := hr
-  obtain ⟨i, hi, hr⟩ := List.mem_flatMap.1 hr
-  have hi : i < 2 := List.mem_range.1 hi
-  rcases List.mem_cons.1 hr with rfl | hr
-  · refine h.offStack ?_ (show 0 < scratchCellBytes by decide) fun q hq hx ↦ ?_
-    · have : scratchCell ((scW C).tbs i) (scW C).off = tbE i + addrOf scratchDtpoffLabel := WarmProve.cell_eq h.hT i
-      have hb := WarmProve.local_block h.hT hi WarmProve.scratch_mem (q := tbE i + addrOf scratchDtpoffLabel) (by unfold InRange; rw [BitVec.sub_self]; decide)
-      have hc : scratchCellBytes = 40 := rfl
-      unfold NoWrap
-      dsimp only
-      rw [this]
-      omega
-    · have := regs_low h.hT ⟨_, hm, hq⟩
-      have := h.stackAt hx
-      omega
-  · obtain rfl := List.mem_singleton.1 hr
-    have hl : lineBlock ((scW C).lines i) = (0x40#64, 0) := rfl
-    have hS := h.room
-    rw [hl]
-    refine ⟨by unfold NoWrap; decide, .inl ?_⟩
-    rw [h.rsp, show (0x800008#64 : BitVec 64) = BitVec.ofNat 64 0x800008 from rfl, low_of (by omega) (by decide)]
-    have e : (BitVec.ofNat 64 (0x800008 - S)).toNat = 0x800008 - S := nat_ofNat (by omega)
-    show 0x40 + 0 ≤ (BitVec.ofNat 64 (0x800008 - S)).toNat
-    rw [e]
-    omega
+theorem At.regsOff : ∀ q, InRegions ((scW C).regions 2) q → ¬ scratchRet m S q := fun q hq hx ↦ by
+  have := regs_low h.hT hq
+  have := h.stackAt hx
+  omega
 
 /-- **`TablesAt`** for tables of the image. -/
 theorem At.tables {ts : List (Label × List UInt8)} (ht : ∀ t ∈ ts, t ∈ proveImageAll.tables ∧ 0 < t.2.length) : TablesAt m S ts := fun t hx ↦ by
