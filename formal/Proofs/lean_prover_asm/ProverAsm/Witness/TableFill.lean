@@ -400,7 +400,10 @@ theorem fillRodata_low : ∀ r ∈ (fillRodata : List (BitVec 64 × Nat)), r.1.t
 
 /-- **What `SET`'s fill's claims find of `TABLES` holds of its first environment** (`FillTables`): `TABLES` built, its
 buffers, at `0x1000000` and `0x2000000`, apart from the job's bytes and the window. -/
-theorem fillTables_built : FillTables .set (envF 0) argsF (gPowBlocks dmF) dmF := by
+theorem fillTables_built [H : Host] (hl : @instLabelsOfHost H = ProverAsm.Witness.LayoutBuild.labelsB) :
+    FillTables .set (envF 0) argsF (gPowBlocks dmF) dmF := by
+  unfold FillTables
+  rw [hl]
   refine ⟨gPowTablesMem_mono gPowTables_built.2 fun b hb i hi ↦ ?_, ?_, rfl⟩
   rotate_left
   · unfold TablesBuilt
