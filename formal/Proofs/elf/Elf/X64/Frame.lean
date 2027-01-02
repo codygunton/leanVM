@@ -1572,6 +1572,15 @@ sizes, and labels. There is no library beside the stripped program: what the str
     exact h.addr_determines_offset j k haddr
   refuses := h.refuses
   library := .none _ _
+  secs := h.secs
+  secs_law s hs := by
+    obtain ⟨hp, k, n, h1, h2, h3⟩ := h.secs_law s hs
+    refine ⟨hp, k, n, ?_, ?_, ?_⟩
+    · simpa [stripProg, Host.exe, Kraken.Layout.apply] using h1
+    · rw [apply_strip, addrOf_map_stripSized]
+      exact h2
+    · rw [apply_strip, sizeBefore_map_stripSized, sizeBefore_map_stripSized]
+      exact h3
 
 /-- Strip every AVX/`cld`/`std` instruction from a Kraken `Host` (`stripHost zmmsDfKeep`). -/
 @[expose, reducible] def stripZmmsDfHost (h : Host) : Host := stripHost zmmsDfKeep h

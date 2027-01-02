@@ -96,6 +96,15 @@ public class Host where
   refuses : Prop
   /-- The base of FS, the thread pointer, in the thread that runs the program. No default: a host made from another one must say that it keeps it. -/
   tp : UInt64
+  /-- The program's sections, each as its address and its length in bytes: the file's sections that the layout places and that have a byte. The directives that only fill a gap between two sections
+  (`flattenProg`'s `.word`s) are in none. No default: who gives a host says its sections; a host that gives none says `[]`. The end theorems' host is `mkX64HostExt`, whose sections are
+  `flatSecRanges` of the file's sorted sections. -/
+  secs : List (Nat × Nat)
+  /-- **The sections are the program's bytes**: each has a byte, and is the bytes of directives `k` to `k + n` of the program, the first at the section's address, their sizes adding up to its
+  length. So a host names no byte outside its program as a section's. That is all the law guards: it does not say that the list holds every section, nor that no filler is one; a longer or a
+  shorter list only makes the clauses that name the image say less. -/
+  secs_law : ∀ s ∈ secs, 0 < s.2 ∧ ∃ k n, k + n ≤ prog.length ∧ (layout.apply prog).addrOf k = Int64.ofNat s.1 ∧
+    (layout.apply prog).sizeBefore (k + n) = (layout.apply prog).sizeBefore k + s.2
 
 public instance [Host] : Kraken.Layout Host.prog := Host.layout
 
