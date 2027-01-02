@@ -282,8 +282,7 @@ theorem head_back (h2 : 2 ≤ perf + eff) : HeadEnd k (rspOf m0)
 end
 
 /-- **D3 with the pool that its own dispatch set up**: from the instruction after the test (1895) to S4's start (2009),
-or to a stop where
-the allocator fails. -/
+or to the stop of a claim after one of its `calloc`s failed. -/
 theorem d3_warm (hp : NativeRustcX64.Sym.PlacedBut 2010 code k) (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
@@ -294,7 +293,7 @@ theorem d3_warm (hp : NativeRustcX64.Sym.PlacedBut 2010 code k) (hpR : Placed Pr
     (H : HeadEnd k (rspOf m0) (tb + addrOf inTaskDtpoffLabel) perf eff s.data d) (hpc : e.pc = Host.addrOf (k + 1895))
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) :
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ ∃ s1,
+    Eventually (step1 Host.exe) (fun st ↦ ClaimNull (ProverAsm.Witness.X64.Tramp.Run.runCalls kR) st ∨ ∃ s1,
         JoinedAt none rt S σ1 T pool wp cell sc a k tb m1 g s1 st) e := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨x, hx⟩ := exists_back (rspOf m0) (tb + addrOf inTaskDtpoffLabel) s.data.dmem e.data.dmem
@@ -305,7 +304,7 @@ theorem d3_warm (hp : NativeRustcX64.Sym.PlacedBut 2010 code k) (hpR : Placed Pr
   rw [er] at hH
   have hy := disp_2009 (i := 1895) site3c_ok site3c_on hp hpR hpL hpLin N.pre N.two hbud hS2 hSd hlin hd N.pre.hole h3 hH
   rw [show (⟨e.data, Host.addrOf (k + 1895)⟩ : MachineState) = e from by rw [← hpc]] at hy
-  exact hy.mono fun st hy ↦ hy.imp ProverAsm.Witness.X64.Tramp.Run.runCalls_fail fun ⟨σ3, l1, he⟩ ↦
+  exact hy.mono fun st hy ↦ hy.imp_right fun ⟨σ3, l1, he⟩ ↦
     ⟨_, L1, σ2, σ3, l1, hA, hR, hV, h3, he⟩
 
 /-- **The build with the pool that D2's dispatch set up**: from the instruction after D2's test (1069) to S4's start

@@ -24,7 +24,7 @@ of `n`. `VY`: those facts, the groups below `g 31` written and the group not cov
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -145,6 +145,7 @@ theorem accInv_F0 {g : Nat → BitVec 64} {S : Nat → E} (h : AccInv Add.accFac
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- **`lo8`**: its buffer and length at the `SplitEq`'s header, the buffer not wrapping, 32-aligned,
 within the bytes the task reads, its `F192x8`s `lo`'s. -/
@@ -189,11 +190,11 @@ theorem fl_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     {Y : (Nat → BitVec 64) → MachineData → Prop} (hY : YKeep S m0 Y) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) fl
       (fun g d => Pfl S inputs r eq dst i m0 g d ∧ Y g d) g st) :
-    Eventually (step1 Host.exe) (AtCX k S inputs dst i m0 Y mq fun S inputs dst i m0 => Pmq S inputs r eq dst i m0)
+    Eventually C.tr (AtCX k S inputs dst i m0 Y mq fun S inputs dst i m0 => Pmq S inputs r eq dst i m0)
       st := by
   obtain ⟨hP, hy⟩ := hA.p
   have h21 := g21_of hA rfl rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wFl ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFl ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := fl.envAt k g st.data
   let G := gOf [(33, .var 49)] env
@@ -251,7 +252,7 @@ theorem mq_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     {Y : (Nat → BitVec 64) → MachineData → Prop} (hY : YKeep S m0 Y) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) mq
       (fun g d => Pmq S inputs r eq dst i m0 g d ∧ Y g d) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually C.tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) Add.k0
         (PBk (Qk S inputs r eq dst i m0 (g 31).toNat Y) Add.BlkG
           (arith 15 (vFold inputs r (task inputs i).1 (g 31).toNat) (eq.lo8 ((g 31).toNat % 2 ^ shOf eq)))
@@ -296,7 +297,7 @@ theorem mq_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have hlen : eq.lo.size / 8 < 2 ^ 64 := by
     unfold NoWrap at hnwP; omega
   have hlt : jx < eq.lo.size / 8 := lo8_idx_lt hpre hP.toPh
-  refine At2.walk hp hT (cuts := cuts) (jt := jumpTargets) wMq ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hT (wr_at hpre.1.2.1 hS hA.fixed hP.toBase) (cuts := cuts) (jt := jumpTargets) wMq ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- `panic_bounds_check`: the index in range, so not reached
     have c := hc.1

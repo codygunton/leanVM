@@ -68,7 +68,7 @@ def JoinPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : Args) 
     LiveSwap σ σ' a.blocks new ∧ (∀ b ∈ new, Handed S σ σ' (InRegions a.blocks) m m' b.1 b.2) ∧ m'.df = false
 
 /-- **The function's calls that may be refused**: its `malloc`, and the growth of the new vector. -/
-def joinStage [Host] (k : Nat) : Stage := { allocStage k [("malloc", 118)] with subs := [Std.AllocGlobal2.entryLabel].map growSub }
+def joinStage [Host] (k : Nat) : Stage := allocEnds Std.SpecFromIterNestedFromIter.code k [Std.AllocGlobal2.entryLabel]
 
 /-- **The contract of `from_iter`**, its code at `k`. -/
 def JoinSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) : Prop :=
@@ -81,7 +81,7 @@ public section
 /-- The form without the calls' names. -/
 theorem JoinSpec.orAbort [Host] {k : Nat} {rt : Runtime} {S : Nat} (h : JoinSpec k rt S) (σ : RtState) (a : Args) :
     ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! Std.SpecFromIterNestedFromIter.entryLabel) (JoinPre rt S σ a) (JoinPost rt S σ a) :=
-  (h σ a).orAbort (allocStage_ok k _ _)
+  (h σ a).orAbort (allocEnds_ok _ k _)
 
 end
 

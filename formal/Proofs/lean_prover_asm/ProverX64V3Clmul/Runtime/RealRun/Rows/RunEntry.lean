@@ -251,7 +251,9 @@ def baseParts (R : Rec) (e w a : Stop) (fin : Bool) : Parts :=
     ("sofar.reads", fun _ ↦ let r := envR; r.all (fun x ↦ mappedAtB a x.1 x.2 && offOwnB R a x) && sepB r [stk0 e])]
 
 def sitePool (R : Rec) (e w0 a : Stop) : Parts :=
-  [("fit", fun _ ↦ decide (BitVec.ofNat 64 a.scratches.off = addrOf scratchDtpoffLabel)), ("wr", fun _ ↦ let w := siteW R e ++ setupW R e w0; let b := bl0 e; (siteW R a).all fun r ↦ decide (r.2 = 0) || w.contains r || b.contains r || runtimeOrFreshB R e r)]
+  [("fit", fun _ ↦ decide (BitVec.ofNat 64 a.scratches.off = addrOf scratchDtpoffLabel)), ("wr", fun _ ↦ let w := siteW R e ++ setupW R e w0; let b := bl0 e; (siteW R a).all fun r ↦ decide (r.2 = 0) || w.contains r || b.contains r || runtimeOrFreshB R e r),
+    ("named", fun _ ↦ decide (a.threadCount < 2) || !sepB [(addrOf poolLabel, 1)] (siteW R e ++ setupW R e w0) ||
+      wordAtB e (addrOf poolLabel) 8 a.pool.toNat && wordAtB e (addrOf poolLabel + 8#64) 4 0 && wordAtB e (a.pool + BitVec.ofNat 64 poolWorkers) 8 a.workers.toNat)]
 
 /-- `LinksStatic`. -/
 def linksB (e a : Stop) : Bool := decide (wordVal a (at' (ma e) 704) 8 ≠ 0) || decide (wb a (at' (ma e) 696) = addrOf SegRun.Args.emptyGroupLabel)
@@ -288,7 +290,7 @@ def heldP (e a key : String) : Premise := runP e a key "the powers in a TABLE th
   segRunRoParts s ++ [("live", fun _ ↦ sepB segRunRoRegions (liveL s ++ madeB s w))] ++ match (segKeys h).lookup "table" with | some (f, _) => f R s | none => []
 
 /-- `PoolHeld`. -/
-def poolHeld (e a : String) (pre : String) : List Premise := ["fit", "wr"].map fun k ↦ runP e a (pre ++ k) "" fun h R s w t ↦ letI : Host := h; (sitePool R s w t).filter (·.1 == k)
+def poolHeld (e a : String) (pre : String) : List Premise := ["fit", "wr", "named"].map fun k ↦ runP e a (pre ++ k) "" fun h R s w t ↦ letI : Host := h; (sitePool R s w t).filter (·.1 == k)
 
 /-- What `Leave.EntryPre` has of `SegRunPre`, and its own clauses. -/
 def entryPre (e a : String) : List Premise :=

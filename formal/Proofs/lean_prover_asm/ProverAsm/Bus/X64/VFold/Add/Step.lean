@@ -22,10 +22,10 @@ open ProverX64V3Clmul.Bus.FoldClosure4 (code jumpTargets)
 @[expose] public section
 
 /-- A step of the block from `A` to `B`, the accumulators' sums `S` to `S'`. -/
-abbrev BStepV [Host] (k : Nat) (m0 : MachineData) (Out W : BitVec 64 → Prop)
+abbrev BStepV [Host] (C : ProverAsm.Runtime.X64.WConf) (k : Nat) (m0 : MachineData) (Out W : BitVec 64 → Prop)
     (Q : (Nat → BitVec 64) → MachineData → Prop) (G : ProverAsm.Model.Gkr.Vertical.Group) (e : Fin 8 → E)
     (A B : Cut2) (F F' : List (Nat × Fact At)) (S S' : Nat → E) : Prop :=
-  BStepG (blkCtx (k := k)) m0 48 Out (fun _ => W) Q (arith 15 G e) A B F F' S S'
+  BStepG C (blkCtx (k := k)) m0 48 Out (fun _ => W) Q (arith 15 G e) A B F F' S S'
 
 end
 
@@ -33,6 +33,7 @@ public section
 
 variable [Host] {k : Nat} {m0 : MachineData} {Out W : BitVec 64 → Prop}
   {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group} {e : Fin 8 → E}
+variable {C : ProverAsm.Runtime.X64.WConf} [hW : BlkW C k0.toCut m0 48 Q]
 
 /-- **A step of the block keeping the accumulators.** -/
 theorem bsK (hp : Placed code k) (hQ : QKeepG (blkCtx (k := k)) Q)
@@ -43,10 +44,10 @@ theorem bsK (hp : Placed code k) (hQ : QKeepG (blkCtx (k := k)) Q)
     (hw : run code jumpTargets [B.i] A.i A.S = some [lf]) (hstop : lf.stop = .at B.i)
     (hok : edgeOkF fresh (σAt lf.S B fresh) A B 16 lf.S dirtyB = true)
     (hf : factsOk Rz (σAt lf.S B fresh) F F' (fun _ _ _ => []) = true)
-    (hk : accKeep (σAt lf.S B fresh) F F' = true) :
-    BStepV k m0 Out W Q G e A B F F' S S :=
+    (hk : accKeep (σAt lf.S B fresh) F F' = true) (hAo : A.ro = k0.ro := by rfl) :
+    BStepV C k m0 Out W Q G e A B F F' S S :=
   bstepKG (C := blkCtx) (Rc := Rz) hp (fun _ _ _ _ h => h) (arith_ok 15 G e) (fun _ _ _ _ => rfl) hAr hBr hAd hBd hBa hBb
-    hQ hload hfresh hw hstop (edgeOk2_of_edgeOkF hok) hf hk
+    hQ hload hfresh hw hstop (edgeOk2_of_edgeOkF hok) hf hk hW hAo
 
 /-- **A step of the block adding `formula`'s products to the accumulators.** -/
 theorem bsN (hp : Placed code k) (hQ : QKeepG (blkCtx (k := k)) Q)
@@ -58,11 +59,11 @@ theorem bsN (hp : Placed code k) (hQ : QKeepG (blkCtx (k := k)) Q)
     (hw : run code jumpTargets [B.i] A.i A.S = some [lf]) (hstop : lf.stop = .at B.i)
     (hok : edgeOkF fresh (σAt lf.S B fresh) A B 16 lf.S dirtyB = true)
     (hf : factsOk Rz (σAt lf.S B fresh) F F' (mulSumSpec Rz formula) = true)
-    (hn : accNew (σAt lf.S B fresh) F' = true) (hh : accHas F' = true) :
-    BStepV k m0 Out W Q G e A B F F' S
+    (hn : accNew (σAt lf.S B fresh) F' = true) (hh : accHas F' = true) (hAo : A.ro = k0.ro := by rfl) :
+    BStepV C k m0 Out W Q G e A B F F' S
       (fun j => S j + mulSumVal (arith 15 G e) formula j) :=
   bstepNG (C := blkCtx) (Rc := Rz) hp (fun _ _ _ _ h => h) (arith_ok 15 G e) (fun _ _ _ _ => rfl) rfl hAr hBr hAd hBd hBa hBb
-    hQ hload hfresh hw hstop (edgeOk2_of_edgeOkF hok) hf hn hh
+    hQ hload hfresh hw hstop (edgeOk2_of_edgeOkF hok) hf hn hh hW hAo
 
 end
 

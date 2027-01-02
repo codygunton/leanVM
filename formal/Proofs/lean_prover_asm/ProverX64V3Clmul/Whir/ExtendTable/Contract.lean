@@ -45,7 +45,7 @@ structure Args where
 def Args.regions (a : Args) : List (BitVec 64 × Nat) := [(a.v, 24), (a.f, 32 * a.fs.length)] ++ a.h.block 24
 
 /-- **The entry of `extend_table`**, with `S` bytes of stack: the calling rule, the runtime at `σ`; the vector, its buffer live; the factors, 32 bytes each; the constants; all
-apart. `few`, `cap`: the vector is so small that no growth overflows its layout, which would be a panic. -/
+apart. `few`: the elements are so few that no growth overflows its layout, which would be a panic (the code grows only a vector with no room for them). -/
 structure ExtendPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : Args) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   rule : CallRule m
@@ -59,7 +59,6 @@ structure ExtendPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a :
   facMap : Mapped m.dmem a.f (32 * a.fs.length)
   len : a.fs.length < 64
   few : a.out.length + 2 ^ a.fs.length ≤ 2 ^ 51
-  cap : a.h.cap.toNat ≤ 2 ^ 51
   tables : TablesAt m S tables
   align : (addrOf ".LCPI656_0").toNat % 16 = 0
   apart : RegionsRo σ m S a.regions (tableRegions ExtendTable.tables)
@@ -73,8 +72,7 @@ def ExtendPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : Args
     LiveSwap σ σ' (a.h.block 24) (h'.block 24) ∧ Moved S σ σ' m m' (a.h.block 24) (h'.block 24) ∧ m'.df = false
 
 /-- **The function's calls that may be refused**: the growth of the vector for the table, for the first element, and for a factor. -/
-def extendStage [Host] (k : Nat) : Stage :=
-  { allocStage k [] with subs := [Std.AllocGlobal2.entryLabel, Field.Gf264x3F192GrowOne3.entryLabel].map growSub }
+def extendStage [Host] (k : Nat) : Stage := allocEnds Whir.BasisExtendTable.code k [Std.AllocGlobal2.entryLabel, Field.Gf264x3F192GrowOne3.entryLabel]
 
 /-- **The contract of `extend_table`**, its code at `k`. -/
 def ExtendSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) : Prop :=

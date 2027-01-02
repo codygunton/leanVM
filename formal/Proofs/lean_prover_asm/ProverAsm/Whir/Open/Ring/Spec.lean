@@ -44,10 +44,10 @@ theorem end_from {s0 s st : MachineState} (h0 : Reaches s0 s) (h : RingEnd k s s
   let ⟨e, he, r, h1, h2, h3⟩ := h
   ⟨e, he, r, h1, h2.pre h0, h3⟩
 
-/-- **The opening up to directive 1627.** -/
+/-- **The opening up to directive 1627.** Its conditions are not shown together: no state that has them all, `OpenImage` among them, is given. -/
 theorem to_batch (hp : Placed code k) (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hn : a.rest.length + 1 ≤ maxStackedClaims)
     {off : Nat} (hc : Contracts rt Sr tb cell off) (hSr : Sr + 8 + openFrame ≤ S) (hDS : duplexStack + 8 + openFrame ≤ S) (hDup : DuplexSpec) (calls : List LibSite) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 1627) ∧ ∃ σ' own, AtBatch rt S σ T pool wp tb cell sc a m0 σ' own st.data) ∨
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 1627) ∧ ∃ σ' sb pt cb ct, AtBatch rt S σ T pool wp tb cell sc a m0 σ' st.data sb pt cb ct) ∨
       StageStop (openStage k calls) ⟨m0, Host.addrOf k⟩ st) ⟨m0, Host.addrOf k⟩ := by
   have hS : openFrame + 8 ≤ S := by omega
   have H := home_of hE hI htb

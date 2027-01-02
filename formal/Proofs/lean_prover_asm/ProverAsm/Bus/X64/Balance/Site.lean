@@ -19,7 +19,6 @@ open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus ProverAsm.Contract.Bus.
 open ProverAsm.Contract.AddScalarSite (Site SiteAt)
 open ProverAsm.Contract.Whir (CallKept)
 open ProverAsm.Statement.TranscriptTier (VecHdr LiveSwap)
-open ProverAsm.Contract.Bus.BalanceCallees (SendPost)
 open ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Open
 open LeanVM.Protocol.Compile (Sponge)
 
@@ -38,27 +37,36 @@ theorem sub_nat (x : BitVec 64) (n : Nat) (h : n ≤ x.toNat) : (x - BitVec.ofNa
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, hn]
   omega
 
-/-- **The round constants** are only read. -/
-theorem AtEntry.rc (h : AtEntry c) : RoAt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.heap.blocks (balancePs c.m0) c.m0 [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ∧ ∀ i < 64, ¬ InRange TranscriptTier.rcAddr TranscriptTier.rcSize (off (off (rspOf c.m0) 8) i) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hps, -, -, -, -, -, -, hro, -, hsc, -, ⟨-, -, -, hsh, -, -⟩, -, -, -, -, -, -⟩ := h.call.pre
+/-- The regions that the call has and only reads: the `tls_index`es, the tables, the round constants, the jump tables. -/
+@[expose] def readOnly : List (BitVec 64 × Nat) := tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++
+  [(TranscriptTier.rcAddr, TranscriptTier.rcSize), jumpTableRegion pushTermsJT pushTermsArms, jumpTableRegion accumulateFormJT accumulateFormArms]
+
+/-- **A region of data that is only read**: no code of the call writes it, and it is off the stack arguments. -/
+theorem AtEntry.roAt (h : AtEntry c) {r : BitVec 64 × Nat} (hm : r ∈ readOnly) (hmap : Mapped c.m0.dmem r.1 r.2) :
+    RoAt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.heap.blocks (balancePs c.m0) c.m0 [r] ∧ ∀ i < 64, ¬ InRange r.1 r.2 (off (off (rspOf c.m0) 8) i) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro, -, hsc, -, ⟨-, -, -, hsh, -, -⟩, -, -, -, -, -, -⟩ := h.call.pre
   have htb := h.call.tbs
   rw [htb] at hro hsc hsh
   obtain ⟨⟨hrw, -⟩, hro', hap⟩ := hro
-  have hm : ((TranscriptTier.rcAddr, TranscriptTier.rcSize) : BitVec 64 × Nat) ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++
-      [(TranscriptTier.rcAddr, TranscriptTier.rcSize), jumpTableRegion pushTermsJT pushTermsArms, jumpTableRegion accumulateFormJT accumulateFormArms] := List.mem_append_right _ List.mem_cons_self
   have hr := hro' _ hm
-  have no : ∀ r ∈ (off (rspOf c.m0) 8, 64) :: ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) ++ [(c.tb + addrOf inTaskDtpoffLabel, 1)], ∀ q, InRange TranscriptTier.rcAddr TranscriptTier.rcSize q → ¬ InRange r.1 r.2 q := fun r hx q hq hq' ↦
-    not_both_of_apart (hap _ hm r hx) hr.1.1 (hrw r hx).1.1 hq hq'
-  refine ⟨⟨fun r hx ↦ ?_, fun r hx ↦ ?_, fun q ⟨r, hx, hq⟩ ↦ ?_⟩, fun i hi hq ↦ no _ List.mem_cons_self _ hq (inRange_lt' hi)⟩
-  · obtain rfl := List.mem_singleton.mp hx
-    exact ProverAsm.Transcript.X64Tier.BytesAt.mapped hps.2.2
-  · obtain rfl := List.mem_singleton.mp hx
+  have no : ∀ r' ∈ (off (rspOf c.m0) 8, 64) :: ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) ++ [(c.tb + addrOf inTaskDtpoffLabel, 1)], ∀ q, InRange r.1 r.2 q → ¬ InRange r'.1 r'.2 q := fun r' hx q hq hq' ↦
+    not_both_of_apart (hap _ hm r' hx) hr.1.1 (hrw r' hx).1.1 hq hq'
+  refine ⟨⟨fun r' hx ↦ ?_, fun r' hx ↦ ?_, fun q ⟨r', hx, hq⟩ ↦ ?_⟩, fun i hi hq ↦ no _ List.mem_cons_self _ hq (inRange_lt' hi)⟩
+  · rw [List.mem_singleton.mp hx]
+    exact hmap
+  · rw [List.mem_singleton.mp hx]
     exact ⟨hr.1, hr.2.2⟩
-  · obtain rfl := List.mem_singleton.mp hx
+  · rw [List.mem_singleton.mp hx] at hq
     obtain ⟨i, hi, e⟩ := exists_off hq
-    refine ⟨e ▸ hr.2.1 i hi, fun hx ↦ (inRegions_app.mp hx).elim (fun hx ↦ hsc q hx ⟨_, List.mem_append_right _ hm, hq⟩) fun ⟨r, hr', hq'⟩ ↦
-      no r (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr'))) q hq hq', fun hx ↦ (hsh q hx).2.2.2 (inRegions_app.mpr (.inr ⟨_, List.mem_append_right _ hm, hq⟩)), fun he ↦ ?_⟩
+    refine ⟨e ▸ hr.2.1 i hi, fun hx ↦ (inRegions_app.mp hx).elim (fun hx ↦ hsc q hx ⟨_, List.mem_append_right _ hm, hq⟩) fun ⟨r', hr', hq'⟩ ↦
+      no r' (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr'))) q hq hq', fun hx ↦ (hsh q hx).2.2.2 (inRegions_app.mpr (.inr ⟨_, List.mem_append_right _ hm, hq⟩)), fun he ↦ ?_⟩
     exact no _ (List.mem_append_right _ (List.mem_singleton_self _)) q hq (by rw [he]; exact inRange_self Nat.zero_lt_one)
+
+/-- **The round constants** are only read. -/
+theorem AtEntry.rc (h : AtEntry c) : RoAt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.heap.blocks (balancePs c.m0) c.m0 [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ∧ ∀ i < 64, ¬ InRange TranscriptTier.rcAddr TranscriptTier.rcSize (off (off (rspOf c.m0) 8) i) := by
+  refine h.roAt (List.mem_append_right _ List.mem_cons_self) ?_
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hps, -⟩ := h.call.pre
+  exact ProverAsm.Transcript.X64Tier.BytesAt.mapped hps.2.2
 
 /-- The stack arguments are off the GOT slots. -/
 theorem AtEntry.argGot (h : AtEntry c) : ∀ i < 64, GotApart (off (off (rspOf c.m0) 8) i) 1 := fun i hi l hl j hj hq ↦ by
@@ -208,14 +216,13 @@ theorem Body.site (hE : AtEntry c) (h : Body c σ' lines (psBlocks c pv ++ R) 0 
     · have hl := own_live hk (hsub r hr)
       exact Fragment.apart_of_disjoint hp0 hl.2.2.2.2.1 hpw hl.2.1 fun q hq hq' ↦ hk.own_ps H (hsub r hr) hq' hq
 
-/-- **After a `send` of `bs`**, called from the body with the blocks `R` held beside the `ProverState`'s: the proof is longer by `bs`, in a buffer that may be new. The frame and the blocks `R` are the same. -/
-theorem Body.sentBack (hE : AtEntry c) (h : Body c σ' lines (psBlocks c pv ++ R) 8 m) (hS : 2512 ≤ c.S) (hdi : reg m .rdi = balancePs c.m0) (hg : sp.ground = none)
-    (hp : SendPost c.rt (c.S - 2464) σ' sp (c.a.ps.proof ++ bytes) c.a.ps.openings { c.a.ps.heap with proof := pv } bs m m') (hh : HoleKept m m') (hsp : rspOf m' = rspOf m + 8#64) :
+/-- **After a `send` or an `add_scalar` of `bs`**, called from the body with the blocks `R` held beside the `ProverState`'s: the proof is longer by `bs`, in a buffer that may be new, and the sponge is `sp`. The frame and the blocks `R` are the same. -/
+theorem Body.sentBack {Sr : Nat} (hE : AtEntry c) (h : Body c σ' lines (psBlocks c pv ++ R) 8 m) (hS : 2512 ≤ c.S) (hSr : Sr + (2456 + 8) ≤ c.S) (hdi : reg m .rdi = balancePs c.m0) (hg : sp.ground = none)
+    (hp : ProverAsm.Statement.TranscriptTier.ProofGrown c.rt Sr σ' (reg m .rdi) { c.a.ps.heap with proof := pv } (fun _ ↦ False) sp (c.a.ps.proof ++ bytes ++ bs) c.a.ps.openings m m') (hh : HoleKept m m') (hsp : rspOf m' = rspOf m + 8#64) :
     ∃ pv' σ'', Body c σ'' lines (psBlocks c pv' ++ R) 0 m' ∧ Sent c pv' sp (bytes ++ bs) σ'' m' ∧ Stay c [] R m m' ∧ ∀ r, calleeSaved r = true → reg m' r = reg m r := by
   have H := hE.home
   have hA := hE.args
   have hk := h.call
-  have hSr : c.S - 2464 + (2456 + 8) ≤ c.S := by omega
   obtain ⟨σ'', pv', hr, hps, hl, hmv, hno, -, hdf⟩ := hp
   rw [hdi] at hr hps hno
   have hps' := hps

@@ -52,7 +52,7 @@ def SkPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logN : Nat) 
     VecKAt m'.dmem (reg m .rdi) ptr (ProverAsm.Model.Whir.Induce.evalSkAtVks logN).toList ∧ UsizeAt m'.dmem (reg m .rdi) (logN + 1) ∧ m'.df = false
 
 /-- **The function's calls that may be refused**: the values' block and the layer's. -/
-def skStage [Host] (k : Nat) : Stage := allocStage k [("malloc", 11), ("malloc", 27)]
+def skStage [Host] (k : Nat) : Stage := allocEnds Whir.WhirInduceEvalSkAtVks.code k []
 
 /-- **The contract of `eval_sk_at_vks`**, its code at `k`. -/
 def SkSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) : Prop :=

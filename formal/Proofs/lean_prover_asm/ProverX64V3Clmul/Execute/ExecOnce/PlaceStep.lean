@@ -13,7 +13,7 @@ The proofs of the stretches of a function hold for any step relation. Here the r
 - `Seg r On e a Y i j`: `r` goes from `i` to `j` as `Own` says, and each state on the way is at an address of `On`, or `Y` holds of its address;
 - `CallEnds r c e Y B`: the whole call of `e`: from its entry at the place `i`, `r` comes to its return with `Y` of each address on the way, or `B i`;
 - **`stepOn_place`**, **`calls_place`**, `callEnds_place`: a function's own steps, a call by steps that `r` passes (`Passed`), and a whole call are such steps, with `Seg`;
-- **`callEnds_of`**: a callee's contract gives its `CallEnds`, where `B` is a stop inside the call (`StopInCall`).
+- **`callEnds_of`**: a callee's contract gives its `CallEnds`, where `B` is a stop inside the call (`StopInCall`). `callEnds_named`: the same for stops that name the state at the call.
 -/
 
 namespace ProverX64V3Clmul.DispKit
@@ -136,6 +136,24 @@ theorem callEnds_of {γ : Type _} {E : MachineState → Prop} {P : γ → Machin
     exact .inl ⟨j, h4, by rw [hi]; exact ⟨h5.1, h5.2.1⟩, hy, .inl h5⟩
   · exact .inr ⟨j, h5, hy⟩
 
+/-- **`callEnds_of` for stops `G m` that depend on the state `m` at the call**: `B` says also that the stop is one of `G` for the state of `r` at its call. -/
+theorem callEnds_named {γ : Type _} {E : MachineState → Prop} {G : MachineData → MachineState → Prop} {P : γ → MachineData → Prop} {Q : γ → MachineData → MachineData → Prop} (hp : Passed r c Y tc) (hG : ∀ m q, G m q → E q) {g : γ}
+    (h : ∀ m, P g m → Eventually tc (fun q ↦ (q.pc = retOf m ∧ rspOf q.data = rspOf m + 8#64 ∧ Q g m q.data) ∨ G m q) ⟨m, e⟩) :
+    ReturnsBy (CallEnds r c e Y fun u ↦ ∃ n, (StopInCall r E e P Q u n ∧ G (r u).data (r n)) ∧ Along r Y u n) (fun _ ↦ False) e (P g) (Q g) := fun m hm ↦ by
+  refine .step _ (fun q ↦ (q.pc = retOf m ∧ rspOf q.data = rspOf m + 8#64 ∧ Q g m q.data) ∨ False) ⟨rfl, fun i hc hi ↦ ?_⟩ fun _ h ↦ .done _ h
+  obtain ⟨n, h1, h2, h3⟩ := along_passed hp (h m hm) hc hi
+  have hent : Entered r e P i g := by rw [Entered, hi]; exact ⟨rfl, hm⟩
+  obtain ⟨j, h4, h5, h6⟩ := first_end (E := G m) (Q := Q) hent ⟨n, h1, by rw [hi]; exact h3⟩
+  have hjn : j ≤ n := Nat.not_lt.1 fun hlt ↦ by
+    have := h6 n h1 hlt
+    rw [hi] at this
+    exact h3.elim this.1 this.2
+  have hy : Along r Y i j := fun k h7 h8 ↦ h2 k h7 (Nat.lt_of_lt_of_le h8 hjn)
+  rcases h5 with h5 | h5
+  · rw [hi] at h5
+    exact .inl ⟨j, h4, by rw [hi]; exact ⟨h5.1, h5.2.1⟩, hy, .inl h5⟩
+  · exact .inr ⟨j, ⟨⟨h5.1, hG _ _ h5.2.1, h5.2.2⟩, by rw [hi]; exact h5.2.1⟩, hy⟩
+
 end
 
 end
@@ -145,3 +163,4 @@ end ProverX64V3Clmul.DispKit
 #guard_axioms ProverX64V3Clmul.DispKit.along_place
 #guard_axioms ProverX64V3Clmul.DispKit.calls_place
 #guard_axioms ProverX64V3Clmul.DispKit.callEnds_of
+#guard_axioms ProverX64V3Clmul.DispKit.callEnds_named
