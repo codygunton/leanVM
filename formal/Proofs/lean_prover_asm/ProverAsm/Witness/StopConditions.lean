@@ -62,14 +62,14 @@ end
 theorem pool_states [H : Host] {B Sc : Nat} {σ : RtState} {tb : BitVec 64} {m0 : MachineData} {k kc ko kl k0 k1 k2 k3 k4 : Nat} (hp : Placed codeE k) (hp' : Placed codeL kc)
     (hq : Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hl : Placed lib0 kl) (hE : EndsPlaced) (hch : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
     (hc : ∀ F ∈ [codeE, codeL, ProverX64V3Clmul.Isa.OnceCall.code, lib0], Clear Ends F) (hP : addrOf poolLabel ≠ 0)
-    (h : Entry (wrt B) Sc σ 2 tb m0) (hf : Full m0.dmem) (hSc : 64 ≤ Sc) (hr : (rspOf m0).toNat < 2 ^ 56) : FirstStop (WP Sc m0) ⟨m0, Kraken.label! poolInitLabel⟩ := by
+    (hlib : ∀ a, ¬ Host.library.entry a) (hb : m0.fsBase = Host.tp) (h : Entry (wrt B) Sc σ 2 tb m0) (hf : Full m0.dmem) (hSc : 64 ≤ Sc) (hr : (rspOf m0).toNat < 2 ^ 56) : FirstStop (WP Sc m0) ⟨m0, Kraken.label! poolInitLabel⟩ := by
   rw [show Kraken.label! poolInitLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have ms : ∀ {F : List Directive} {k : Nat}, F ∈ [codeE, codeL, ProverX64V3Clmul.Isa.OnceCall.code, lib0] → Placed F k → @Placed (H.mask (AtBad Ends)) F k := fun hF hp ↦
     hp.mask fun i hi hz ↦ hc _ hF _ hp i hi hz
   have hm := @pool_full (H.mask (AtBad Ends)) k Sc σ tb m0 B kc ko kl (ms (by simp) hp) (ms (by simp) hp') (ms (by simp) hq) (ms (by simp) hl)
     (by rw [mask_inst]; exact hP) (by rw [mask_inst]; exact h) hf hSc
   rw [mask_addrOf] at hm
-  refine stopRun_of hE hch ha (pool_full hp hp' hq hl hP h hf hSc) hm.step1 (fun _ h ↦ .of_raw h.1 (by rw [h.2.1]; decide)) (fun _ h ↦ h.2.2.2) fun st hs ↦ ?_
+  refine stopRun_of hE hch ha hlib hb (pool_full hp hp' hq hl hP h hf hSc) hm.step1 (fun _ h ↦ .of_raw h.1 (by rw [h.2.1]; decide)) (fun _ h ↦ h.2.2.2) fun st hs ↦ ?_
   have h1 := hs.1
   rw [mask_inst] at h1
   refine ⟨.of_raw h1 (by rw [hs.2.1]; decide), h1, ?_⟩
@@ -107,7 +107,7 @@ theorem pool_start : ∃ (σ : RtState) (off : Nat) (m : MachineData), ProverAsm
   obtain ⟨ko, hq⟩ := StopLib.setupCodeS.once
   obtain ⟨kl, hlib⟩ := StopLib.libc_in
   obtain ⟨k0, k1, k2, k3, k4, hch⟩ := chainS
-  have run := pool_states hp hp' hq hlib endsS hch abortS clearP StopLib.poolS_ne he hf (by decide) (show (0x40000008#64).toNat < 2 ^ 56 by decide)
+  have run := pool_states hp hp' hq hlib endsS hch abortS clearP StopLib.poolS_ne (fun _ h ↦ h) rfl he hf (by decide) (show (0x40000008#64).toNat < 2 ^ 56 by decide)
   obtain ⟨a, b, ta, tb, -, hab, -⟩ := id ht
   -- the watched words are off what the run writes
   have offT : ∀ i < 20, ¬ WP 3200 _ (addrOf topologyLabel + BitVec.ofNat 64 i) := fun i hi hx ↦ by

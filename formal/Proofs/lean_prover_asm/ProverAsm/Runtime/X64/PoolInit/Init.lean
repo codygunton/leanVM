@@ -94,7 +94,7 @@ def PoolInitOrAt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off T : Nat) 
 abbrev initStack (Sc : Nat) : Nat := Sc + 736 + onceFrame + 48
 
 /-- **The setup's entry with `T` threads**: `InitPre`'s clauses, named. -/
-structure Entry [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (T : Nat) (tb : BitVec 64) (m : MachineData) :
+structure Entry [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (T : Nat) (tb : BitVec 64) (m : MachineData) :
     Prop where
   rtp : RtPre rt (initStack Sc) σ m
   topo : TopologyAt T m.dmem

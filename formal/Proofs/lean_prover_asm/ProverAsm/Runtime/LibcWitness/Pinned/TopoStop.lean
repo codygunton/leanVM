@@ -51,7 +51,7 @@ def coreReads [Kraken.Labels] : List Blk :=
   [((Kraken.label! pathL).toBitVec, 17), (gotAddr "sched_getaffinity", 8), (gotAddr "open64", 8)]
 
 /-- **The entry with `TOPOLOGY` fresh**: the contract's clauses that the stopping run needs, named. -/
-structure Entry [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (m0 : MachineData) : Prop where
+structure Entry [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (m0 : MachineData) : Prop where
   pre : RtPre rt (Sc + 176) σ m0
   map : Mapped m0.dmem (addrOf topologyLabel) 24
   nw : NoWrap (addrOf topologyLabel) 24

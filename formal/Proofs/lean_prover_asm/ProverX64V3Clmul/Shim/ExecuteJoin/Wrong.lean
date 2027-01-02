@@ -231,8 +231,8 @@ theorem wrong_status_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm, -⟩ := written_call 1 0 0 0 0
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 8)⟩
-  obtain ⟨e, he⟩ := c7 r hr
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 8)⟩
+  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
   rw [← hret] at he
   have h1 : r 1 = after m := trace_step hr h0 (ret_step d8 (by rw [hm]; exact ret_mapped 0 (by decide)) (by rw [hm]; show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide) hret)
   have back : BackFrom m (r 1) := by rw [h1]; exact ⟨hret.symm, by rw [hm]; rfl⟩
@@ -312,8 +312,8 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
     · exact ⟨1, fun h' ↦ absurd (h'.trans h.symm) (by decide)⟩
     · exact ⟨0, h⟩
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm, -⟩ := written_call 3 v 0 0 (executionWords ex).length
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 7)⟩
-  obtain ⟨e, he⟩ := c7 r hr
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 7)⟩
+  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
   rw [← hret] at he
   have hs : rspOf m = 0x40000008#64 := by rw [hm]; rfl
   have hq : a.R 0x28000020#64 := by
@@ -420,8 +420,8 @@ theorem wrong_wait_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0
   have t2 := placed_get hs (j := 2) rfl
   have hl : Kraken.label! "syscall" = Host.addrOf s := hs.label (j := 0) rfl
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm, -⟩ := written_call 1 1 0x40000FF0 (Kraken.label! "syscall").toBitVec 0
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 319)⟩
-  obtain ⟨e, he⟩ := c7 r hr
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 319)⟩
+  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
   rw [← hret] at he
   have map : ∀ {A : Nat}, A + 8 ≤ 0x40001000 → Mapped m.dmem (BitVec.ofNat 64 A) 8 := fun h i hi ↦ by
     rw [hm]
@@ -491,8 +491,8 @@ theorem wrong_rsp_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 
   have d5 := placed_get hk (j := 15) rfl
   obtain ⟨ex, hex, n0, hn⟩ := short_result
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm, -⟩ := written_call 3 0 0 0 (executionWords ex).length
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 14)⟩
-  obtain ⟨e, he⟩ := c7 r hr
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 14)⟩
+  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
   rw [← hret] at he
   have hs : rspOf m = 0x40000008#64 := by rw [hm]; rfl
   have words : ∀ {k' : Nat}, k' + 8 ≤ 16 → WordAt m.dmem (0x40000008#64 + BitVec.ofNat 64 k') 8 (BitVec.allOnes 64).toNat := fun hk' ↦ by rw [hm]; exact wrote_ret _ _ _ hk'
