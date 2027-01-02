@@ -39,6 +39,7 @@ __pycache__/
 /formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/RealRun/Rows.lean
 # What `formal/Proofs/lean_prover_asm/scripts/claim-stack-gen.py` writes from the pinned assembly: never committed, regenerated before a build
 /formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/Spawn/ClaimStackData.lean
+/formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/Spawn/BusStackOk.lean
 /formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/Spawn/ClaimStackOk.lean
 /formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/Spawn/WorkerChain.lean
 # What `formal/Proofs/lean_prover_asm/scripts/place-gen.py` writes from the pinned assembly and the ingestion: the same

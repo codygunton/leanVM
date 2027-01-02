@@ -20,7 +20,7 @@ abbrev balanceCode : List Directive := ProverX64V3Clmul.Bus.LeafProveBalance.cod
 
 /-! ## The entry -/
 
-/-- The stack that `prove_balance` and all below it need, `S0` for the library. -/
+/-- The stack that `prove_balance` and all below it need, `S0` for the library: `Spawn.bus_stack` has the number from the placed code. -/
 def busStack (S0 : Nat) : Nat := S0 + 73728
 
 /-- **The vtables `vs` of a function's jobs, which `drain` reads after the function wrote its frame**: off what the call writes (`rw`), off the stack, none of the runtime's, of the pool's or of the

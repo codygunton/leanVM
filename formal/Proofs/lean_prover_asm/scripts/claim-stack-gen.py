@@ -3,7 +3,7 @@
 
 Usage: claim-stack-gen.py [--check]
 
-Writes three modules to `ProverAsm/Runtime/X64/Spawn/` (git ignores them):
+Writes four modules to `ProverAsm/Runtime/X64/Spawn/` (git ignores them):
 
 - `ClaimStackData.lean`: `claimTable`, for each function in the call closure of the claims (`dispatchedClaims`, and
   `build_leaves`' claim) its frame, the deepest chain of frames `a` and the offset `b` of the deepest call into the C
@@ -11,7 +11,9 @@ Writes three modules to `ProverAsm/Runtime/X64/Spawn/` (git ignores them):
   closure; `stopLabels`, the callees that a run which returns does not enter (panics, aborts, the unwinder);
 - `ClaimStackOk.lean`: the code of each function of the table that the ingestion has, and the theorem that the kernel
   checks the table against it (`claimTable_ok`);
-- `WorkerChain.lean`: the same for the worker's chain (`chain_ok`).
+- `WorkerChain.lean`: the same for the worker's chain (`chain_ok`);
+- `BusStackOk.lean`: the stack of `leaf::prove_balance` and of `table_sumcheck::prove` (`busTable`), each with the functions that it calls, `drain` and the claims that it dispatches on the caller's stack, and the theorem that the kernel
+  checks (`busTable_code`, `busTable_frames`, `busTable_enough`). The list of the claims of a dispatching function (`busClaims`) is not checked, as for `dispatchedClaims`.
 
 `dispatchedClaims` are the shims in the vtables that the dispatch sites take, found from the targets of calls and address
 loads in the first 3748 directives of `prove_execution` (`scripts/claim-stack-roots.txt`, from the ingested code) and the
@@ -65,7 +67,7 @@ def parse():
         if m and not m.group(1).startswith(".L"):
             curf = m.group(1)
             cur = None
-            funcs[curf] = {"push": 0, "sub": 0, "calls": [], "n": 0, "ext": set(), "ind": 0}
+            funcs[curf] = {"push": 0, "sub": 0, "calls": [], "kinds": [], "n": 0, "ext": set(), "ind": 0}
             continue
         s = line.strip()
         if cur is not None:
@@ -117,6 +119,13 @@ def parse():
                 f["calls"].append(t.replace("@PLT", ""))
                 if t.endswith("@PLT"):
                     f["ext"].add(t[:-4])
+                f["kinds"].append(t)
+        m = re.match(r"(?:call|callq)\s+\*", s)
+        if m:
+            f["kinds"].append(None if re.match(r"(?:call|callq)\s+\*[^\s(]+\(%rip\)", s) else "*")
+        m = re.match(r"jmp\s+([^\s*#]+)", s)
+        if m and not m.group(1).startswith(".L"):
+            f["kinds"].append(m.group(1))
         m = re.match(r"jmp\s+(_R\S+|[A-Za-z_]\w*)\s*(#.*)?$", s)
         if m and not m.group(1).startswith(".L"):
             f["calls"].append(m.group(1))
@@ -382,7 +391,166 @@ end
 
 end ProverAsm.Runtime.X64.Spawn
 """]
-    return {"ClaimStackData.lean": "\n".join(data), "ClaimStackOk.lean": "\n".join(ok), "WorkerChain.lean": "\n".join(wc)}
+    # The bus and the table sumcheck: a dispatch runs its claims on the caller's stack too, below `drain`'s frame.
+    broots = [x for x in funcs if x.endswith("4leaf13prove_balance") or x.endswith("14table_sumcheck5prove")]
+    need(len(broots) == 2, "prove_balance or table_sumcheck::prove is not one function")
+    border, bdone, bclaims, bcut = [], {}, {}, {}
+
+    def recursive(x):
+        seen, work = set(), kids(x)
+        while work:
+            c = work.pop()
+            if c == x:
+                return True
+            if c not in seen and not stop(c) and c != drain:
+                seen.add(c)
+                work += kids(c)
+        return False
+
+    def cut(x):
+        """The stack of a callee that the table does not go into: a sort or another recursive function, or a setup of the pool, whose contract has the C library's stack."""
+        return 23040 if "5slice4sort" in x or recursive(x) else 0 if "OnceLock" in x and "initialize" in x else None
+
+    def bdepth(x, st=()):
+        if x in bdone:
+            return bdone[x]
+        need(x not in st, "a cycle of direct calls at " + x)
+        v = own(x) + (8 if funcs[x]["ext"] else 0)
+        cs = sorted(set().union(*[tshims(l, set()) for l in leas.get(x, ())]))
+        need(cs or drain not in funcs[x]["calls"], "a dispatch with no claim found: " + x)
+        if cs:
+            bclaims[x] = cs
+            v = max([v] + [own(x) + 128 + bdepth(k, st + (x,)) for k in cs])
+        for c in nonstop(x):
+            if c == drain:
+                continue
+            if cut(c) is not None:
+                bcut[c] = cut(c)
+                v = max(v, own(x) + cut(c))
+            else:
+                v = max(v, own(x) + bdepth(c, st + (x,)))
+        bdone[x] = v
+        border.append(x)
+        return v
+
+    for x in broots:
+        bdepth(x)
+    def direct(x):
+        return [c for c in funcs[x]["kinds"] if c not in (None, "*") and not c.endswith("@PLT")]
+
+    bin_, bout = [x for x in border if x in mods], [x for x in border if x not in mods]
+    bstop = sorted({c for x in bin_ for c in direct(x) if stop(c)})
+    gives = [(x, "some %d" % bdone[x]) for x in border] + [(x, "some %d" % bcut[x]) for x in sorted(bcut)] + [(drain, "some 0")] + [(x, "none") for x in bstop]
+    at = {x: i for i, (x, _) in enumerate(gives)}
+    need(len(at) == len(gives), "a function is twice in the table of the bus's stack")
+    for x in bin_:
+        for c in direct(x):
+            need(c in at, "the table of the bus's stack misses " + c)
+
+    def nums(l):
+        return "[" + ", ".join(str(at[c]) for c in l) + "]"
+
+    bs = ["module\n"] + imports(bin_) + ["public import ProverAsm.Runtime.X64.Spawn.ClaimStack", "public import Bridge.ProverAsm.Statement.Runtime.Pool", "import ProverAsm.Witness.ImageSplit", "import ProverAsm.Heavy", """
+/-! Written by `scripts/claim-stack-gen.py`. Do not edit. -/
+
+namespace ProverAsm.Runtime.X64.Spawn
+
+@[expose] public section
+
+/-- A call in the code of a function: of a function of ours, as a place in `busGives`; of the C library, by the procedure linkage table or by the global offset table; through a register. -/
+inductive BusCall where
+  | to (i : Nat)
+  | plt (l : String)
+  | lib
+  | indirect
+
+/-- A function in the table of the stack of the bus and of the table sumcheck.
+
+- `own`: its frame; `deep`: the deepest way from its entry, through its callees, through a dispatch with its claims, and to a call into the C library, whose own stack comes below;
+- `calls`: its calls and its jumps to other functions, in the order of the code;
+- `claims`: the claims that it dispatches, as places in `busGives`. They come from the tables whose addresses the function loads, and are not checked;
+- `known`: the inventory has the function. -/
+structure BusEntry where
+  label : String
+  own : Nat
+  deep : Nat
+  calls : List BusCall
+  claims : List Nat
+  known : Bool := true
+deriving Inhabited
+
+/-- **The stack of the bus and of the table sumcheck**, each function after those that it calls. -/
+def busTable : List BusEntry := [""",
+          ",\n".join("  ⟨%s, %d, %d, [%s], %s, %s⟩" % (q(x), own(x), bdone[x], ", ".join(".lib" if c is None else ".indirect" if c == "*" else ".plt " + q(c) if c.endswith("@PLT") else ".to %d" % at[c] for c in funcs[x]["kinds"]) if x in mods else "", nums(bclaims.get(x, [])), "true" if x in mods else "false") for x in border) + "]", """
+/-- The code of each function of `busTable`, in its order; `none` for one that the inventory has not. -/
+def busCode : List (Option (String × Program)) := [""",
+          ",\n".join("  some (%s.entryLabel, %s.code)" % (mod(x), mod(x)) if x in mods else "  none" for x in border) + "]", """
+/-- The functions that the inventory has not: their entries are not checked. -/
+def busOutside : List String := [""",
+          ",\n".join("  " + q(x) for x in bout) + "]", """
+/-- **The callees that the table does not go into**, with the stack that they get: the sorts and the other recursive functions 23040 bytes each, as `LayoutCall.sortStack` has; the setups of the pool none but the C library's, as their contracts say. -/
+def busCut : List (String × Nat) := [""",
+          ",\n".join("  (%s, %d)" % (q(x), bcut[x]) for x in sorted(bcut)) + "]", """
+/-- The callees that a run which returns does not enter: panics, aborts, the unwinder. -/
+def busStops : List String := [""",
+          ",\n".join("  " + q(x) for x in bstop) + "]", """
+/-- The place of `drain` in `busGives`. -/
+def drainAt : Nat := busTable.length + busCut.length
+
+/-- Each callee with its stack; `none` for one that does not return. A dispatch counts with its claims, and not here. -/
+def busGives : List (String × Option Nat) := busTable.map (fun e ↦ (e.label, some e.deep)) ++ busCut.map (fun e ↦ (e.1, some e.2)) ++ (drainLabel, some 0) :: busStops.map (·, none)
+
+/-- The calls and tail jumps of a function's code, each with its name if it has one. As `callKinds`, but for the names of the procedure linkage table: to look for `@PLT` in a long name is slow in the kernel (`busNames_plt`). -/
+def namedCalls (c : List Directive) : List (Option String × Bool) :=
+  c.filterMap fun d ↦ match d with
+    | .instr (.regular _ _ (.call (.rel (.sub (.label l) _)))) => some (some l, false)
+    | .instr (.regular _ _ (.call (.mem ⟨some .rip, none, .sub (.label _) _⟩))) => some (none, true)
+    | .instr (.regular _ _ (.call _)) => some (none, false)
+    | .instr (.regular _ _ (.jmp (.rel (.sub (.label l) _)))) => if isLocalLabel l then none else some (some l, false)
+    | _ => none
+
+/-- The entry with the names of its calls, as the code has them. -/
+def BusEntry.named (e : BusEntry) : Option (String × List (Option String × Bool)) :=
+  if e.known then some (e.label, e.calls.map fun c ↦ match c with | .to i => (some (busGives.getD i default).1, false) | .plt l => (some l, false) | .lib => (none, true) | .indirect => (none, false)) else none
+
+/-- `deep` is enough for each call of the entry and for its claims. -/
+def BusEntry.enough (e : BusEntry) : Bool :=
+  !e.known || e.own ≤ e.deep &&
+    (e.calls.all fun c ↦ match c with
+      | .to i => (i != drainAt || !e.claims.isEmpty) && match busGives[i]? with | some (_, some y) => e.own + y ≤ e.deep | some (_, none) => true | none => false
+      | .plt _ | .lib => e.own + 8 ≤ e.deep
+      | .indirect => true) &&
+    e.claims.all fun i ↦ match busGives[i]? with | some (_, some y) => e.own + drainFrame + y ≤ e.deep | _ => false
+
+/-- The names of the code: its label and its calls. -/
+def codeNames (x : Option (String × Program)) : Option (String × List (Option String × Bool)) := x.map fun x ↦ (x.1, namedCalls x.2)
+
+"""] + ["set_option maxHeartbeats 2000000 in\nprivate theorem busNames_%d : codeNames (busCode.getD %d none) = (busTable.getD %d default).named := by kernel_rfl\n" % (i, i, i) for i in range(len(border))] + ["""/-- **The table is true of the placed code**: of each function that the inventory has, the label, the frame and the names of its calls; the others are those of `busOutside`. -/
+theorem busTable_code : ∀ i < busTable.length, codeNames (busCode.getD i none) = (busTable.getD i default).named := fun i hi ↦ match i, hi with
+""" + "\n".join("  | %d, _ => busNames_%d" % (i, i) for i in range(len(border))) + "\n  | k + %d, h => absurd (show k + %d < %d from h) (by omega)" % ((len(border),) * 3) + """
+
+/-- The names of the calls `plt` are of the procedure linkage table. That no other call is one needs no check: the names of `busGives` are the labels of the table's own functions (`busTable_code`), of `busCut` and of `busStops`. -/
+theorem busNames_plt : busTable.all (fun e ↦ e.calls.all fun c ↦ match c with | .plt l => isPltLabel l | _ => true) = true := by decide +kernel
+
+theorem busTable_frames : busTable.length = busCode.length ∧ (busTable.zip busCode).all (fun x ↦ match x.2 with | some (_, c) => x.1.known && ownFrame c == x.1.own | none => !x.1.known && busOutside.contains x.1.label) = true := by decide +kernel
+
+/-- **Each `deep` is enough** for the function's calls and claims. -/
+theorem busTable_enough : busTable.all BusEntry.enough = true := by decide +kernel
+
+/-- **`leaf::prove_balance` and `table_sumcheck::prove` need at most 73728 bytes of stack** above the C library's: the number of `busStack`. -/
+theorem bus_stack : [""" + ", ".join(q(x) for x in broots) + """].all (fun l ↦ busTable.any fun e ↦ e.label == l && e.deep ≤ 73728) = true := by decide +kernel
+
+end
+
+#guard_axioms busTable_code
+#guard_axioms busNames_plt
+#guard_axioms busTable_frames
+#guard_axioms busTable_enough
+#guard_axioms bus_stack
+
+end ProverAsm.Runtime.X64.Spawn
+"""]
+    return {"BusStackOk.lean": "\n".join(bs), "ClaimStackData.lean": "\n".join(data), "ClaimStackOk.lean": "\n".join(ok), "WorkerChain.lean": "\n".join(wc)}
 
 
 def main():
