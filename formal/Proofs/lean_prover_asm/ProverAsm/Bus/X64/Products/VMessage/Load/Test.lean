@@ -15,7 +15,7 @@ new block stored (`preM_new`). Or `flush` stops.
 namespace ProverAsm.Bus.X64.Products.VMessage
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees
 open ProverAsm.Bus.X64.ProductsInto (badd bshr beq64)
@@ -73,6 +73,7 @@ theorem msg_addr (b : BitVec 64) (x y : Nat) :
 section
 variable [Host] {rt : Runtime} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 omit [Host] in
 /-- **A `Message`'s words** (the local area's at 1792 at `flush`'s call, its copy at 2304 at the
@@ -140,11 +141,11 @@ theorem msg_words {g : Nat → BitVec 64} {d : DataMem} {a : BitVec 64}
 theorem r_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {M : Vertical.Message} {G : Vertical.Group} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) fr (frP S values ones eq task m0 j M G) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g', At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bk
+    Eventually C.tr (fun st => ∃ g', At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bk
       (fun g d => LPm S values ones eq task m0 j { M with block := j / 2 ^ shiftOf eq } g d ∧
         (Slots G g ∧ (g 32).toNat = shiftOf eq)) g' st) st := by
   obtain ⟨⟨⟨hB, hQ⟩, ⟨h22, h21, h19⟩, hI⟩, h46, hs, h32⟩ := hA.p
-  refine At2.walk hp hA (cuts := gcuts) (jt := jt) wR ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wR ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   let env := fr.envAt k g st.data
   have keep : ∀ i, i ≠ 24 → gOf σR env i = g i := fun i hi => gOf_none (σR_none hi)
@@ -178,11 +179,11 @@ theorem r_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
 /-- **The block's test**: the group's block the message's, to the block current; else `flush`, then
 to the block current with the new block. The message there is `preM j`. -/
 theorem t_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 ≤ S)
-    {Sf : Nat} (hF : FlushSpec Sf) (hSf : Sf + 5816 ≤ S)
+    {Sf : Nat} (hF : FlushSpecW C Sf) (hSf : Sf + 5816 ≤ S)
     {j : Nat} {G : Vertical.Group} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bt
       (fun g d => LP S values ones eq task m0 j j g d ∧ Slots G g) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       ∃ g', At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bk
         (fun g d => LPm S values ones eq task m0 j (preM values ones eq task j) g d ∧
           (Slots G g ∧ (g 32).toNat = shiftOf eq)) g' st) st := by
@@ -209,7 +210,7 @@ theorem t_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     exact ⟨fun e => ofNat_inj hj hBlt e, fun e => by rw [e]⟩
   have e32 : (gOf σT env 32).toNat = shiftOf eq := by
     rw [gOf_some (by rfl : σT.lookup 32 = some shS), eS, toNat_of (by omega)]
-  refine At2.walk hp hA (cuts := gcuts) (jt := jt) wT ⟨trivial, rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wT ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the group's block the message's
     have c := hc.1
@@ -263,12 +264,12 @@ theorem t_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     have eo : (g 21 + BitVec.ofNat 64 1792).toNat = (g 21).toNat + 1792 := toNat_add_ofNat _ _ (by omega)
     have l8 : (g 21 - 8#64).toNat = (g 21).toNat - 8 :=
       ProverAsm.Commit.X64.toNat_sub_ofNat (n := 8) (by omega)
-    refine Eventually.bind (vcall (Sc := Sf) (B := fr) (l := flushLabel)
+    refine Eventually.bindR (vcall (Sc := Sf) (B := fr) (l := flushLabel)
       (P' := frP S values ones eq task m0 j (Vertical.Message.flush eq (msgAt values ones eq task j)) G)
       (Pc := FlushPre Sf eq (msgAt values ones eq task j))
       (Qc := FlushPost Sf eq (msgAt values ones eq task j)) hpre hS hSf
       (hF eq _) rfl rfl hA (fun h => h.1.1.1) hm hpc hrsp (o := 1792) (n := 480) (by omega)
-      ?_ ?_ eFl.1 eFl.2 ?_) fun st2 h => ?_
+      (fun q hq => flushW_sub hrdi hq) ?_ ?_ eFl.1 eFl.2 ?_) fun st2 h => ?_
     · intro hstk hdf hmem
       have hk : ∀ a, inp a → st1.data.dmem.get? a = m0.dmem.get? a := fun a ha =>
         hmem a (inp_not_wr hpre (by omega) ha)
@@ -374,7 +375,7 @@ theorem t_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
         rw [eS, shr_grp hQ.grp hsh, toNat_of hj]
       · exact fun s hs48 i hi => by rw [low _ (by omega)]; exact hs s hs48 i hi
       · rw [gC_sym (resF_none (by omega)) (by rfl : σFl.lookup 32 = some shS), eS, toNat_of (by omega)]
-    · refine Eventually.mono (r_step hp hpre hS h) fun st3 ⟨g3, h3⟩ => ⟨g3, ?_⟩
+    · refine Eventually.monoR (r_step hp hpre hS h) fun st3 ⟨g3, h3⟩ => ⟨g3, ?_⟩
       rw [preM_new c]
       exact h3
 

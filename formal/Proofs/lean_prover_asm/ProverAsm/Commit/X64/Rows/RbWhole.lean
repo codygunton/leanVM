@@ -18,12 +18,12 @@ namespace ProverAsm.Commit.X64.Rows
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort)
 open ProverAsm.Commit.X64.RebuildNext (NextSpec)
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.RowsDisp (runSite br2Site)
 
-open ProverX64V3Clmul.Runtime (AllocAbort ReserveStopFor)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort ReserveStopFor)
 open ProverAsm.Commit.X64.RebuildNext (IsRun NextSpec)
 open ProverX64V3Clmul.Ntt.GatheredRun (mul_ev add_ev sub_ev)
 open ProverX64V3Clmul.Ntt.Transpose (pcsReserveSym reserveLbl reserveLbl_eq)
@@ -147,7 +147,7 @@ theorem built_site {ka kf kr kb kl N0 Sd Sc cap : Nat} {cs : List Coset} {st1 : 
     (hent : Kraken.label! runSite.tramp = Host.addrOf (kb + 0)) (hb1 : rt.budget + 448 ≤ Sd)
     (hb2 : rt.budget + N0 + 368 ≤ Sd) (hb3 : 504 ≤ Sd)
     (h : RbSite k rt S σ0 T pool wp cell sc N start deep maxG nl n lane msg ps m0 L cap cs g st1 σ) :
-    Eventually (step1 Host.exe) (fun st => (AllocAbort st ∨ LibAbort st) ∨ ∃ σf d1 X val cap parts ls bs W g σ,
+    Eventually (step1 Host.exe) (fun st => MemoryAbort st ∨ ∃ σf d1 X val cap parts ls bs W g σ,
       BtSite k rt S σ0 σf T pool wp cell sc N start deep maxG nl n lane msg ps m0 d1 X val cap parts ls bs W g st σ ∧
         bs = btL cap n ps X g) st1 := by
   have hreb := h.reb

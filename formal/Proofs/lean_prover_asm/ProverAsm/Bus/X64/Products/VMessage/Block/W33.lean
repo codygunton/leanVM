@@ -183,6 +183,7 @@ theorem msg33 : msgKept (σAt w33.S0 head 300) = true := by decide +kernel
 variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {Q Q' : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}
   {e : Fin 8 → LeanVM.Parameters.E} {S : Nat → LeanVM.Parameters.E}
+variable {C : ProverAsm.Runtime.X64.WConf} [BlkW C k0.toCut m0 48 Q]
 
 /-- **Walk 33**, the block's exit to the loop's head. -/
 theorem bs33 (hp : Placed code k)
@@ -190,10 +191,10 @@ theorem bs33 (hp : Placed code k)
       SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) → d'.df = d.df → Q g d → Q' g' d')
     (hload : LoadsOk k Q G e) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 Out (fun _ _ => False) c32 (PB Q G e F32 S) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < 300, g' j = g j) ∧
+    Eventually C.tr (fun st' => ∃ g', (∀ j < 300, g' j = g j) ∧
       At2 k m0 48 Out (fun _ _ => False) head
         (PH Q' fun j => S j + mulSumVal (arith 8 G e) formulaB j) g' st') st :=
-  bexit hp rfl rfl hQ hload w33 rfl edge33 facts33 new33 msg33 hA
+  bexit hp rfl rfl hQ hload w33 rfl edge33 facts33 new33 msg33 rfl hA
 
 end
 

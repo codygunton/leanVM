@@ -183,7 +183,7 @@ theorem sr_upto {Rd Wr : BitVec 64 → Prop}
     (fun q h hd ↦ (hWr q h).elim (fun hs ↦ hap q (off_dtors hd) hs) fun hr ↦ rec_dtors hwa q hr hd)
     (fun q h ht ↦ (hWr q h).elim (fun hs ↦ hap q (off_tp (in_wide ht (by decide))) hs)
       fun hr ↦ rec_tp hwa q hr (in_wide ht (by decide)))
-    hpl (eventually_keepOk h) hp hmM hc (hKi := KeptIn.a)
+    hpl (eventually_keepOk h) hp hmM hc (hKi := KeptIn.a) (hWr₀ := fun _ h ↦ h)
 
 /-- **From the call of `initialize` (250) to `Once::call`'s entry**: the call, `initialize`'s head to its call of
 `Once::call` (`iHead3_run`, the word `3`) and that call. `initialize`'s frame holds the closure's data and
@@ -221,7 +221,7 @@ theorem init_in {kl ki ko : Nat} (hkl : Placed ProverX64V3Clmul.Pool.Closure0Clo
   have hoff : ∀ q, InRange (onceAddr wp num) 4 q → ¬ StackReg rt sp q := fun q hq ↦ hap q (ko_once hq).2
   -- 250: the call of `initialize`
   obtain ⟨hfc, hmfc, hnwfc⟩ := stkFrame hst (o := 384) (len := 136) (by decide) (by decide)
-  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfc (Ok₀ := HeadPc) hok
+  rcases frO_upto hsys hsp hlib hy hG hcnt hown (fun q h ↦ hFW q h.wr) hstk hap hfc (Ok₀ := HeadPc) hok
       (plt_callOk hkl hdInit250 callLeaf_init250 (Nat.le_refl _) hat.pc (by rw [hat.rsp]; bv_omega) hmfc hnwfc
         (headPc_cons hkl)) hp hmM hc (hKi := KeptIn.a) with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hret1, hrsp1, hregs1, hdf1, hso1, hk1, hmf1⟩, hp1, hc1, hd1⟩
@@ -266,7 +266,7 @@ theorem init_in {kl ki ko : Nat} (hkl : Placed ProverX64V3Clmul.Pool.Closure0Clo
       exact hmfc16 j hj
     · have h' := hmI2 (j - 8) (by omega)
       rwa [show sp - 424#64 + BitVec.ofNat 64 (j - 8) = sp - 432#64 + BitVec.ofNat 64 j by bv_omega] at h'
-  rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfc16 (Ok₀ := CodePc) (fun _ h ↦ h)
+  rcases fr_upto hsys hsp hlib hy hG hcnt hown (fun q h ↦ hFW q h.wr) hstk hap hfc16 (Ok₀ := CodePc) (fun _ h ↦ h)
       (fun _ _ ↦ trivial)
       (plt_callOk hki iCall16 callLeaf_iCall16 (Nat.le_refl _) hpc2 (by rw [hrsp2]; bv_omega) hm16 hnwfc16
         (codeOk hki)) hp2 hm2M hc2 (hKi := KeptIn.a) with
@@ -636,7 +636,7 @@ theorem once_body {ki ko kc : Nat} (hko : Placed ProverX64V3Clmul.Isa.OnceCall.c
     hrun | ⟨m8, s8, hm8, hm8M, ⟨⟨hret8, hz8, hdf8, hfr8⟩, hso8⟩, hp8, hc8, hd8⟩
   · exact .inl hrun
   -- 95: the return into `initialize`
-  rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfO (Ok₀ := CodePc) (fun _ h ↦ h) (fun _ _ ↦ trivial)
+  rcases fr_upto hsys hsp hlib hy hG hcnt hown (fun q h ↦ hFW q h.wr) hstk hap hfO (Ok₀ := CodePc) (fun _ h ↦ h) (fun _ _ ↦ trivial)
       (eventually_keepOk (oRet95_run hko hnwO hret8.pc hret8.rsp hret8.mapped)) hp8 hm8M hc8 (hKi := KeptIn.a) with
     hrun | ⟨m9, s9, hm9, hm9M, ⟨⟨hpc9, hrsp9, hregs9, hdf9, hmf9⟩, hso9⟩, hp9, hc9, hd9⟩
   · exact .inl hrun
@@ -735,7 +735,7 @@ theorem init_out {kl ki : Nat} (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosu
         Mapped s'.data.dmem (sp - 424#64) 48 ∧
         SameOutside s.data.dmem s'.data.dmem (InRange (sp - 424#64) 48) := by
   obtain ⟨hfI, -, hnwI⟩ := stkFrame hst (o := 424) (len := 48) (by decide) (by decide)
-  rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfI (Ok₀ := CodePc) (fun _ h ↦ h) (fun _ _ ↦ trivial)
+  rcases fr_upto hsys hsp hlib hy hG hcnt hown (fun q h ↦ hFW q h.wr) hstk hap hfI (Ok₀ := CodePc) (fun _ h ↦ h) (fun _ _ ↦ trivial)
       (eventually_keepOk (iRet_run hki hnwI hpc hrsp hmI)) hp hmM hc (hKi := KeptIn.a) with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨⟨hpc1, hrsp1, hregs1, hdf1, hmI1, hfk1⟩, hso1⟩, hp1, hc1, hd1⟩
   · exact .inl hrun
@@ -743,7 +743,7 @@ theorem init_out {kl ki : Nat} (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosu
     by_cases h : InRange (sp - 424#64) 48 q
     · exact hfk1 q (by rw [BitVec.add_zero]; exact h)
     · exact hso1 q h
-  rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfI (Ok₀ := CodePc) (fun _ h ↦ h) (fun _ _ ↦ trivial)
+  rcases fr_upto hsys hsp hlib hy hG hcnt hown (fun q h ↦ hFW q h.wr) hstk hap hfI (Ok₀ := CodePc) (fun _ h ↦ h) (fun _ _ ↦ trivial)
       (eventually_keepOk (iRet18_run hki hnwI hpc1 hrsp1 hmI1)) hp1 hm1M hc1 (hKi := KeptIn.a) with
     hrun | ⟨m2, s2, hm2, hm2M, ⟨⟨hpc2, hrsp2, hregs2, hdf2, hmI2⟩, hso2⟩, hp2, hc2, hd2⟩
   · exact .inl hrun

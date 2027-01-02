@@ -310,7 +310,7 @@ theorem fault_of_known {Ln : Prop} {pc : Nat} {f : Exec.Fault}
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
   obtain rfl := I.cellEq
-  rcases h with h | ⟨hpc, σ, program, bl, A, a7, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩
+  rcases h with h | ⟨hpc, σ, program, bl, A, a7, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, -, hfr⟩
   · exact .done _ ⟨fun _ ↦ .early h, fun _ ↦ .early h⟩
   have hs := publish_start A.pre A.shared a7 hρ L.path
   obtain ⟨m, pc⟩ := st

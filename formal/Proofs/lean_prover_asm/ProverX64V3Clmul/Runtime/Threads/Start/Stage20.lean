@@ -203,7 +203,7 @@ theorem hk_dropped (hsys : lib (Kraken.label! "syscall"))
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
+    (hFW : ∀ q, StartWrO L i (L.tb i) box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
     (htls : StartTlsIn L i (L.tb i)) (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num)
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
@@ -355,7 +355,7 @@ theorem adv_atHk92 (hsys : lib (Kraken.label! "syscall"))
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
@@ -390,7 +390,7 @@ theorem adv_atHk92 (hsys : lib (Kraken.label! "syscall"))
   -- 92: the state byte `0`
   rcases word_upto hsys hsp hlib hy hG hcnt hown hFW hca
       (a := blockOf (L.tb i) (addrOf spawnHooksDtpoffLabel)) (len := 9) (fun q hq ↦ .inr (.inl (hcellT q hq)))
-      (fun q hq ↦ .inr (.inl (hcellT q hq))) (fun q hq ↦ hwa.tls_dtors _ hh0 q hq) (Ok₀ := CodePc) (fun _ h ↦ h)
+      (fun q hq ↦ StartWrO.tls htls hh0 hq) (fun q hq ↦ hwa.tls_dtors _ hh0 q hq) (Ok₀ := CodePc) (fun _ h ↦ h)
       (fun _ _ ↦ trivial) (Hooks.tls92_run hkh pc r14 (common.tlsMap _ hh0).1 (common.tlsMap _ hh0).2) hp hmM count
       (hKi := KeptIn.a) with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, -, hregs1, hdf1, hso1, hmap1, hkeep1⟩, hp1, hc1, hd1⟩
@@ -414,7 +414,7 @@ theorem adv_atHk92 (hsys : lib (Kraken.label! "syscall"))
   -- 19: the old hooks, `0`
   rcases word_upto hsys hsp hlib hy hG hcnt hown hFW hca
       (a := blockOf (L.tb i) (addrOf spawnHooksDtpoffLabel)) (len := 9) (fun q hq ↦ .inr (.inl (hcellT q hq)))
-      (fun q hq ↦ .inr (.inl (hcellT q hq))) (fun q hq ↦ hwa.tls_dtors _ hh0 q hq) (Ok₀ := CodePc) (fun _ h ↦ h)
+      (fun q hq ↦ StartWrO.tls htls hh0 hq) (fun q hq ↦ hwa.tls_dtors _ hh0 q hq) (Ok₀ := CodePc) (fun _ h ↦ h)
       (fun _ _ ↦ trivial)
       (Hooks.tls19_run hkh hat2.pc hr14_2 (f2.1.tlsMap _ hh0).1 (f2.1.tlsMap _ hh0).2) hp2 hm2M hc2
       (hKi := KeptIn.a) with
@@ -440,7 +440,7 @@ theorem adv_atHk92 (hsys : lib (Kraken.label! "syscall"))
   -- 21: the closure's hooks into `SPAWN_HOOKS`
   rcases word_upto hsys hsp hlib hy hG hcnt hown hFW hca
       (a := blockOf (L.tb i) (addrOf spawnHooksDtpoffLabel)) (len := 9) (fun q hq ↦ .inr (.inl (hcellT q hq)))
-      (fun q hq ↦ .inr (.inl (hcellT q hq))) (fun q hq ↦ hwa.tls_dtors _ hh0 q hq) (Ok₀ := CodePc) (fun _ h ↦ h)
+      (fun q hq ↦ StartWrO.tls htls hh0 hq) (fun q hq ↦ hwa.tls_dtors _ hh0 q hq) (Ok₀ := CodePc) (fun _ h ↦ h)
       (fun _ _ ↦ trivial)
       (Hooks.tls21_run hkh hat4.pc hr14_4 (f4.1.tlsMap _ hh0).1 (f4.1.tlsMap _ hh0).2) hp4 hm4M hc4
       (hKi := KeptIn.a) with

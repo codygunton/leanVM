@@ -15,7 +15,8 @@ The call is on a small input on which the executor halts after one step (`SmallI
 
 Three calls: **later**, which finds a ready pool of two threads; **first use**, where two threads are detected and no pool is there; **first**, of a process that has done nothing yet. The last one's count of threads is not known before its run.
 
-- `later_call`, `firstUse_call`, `first_call`: the end statement of Prove (`ProveCorrect`, C11.11), and Execute's.
+- `later_call`, `firstUse_call`, `first_call`: the end statement of Prove (`ProveCorrect`, C11.11), and Execute's. `EndPremises.prove_goes`, `EndPremises.execute_goes`: with these premises, and no other, the two texts give their conclusions on the two executions;
+  `first_goes`: at the first call the text's own invariant holds too, so nothing is left to assume there.
 - `proveRun_later`, `proveRun_firstUse`: C11.06 and C11.07 for Prove.
 - `execute_later`, `execute_firstUse`: C11.06 and C11.07 for Execute.
 - `packet_later`, `packet_firstUse`: C5.08.
@@ -114,7 +115,7 @@ theorem between (B : Base thr σ K m0 4096) : Between thr K σ m0 σ (atCall x A
 
 theorem proper_prove (B : Base thr σ K m0 4096) (h : Small x A) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (h1 : 2 ^ 31 ≤ ra.toNat) (h2 : ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ Kraken.label! l) :
     ProperProve thr K σ (args x A) (atCall x A ra m0) :=
-  properProve_base (Sw := thr.Sw) B (Nat.le_refl _) (.refl _ _ _) h hv hf (by decide) (by decide) (by decide) (by decide) (fun _ _ _ _ _ _ ↦ off_code h1 _) h2
+  properProve_base (Sw := thr.Sw) B (Nat.le_refl _) (.refl _ _ _) h hv hf (by decide) (by decide) (by decide) (fun _ _ _ _ _ _ ↦ off_code h1 _) h2
 
 theorem proper_execute (B : Base thr σ K m0 4096) (h : Small x A) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (h1 : 2 ^ 31 ≤ ra.toNat) :
     Proper thr K σ (args x A) (atCall x A ra m0) :=
@@ -229,6 +230,23 @@ theorem end_of {σ : RtState} {K : BitVec 64 → Prop} {m0 : MachineData} {ra : 
 
 end
 
+section
+variable [Host] {p : Thread} {K : BitVec 64 → Prop} {σ : RtState} {m0 m : MachineData} {a : Args} {r r' : Nat → MachineState} {e : BitVec 64}
+
+/-- **`EndPremises` has all premises of `ProveCorrect`**: with them the text gives its conclusion on `r`. `Ready` is the text's own invariant, which holds when the process starts; what is asked is that it holds where the calling thread's caller took over, at `m0`. -/
+theorem EndPremises.prove_goes (P : EndPremises p K σ m0 m a r r' e) (h : ProveCorrect) : ∃ Ready : RtState → (BitVec 64 → Prop) → MachineData → Prop, (∀ σ m, Started p σ m → Ready σ p.file m) ∧
+    (Ready σ K m0 → ∃ j, NotLeft r j ∧ (End e r j ∨ ManyThreads r j ∨ ∃ K' σ', ReturnedProve p K σ a m K' σ' r j ∧ Ready σ' K' (r j).data)) :=
+  let ⟨Ready, h1, h2, h3⟩ := h p P.code P.placed P.library P.noBytes
+  ⟨Ready, h1, fun h0 ↦ h3 σ K m a (h2 _ _ _ _ _ h0 P.between) P.prove r e P.trace P.start P.keepsOff⟩
+
+/-- **And all premises of `ExecuteCorrect`**, on `r'`. -/
+theorem EndPremises.execute_goes (P : EndPremises p K σ m0 m a r r' e) (h : ExecuteCorrect) : ∃ Ready : RtState → (BitVec 64 → Prop) → MachineData → Prop, (∀ σ m, Started p σ m → Ready σ p.file m) ∧
+    (Ready σ K m0 → ∃ j, NotLeft r' j ∧ (End e r' j ∨ ∃ K' σ', Returned p K σ a m K' σ' r' j ∧ Ready σ' K' (r' j).data)) :=
+  let ⟨Ready, h1, h2, h3⟩ := h p P.code P.placed.toPlacement P.library
+  ⟨Ready, h1, fun h0 ↦ h3 σ K m a (h2 _ _ _ _ _ h0 P.between) P.execute r' e P.trace' P.start' P.keepsOff'⟩
+
+end
+
 /-- **C11.11, a later call, with a pool of two threads.** `Inv` is the invariant that the proof of the end statements has for `Ready`. -/
 theorem later_call : ∃ (_ : Host) (p : Thread) (K : BitVec 64 → Prop) (σ : RtState) (m0 m : MachineData) (a : Args) (r r' : Nat → MachineState) (e : BitVec 64),
     Inv p σ K m0 ∧ EndPremises p K σ m0 m a r r' e ∧ TopologyAt 2 m.dmem ∧ ¬ PoolUninit m.dmem ∧ σ.tls 1 ≠ 0 := by
@@ -260,6 +278,17 @@ theorem first_call : ∃ (_ : Host) (p : Thread) (σ : RtState) (m0 m : MachineD
     exact absurd (h.2.symm.trans h3.2) (by decide)
   obtain ⟨r, r', h⟩ := end_of fresh h1 h2
   exact ⟨host2, thr, σN, mN, _, _, r, r', _, started, h, (pool_kept fresh).2 fresh_pool.1, none_⟩
+
+/-- **At the first call of a process the end statements need nothing more**: there is a call for which the two texts alone give that the execution of Prove, and the one of Execute, comes to an end of its text or returns properly. -/
+theorem first_goes (hP : ProveCorrect) (hE : ExecuteCorrect) : ∃ (_ : Host) (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args) (r r' : Nat → MachineState) (e : BitVec 64),
+    Started p σ m0 ∧ EndPremises p p.file σ m0 m a r r' e ∧ (∃ j, NotLeft r j ∧ (End e r j ∨ ManyThreads r j ∨ ∃ K' σ', ReturnedProve p p.file σ a m K' σ' r j)) ∧
+      ∃ j, NotLeft r' j ∧ (End e r' j ∨ ∃ K' σ', Returned p p.file σ a m K' σ' r' j) := by
+  obtain ⟨H, p, σ, m0, m, a, r, r', e, h0, P, -⟩ := first_call
+  obtain ⟨_, a1, a2⟩ := P.prove_goes hP
+  obtain ⟨_, b1, b2⟩ := P.execute_goes hE
+  obtain ⟨j, j1, j2⟩ := a2 (a1 _ _ h0)
+  obtain ⟨i, i1, i2⟩ := b2 (b1 _ _ h0)
+  exact ⟨H, p, σ, m0, m, a, r, r', e, h0, P, ⟨j, j1, j2.imp_right (.imp_right fun ⟨K', σ', h, _⟩ ↦ ⟨K', σ', h⟩)⟩, i, i1, i2.imp_right fun ⟨K', σ', h, _⟩ ↦ ⟨K', σ', h⟩⟩
 
 /-! ## C11.06 and C11.07 · Prove -/
 
@@ -494,6 +523,9 @@ end ProverEnd.EntryTwo
 #guard_axioms ProverEnd.EntryTwo.later_call
 #guard_axioms ProverEnd.EntryTwo.firstUse_call
 #guard_axioms ProverEnd.EntryTwo.first_call
+#guard_axioms ProverEnd.EntryTwo.first_goes
+#guard_axioms ProverEnd.EntryTwo.EndPremises.prove_goes
+#guard_axioms ProverEnd.EntryTwo.EndPremises.execute_goes
 #guard_axioms ProverEnd.EntryTwo.proveRun_later
 #guard_axioms ProverEnd.EntryTwo.proveRun_firstUse
 #guard_axioms ProverEnd.EntryTwo.execute_later

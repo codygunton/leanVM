@@ -8,7 +8,7 @@ public import ProverAsm.Bus.X64.Sort.Stop
 
 `entry_step`: from the entry to `c0`. `c0_step`: the first two elements choose the run's direction. `scan_step`: the
 run goes on to the next element, ends the slice (`fin`), or breaks, and the function tail-calls its `quicksort` with
-no ancestor pivot and the limit `2 ⌊log₂ n⌋`, at most `127` (`tail_done`); the callee's return is the function's.
+no ancestor pivot and the limit `2 ⌊log₂ n⌋`, at most `L` (`tail_done`); the callee's return is the function's.
 `fin_ret`: a non-descending run over the whole slice returns, the slice sorted as it is.
 -/
 
@@ -104,7 +104,7 @@ theorem frame_scratch (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {c : Cut2}
   omega
 
 /-- **The tail call of `quicksort`** from a scan leaf, the slice as it was: the function's return. -/
-theorem tail_done (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S)
+theorem tail_done {L : Nat} (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le L) (hL : ∀ E : Env, E.vars 4 = BitVec.ofNat 64 xs.length → (limS.eval E).toNat % 2 ^ 32 ≤ L) (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S)
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : AtP C k S xs m0 c P g st) (hrs0 : c.rs[0]? = some (17, C.H.F + 8)) (hd : c.dirty = [(0, 0, C.H.F)])
     (hb : Base C rt σ xs m0 st.data) {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
@@ -128,9 +128,9 @@ theorem tail_done (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hpre : Pre 
       exact Nat.lt_of_lt_of_le h (Nat.sub_le S _)
     · exact .inr (.inr h)
   have hpre0 : SortPre rt S σ C.At sz 0 xs m0 := ⟨hpre.1, hpre.2.1, hpre.2.2.1, Nat.zero_le _, hpre.2.2.2.2⟩
-  have hP : QuicksortPre rt S σ C.At sz C.Le 127 xs st'.data :=
+  have hP : QuicksortPre rt S σ C.At sz C.Le L xs st'.data :=
     ⟨tail_pre hpre0 hrsp hk hso' hinv hv hrdi hrsi hdf, .inl hrdx, fun h => absurd hrdx h,
-      by rw [show reg st'.data .rcx = _ from hm.regs .rcx _ hregs.2.2.2]; exact lim_le _⟩
+      by rw [show reg st'.data .rcx = _ from hm.regs .rcx _ hregs.2.2.2]; exact hL _ ((hA.fixed.regs .rsi).trans (rsi_eq hpre))⟩
   have := hq σ xs st'.data hP
   obtain ⟨d1, pc⟩ := st'
   simp only at hpc
@@ -336,7 +336,7 @@ theorem scan_fin (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {down : Bool} {
   · rw [show down = false by cases down <;> simp_all] at hrun; exact hrun
 
 /-- **A step of the scan.** -/
-theorem scan_step (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hp : Placed Cd.code k)
+theorem scan_step {L : Nat} (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le L) (hL : ∀ E : Env, E.vars 4 = BitVec.ofNat 64 xs.length → (limS.eval E).toNat % 2 ^ 32 ≤ L) (hp : Placed Cd.code k)
     (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {down : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g st) :
     Eventually (step1 Host.exe) (ScanNext Stp C k S rt σ xs m0 down g) st := by
@@ -364,7 +364,7 @@ theorem scan_step (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hp : Placed
   refine At2.walk hp hA hw ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact Eventually.mono (tail_done hq hpre hS hA h0 (by cases down <;> rfl) hb hm hpc okT ww0 regs0)
+  · exact Eventually.mono (tail_done hq hL hpre hS hA h0 (by cases down <;> rfl) hb hm hpc okT ww0 regs0)
       fun _ h => .inl h
   · have h1 : (!(SBool.cmp .eq .W64 (.var 20) (.var 4)).eval ((scanCut C.H down).envAt k g st.data)) = false :=
       hc.1

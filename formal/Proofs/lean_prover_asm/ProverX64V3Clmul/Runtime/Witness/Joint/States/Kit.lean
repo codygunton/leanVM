@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 - `Read`: a region of the image that the program only reads, a GOT slot that the runtime does not use among them. `read_tables`, `read_vtables`, `read_jump`, `read_index`, `errno_read` give it
   for the image's objects; `still_tables`, `still_vtables`, `still_index` give the stronger `Still`, which no GOT slot meets;
 - `CalmAt`, `HeapRegs`: a call's regions, at a runtime state `σ`;
-- `scratchPre`, `scratch_off`: the threads' scratches are off such regions and off the stack.
+- `scratchPre`: the threads' scratches are off such regions.
 -/
 
 namespace ProverAsm.Witness.TwoState
@@ -158,31 +158,6 @@ theorem scratchPre (hT : ThreadFacts C) (hL : ∀ r ∈ L, (∀ q, InRange r.1 r
     exact it_scratch hT hq
   · exact h.2.2.2 q hin (scratch_busy hT hq)
 
-/-- No scratch is on the stack. -/
-theorem scratch_off (hT : ThreadFacts C) (hs : StackAt m S lo R) : ∀ r ∈ (scW C).regions 2, OffStack m S r.1 r.2 := fun r hr ↦ by
-  have h1 := hs.low
-  have h2 := hs.top
-  have h3 := hs.room
-  obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
-  have hi : i < 2 := List.mem_range.mp hi
-  rcases List.mem_cons.mp hr with rfl | hr
-  · have h := local_block hT hi scratch_mem (q := tbE i + addrOf scratchDtpoffLabel) (by
-      unfold InRange
-      rw [BitVec.sub_self]
-      decide)
-    rw [← cell_eq hT] at h
-    have h : (0x30000000 ≤ (scratchCell ((scW C).tbs i) (scW C).off).toNat ∧ (scratchCell ((scW C).tbs i) (scW C).off).toNat < 0x30000098) ∨
-      (0x10000390 ≤ (scratchCell ((scW C).tbs i) (scW C).off).toNat ∧ (scratchCell ((scW C).tbs i) (scW C).off).toNat < 0x10000428) := h
-    have hc : scratchCellBytes = 40 := rfl
-    exact hs.off (by unfold NoWrap; dsimp only; omega) (by dsimp only; omega)
-  · obtain rfl := List.mem_singleton.mp hr
-    have hl : lineBlock ((scW C).lines i) = (0x40#64, 0) := rfl
-    rw [hl]
-    exact hs.off (by unfold NoWrap; decide) (.inl (by
-      have : (0x40#64).toNat = 0x40 := rfl
-      dsimp only
-      omega))
-
 /-- **The round constants**, in the memory with a call's data. -/
 theorem rc_at [End] {es : List Ent} (hF : HostFacts G C) (hD : Data es) : TranscriptTier.RcAt (dT G C es) := ((file_at hF hD).table _ rc_table).1
 
@@ -191,6 +166,5 @@ end
 #guard_axioms read_still
 #guard_axioms errno_read
 #guard_axioms scratchPre
-#guard_axioms scratch_off
 
 end ProverAsm.Witness.TwoState

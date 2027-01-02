@@ -9,6 +9,7 @@ public import ProverAsm.Layout.X64.Build.Stops
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverX64V3Clmul.Shim.PoolEntry.Build
 import ProverX64V3Clmul.Runtime.FewThreads
+import ProverX64V3Clmul.Execute.SegRun.Launch.Names
 import ProverX64V3Clmul.Runtime.SetupNarrow
 import ProverX64V3Clmul.Shim.PoolEntry.Fill
 import ProverX64V3Clmul.Shim.PoolEntry.FillPart
@@ -37,6 +38,7 @@ import ProverAsm.Heavy
   fill gets, before and after the setup. The setup of `POOL` ends only at one of the seven named ends of its contract (`PoolInitEnd`); under the conditions of the two setups (`SetupConditions`) at one of the ends of `PoolSetupEnd`, with more said of the cause;
 - **the linked file** in `P05Dispatch`, `P05BuildEntry`, `P05BuildColdSetup` and `P05FreshPlacement`: today's `ImageLink`, in place of the frozen one, which asks that the read-only objects are pairwise apart. A linker that merges
   equal constants can make that false. Each of these four clauses gives the frozen one (`coldProgress`, `buildEntry`, `buildColdSetup`, `freshPlacement`);
+- **the segments' dispatch with one thread**: the two frozen clauses on it (`P05InlineSegmentEntry`, `P05InlineSegmentExit`) are not in `P05Fixed`, as no launch has fewer than two threads; `P05LaunchTwoThreads` says that in their place;
 - **where a run ends that does not return.** A fill ends at a stop only where a row of the trace is not one of its table. The setup of `POOL` ends at a named end of its contract, in the dispatches (`PoolEndIn`) and in the build's first setup
   (`BuildColdSetupTight`). The segments' dispatch, `finish`, `RowSet::append` and the build's progress end at a failed allocation, as their claims and callees do by premise. Past a fact of the inputs there is more: for `finish` a capacity overflow where
   the lanes' list does not fit (`LanesFit`), and for the build any stop entry where `StopFacts` fails.
@@ -155,7 +157,7 @@ open ProverX64V3Clmul.DispKit (Runs SetupConditions PoolSetupEnd) in
 state `s0` that comes to this start, the setup stops only at a `PoolSetupEnd`: a failed allocation, a refused thread, no memory for a destructor's record (`DtorEnd`), or a refused start of a new thread
 (`StartRefused`: the thread is at the function that reports a failed `pthread_setspecific`, at the one that prints a failed `pthread_key_create`, or at the C library's `abort`).
 
-**No example is shown**: no state, on any host, is shown to meet the premises together. `p05_fixed_at_prove` has them, but for `SetupConditions`, at the start that a given execution of Prove comes to with no pool. -/
+**Example**: `no_pool_conditions` (`Runtime/Witness/Joint/BuildRun/Stops.lean`) has all premises at one state whose heap is full, where the run stops at its first allocation; no example is a run that sets the pool up. `p05_fixed_at_prove` has them, but for `SetupConditions`, at the start that a given execution of Prove comes to with no pool. -/
 def P05BuildNoPool [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop :=
   ∀ k Sbuild Sr Sd S2 Sm Si, ProverAsm.Contract.Prove.PlacedCode.RunCode k → ColdLibsDf rt Sbuild Sr Sd S2 Sm Si tb off → rt.budget ≤ Si →
   ∀ σ x pi κ (img : LeanVM.Semantics.MemoryImage κ) (steps : Array LeanVM.Prover.Step) hold a (m : MachineData),
@@ -165,13 +167,21 @@ def P05BuildNoPool [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop :=
     ∀ s0 kl, SetupConditions rt tb off kl ProverAsm.Runtime.Spawn.StartRefused s0 → Runs Host.exe s0 ⟨m, Host.addrOf (k + 118)⟩ →
       NoPoolRun (PoolSetupEnd kl ProverAsm.Runtime.Spawn.StartRefused s0) rt Sbuild Si k tb off a n m
 
+open ProverX64V3Clmul.Execute.SegRun.Top in
+/-- **A launch of the segments has two threads or more.** At directive 2006 of `segments::run` (`Launch`) the prediction qualified: it has two segments or more, and at most one for each thread. The code tests this itself, before 2006:
+`cmpq $2` at 1101 on the number of segments, and `jb` at 1102 leaves to the serial walk where there are fewer than two.
+So the arm for fewer than two threads, the worker's call at 2019 and its return at 2023, is not reached from a launch. -/
+def P05LaunchTwoThreads [Host] : Prop :=
+  ∀ (c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx) s t yp p n es bl own σ tb st, Launch c s t yp p n es bl own σ tb st → 2 ≤ c.threads
+
 open ProverX64V3Clmul.Pool.FinishCall in
-/-- **The segments' dispatch with a pool, the call and the return with one thread, and `finish` to its call of `RowSet::append`**: the frozen `P05SegmentFinishProgress`, with the ends named. The claims of the
+/-- **The segments' dispatch with a pool, two threads or more at each launch, and `finish` to its call of `RowSet::append`**: the frozen `P05SegmentFinishProgress`, with the ends named, and with `P05LaunchTwoThreads` in the place of its two
+clauses on the call with one thread (`P05InlineSegmentEntry`, `P05InlineSegmentExit`), which no launch makes. The claims of the
 dispatch stop only at a failed allocation (`AllocAbort`), and so does the dispatch. `finish` stops at a failed allocation; only where the lanes' list does not fit (`¬ LanesFit`) at any allocation failure's entry. -/
 def P05SegmentFinishFixed [Host] (rt : Runtime) (tb cell : BitVec 64) (off : Nat) : Prop :=
   (∀ F : SiteG, F.tbs 0 = tb → F.cell = cell → F.off = off →
     type_of% (@ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in ‹Host› (F := F) (rt := rt) (stop := AllocAbort) (hst := allocAbort_ok))) ∧
-  P05InlineSegmentEntry rt tb cell off ∧ P05InlineSegmentExit rt tb cell off ∧
+  P05LaunchTwoThreads ∧
   (∀ F : FinG, F.tbs 0 = tb → F.cell = cell → F.off = off →
     type_of% (@finish_to_append_abort ‹Host› (rt := rt) (F := F)))
 
@@ -388,7 +398,7 @@ theorem p05_buildNoPool : P05BuildNoPool rt tb off := fun _ _ _ _ _ _ _ K B hSi 
 /-- **The dispatches of the callers.** -/
 theorem p05_dispatch_fixed : P05DispatchFixed rt S tb cell off := fun _ ↦
   ⟨fun c _ ↦ ⟨@ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_named _ (c := c) (tb := tb) (off := off) (Si := S), @ProverX64V3Clmul.Execute.SegRun.Top.seg_cold_named _ (c := c) (tb := tb) (off := off) (Si := S) (stop := AllocAbort) (hstop := allocAbort_ok)⟩,
-    fun F _ _ _ ↦ @ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in _ (F := F) (rt := rt) (stop := AllocAbort) (hst := allocAbort_ok), ProverX64V3Clmul.Shim.PoolEntry.p05_segmentFinishProgress.2.1, ProverX64V3Clmul.Shim.PoolEntry.p05_segmentFinishProgress.2.2.1,
+    fun F _ _ _ ↦ @ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in _ (F := F) (rt := rt) (stop := AllocAbort) (hst := allocAbort_ok), fun _ _ _ _ _ _ _ _ _ _ _ _ h ↦ ProverX64V3Clmul.Execute.SegRun.Launch.threads_two_of_launch h.pass.choose_spec.1,
     fun F _ _ _ ↦ @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_abort _ (rt := rt) (F := F)⟩
 
 /-- **The return of `RowSet::append`.** -/

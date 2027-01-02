@@ -6,7 +6,8 @@ public import ProverAsm.Heavy
 /-!
 # `insertion_sort_shift_left<(usize, usize)>`'s contract
 
-`insertion_uu_spec`: the ingested code placed on the host meets `InsertionUUSpec`, with any stack (it pushes nothing).
+`insertion_uu_nostop`: the ingested code placed on the host returns with the slice sorted, with any stack (it pushes
+nothing); `insertion_uu_spec` is `InsertionUUSpec`.
 The cuts as a table (`node`, `fact`), each step strictly decreasing `μ`: the outer step left (ghost 20, `v + 16 i`),
 then the cut's phase, the inner loop's position (ghost 24, `16 p`) within it.
 -/
@@ -92,8 +93,9 @@ theorem cut_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (n : Nat) (g : 
     exact Eventually.mono (t_step hp hpre hA) fun st' h =>
       h.imp id fun ⟨g', h, hl⟩ => ⟨0, g', h, μ_next hl⟩
 
-/-- **`insertion_sort_shift_left<(usize, usize)>` meets its contract**, with any stack. -/
-theorem insertion_uu_spec (hp : Placed code k) : InsertionUUSpec rt S := by
+/-- **`insertion_sort_shift_left<(usize, usize)>` returns, the slice sorted**, with any stack. -/
+theorem insertion_uu_nostop (hp : Placed code k) :
+    SortS NoStop insertionUULabel rt S PairAt 16 2 (List.Pairwise LexLe) := by
   intro σ xs m0 hpre
   have hl : Kraken.label! insertionUULabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
@@ -101,10 +103,14 @@ theorem insertion_uu_spec (hp : Placed code k) : InsertionUUSpec rt S := by
   exact Cfg.spec2 node (fun _ => Hs m0 xs.length) (fact rt σ xs m0) μ
     (fun n g st hA => cut_step hp hpre n g st hA) (j := 0) hA
 
-end
+/-- **`insertion_sort_shift_left<(usize, usize)>` meets its contract**, with any stack. -/
+theorem insertion_uu_spec (hp : Placed code k) : InsertionUUSpec rt S := fun σ xs => (insertion_uu_nostop hp σ xs).any
 
 end
 
+end
+
+#guard_axioms insertion_uu_nostop
 #guard_axioms insertion_uu_spec
 
 end ProverAsm.Bus.X64.Sort.InsUU

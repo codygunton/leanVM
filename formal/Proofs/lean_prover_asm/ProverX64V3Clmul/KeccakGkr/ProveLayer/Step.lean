@@ -189,6 +189,7 @@ theorem reach_refused {s0 s st' : MachineState} (h : Reaches s0 s) (h' : Row.Lay
     exact .lib m a ⟨c, r, ⟨h.trans h1, h2, h3⟩, h4⟩
   | sub m a b e => exact .sub m (h.trans a) b e
   | claim m a b r n => exact .claim m (h.trans a) b r n
+  | record m a b r n => exact .record m (h.trans a) b r n
 
 /-- **One piece after the other**, each with the refused allocations as its other end. -/
 theorem bindR {A B : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) (fun st ↦ A st ∨ Row.LayerRefused k s st) s)

@@ -126,7 +126,7 @@ theorem pairs (hp : Placed code k) (he : LEntry c) (hE : GS c E) (hsz : v.t.size
 
 /-- **`add_scalar` of an element of the frame**, from a template with the frame alone. -/
 theorem send_one {A B : Cut2} {cts : List Nat} {S1 : SState} {lim : List (Nat × Nat × Nat)} {o i : Nat} {y : LeanVM.Parameters.E} {x : Rx} {g : Nat → BitVec 64} (hp : Placed code k) (he : LEntry c)
-    (hadd : AddScalarAt c.rt S) (hSi : addScalarStack S ≤ 32760) (hE : GS c E) (hw : run code jumpTargets cts A.i A.S = some [⟨[], S1, .call addScalarSym B.i⟩])
+    (hadd : AddScalarAt c.rt S) (hSi : Fits c (addScalarStack S)) (hE : GS c E) (hw : run code jumpTargets cts A.i A.S = some [⟨[], S1, .call addScalarSym B.i⟩])
     (hA : TAt k c A (RS c E v x) g st) (h0 : fr0 A = true) (hrs : A.rs.length = 1) (hrt : (Host.addrOf (k + A.ret)).toBitVec = (Host.addrOf (k + B.i)).toBitVec) (hl : lim.all (fun q ↦ decide (q.1 = 0) && decide (q.2.2 ≤ 74480)) = true) (hwr : writesWithin S1 lim = true)
     (hrg : S1.reg .rsp = some (.ptr 0 8) ∧ S1.reg .rdi = some (.var 24) ∧ S1.reg .rsi = some (.ptr 0 (.ofNat o))) (ho : 16 ≤ o) (ho' : o + 24 ≤ 74480)
     (hx : ∀ st1 : MachineState, Match (A.envAt k g st.data) S1 st1.data → SameOutside st.data.dmem st1.data.dmem (InLim (A.envAt k g st.data) lim) → ElemAt st1.data.dmem (c.l + BitVec.ofNat 64 o) y)
@@ -185,7 +185,7 @@ theorem sum_limb {g : Nat → BitVec 64} {j : Nat} {y : LeanVM.Parameters.E} (h 
   · exact congrArg g (by omega)
 
 /-- **The coefficients `0`, `2` and `3` are sent.** -/
-theorem sends {co : Nat → LeanVM.Parameters.E} (hp : Placed code k) (he : LEntry c) (hadd : AddScalarAt c.rt S) (hSi : addScalarStack S ≤ 32760) (hE : GS c E) (hgr : v.sp.ground = none) (hlen : v.pf.length + 72 < 2 ^ 61)
+theorem sends {co : Nat → LeanVM.Parameters.E} (hp : Placed code k) (he : LEntry c) (hadd : AddScalarAt c.rt S) (hSi : Fits c (addScalarStack S)) (hE : GS c E) (hgr : v.sp.ground = none) (hlen : v.pf.length + 72 < 2 ^ 61)
     (hA : RAt k c E v c9020 (QSum half co) st) : Goes k s0 (RAt k c E (sendV (sendV (sendV v (co 0)) (co 2)) (co 3)) c9040 (QHalf half)) st := by
   obtain ⟨x, g, hA⟩ := hA
   obtain ⟨hP, h57, hco⟩ := hA.p

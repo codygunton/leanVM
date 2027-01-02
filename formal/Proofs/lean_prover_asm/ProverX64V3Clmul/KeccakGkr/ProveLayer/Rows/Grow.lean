@@ -28,7 +28,7 @@ public section
 variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState} {S : Nat} {R : MachineState → Prop}
 
 /-- **A call of `grow_one`** on the `RawVec` at the frame's offset `o`, whose buffer is the block `(h0.ptr, size · cap)` of the run. -/
-theorem LRun.grow {sym : Label} {size align : Nat} (hg : GrowOneAbortFor sym size align c.rt S) (hSi : S ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data)
+theorem LRun.grow {sym : Label} {size align : Nat} (hg : GrowOneAbortFor sym size align c.rt S) (hSi : Fits c S) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data)
     (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false) (hpc : st.pc = Kraken.label! sym) {o : Nat} (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 o) (ho : 16 ≤ o) (ho' : o + 16 ≤ 74480)
     {h0 : VecHdr} (hraw : RawVecAt st.data.dmem (c.l + BitVec.ofNat 64 o) h0) (hc0 : h0.cap ≠ 0) (hb : (h0.ptr, size * h0.cap.toNat) ∈ bl) {keep : List Region} (hkeep : keep.Sublist bl)
     (hnk : (h0.ptr, size * h0.cap.toNat) ∉ keep) (hsz : size * h0.cap.toNat < 2 ^ 63) (hfit : GrowFits size h0) (hab : ∀ st', AllocAbort st' → ProverAsm.Runtime.Reaches st st' → R st')

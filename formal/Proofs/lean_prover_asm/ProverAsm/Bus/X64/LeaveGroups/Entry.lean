@@ -83,8 +83,13 @@ theorem one_mem (m0 : MachineData) (ly : Layer) (b : LayerBufs) : (oneAddr, 24) 
   simp only [preRegs, ProverAsm.Statement.tableRegions, leaveGroupsRodata, List.map_cons, List.map_nil]
   exact List.mem_cons_self
 
+omit [Host] I in
+theorem ones_region {ly : Layer} {b : LayerBufs} (h : 0 < ly.ones.length) : (b.op, 16 * ly.ones.length) ∈ b.onesRegion ly :=
+  List.mem_filter.mpr ⟨List.mem_singleton_self _, decide_eq_true (by simp only; omega)⟩
+
 omit I in
-theorem ones_mem (m0 : MachineData) (ly : Layer) (b : LayerBufs) : (b.op, 16 * ly.ones.length) ∈ preRegs m0 ly b := by simp [preRegs]
+theorem ones_mem (m0 : MachineData) {ly : Layer} (b : LayerBufs) (h : 0 < ly.ones.length) : (b.op, 16 * ly.ones.length) ∈ preRegs m0 ly b :=
+  List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (ones_region h)))
 
 /-- `F192::ONE` at its label. -/
 theorem Inp.one_bytes : BytesAt m0.dmem oneAddr (wordsLE [1, 0, 0]) ∧ Mapped m0.dmem oneAddr 24 :=

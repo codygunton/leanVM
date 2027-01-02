@@ -107,7 +107,7 @@ def PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : L
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ Konst ly b g ∧ (g 26 ≠ 0 ∧ (g 26).toNat % 16 = 0) ∧
     (∃ σ, (ProverAsm.Runtime.RtAt rt σ d.dmem ∧ HoleKept m0 d ∧ SameThreads σ0 σ) ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions b.blocks a) ∧
-      (g 26, 1536 * nG ly) ∈ σ.live ∧ (∀ x ∈ σ0.live, x ∉ b.blocks → x ∈ σ.live) ∧
+      (g 26, 1536 * nG ly) ∈ σ.live ∧ ((∀ x ∈ σ0.live, x ∉ b.blocks → x ∈ σ.live) ∧ ∀ x ∈ σ.live, x = (g 26, 1536 * nG ly) ∨ x ∈ σ0.live) ∧
       (∀ x ∈ ((fb b).drop s).filter (0 < ·.2), x ∈ σ.live) ∧ NewBlk σ0 m0 σ d (g 26) (1536 * nG ly)) ∧
     RowsBelow ly d.dmem (g 26) (64 * nG ly) ∧
     ∀ u < w, UsizeAt d.dmem (off (reg m0 .rdi) (8 * u)) (wv (nG ly) (g 26) u)
@@ -188,7 +188,7 @@ theorem Inp.fr_at (hS : 256 ≤ S) (hA : AtL k S σ0 m0 fr (PFr rt σ0 m0 ly b) 
   obtain ⟨⟨hd, hK, -, ⟨σ, hrt, hl, hB, hn0, hal⟩, -⟩, hrows⟩ := hA.p
   refine I.to_outF hS hA (by decide) rfl ⟨hd, hK, ⟨hn0, hal⟩, ⟨σ, ⟨hrt.1, hrt.hole, hrt.threads⟩,
     fun a h ↦ (hrt.2 a h).elim .inl (fun h ↦ .inr (.inl h)), by rw [hl]; exact List.mem_cons_self,
-    fun x hx _ ↦ by rw [hl]; exact List.mem_cons_of_mem _ hx,
+    ⟨fun x hx _ ↦ by rw [hl]; exact List.mem_cons_of_mem _ hx, fun x hx ↦ by rw [hl] at hx; exact List.mem_cons.mp hx⟩,
     fun x hx ↦ by rw [hl]; exact List.mem_cons_of_mem _ (I.live x hx), hB⟩, hrows, fun u hu ↦ absurd hu (Nat.not_lt_zero _)⟩
 
 end

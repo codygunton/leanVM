@@ -243,14 +243,14 @@ theorem to_none (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups it m
     (it' : TasksIt) (hm : Match (envE k m0) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (envE k m0)))
     (hok : exitOk 112 entry.toCut Sy (.var 16) limR = true) (w0 : wrote Sy 1 0 (.lit 0) = true)
-    (hit : TasksItAt st'.data.dmem (reg m0 .rsi) shapes groups it') (hr : it.rest shapes groups = [])
+    (hb : it'.sp = it.sp ∧ it'.gp = it.gp) (hit : TasksItAt st'.data.dmem (reg m0 .rsi) shapes groups it') (hr : it.rest shapes groups = [])
     (hr' : it'.rest shapes groups = []) :
-    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ (AtStop s ∧ Bad shapes groups)) st' := by
   obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit_rt_rt (fpre_of hpre) (oldOk_nil _ _ _) hS (atEntry hpre hS)
     (entry_regions 112 objs 0 [] m0) hm hpc hok limE_ok.1 limE_ok.2 (ProverAsm.Runtime.CallRule.df hpre.2.1) (rt_entry hpre)
   have hw0 := usize_leaf hm envE_r1 (off := 0) (by decide) (wrote_spec w0)
   rw [BitVec.add_zero] at hw0
-  refine .done _ (.inl ⟨h1, h2, hpost.mono_rt fun _ h => wr_post h, hdf', it', hit, ?_⟩)
+  refine .done _ (.inl ⟨h1, h2, hpost.mono_rt fun _ h => wr_post h, hdf', it', hb, hit, ?_⟩)
   rw [hr]
   exact ⟨hw0, hr'⟩
 
@@ -262,7 +262,7 @@ theorem none_spent (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups i
     (ua : untouched Sy 2 0 96 = true) (ub : untouched Sy 2 97 55 = true)
     (f96 : findWrite 2 96 Sy.mem = some (.lit 2, 0)) {G rows z : Nat} (hfr : it.front = some (G, rows, z, 0))
     (hge : shapes.length ≤ it.idx) :
-    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ (AtStop s ∧ Bad shapes groups)) st' := by
   obtain ⟨h0, h16, h32, h40, h48, hidx, -, h144, hsp, hlen, hnws, hnwg, hbs, hbg⟩ := hpre.2.2.2.2.1
   have hso := hm.sameOutside_within (atEntry (k := k) hpre hS).wf (exitOk_within hok)
   have bufs := bufs_keep hpre (d := m0.dmem) ⟨hbs, hbg⟩ hso (lim_wr hpre hS (by decide))
@@ -274,7 +274,7 @@ theorem none_spent (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups i
     ⟨by simpa only [off, BitVec.add_zero] using ku (w := 0) (by omega) h0', ku (by omega) h16, ku (by omega) h32,
       ku (by omega) h40, ku (by omega) h48, hidx, byte_wrote hm envE_r2 f96 (by decide) (by decide),
       bytes_untouched hm envE_r2 ub (by omega) (by simp) (by omega) h144, hsp, hlen, hnws, hnwg, bufs.1, bufs.2⟩
-  exact to_none hS hpre _ hm hpc hok w0 hit
+  exact to_none hS hpre ⟨it.sp, it.gp, it.idx, none⟩ hm hpc hok w0 ⟨rfl, rfl⟩ hit
     (by simp only [TasksIt.rest, hfr, List.range_zero, List.map_nil, List.nil_append, tasks_end hlen hge])
     (by simp only [TasksIt.rest, List.nil_append, tasks_end hlen hge])
 
@@ -349,7 +349,7 @@ theorem to_B (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 1
     (h96 : BytesAt st'.data.dmem (off (reg m0 .rsi) 96) [2]) (hi : it.idx < shapes.length)
     (hrest : (tasks (shapes.drop it.idx) (groups.drop it.idx)).map (fun t ↦ (t.1 + it.idx, t.2)) =
       it.rest shapes groups) :
-    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ (AtStop s ∧ Bad shapes groups)) st' := by
   have hA := atEntry (k := k) hpre hS
   obtain ⟨e0, e16, e32, -, e48⟩ := entry_loads (k := k) hpre
   obtain ⟨h0, h16, -, h40, -, -, -, h144, hsp, hlen, hnws, hnwg, hbs, hbg⟩ := hpre.2.2.2.2.1
@@ -401,7 +401,7 @@ theorem to_C (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 1
     (hm : Match (envE k m0) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + C.i))
     (hok : edgeOk2 σCE entry C 3 Sy limI = true) (u : untouched Sy 2 0 152 = true) {G rows z n : Nat}
     (hfr : it.front = some (G, rows, z, n + 1)) :
-    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ (AtStop s ∧ Bad shapes groups)) st' := by
   have hA := atEntry (k := k) hpre hS
   obtain ⟨-, -, -, -, -, -, hf, -⟩ := hpre.2.2.2.2.1
   rw [hfr] at hf
@@ -421,10 +421,9 @@ theorem to_C (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 1
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eCE_cov h)) .inr) hP)).mono
     fun _ h => .inl h
 
-/-- **`FlatMap<…build_leaves…>::next` meets `TasksNextSpec`** with `S ≥ 112` bytes of stack. -/
-theorem tasksNext_spec (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 112 ≤ S) :
-    TasksNextSpec rt S := by
-  intro σ shapes groups it m0 hpre
+/-- **`next` returns, or panics at a group that the closure does not take.** -/
+theorem tasksNext_ends (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups it m0) :
+    Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ (AtStop s ∧ Bad shapes groups)) ⟨m0, Kraken.label! tasksNextLabel⟩ := by
   have hl : Kraken.label! tasksNextLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have hA := atEntry (k := k) hpre hS
@@ -449,7 +448,7 @@ theorem tasksNext_spec (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code 
     have hnone : it.front = none := (c_tag hpre hc.2.2.1).mp rfl
     have hr : it.rest shapes groups = [] := by
       simp only [TasksIt.rest, hnone, List.nil_append, tasks_end hlen ((c_idx hpre hc.2.1).mp rfl)]
-    exact to_none hS hpre it hm hpc exE.1 wE_none.1
+    exact to_none hS hpre it hm hpc exE.1 wE_none.1 ⟨rfl, rfl⟩
       (it_keep hpre hS hm wE_none.2.1 (by decide) (hm.sameOutside_within hA.wf (exitOk_within exE.1))) hr hr
   · -- no front iterator, a group left: `B`
     have hnone : it.front = none := (c_tag hpre hc.2.1).mp rfl
@@ -477,6 +476,9 @@ theorem tasksNext_spec (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code 
     exact to_B hp hS hpre hm hpc eB.2 b0 b40 b144 b32 b48 (byte_wrote hm envE_r2 f15 (by decide) (by decide))
       (by simpa using c_idx hpre hc.1)
       (by simp only [TasksIt.rest, hfr, List.range_zero, List.map_nil, List.nil_append])
+
+/-- **`FlatMap<…build_leaves…>::next` meets `TasksNextSpec`** with `S ≥ 112` bytes of stack. -/
+theorem tasksNext_spec (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 112 ≤ S) : TasksNextSpec rt S := fun _ _ _ _ _ hpre ↦ (tasksNext_ends hp hS hpre).mono fun _ h ↦ h.imp_right And.left
 
 end
 
