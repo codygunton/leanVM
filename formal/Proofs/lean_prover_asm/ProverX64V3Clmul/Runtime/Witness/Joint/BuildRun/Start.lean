@@ -161,7 +161,7 @@ def entsE (s : Seed) : List Ent := (entsA s ++ runE) ++ (layoutH hpL LN).map fun
 @[irreducible] def dE (s : Seed) (d : DataMem) : DataMem := storeAll d (entsE s)
 
 /-- The state at 118: `LayoutBuild.lean`'s registers, the rate `1` in R13. -/
-def mS (s : Seed) (d : DataMem) : MachineData := { regs := { sB.regs with r13 := 1 }, dmem := dE s d, fsBase := 0 }
+def mS (s : Seed) (d : DataMem) : MachineData := { regs := { sB.regs with r13 := 1 }, dmem := dE s d, fsBase := ProverAsm.Runtime.LibcWitness.modelTp }
 
 /-- The objects that the build reads. -/
 def readsE : List (BitVec 64 × Nat) := [(ex, 296), (bk, 24), (pg, 24), (ins, 384)]

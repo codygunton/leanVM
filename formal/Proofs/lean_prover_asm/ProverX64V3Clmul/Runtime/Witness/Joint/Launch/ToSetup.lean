@@ -103,14 +103,26 @@ def AtKick [Host] (I : Image) (c : SegRun.Top.Ctx) (σ : RtState) (tb : BitVec 6
   s.pc = Kraken.label! poolInitLabel ∧ ProverAsm.Runtime.PoolInitPre c.rt Si σ c.threads tb off s.data ∧ SetupStack I Si σ tb line s.data ∧
     (∀ q, scratchRet s.data Si q → scratchRet c.m0 (c.S + segRunFrame) q) ∧ Kept d s.data.dmem ∧ SameOutside d s.data.dmem (KickW c tb)
 
-/-- **`launch_setup` on a host with the labels `L`**: the facts at the launch speak of labels only. -/
-theorem launch_setup_at [L : Host] (H' : Host) (e : L = @instLabelsOfHost H') {I : Image} {c : SegRun.Top.Ctx} {σ : RtState} {tb : BitVec 64} {off Si : Nat} {line : BitVec 64 × Nat} {d : DataMem} {k : Nat}
-    (hp : @NativeRustcX64.Placed H' code k) (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
-    (h16 : 8 ≤ c.S + WalkMem.walkFrame) (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
-    {st : MachineState} (hpc : st.pc = @Host.addrOf H' (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
-    Eventually (step1 (@Host.exe H')) (AtKick I c σ tb off Si line d) st := by
-  subst e
-  exact @launch_setup H' I c σ tb off Si line d k hp h hF hal hSi h16 hit hwit st hpc hrsp hdf hmem
+section
+variable [H : Host] {N : Nat → Prop} [DecidablePred N] {I : Image} {c : SegRun.Top.Ctx} {σ : RtState} {tb : BitVec 64} {off Si : Nat} {line : BitVec 64 × Nat} {d : DataMem} {s : MachineState}
+
+/-- The same call at a host with data in the place of some directives. -/
+def maskCtx (N : Nat → Prop) [DecidablePred N] (c : SegRun.Top.Ctx) : @SegRun.Top.Ctx (H.mask N) :=
+  @SegRun.Top.Ctx.mk (H.mask N) c.K c.KSreads c.KSentries (@ProverX64V3Clmul.Execute.ExecOnce.DispatchEnv.mk (H.mask N) c.E.Ok c.E.writes c.E.reads c.E.needs c.E.fresh_ok c.E.one_le c.E.keep c.E.reads_frame c.E.writes_frame c.E.fresh_ok_of c.E.needs_frame
+    c.E.not_needs c.E.reads_own (by rw [mask_inst]; exact c.E.topo) (by rw [mask_inst]; exact c.E.topoReads)) c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0 c.k
+
+/-- The facts at the launch speak of labels only. -/
+theorem coldSite_mask (h : ColdSite I c σ tb off line d) : @ColdSite (H.mask N) I (maskCtx N c) σ tb off line d := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
+  refine @ColdSite.mk (H.mask N) I (maskCtx N c) σ tb off line d ?_ ?_ h3 ?_ h5 h6 ?_ ?_
+  all_goals rwa [mask_inst]
+
+theorem atKick_unmask (h : @AtKick (H.mask N) I (maskCtx N c) σ tb off Si line d s) : AtKick I c σ tb off Si line d s := by
+  unfold AtKick KickW at h ⊢
+  rw [mask_inst] at h
+  exact h
+
+end
 
 /-- The dispatch's code has the entry label of neither setup. -/
 private theorem seg_apart : apartSetups code = true := by decide +kernel
@@ -131,10 +143,13 @@ structure KickCode [Host] : Prop where
 /-- **The conditions on the system hold for the runs from a launch with no pool and a full heap**, where the memory is below `2 ^ 32` and the counter of the thread ids is at `0`. -/
 theorem launch_system {k : Nat} (K : KickCode) (hp : NativeRustcX64.Placed code k) (hrt : c.rt = (wrt B).withBudget B) (hT : c.threads = 2) (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R)
     (hal : c.R.toNat % 16 = 0) (hSi : initStack 64 ≤ c.S + WalkMem.walkFrame) (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0)
-    (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat) (hfull : Full d) (low : ∀ p, (d.get? p).isSome → p.toNat < 2 ^ 32) (hcnt : WordAt d (addrOf threadIdCounterLabel) 8 0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) : SetupSystem st := by
-  have run := launch_setup_at (Si := initStack 64) (H.mask (AtBad AtSetup)) mask_inst.symm (hp.mask fun i hi hz ↦ clear_setups K.setups seg_apart _ hp i hi hz) h hF hal hSi (Nat.le_trans (by decide) hSi) hit hwit
-    (by rw [mask_addrOf]; exact hpc) hrsp hdf hmem
+    (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat) (hlib : ∀ a, ¬ Host.library.entry a) (hR : Host.refuses) (hfull : Full d) (low : ∀ p, (d.get? p).isSome → p.toNat < 2 ^ 32) (hcnt : WordAt d (addrOf threadIdCounterLabel) 8 0)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) (hbase : st.data.fsBase = Host.tp) : SetupSystem st := by
+  have run := @launch_setup (H.mask (AtBad AtSetup)) I (maskCtx _ c) σ tb off (initStack 64) line d k (hp.mask fun i hi hz ↦ clear_setups K.setups seg_apart _ hp i hi hz) (coldSite_mask h) hF hal hSi (Nat.le_trans (by decide) hSi)
+    (by rw [mask_inst]; exact hit) (by rw [mask_inst]; exact hwit) st (by rw [mask_addrOf]; exact hpc) hrsp hdf hmem
+  have back : ∀ s, @AtKick (H.mask (AtBad AtSetup)) I (maskCtx _ c) σ tb off (initStack 64) line d s → AtKick I c σ tb off (initStack 64) line d s := fun _ ↦ atKick_unmask
+  have run := letI : Host := H.mask (AtBad AtSetup)
+    run.mono back
   have hcr : (addrOf threadIdCounterLabel, 8) ∈ imageRegions I tb := by
     obtain ⟨o, ho, hin⟩ : ∃ o ∈ setupObjs, o.at tb = (addrOf threadIdCounterLabel, 8) := ⟨.static (threadIdCounterLabel, 8), by decide +kernel, rfl⟩
     exact hin ▸ Obj.region (setupObj_in h.sub ho)
@@ -143,7 +158,7 @@ theorem launch_system {k : Nat} (K : KickCode) (hp : NativeRustcX64.Placed code 
       fun hx ↦ obj_disjoint h.link (setupObj_in h.sub ho) (setupObj_in h.sub pool_obj) (fun e ↦ hne (Obj.static.inj e)) hq hx⟩
   have own : ∀ {q}, KickW c tb q → ¬ σ.own q := fun hx ↦ hx.elim (fun hx ↦ (h.stack hx).2.1) fun hx ↦ ((h.cold.image _ h.it_region).2 _ hx).1
   obtain rfl : σ.tls 0 = tb := h.cold.main
-  have sys : ∀ s : MachineState, AtKick I c σ (σ.tls 0) off (initStack 64) line d s → SetupSystem s := fun s ⟨h1, h2, h3, h4, h5, h6⟩ ↦ by
+  have sys : ∀ s : MachineState, AtKick I c σ (σ.tls 0) off (initStack 64) line d s → s.data.fsBase = Host.tp → SetupSystem s := fun s ⟨h1, h2, h3, h4, h5, h6⟩ hsb ↦ by
     obtain ⟨m, pc⟩ := s
     obtain rfl : pc = Kraken.label! poolInitLabel := h1
     rw [hT, hrt, show (wrt B).withBudget B = wrt B from rfl] at h2
@@ -165,7 +180,7 @@ theorem launch_system {k : Nat} (K : KickCode) (hp : NativeRustcX64.Placed code 
         have := he.rtp.1.2.2 (initStack 64) (by omega)
         rwa [BitVec.sub_add_cancel] at this)
       omega
-    have run := pool_states hk1 hkl hko hkb K.ends hch hap K.clear K.pool he hf (by decide) hr
+    have run := pool_states hk1 hkl hko hkb K.ends hch hap K.clear K.pool hlib hR hsb he hf (by decide) hr
     obtain ⟨a, b, ta, tb', -, hab, -⟩ : TopologyAt 2 m.dmem := hT ▸ (h.same h5 h6).2
     have offP : ∀ {l : Kraken.Label} {n : Nat}, (.static (l, n) : Obj) ∈ setupObjs → (l, n) ≠ (poolLabel, 16) → ∀ q, InRange (addrOf l) n q → ¬ ProverAsm.Witness.StopPool.WP 64 m q := fun ho hne q hq hx ↦ by
       obtain ⟨g1, g2⟩ := offW ho hne q hq
@@ -183,9 +198,9 @@ theorem launch_system {k : Nat} (K : KickCode) (hp : NativeRustcX64.Placed code 
         exact offP tO tN _ (ProverAsm.Runtime.inRange_add (by omega)))
       (hcnt.of_agree fun i hi ↦ h6 _ (offW cO cN _ (ProverAsm.Runtime.inRange_add hi)).1) (by decide) fun i hi ↦ offP cO cN _ (ProverAsm.Runtime.inRange_add hi)).1
   have go : ∀ {t : MachineState}, Runs Host.exe st t → AtSetup t.pc → ∃ p, SetupSystem p ∧ Runs Host.exe p t := fun hr ha ↦ by
-    rcases each_state (I := fun s ↦ ¬ AtSetup s.pc) (eventually_shut run) hr with h1 | ⟨p, hp, hr'⟩
+    rcases each_state (I := fun s ↦ ¬ AtSetup s.pc) (eventually_shut (fun a _ ↦ hlib a) hbase run) hr with h1 | ⟨p, hp, hr'⟩
     · exact absurd ha h1
-    · exact ⟨p, sys p hp, hr'⟩
+    · exact ⟨p, sys p hp ((runs_base hr').symm.trans ((runs_base hr).trans hbase)), hr'⟩
   exact ⟨fun m hr ↦ let ⟨p, hp, hr'⟩ := go hr (.inl rfl); hp.topology m hr', fun m hr ↦ let ⟨p, hp, hr'⟩ := go hr (.inr rfl); hp.pool m hr'⟩
 
 end

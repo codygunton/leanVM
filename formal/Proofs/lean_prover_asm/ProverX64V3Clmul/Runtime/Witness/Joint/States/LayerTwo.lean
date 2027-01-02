@@ -256,7 +256,7 @@ the right lengths, a call with enough stack whose pool is ready with two threads
 theorem layer_rows_two : ∃ (_ : Host) (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off k S : Nat), ProverAsm.Contract.Bus.Rows.BusCalls rt S0 Sw tb cell off ∧ Placed layerCode k ∧ layerStack S0 ≤ S ∧ rt.budget = S0 ∧
     ∀ n < keccakDepth, ∀ cl : KeccakClaim, cl.point.length = 6 → cl.weights.length = 1600 → cl.mu.length = 16 →
       ∃ (a : LayerArgs) (m : MachineData), a.X.T = 2 ∧ a.steps = 1 ∧ a.claim = cl ∧ 4 < a.claim.point.length ∧ LayerEntry rt S tb cell off a n m := by
-  obtain ⟨H, hF, hT, hB, hP⟩ := host_two
+  obtain ⟨H, hF, hT, hB, hP, -⟩ := host_two
   let _ := H
   obtain ⟨_⟩ := end_exists
   obtain ⟨k, hk⟩ := hP.layer

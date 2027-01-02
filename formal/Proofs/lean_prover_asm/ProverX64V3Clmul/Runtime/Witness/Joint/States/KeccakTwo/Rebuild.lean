@@ -105,7 +105,7 @@ theorem call_code : execCode[fromCommittedCall]? = some (.instr (.regular .W64 .
 theorem call_state [Host] {k : Nat} {l : Label} {m : MachineData} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label l) .after_current_instruction)))))) (hm : Mapped m.dmem (rspOf m - 8#64) 8)
     (hw : NoWrap (rspOf m - 8#64) 8) : step1 Host.exe ⟨m, Host.addrOf k⟩
       (· = ⟨{ m with regs := m.regs.set64 .rsp (rspOf m - 8#64), dmem := put m.dmem (rspOf m - 8#64) (Host.addrOf (k + 1)).toBitVec }, Kraken.label! l⟩) :=
-  NativeRustcX64.Sym.step1_mono (step1In_fr (LibcWitness.call_step (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hd hm hw (fun _ _ ↦ trivial) rfl)) fun _ h ↦ h.1.symm
+  Sym.StepRel.lift (Sym.instr_off hd) (NativeRustcX64.Sym.step1_mono (step1In_fr (LibcWitness.call_step (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hd hm hw (fun _ _ ↦ trivial) rfl)) fun _ h ↦ h.1.symm)
 
 /-- **The step of the call**, at any directive `i` that calls `from_committed`. -/
 theorem call_entry [Host] [LibcWitness.Two.End] {G C : Label → Nat} {cd i : Nat} (hp : Placed execCode cd)

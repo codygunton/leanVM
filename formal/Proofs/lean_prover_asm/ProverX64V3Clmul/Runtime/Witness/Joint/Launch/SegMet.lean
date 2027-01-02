@@ -175,12 +175,12 @@ structure OnClaim [Host] (rt : Runtime) (T : Nat) (F : List Region) (S0 : Nat) (
 open Deployment.C6.Target (claimRun)
 
 /-- **The two states**, at the calls of one claim, for any code place `k` of the walk. -/
-theorem seg_states : ∃ (_ : Host) (rt : Runtime) (j : SegJob GPow) (e : DataMem) (J : BitVec 64 → Prop) (m : MachineData), AtClaim rt j e J m ∧ SegRun.Top.Prep.WorkerPlaced := by
+theorem seg_states : ∃ (_ : Host) (rt : Runtime) (j : SegJob GPow) (e : DataMem) (J : BitVec 64 → Prop) (m : MachineData), AtClaim rt j e J m ∧ SegRun.Top.Prep.WorkerPlaced ∧ ∀ a, ¬ Host.library.entry a := by
   obtain ⟨_, c, tls, off, Sw, P, l, R, -, S0⟩ := real_exists
   obtain ⟨σ0, xb, d0, E, S1, -⟩ := entry_of R (warm_carried R.layout) S0
   obtain ⟨σ, d, H, S, -, hh, -⟩ := launch_of R E (warm_carried (E.lib R).2.layout) (E.warm S1) false nofun
   obtain ⟨j, J, m, A⟩ := claim_of R E H S (hh rfl)
-  exact ⟨_, c.rt, j, d, J, m, A, R.launch.code⟩
+  exact ⟨_, c.rt, j, d, J, m, A, R.launch.code, R.noLib⟩
 
 /-- **All premises of the segment half of `HintHandlers` hold together** for the witness hint of the loop (the tag 6): the machine, from the call of `walk::<Segment>` in the memory of a claim that `OnClaims` admits,
 comes to the hint's handler in such a state. -/
@@ -189,7 +189,7 @@ theorem seg_hint_met : ∃ (_ : Host) (rt : Runtime) (T : Nat) (reads : BitVec 6
     NativeRustcX64.Placed SegmentsSegment.code k ∧ ProverX64V3Clmul.DispKit.Trace t ∧ t 0 = ⟨m, Host.addrOf k⟩ ∧ (t i).pc = Host.addrOf (k + hintEntry 6) ∧ hintTag theHint = 6 ∧
       c.Is (SegWalk.Kit.workerKit reads Ent) SegWalk.Kit.loopKit (claimRun F rt S0 tb R W Z m0).rt T ∧ s.r.streams = #[⟨some ents, 5⟩] ∧ HintPre c s 0 1 hp sp theHint 0 (t i).data ∧
         LoopIn (claimRun F rt S0 tb R W Z m0) c s (t i).data ∧ SegWalk.Room (claimRun F rt S0 tb R W Z m0) s.mem (theHint.reads + 6) 64 := by
-  obtain ⟨_, rt, j, e, J, m, A, W⟩ := seg_states
+  obtain ⟨_, rt, j, e, J, m, A, W, hL⟩ := seg_states
   obtain ⟨σ', pg, pgt, n, bl, m', V⟩ := walk_at A 0
   obtain ⟨k, hk⟩ := W.walk
   obtain ⟨g, σ, G⟩ := ghost_at A 0
@@ -213,8 +213,8 @@ theorem seg_hint_met : ∃ (_ : Host) (rt : Runtime) (T : Nat) (reads : BitVec 6
       exact x5_streams
     · rw [hpc] at h
       cases h
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) ⟨m', Host.addrOf k⟩
-  obtain ⟨i, -, hpc, c, s, hp, sp, hc, h1, h2, h3, h4⟩ := run.along_trace ht (by rw [h0]; rfl) h0
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ absurd h (hL _)) ⟨m', Host.addrOf k⟩
+  obtain ⟨i, -, hpc, c, s, hp, sp, hc, h1, h2, h3, h4⟩ := run.along_trace ht (by rw [h0]; exact V.base) h0
   exact ⟨_, rt, j.S, reads, Ent, j.F e, j.Sd, 0, j.Rd0 e, j.W bothC, j.Pages, m, m.dmem, k, m', t, i, c, s, hp, sp,
     ⟨SegRun.Worker.claimTable A.ok A.entry, W.walk, W.rowSet, W.callees, W.dlog, Nat.le_of_eq A.stack.symm⟩, hk, ht, h0, hpc, rfl, hK ▸ hc, h1, h2, h3, h4⟩
 
@@ -226,7 +226,7 @@ theorem seg_keccak_met : ∃ (_ : Host) (rt : Runtime) (T : Nat) (reads : BitVec
       c.Is (SegWalk.Kit.workerKit reads Ent) SegWalk.Kit.loopKit (claimRun F rt S0 tb R W Z m0).rt T ∧ OpPre c s kOp (t i).data ∧ OpModel s ∧
         LoopIn (claimRun F rt S0 tb R W Z m0) c s (t i).data ∧ SegWalk.Room (claimRun F rt S0 tb R W Z m0) s.mem 6 64 ∧
         (SegWalk.AnyStop (claimRun F rt S0 tb R W Z m0) ∨ s.ks.size ≤ ProverAsm.Model.Execute.maxSteps) := by
-  obtain ⟨_, rt, j, e, J, m, A, W⟩ := seg_states
+  obtain ⟨_, rt, j, e, J, m, A, W, hL⟩ := seg_states
   obtain ⟨σ', pg, pgt, n, bl, m', V⟩ := walk_at A 0
   obtain ⟨k, hk⟩ := W.walk
   obtain ⟨g, σ, G⟩ := ghost_at A 0
@@ -254,8 +254,8 @@ theorem seg_keccak_met : ∃ (_ : Host) (rt : Runtime) (T : Nat) (reads : BitVec
       obtain ⟨M, -, hmodel, hroom, hlanes, -⟩ := op_model hCI pass hf hr1 hp1 hn1 hfrom hks (by rw [hpc3]; decide)
       have hG : (gRt rt j e m 0).Inv = c.rt.Inv := by rw [hc.2.2.1]; rfl
       exact ⟨hpc2, reRt (gRt rt j e m 0) c, s, ⟨hc.1, hc.2.1, rfl, hc.2.2.2⟩, OpPre.reRt hG pre, hmodel, LoopIn.reRt (hCI.loopIn pre.on acc.toAcc M), hroom, hlanes⟩
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) ⟨{ m' with regs := { m'.regs with rsi := ⟨kpl⟩ } }, Host.addrOf k⟩
-  obtain ⟨i, -, hpc, c, s, hc, h1, h2, h3, h4, h5⟩ := run.along_trace ht (by rw [h0]; rfl) h0
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ absurd h (hL _)) ⟨{ m' with regs := { m'.regs with rsi := ⟨kpl⟩ } }, Host.addrOf k⟩
+  obtain ⟨i, -, hpc, c, s, hc, h1, h2, h3, h4, h5⟩ := run.along_trace ht (by rw [h0]; exact V.base) h0
   exact ⟨_, rt, j.S, reads, Ent, j.F e, j.Sd, 0, j.Rd0 e, j.W bothC, j.Pages, m, m.dmem, k, _, t, i, c, s,
     ⟨SegRun.Worker.claimTable A.ok A.entry, W.walk, W.rowSet, W.callees, W.dlog, Nat.le_of_eq A.stack.symm⟩, hk, ht, h0, hpc, rfl, hK ▸ hc, h1, h2, h3, h4, h5⟩
 

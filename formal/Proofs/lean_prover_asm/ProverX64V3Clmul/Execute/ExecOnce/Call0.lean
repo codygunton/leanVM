@@ -87,7 +87,7 @@ def NameArea (f : Fr) (p : BitVec 64) (n : Nat) : Prop := NoWrap p n ∧ (0 < n 
 
 /-- **What part P0 reads of the entry.** The argument regions that it writes, the result and the `Vec`, are apart from each
 other and from the program and the public input, which it only reads. -/
-structure Entry [Host] (c : Call) : Prop where
+structure Entry [Kraken.Labels] (c : Call) : Prop where
   ok : c.fr.Ok
   df : c.m0.df = false
   align : (rspOf c.m0).toNat % 16 = 8

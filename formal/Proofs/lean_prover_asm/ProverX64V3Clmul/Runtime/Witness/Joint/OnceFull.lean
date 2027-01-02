@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Execute.ExecOnce.Head
 import ProverX64V3Clmul.Execute.ExecOnce.EntryShared
+import ProverX64V3Clmul.Execute.ExecOnce.ExitUnmask
 import ProverAsm.Witness.FullBuild
 import ProverAsm.Heavy
 
@@ -105,7 +106,7 @@ theorem once_off {k kl B S : Nat} {V : ExecVocab} {Z M : BitVec 64 → Prop} {σ
   have hn : c.n < 2 := Nat.lt_of_le_of_lt (Nat.le_of_eq (List.length_map _)) h2
   have r := @once_stops (H.mask (AtBad AtSetup)) k program.decoded.prog.length program.decoded.hints.length c (hp.mask fun i hi hz ↦ clear_setups hS once_apart _ hp i hi hz)
     (@calloc_full_spec (H.mask (AtBad AtSetup)) kl B S σ.live (hl.mask fun i hi hz ↦ clear_setups hS lib_apart _ hl i hi hz) hdf.mask hR) (by rw [mask_inst]; exact hc) (by rw [mask_inst]; exact hc1) (fun _ _ h ↦ h.2.2) hn h3 h1
-  rw [mask_addrOf] at r
+  rw [mask_addrOf, allocAbort_mask] at r
   exact r
 
 end

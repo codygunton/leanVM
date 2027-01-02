@@ -55,7 +55,7 @@ private theorem libAbort_unmask {st : MachineState} (h : @LibAbort (@instLabelsO
   rwa [mask_inst] at h
 
 /-- The exit of a failed allocation of a `Vec` is the same state. -/
-private theorem vecExit_mask : @VecExit (H.mask N) = @VecExit H := by
+theorem vecExit_mask : @VecExit (H.mask N) = @VecExit H := by
   funext st
   show @FailStop (H.mask N) st = @FailStop H st
   unfold FailStop

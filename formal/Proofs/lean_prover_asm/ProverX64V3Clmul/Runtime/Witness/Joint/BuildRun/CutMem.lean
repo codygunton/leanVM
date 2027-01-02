@@ -418,7 +418,7 @@ noncomputable def mC (s : Seed) (d : DataMem) (k : Nat) (X : Cont) (A : Cut2) (d
             rsp := look s d k X A .rsp, rbp := look s d k X A .rbp, r8 := look s d k X A .r8, r9 := look s d k X A .r9, r10 := look s d k X A .r10, r11 := look s d k X A .r11,
             r12 := look s d k X A .r12, r13 := look s d k X A .r13, r14 := look s d k X A .r14, r15 := look s d k X A .r15 }
   dmem := dC s d k X A d2
-  fsBase := 0
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 omit [End] in
 theorem mC_reg (r : Reg64) : (mC s d k X A d2).regs.get64 r = (look s d k X A r).toBitVec := by cases r <;> rfl

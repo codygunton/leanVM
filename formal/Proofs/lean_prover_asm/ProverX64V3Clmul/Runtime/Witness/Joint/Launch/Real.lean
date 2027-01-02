@@ -45,6 +45,7 @@ structure Real [Host] (c : SegRun.Top.Ctx) (tls : BitVec 64) (off Sw : Nat) : Pr
   linked : Frozen.P06.EventsLinked Frozen.P06.pinnedFns off
   worker : c.rt.budget + 6128 + SegRun.workerFrame ≤ Sw
   noLib : ∀ a, ¬ Host.library.entry a
+  refuses : Host.refuses
   base : c.m0.fsBase = Host.tp
 
 section
@@ -82,6 +83,7 @@ theorem real_exists : ∃ (_ : Host) (c : SegRun.Top.Ctx) (tls : BitVec 64) (off
     stack := hB ▸ h2
     threads := h3
     noLib := fun _ h ↦ h
+    refuses := trivial
     base := by have h := (htr.base j).trans hbs; rw [hj] at h; exact h
     start := hst
     lib := hB ▸ L

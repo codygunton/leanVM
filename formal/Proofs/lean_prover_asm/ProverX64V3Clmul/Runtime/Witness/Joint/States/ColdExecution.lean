@@ -461,6 +461,7 @@ theorem entry_at_cold (Block : Type) {σ : RtState} {d : DataMem} (H : OneCold s
     model := model0 hC ho
     entry := A.addOwn (hole A.prove.shared.hole) (hole A.pool.hole)
     trace := ht
+    base := by rw [h0]; rfl
     start := h0
     valid := CallInput.valid_input
     rate := CallInput.rate_ok }⟩

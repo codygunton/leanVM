@@ -122,7 +122,7 @@ theorem warm_program : ∃ rt T Sw S Sc ke kp k ks kw σ bl tb off H m r y es,
   obtain ⟨_, hex⟩ := P.halts
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute P.valid P.made hex
   obtain ⟨Sc, hL, l1, l2, l3⟩ := proveLibraryDf_of_stacks P.runtime P.df P.stack P.worker
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨_, Host.addrOf kp⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨_, Host.addrOf kp⟩
   exact ⟨_, _, Sw, _, Sc, ke, kp, k, ks, kw, _, _, _, _, _, _, r, y, es, {
     fits := P.reads
     list := P.list

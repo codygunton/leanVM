@@ -37,6 +37,7 @@ structure WalkAt (rt : Runtime) (j : SegJob GPow) (e : DataMem) (m : MachineData
   model : WalkModel plan (pred.stop 13) x5
   room : WalkRoom plan x5
   rd : ∀ q, j.K.reads q → m'.dmem.get? q = e.get? q
+  base : m'.fsBase = Host.tp
 
 omit [Host] in
 /-- The word copied with its stream. -/
@@ -159,6 +160,9 @@ theorem walk_at (A : AtClaim rt j e J m) (tb : BitVec 64) : ∃ σ' pg pgt n bl 
     have h := he.df
     unfold callM
     exact h
+  have hcb : (callM C d).fsBase = Host.tp := by
+    unfold callM
+    exact A.base
   have P := walkPre_of he h0 h2 vr (d := callM C d) hF hg (cb := [(cbB, 8), (cbA, 8)]) (sb := []) (sx := [(stB, 40)]) (xc := [(ctB, 4)]) M hO hSD hCD hR hdf rfl rfl rfl rfl rfl rfl rfl A.ok.gBlocks
     (A.ok.room 0 (Nat.lt_of_lt_of_le (by decide) A.entry.le))
   have I := walkIn_of he hρ h0 h2 A.ok.gBlocks M (d := callM C d) rfl rfl rfl rfl rfl rfl rfl (hρ.names.imp_right fun hN ↦ few_of he h2 vr hF hO hSD hCD hR hN)
@@ -176,7 +180,7 @@ theorem walk_at (A : AtClaim rt j e J m) (tb : BitVec 64) : ∃ σ' pg pgt n bl 
   rw [ex, eq, el] at P W
   rw [ex] at I
   rw [ex, el] at N'
-  refine ⟨σ', _, _, _, _, callM C d, P, I, W, N', fun q hq ↦ (rdG q (.inr (.inl hq))).trans ((G.same q ?_).trans (A.entry.same q (.inl (.inl (.inr (.inl hq))))))⟩
+  refine ⟨σ', _, _, _, _, callM C d, P, I, W, N', fun q hq ↦ (rdG q (.inr (.inl hq))).trans ((G.same q ?_).trans (A.entry.same q (.inl (.inl (.inr (.inl hq)))))), hcb⟩
   by_cases hf : InRegions (j.F e) q
   · exact .inr (.inr hf)
   · exact .inl (.inl ⟨.inl (.inr (.inl hq)), hf⟩)
@@ -197,7 +201,7 @@ theorem room_k : WalkRoom kPlan x5 := fun t ht hh hs ↦ by
 /-- **The same state with RSI at the second plan.** -/
 theorem walk_at_k (A : AtClaim rt j e J m) {σ' : RtState} {pg : Nat → BitVec 64} {pgt : BitVec 64} {n : Nat} {bl : List Region} {m' : MachineData} (W : WalkAt rt j e m tb thePlan σ' pg pgt n bl m') :
     WalkAt rt j e m tb kPlan σ' pg pgt n bl { m' with regs := { m'.regs with rsi := ⟨kpl⟩ } } := by
-  obtain ⟨P, I, M, -, rd⟩ := W
+  obtain ⟨P, I, M, -, rd, hbase⟩ := W
   obtain ⟨reads, Ent, hK, hr⟩ := A.kit
   have hr' : ∀ q, plR q → j.K.reads q := fun q h ↦ hK ▸ hr q h
   have hb : Has m'.dmem (pl, 2128, wf pW) := has_plR A.block fun q hq ↦ rd q (hr' q hq)
@@ -258,7 +262,8 @@ theorem walk_at_k (A : AtClaim rt j e J m) {σ' : RtState} {pg : Nat → BitVec 
         exact foot _ h }
     model := ⟨M.cache, M.streams, M.stop⟩
     room := room_k
-    rd := rd }
+    rd := rd
+    base := hbase }
 
 end
 
