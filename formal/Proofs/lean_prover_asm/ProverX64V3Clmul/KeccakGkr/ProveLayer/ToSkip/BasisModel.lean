@@ -87,6 +87,46 @@ theorem pivot_spec {cols : Nat → Column} {r p : Nat} (h : pivot cols r = some 
   rw [List.mem_range'_1] at h2
   exact ⟨h1, h2.1, by omega, fun b h4 h5 ↦ by simpa using h3 b h4 h5⟩
 
+/-- **The steps of the elimination**, where `PowerBasis::new` succeeds. -/
+theorem steps_of_some {z : F192} (h : (PowerBasis.new z).isSome) : ∃ cs : Nat → Nat → Column, cs 0 = initColumns z ∧ (∀ r < 192, ∃ p, pivot (cs r) r = some p ∧ cs (r + 1) = eliminate (swapCols (cs r) r p) r) ∧
+    (List.range 192).foldl elimStep (some (initColumns z)) = some (cs 192) := by
+  let f : Nat → Option (Nat → Column) := fun n ↦ (List.range n).foldl elimStep (some (initColumns z))
+  have fs : ∀ n, f (n + 1) = elimStep (f n) n := fun n ↦ by
+    show (List.range (n + 1)).foldl elimStep _ = _
+    rw [List.range_succ, List.foldl_append]
+    rfl
+  have h0 : (f 192).isSome := by
+    unfold PowerBasis.new at h
+    rwa [Option.isSome_map] at h
+  have hs : ∀ n ≤ 192, (f (192 - n)).isSome := by
+    intro n
+    induction n with
+    | zero => exact fun _ ↦ h0
+    | succ n ih =>
+      intro hn
+      have := ih (by omega)
+      rw [show 192 - n = 192 - (n + 1) + 1 by omega, fs] at this
+      cases e : f (192 - (n + 1)) with
+      | none => rw [e] at this; cases this
+      | some _ => rfl
+  have get : ∀ n ≤ 192, f n = some ((f n).getD (initColumns z)) := fun n hn ↦ by
+    have := hs (192 - n) (by omega)
+    rw [show 192 - (192 - n) = n by omega] at this
+    obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp this
+    rw [hx]
+    rfl
+  refine ⟨fun n ↦ (f n).getD (initColumns z), rfl, fun r hr ↦ ?_, get 192 (Nat.le_refl _)⟩
+  have h1 : f (r + 1) = (pivot ((f r).getD (initColumns z)) r).map fun p ↦ eliminate (swapCols ((f r).getD (initColumns z)) r p) r := by
+    rw [fs]
+    exact congrArg (elimStep · r) (get r (by omega))
+  have h2 := hs (192 - (r + 1)) (by omega)
+  rw [show 192 - (192 - (r + 1)) = r + 1 by omega, h1, Option.isSome_map] at h2
+  obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp h2
+  refine ⟨p, hp, ?_⟩
+  show (f (r + 1)).getD _ = _
+  rw [h1, hp]
+  rfl
+
 theorem mixE_zero (cols : Nat → Column) (r : Nat) : mixE cols r 0 = cols := funext fun _ ↦ ite_eq_right (Nat.not_lt_zero _)
 
 theorem mixE_all (cols : Nat → Column) (r : Nat) {b n : Nat} (h : b < n) : mixE cols r n b = eliminate cols r b := ite_eq_left h
@@ -104,3 +144,4 @@ end ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip
 #guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.Arr.cols
 #guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.init_col
 #guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.pivot_spec
+#guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.steps_of_some
