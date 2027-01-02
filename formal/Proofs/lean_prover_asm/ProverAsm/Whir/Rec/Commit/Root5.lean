@@ -64,8 +64,8 @@ theorem root_eq (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIma
     (hstk : ProverX64V3Clmul.Mle.EqTab.frameSize + ProverX64V3Clmul.Mle.FillTab.stackFor z.length Sc ≤ Sr) {R : MachineState → Prop} (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
     (cont : ∀ (st' : MachineState) (σ'' : RtState) (lines'' : Nat → BitVec 64 × Nat) (buf : BitVec 64),
       CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ'' lines'' ((buf, 24 * 2 ^ z.length) :: own) st'.data →
-      FrSame m0 recFrame frN (frOf [(0, 0, 8)] ++ [(2104, 2128)]) st.data.dmem st'.data.dmem → OwnSame own st.data.dmem st'.data.dmem → st'.pc = Host.addrOf (k + 2838) → reg st'.data .rbx = p →
-      VecHeld ((buf, 24 * 2 ^ z.length) :: own) st'.data.dmem (fr m0 2104) (eqTable z).toList → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+      FrSame m0 recFrame frN (frOf [(0, 0, 8)] ++ [(2104, 2128)]) st.data.dmem st'.data.dmem → OwnSame ((a.ps, 288) :: own) st.data.dmem st'.data.dmem → st'.pc = Host.addrOf (k + 2838) → reg st'.data .rbx = p →
+      VecHeld [(buf, 24 * 2 ^ z.length)] st'.data.dmem (fr m0 2104) (eqTable z).toList → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have H := home_of hE hI htb
   have hAr := args_of hE hI
@@ -103,7 +103,7 @@ theorem root_eq (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIma
       exact hM1.same _ hb _ (inRange_lt' (by omega))
     exact ProverX64V3Clmul.Mle.FillDbl.eAt_of_agree (hz i hi) hag
   refine eqTable_call hE hI htb hspec hSr hSc hM1.kept hpc1.1 hr1 (o := 2104) (by decide) hb (by omega) h0 h59 hstk hz1 (rp .rdi rfl) (rg .rsi rfl) (rg .rdx rfl) (fun st2 ha hr2 ↦ stop st2 (rec_sub eqTable_callee hr1 hpc1.1 hr2 ha))
-    fun st2 σ'' lines'' buf hk2 hf2 ho2 hpc2 hsv he hr2 ↦ cont st2 σ'' lines'' buf hk2 (hM1.frame.trans hf2) (hM1.same.trans ho2) (hpc2.trans hpc1.2) ((hsv _ rfl).trans (rg .rbx rfl)) he hr2
+    fun st2 σ'' lines'' buf hk2 hf2 ho2 hpc2 hsv he hr2 ↦ cont st2 σ'' lines'' buf hk2 (hM1.frame.trans hf2) ((ownSame_cons (fun b hb ↦ by obtain rfl := List.mem_singleton.mp hb; exact hM1.state) hM1.same).trans ho2) (hpc2.trans hpc1.2) ((hsv _ rfl).trans (rg .rbx rfl)) he hr2
 
 /-- **From 2838 to 2842: the point's buffer is freed.** -/
 theorem root_free (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hp : Placed recCode k) (hspec : FreeSpec rt Sr) (hSr : Sr + (recFrame + 8) ≤ S)
@@ -111,7 +111,7 @@ theorem root_free (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecI
     {p : BitVec 64} {cap : Nat} (hb : (p, 24 * cap) ∈ own) (w3136 : FrWord m0 3136 cap st.data) (rbx : reg st.data .rbx = p) {R : MachineState → Prop}
     {keep : List (BitVec 64 × Nat)} (hkeep : ∀ b ∈ keep, b ∈ own ∧ b ≠ (p, 24 * cap)) (hnd : keep.Nodup)
     (cont : ∀ (st' : MachineState) (σ'' : RtState), CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ'' lines' keep st'.data →
-      FrSame m0 recFrame frN (frOf [(0, 0, 8)]) st.data.dmem st'.data.dmem → OwnSame keep st.data.dmem st'.data.dmem → st'.pc = Host.addrOf (k + 2842) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+      FrSame m0 recFrame frN (frOf [(0, 0, 8)]) st.data.dmem st'.data.dmem → OwnSame ((a.ps, 288) :: keep) st.data.dmem st'.data.dmem → st'.pc = Host.addrOf (k + 2842) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have H := home_of hE hI htb
   have hAr := args_of hE hI
@@ -157,7 +157,7 @@ theorem root_free (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecI
   have g1 : reg st1.data .rdi = p := hl.1.regs .rdi _ rfl
   refine lib_step (hspec σ' (24 * cap)) hpc1.1 (free_pre H hAr hM1.kept (by decide) (by decide) hSr hb g1) hr1 fun st2 hpc2 hsp2 hq _ hr2 ↦ ?_
   obtain ⟨σ'', h1, h2, h3, -⟩ := free_back H hAr hM1.kept (by decide) hSr hb g1 hq.1 hq.2 (rsp_back H hM1.kept hS hsp2) hkeep hnd
-  exact cont st2 σ'' h1 (by simpa only [List.append_nil, List.nil_append] using hM1.frame.trans h2) ((hM1.same.sub fun b hb ↦ (hkeep b hb).1).trans (h3.sub fun b hb ↦ List.mem_cons_of_mem _ hb)) (hpc2.trans hpc1.2) hr2
+  exact cont st2 σ'' h1 (by simpa only [List.append_nil, List.nil_append] using hM1.frame.trans h2) ((ownSame_cons (fun b hb ↦ by obtain rfl := List.mem_singleton.mp hb; exact hM1.state) (hM1.same.sub fun b hb ↦ (hkeep b hb).1)).trans h3) (hpc2.trans hpc1.2) hr2
 
 end
 
