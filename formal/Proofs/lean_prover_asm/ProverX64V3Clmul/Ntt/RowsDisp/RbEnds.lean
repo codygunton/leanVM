@@ -82,12 +82,12 @@ theorem RbJob.pool (J : RbJob X c x kb ka kf kr kl N0) {st : MachineState} (R : 
     unfold drainFrame
     omega
   exact pool_end (S := S) R hk hX hp hi hO hr hT hSd (by omega) hpc hd
-    (claimStop_ok (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits (kf := kf))) (Rs := fun _ => x.R) (W := x.W) (Q := x.Q)
-    (n := ProverX64V3Clmul.Ntt.Rebuild.segs) (B := fun D => ProverX64V3Clmul.Ntt.Rebuild.RbBd kb ka kf D x)
+    (claimStop_ok (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits (kf := kf))) ProverX64V3Clmul.Runtime.ReservePcsSeg.growCause (Rs := fun _ => x.R) (W := x.W) (Q := x.Q)
+    (n := ProverX64V3Clmul.Ntt.Rebuild.segs) (B := fun short D => @ProverX64V3Clmul.Ntt.Rebuild.RbBd (Host.because short) kb ka kf D x)
     (fun c' q _ hq => rb_writes c' q hq) (fun _ _ _ hq => hq.1) J.all rb_stable
-    (fun hS0 o m E slot hsl stk mem D hD EA hBF P =>
-      ProverX64V3Clmul.Ntt.Rebuild.localJob (E.rbAt hS0 hX hp hSd J hO hr (fun q hq => R.reads hX hp hq) hrt hN0 hF hsl
-        hD EA hBF P)) join
+    (fun hS0 o m E slot hsl short stk mem D hD EA hBF P =>
+      @ProverX64V3Clmul.Ntt.Rebuild.localJob (Host.because short) _ _ _ _ _ _ _ _ ((E.rbAt hS0 hX hp hSd J hO hr (fun q hq => R.reads hX hp hq) hrt hN0 hF hsl
+        hD (fun _ => .inr) EA hBF P).because short (by rw [hD]; exact fun _ => .inl))) join
 
 /-- **`Rebuild::run`'s job in this thread**, from the closure's entry `s`, `d1` the state before the inline path. -/
 theorem RbJob.inline (J : RbJob X c x kb ka kf kr kl N0) {d1 : MachineData} {s : MachineState}

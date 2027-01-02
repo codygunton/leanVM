@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Claims
 public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Value
 
@@ -36,6 +37,19 @@ structure JobPlace (x : Ctx) (D : Disp) (J : BitVec 64 → Prop) : Prop where
   off : ∀ q, J q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q
   free : ∀ w < x.T, ∀ q, InRange (slotOf x.arr w) 24 q → ¬ D.Fixed q
 
+/-- A claim's refused allocation ends in the allocator's failure. -/
+theorem sliceCalls_exits : AllocExits (sliceCalls k) := fun s hs st h _ ↦ by
+  obtain rfl := List.mem_singleton.1 hs
+  exact FailStop.alloc h
+
+/-- The job's memory does not name the cause of a refusal, nor the claims' stops. -/
+theorem JobIn.because {e : DataMem} (h : JobIn k x tbs ids job J e) (short : Prop) (stp : MachineState → Prop) : @JobIn (Host.because short) k { x with stp } tbs ids job J e :=
+  @JobIn.mk (Host.because short) _ _ _ _ _ _ _ h.data h.entry h.tasks h.ids h.room h.budget h.words h.obj h.idx h.lit h.read h.slot h.arr h.init h.pos h.small
+
+/-- Nor does the tasks' environment. -/
+theorem TaskEnv.Ok.because {a : BitVec 64} {R : BitVec 64 → Prop} {e : DataMem} (h : v.Ok a R e) (short : Prop) : @TaskEnv.Ok (Host.because short) v a R e :=
+  @TaskEnv.Ok.mk (Host.because short) _ _ _ _ h.words h.obj h.cbs h.hbs h.nibsA h.masks h.low4
+
 /-- **`slot_slices`' dispatch**: a claim stops, or the site is at `out` in a state of `I`, the wait over; the slots' blocks are live blocks that the
 claims kept (`SlotReal`), and the slots hold the model's slices. -/
 theorem slices_dispatch (hd : DrainSpecMachine x.rt x.S cell off)
@@ -47,8 +61,12 @@ theorem slices_dispatch (hd : DrainSpecMachine x.rt x.S cell off)
     Eventually (step1 Host.exe) (fun st ↦ x.stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ γ, SlotReal (dispOf x.rt x.S x.T tbs off job cell σ lines 0 m slot priv x.stp (fun _ ↦ 0) m.dmem) False False (slotK x.arr x.slots v.delta)
         (slotW x) (fun _ _ _ ↦ True) γ st.data.dmem) ∧ SlicesAt x.arr x.T sh committed point st.data.dmem) o := by
-  refine (ClaimRunSlots.dispatch hd hA (slices_claims hp hst hj hv (by rw [hs, hn]; exact hM.fits)) (slices_use hj) (fun stk mem ↦ ?_) hhu hnw).mono fun st h ↦
-    h.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ⟨γ, h4⟩, ?_⟩
+  have hf : v.Fits x.slots job.tasks := by rw [hs, hn]; exact hM.fits
+  refine (ClaimRunSlots.dispatch (stop := orCause (nullN fun H ↦ @sliceCalls H k) x.stp) hd hA
+    (orCause_ok (nullN_ok fun H ↦ @sliceCalls_exits H k) hA.stops) (fun short ↦ by
+      have h := @slices_claims (Host.because short) k { x with stp := orCause (nullN fun H ↦ @sliceCalls H k) x.stp short }
+      exact h hp (fun _ ↦ .inl) (hj.because short _) (hv.because short) hf) (slices_use hj) (fun stk mem ↦ ?_) hhu hnw).mono fun st h ↦
+    h.imp (fun h ↦ h.stop (nullN_here (calls := fun H ↦ @sliceCalls H k) fun short hs ↦ .cons (LibSite.vecTo short hs) .nil) (hst st)) fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ⟨γ, h4⟩, ?_⟩
   · have P := hJ stk mem
     exact ⟨P.mapped, P.off, fun c q _ hq ↦ .inl (hj.read q hq).1, fun c q hc hq ↦ ⟨(hj.slot _ hc.2.2 q hq).1, P.free _ hc.2.2 q hq⟩⟩
   · obtain ⟨cs, gs, hti, -, hsl, -⟩ := h4.out

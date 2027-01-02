@@ -39,6 +39,10 @@ structure PlanMem [Host] (d : DataMem) (e : PlanEnv) (ls : List (List RHint × N
   slotsNW : NoWrap e.slots (56 * e.tasks)
   sep : ∀ q, e.Slots 0 e.tasks q → ¬ JobRd d e ls hp q ∧ GotApart q 1
 
+/-- The job's memory does not name the cause of a refusal. -/
+theorem PlanMem.because [Host] {d : DataMem} {e : PlanEnv} {ls : List (List RHint × Nat)} {hp : Nat → BitVec 64} (h : PlanMem d e ls hp) (short : Prop) : @PlanMem (Host.because short) d e ls hp :=
+  @PlanMem.mk (Host.because short) _ _ _ _ h.words h.lists h.few h.consts h.constsNW h.slotsNW h.sep
+
 /-- **What a claim leaves**: each of its tasks' parts in its slot; the claim's blocks `bs` are the parts'. -/
 def PartsOf (d0 : DataMem) (e : PlanEnv) (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) (c : Claim) (bs : List Region) (d : DataMem) :
     Prop :=

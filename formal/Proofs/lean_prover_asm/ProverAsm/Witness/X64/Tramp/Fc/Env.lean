@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Witness.X64.Tramp.Fc.Facts
 public import ProverAsm.Runtime.ClaimAlloc
 public import ProverAsm.Runtime.DispatchRt
@@ -113,6 +114,10 @@ end
 public section
 
 variable [Host] {e : FcEnv} {S S' : Nat}
+
+/-- What the job asks does not name the cause of a refused request. -/
+theorem FcEnv.Ok.because (he : e.Ok S S') (short : Prop) : @FcEnv.Ok e (Host.because short) S S' := by
+  because_of he at short
 
 theorem FcEnv.Ok.bufsOk (he : e.Ok S S') : BufsOk e.bufs := by
   refine ⟨fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb b' hb' hne ↦ ?_⟩ <;>

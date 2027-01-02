@@ -21,7 +21,7 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverX64V3Clmul.KeccakGkr.OpenFolds (JobIn JobPlace)
-open ProverX64V3Clmul.KeccakGkr.OpenFolds2 (foldCalls)
+open ProverX64V3Clmul.KeccakGkr.OpenFolds2 (foldCalls foldCalls_exits)
 open ProverX64V3Clmul.BitFold (newStack)
 
 @[expose] public section
@@ -154,15 +154,6 @@ theorem folds_jobIn (he : Entry c) {kT : Nat} (hpT : Placed OpenStepSumsClosure0
     refine (folds_byte he hP hr (.inr (outA_buf ht h))).got l hl j hj ?_
     rw [← e]
     exact ProverX64V3Clmul.Mle.FillTab.inRange_self _⟩
-
-/-- A claim's refused allocation ends in the allocator's failure. -/
-theorem foldCalls_exits {kT kn : Nat} : AllocExits (foldCalls kT kn) := fun s hs st h hr ↦ by
-  unfold foldCalls at hs
-  rcases List.mem_cons.1 hs with rfl | hs
-  · exact FailStop.alloc h
-  · rcases List.mem_cons.1 hs with rfl | hs
-    · exact FailStop.alloc h
-    · exact BitFold.nullCalls_exits s hs st h hr
 
 /-- A new block's bytes are none that the dispatches keep fixed: they were the runtime's, unmapped or in an old line at the head. -/
 theorem newBlocks_fixed {d0 : MachineData} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {nb : List Region}

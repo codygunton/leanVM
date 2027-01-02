@@ -96,11 +96,11 @@ theorem joinedDispatchReleaseAt_holds [Host] {code : List Directive} {K : DispSi
   have hqw := Quiet.quietWait_of (K := ctx) hf hok hJ hkn hret hc
   have hstops : StopsOk (fun _ : MachineState ↦ False) := ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩
   have hrun := hd T job 0 σ c.X.tbs lines post ctx.Slot (Host.addrOf (k + K.back + w)) priv J
-    (Quiet.Inv ctx (k + K.back) tb) (fun _ ↦ False) μ wp o m hpre hcellE hrt htls hready.2.1 hloc hthere hroom
-    (by rw [hrdi]; exact hjoin.entry) (by rw [hrdi]; exact hjoin.exited) hopen (by rw [hrdi]; exact hqw) hstops hsafe
+    (Quiet.Inv ctx (k + K.back) tb) (fun _ _ ↦ False) μ wp o m hpre hcellE hrt htls hready.2.1 hloc hthere hroom
+    (by rw [hrdi]; exact hjoin.entry) (by rw [hrdi]; exact hjoin.exited) hopen (by rw [hrdi]; exact hqw) (fun _ ↦ hstops) hsafe
   refine hrun.mono fun u hu ↦ ?_
   rcases hu with hfalse | ⟨hpcu, hIu, ⟨j, hj, hwj⟩, γ, hγ⟩
-  · exact hfalse.elim
+  · exact hfalse.elim fun _ h ↦ h.2.elim
   obtain ⟨hres, hrtu, hthr, ⟨ls, htlsu, hoffu⟩, hmapu, hkeep, hfix, hwok, hidsu, hlivep, hthrl⟩ := hγ
   rw [hrdi] at hwj
   have hpcu' : u.pc = Host.addrOf (k + D.un) := by

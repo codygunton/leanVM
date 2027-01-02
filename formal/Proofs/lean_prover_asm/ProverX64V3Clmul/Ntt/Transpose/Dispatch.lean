@@ -62,6 +62,12 @@ theorem tlmEnd_of {D : Disp} {γ : Ghost} {d : DataMem} (hf : D.first = 0) (hn :
   exact hq.imp_right fun hq => hq.imp_right fun hq => hq.imp_right fun ⟨c, hc, hw⟩ =>
     TCapture.claim_out hg hnw (h1.claimOf c hc) hw
 
+/-- The site's facts name no stop, and no cause of a refused request. -/
+theorem Site.because {D : Disp} (h : Site D t) (short : Prop) (stop : MachineState → Prop) (hs : ∀ st, D.stop st → stop st) : @Site (Host.because short) { D with stop } t := by
+  have e := h.ok.toStop stop
+  have e' := fun a st b => hs st (h.stop a st b)
+  because_of h at short
+
 /-- **A dispatch of the transpose's job**, from its opening to the end of the site's wait. Its stops hold those of a failed
 call of the allocator (`hnull`). -/
 theorem tlm_dispatch (hd : DrainSpecMachine rt S cell off)
@@ -78,14 +84,16 @@ theorem tlm_dispatch (hd : DrainSpecMachine rt S cell off)
       (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', TlmEnd rt S T tbs off wp σ lines m t d0 σ' lines' st.data.dmem) ∧
       Woken T wp σ.thr m.dmem st.data.dmem) o := by
+  have hC := (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCause (kf := kf)).mono hnull
   have e := there_wp hA.there
   subst e
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T job 0 σ tbs lines (fun γ d => LocalReal
     (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ => 0) m.dmem) True t.ClaimW (t.ClaimQ d0) γ d)
-    slot out priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells hA.loc hA.there hA.room hA.entry0
-    hA.exited0 hopen hA.quiet hA.stops fun stk mem P => ⟨hA.slots stk mem, ?_⟩).mono fun st h => h.imp_right ?_
-  · exact LocalJob.dispatch (hA.entry stk mem) P (tlm_local hp hkr hka hkf (hS stk mem P).1 hnull (hS stk mem P).2)
+    slot out priv J₀ I (fun short st => @ClaimStop (Host.because short) (@ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls (Host.because short) kf) st ∨ stop st) μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells hA.loc hA.there hA.room hA.entry0
+    hA.exited0 hopen hA.quiet (hC.ok hA.stops) fun short stk mem P => ⟨hA.slots stk mem, ?_⟩).mono fun st h => h.imp hC.drain ?_
+  · exact @LocalJob.dispatch (Host.because short) _ _ _ _ _ _ _ _ ((hA.restop (hC.ok hA.stops short)).entry stk mem) P
+      (@tlm_local (Host.because short) _ _ _ _ _ _ _ hp hkr hka hkf ((hS stk mem P).1.because short _ fun _ => .inr) (fun _ => .inl) (hS stk mem P).2)
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, tlmEnd_of
       (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ => 0) m.dmem) rfl hn hg hnw hγ⟩, hγ.2.1⟩

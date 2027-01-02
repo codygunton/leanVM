@@ -752,7 +752,7 @@ its code never runs as plain instructions: on a worker the host's code would ret
 (`FreeIn`, the old line), both in `finish_grow`. `__tls_get_addr` is here too: its contract (`TlsGetAddrSpec`)
 lets it change the runtime's memory, as for a block that the loader makes at the first use. Each is called at its entry as its runtime contract asks, and every
 return that the contract allows reaches `post`. `__cxa_thread_atexit_impl` can also end the process, if the C library has no memory for the record: then the claim must be allowed to stop there
-(`stop` at `LibAbort`; the cause is `DtorNoMemory`, and it is not repeated here, as the call starts in a view of the memory, so `LibAbort` does not exclude that std aborted first). Its stack and return address, and the caller's bytes that its
+(`stop` at `LibAbort`), and it may use that a request for memory was refused, the library's own in this call (`Host.refuses`, the cause in `DtorNoMemory`). Its stack and return address, and the caller's bytes that its
 contract names (the 16-byte `tls_index`, the 8-byte `out`, the freed block), are within `Rd` and `Wr`; its
 accesses to the runtime's memory and to unmapped memory are the runtime's, as `calloc`'s (`CallocIn`, the last case). That
 a call accesses only its region is trusted (`TCB-runtime.md`, the x86-TSO item). -/
@@ -770,7 +770,7 @@ def RtCallIn [Host] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 → Prop)
     reg m .rdx = addrOf dsoHandleWordLabel ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
     (∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
-      HoleKept m m') ∧ (reg m' .rax).setWidth 32 = 0#32 ∧ m'.df = false) m st' → post st') ∧ ∀ st', LibAbort st' → stop st') ∨
+      HoleKept m m') ∧ (reg m' .rax).setWidth 32 = 0#32 ∧ m'.df = false) m st' → post st') ∧ ∀ st', LibAbort st' → Host.refuses → stop st') ∨
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "posix_memalign" ∧ PosixMemalignPre rt S σ m ∧ CallRule m ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧ (∀ q, InRange (reg m .rdi) 8 q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ PosixMemalignPost rt S σ m m' Host.refuses ∧ m'.df = false) m st' → post st') ∨

@@ -14,7 +14,7 @@ stack of at most `2 ^ 20` bytes, and its own number in the word of `WORKER_ID`. 
 The job: two groups of one block each (height `2 ^ 4`, sixteen real rows, no terms, not `onto`), the blocks on the sides `0` and `1`. Its records are in `0x1000` bytes from `0x20010000`, its
 level buffers from `0x20020000`. Its constants are the image's.
 
-`leaves_two_run`: where the code is placed too, each of the two claims has its confined walk (`leavesRun`). So the theorem applies to this state.
+`leaves_two_run`: where the code is placed too, each of the two claims has its confined walk (`leavesRunAt`). So the theorem applies to this state.
 -/
 
 namespace ProverAsm.Witness.LeavesTwo
@@ -28,7 +28,7 @@ open ProverAsm.Witness.Commit (Ent w z storeAll LayOk holdsAt_storeAll)
 open ProverAsm.Statement (TableDataAt)
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.BalanceCallees ProverAsm.Model.Bus.Leaves ProverX64V3Clmul.Pool.Leaves
-open ProverAsm.Bus.X64.Balance.Leaves (leavesRun leafCalls)
+open ProverAsm.Bus.X64.Balance.Leaves (leavesRunAt leafCalls)
 
 @[expose] public section
 
@@ -386,7 +386,7 @@ theorem leaves_two_run [Host] [End] {G C : Label → Nat} (hF : HostFacts G C) (
       AllocGo (wrt 64) 0x100000 (tbE i) (RdNum False (tbE i) yL.inputs) (leavesW yL (cl i)) (mL G C i) (fun _ _ ↦ True) (ClaimNull (leafCalls kf))
         (fun bs st ↦ bs = [] ∧ ProverAsm.Runtime.ClaimEnd (leavesEff yL) (leavesW yL) (cl i) (mL G C i) st) (N (cl i)) [] ⟨mL G C i, (leavesJob yL vt).entry⟩ := by
   obtain ⟨-, ⟨h1, h2, h3, h4⟩, -, h5, -⟩ := leaves_two hF hT (S := 0x100000) (Nat.le_refl _) vt
-  obtain ⟨N, hN⟩ := leavesRun (rt := wrt 64) (S := 0x100000) (S' := 4096) (Sr := 64) hp hpf hpp hpk (Nat.le_refl _) (by decide) (by decide) (by decide) cellW 2 tbE yL vt h1 h2 h3 h4
+  obtain ⟨N, hN⟩ := leavesRunAt (rt := wrt 64) (S := 0x100000) (S' := 4096) (Sr := 64) hp hpf hpp hpk (Nat.le_refl _) (by decide) (by decide) (by decide) cellW 2 tbE yL vt h1 h2 h3 h4
   exact ⟨N, fun i hi ↦ hN (cl i) (h5 i hi).1 _ (h5 i hi).2.1 (h5 i hi).2.2.1 (fun h ↦ h.elim) (h5 i hi).2.2.2⟩
 
 #guard_axioms leaves_two

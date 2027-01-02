@@ -20,7 +20,7 @@ open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open ProverAsm.Statement.TranscriptTier (Region)
-open ProverX64V3Clmul.KeccakGkr.OpenFolds2 (foldCalls)
+open ProverX64V3Clmul.KeccakGkr.OpenFolds2 (foldCalls foldCalls_exits)
 open ProverX64V3Clmul.BitFold (newStack)
 
 @[expose] public section

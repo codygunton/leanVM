@@ -125,7 +125,7 @@ theorem LoneLib.segEnd {stop : MachineState → Prop} (L : LoneLib rt tb) {σ₀
     obtain ⟨m, pc⟩ := st
     change pc = _ at hpc
     subst hpc
-    exact (F σ m hpre hdf hdso).monoR fun st' h => h.imp (fun h => ⟨_, hpost.1 st' h⟩) fun h => hpost.2 st' h.1
+    exact (F σ m hpre hdf hdso).monoR fun st' h => h.imp (fun h => ⟨_, hpost.1 st' h⟩) fun h => hpost.2 st' h.1 h.2.2.1
   · have F : PosixMemalignSpec (rt.at σ₀) S := L.memalign.up hb.1
     exact (call_at (F σ) hpc ⟨hpre, hdf⟩).monoR fun st' h => .inl ⟨_, hpost st' h⟩
   · have F : MallocSpec (rt.at σ₀) S := L.malloc.up hb.1

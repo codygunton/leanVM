@@ -136,7 +136,7 @@ def tick (x : DataMem × Nat) : DataMem × Nat := (x.1, x.2 + 1)
 
 /-- What `drain`'s precondition says of the entry (`DrainSpecMachine`), and that the pool's memory and what the pool's code
 reads are off `drain`'s stack, the runtime's memory and the scratches. -/
-structure EntryOk [Host] (D : Disp) : Prop where
+structure EntryOk [Kraken.Labels] (D : Disp) : Prop where
   rt : RtAt D.rt D.σ D.mem
   tls : TlsScratch D.σ D.T D.tbs D.off D.lines D.mem
   loc : ∀ q, D.Local q → OffRt D.σ D.T D.tbs D.off D.lines q ∧ (D.mem.get? q).isSome

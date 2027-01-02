@@ -130,7 +130,7 @@ structure RecIn (d : DataMem) (i : Nat) : Prop where
   live : ∀ j (h : j < (x.live i).length), UsizeAt d (off (x.lp i) (8 * j)) (x.live i)[j]
 
 /-- **The job's words in memory.** -/
-structure Words [Host] (d : DataMem) : Prop where
+structure Words [Kraken.Labels] (d : DataMem) : Prop where
   e0 : UsizeAt d (off x.env 0) x.aRows.toNat
   e8 : UsizeAt d (off x.env 8) x.aN.toNat
   e16 : UsizeAt d (off x.env 16) x.self.toNat

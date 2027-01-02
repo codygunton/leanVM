@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Contract.Commit.SinkPlace
 public import ProverAsm.Runtime.BarFix
 public import ProverX64V3Clmul.Ntt.HandOver.Call
@@ -313,6 +314,15 @@ theorem HoAt.own (o : HoAt D x k P Bad) (hp : HoPre D x c m0) :
   rcases List.mem_cons.mp hq with rfl | hq
   · exact .inl (hp.frame hS hi)
   · exact .inr (inRegions_of_tail ⟨q, (regionsH_tail q hq).1, inRange_add' hi⟩)
+
+/-- The site's facts name no stop, and no cause of a refused request. -/
+theorem HoAt.because (h : HoAt D x k P Bad) (short : Prop) (stop : MachineState → Prop) : @HoAt (Host.because short) Loc { D with stop } x k P Bad := by
+  have a := h.entryOk.toStop stop
+  have b := h.bar.toStop stop
+  because_of h at short
+
+theorem HoSinkRep.because (h : HoSinkRep D P) (short : Prop) (stop : MachineState → Prop) : @HoSinkRep (Host.because short) Loc { D with stop } P := by
+  because_of h at short
 
 /-- **The sink's contract gives `HoSinkRep`.** -/
 theorem HoSinkRep.of_code {n : Nat} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc}

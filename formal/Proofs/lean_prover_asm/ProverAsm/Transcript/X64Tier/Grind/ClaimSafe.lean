@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Runtime (StackOk.mono)
 
 /-- The dispatch `D` runs the grind job at `data` in a place where its claims may run: the entry's facts, the job's invariant in the
 memory at the entry, `best` empty, the job's bytes shared data memory that the pool does not use, `best` not read by it. -/
-structure GJob [Host] (D : Disp) (data : BitVec 64) (e : GrindEnv) (tmpl : KeccakState) (pos bits w : Nat) : Prop where
+structure GJob [Kraken.Labels] (D : Disp) (data : BitVec 64) (e : GrindEnv) (tmpl : KeccakState) (pos bits w : Nat) : Prop where
   ent : EntryOk D
   job : D.job = grindJob data
   first : D.first = 0

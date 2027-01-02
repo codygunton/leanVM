@@ -76,14 +76,14 @@ public section
 /-! ## The site's run -/
 
 section
-variable [Host] {Loc : Type} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc}
+variable {Loc : Type} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc}
 
 /-- **The job is safe on the machine**, for each placement `D` of the claims' stacks: from the sink's code, the model's
 steps, the blocks ready at the start, and the caller's own code (`tramp`). -/
-theorem sink_safe {StpS : MachineState → Prop} {D : Disp} {Bad Ro : BitVec 64 → Prop} {sink : Sink} {j : SinkJob} {J : BitVec 64 → Prop}
+theorem sink_safe [Host] {StpS : MachineState → Prop} {D : Disp} {Bad Ro : BitVec 64 → Prop} {sink : Sink} {j : SinkJob} {J : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {Ss first k : Nat} {blk : Nat → List K}
     {L : DataMem → List (BitVec 64 × Nat)} {W : BitVec 64 → Prop} {Pre : DataMem → Prop}
-    (hreal : SinkStepsRealizedOnceTo StpS Bad Ro Host.exe D.rt Ss sink j J H D.T D.job.tasks first k blk L W steps l0 Pre
+    (hreal : SinkStepsRealizedAt StpS Bad Ro Host.exe D.rt Ss sink j J H D.T D.job.tasks first k blk L W steps l0 Pre
       j.Same)
     (hstp : ∀ st, StpS st → D.stop st)
     (hready : ReadySteps Pre j.Inv l0 (fun c d ↦ ∀ i, c.start ≤ i → i < c.stop → BlockReady j first k blk i d) steps
@@ -116,7 +116,7 @@ theorem sink_safe {StpS : MachineState → Prop} {D : Disp} {Bad Ro : BitVec 64 
   exact ⟨_, _, _, h.post_mono fun _ _ ⟨cs, s, E⟩ ↦
     ⟨cs, s, ⟨E.tiles, E.ran, E.model, E.heap, E.old, E.known, E.since, E.ghost, E.rest, E.ids, E.same⟩⟩⟩
 
-variable {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job} {cell : BitVec 64} {σ : RtState}
+variable [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job} {cell : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {wp : BitVec 64} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop}
   {out : Int64} {J₀ I stop : MachineState → Prop} {P : SinkParts Loc}
 
@@ -124,17 +124,18 @@ variable {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job :
 or the site is at `out`, its wait over, with `SinkPost`. -/
 theorem sink_dispatch (hd : DrainSpecMachine rt S cell off)
     (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop)
-    (hsafe : ∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
+    {stops : Prop → MachineState → Prop} (hC : CauseStops stops stop)
+    (hsafe : ∀ short stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
       ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot),
-        Safe (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem)
-          (SinkEnd (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) P steps l0 P.j.Same) Inv fp) :
+        @Safe (Host.because short) (dispOf rt S T tbs off job cell σ lines 0 m slot priv (fun st ↦ stops short st ∨ stop st) stk mem)
+          (SinkEnd (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) P steps l0 P.j.Same) X Inv fp) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       ∃ γ, SinkPost rt S T tbs off job cell σ lines m slot priv stop wp P steps l0 γ st.data.dmem) o := by
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T job 0 σ tbs lines (SinkPost rt S T tbs off job cell σ lines m slot priv stop wp P steps l0) slot out
-    priv J₀ I stop μ wp o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen
-    hA.quiet hA.stops fun stk mem Pl ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
-  · obtain ⟨X, Inv, fp, h⟩ := hsafe stk mem Pl
+    priv J₀ I (fun short st ↦ stops short st ∨ stop st) μ wp o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen
+    hA.quiet (hC.ok hA.stops) fun short stk mem Pl ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp hC.drain ?_
+  · obtain ⟨X, Inv, fp, h⟩ := hsafe short stk mem Pl
     exact ⟨X, Inv, fp, h.post_mono fun γ M hE j _ d hd σ' d' hl ↦ ⟨stk, mem, Pl, γ, M, j, d, hE, hd, hl⟩⟩
   · rintro ⟨h1, h2, ⟨j, -, h3⟩, h4⟩
     exact ⟨h1, h2, ⟨j, h3⟩, h4⟩

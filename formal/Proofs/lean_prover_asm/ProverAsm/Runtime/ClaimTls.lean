@@ -38,7 +38,7 @@ structure NumSeen [Kraken.Labels] (S : Nat) (J : BitVec 64 → Prop) (tb : BitVe
 
 /-- The bytes a claim may read: its own `R` and `W`, its stack with the return address, and its worker's number.
 No other claim changes one of them, and the runtime owns none. -/
-def Mine [Host] (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
+def Mine [Kraken.Labels] (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
   R q ∨ W q ∨ scratchRet m S q ∨ Num tb q
 
 /-- A stretch of a claim entered at `m`, from memory `d` to `d'`: it wrote only `W` and the claim's stack. -/
@@ -47,7 +47,7 @@ def Stretch (S : Nat) (W : BitVec 64 → Prop) (m : MachineData) (d d' : DataMem
 
 /-- **The claim calls `__tls_get_addr`** at `st`, with `S'` bytes of its stack for the callee: the `tls_index` at RDI is
 among the bytes `R`. The runtime's part of the callee's precondition is not the claim's to prove. -/
-structure TlsAt [Host] (rt : Runtime) (S S' : Nat) (R : BitVec 64 → Prop) (m : MachineData) (st : MachineState) :
+structure TlsAt [Kraken.Labels] (rt : Runtime) (S S' : Nat) (R : BitVec 64 → Prop) (m : MachineData) (st : MachineState) :
     Prop where
   budget : rt.budget ≤ S'
   pc : st.pc = Kraken.label! "__tls_get_addr@PLT"
@@ -60,7 +60,7 @@ structure TlsAt [Host] (rt : Runtime) (S S' : Nat) (R : BitVec 64 → Prop) (m :
 
 /-- **What the claim knows when the call at `st` has returned** to `st'`: RAX is the address of the thread's variable, and
 its own bytes are as they were, off the callee's stack. -/
-structure TlsBack [Host] (S S' : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData)
+structure TlsBack [Kraken.Labels] (S S' : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData)
     (st st' : MachineState) : Prop where
   pc : st'.pc = retOf st.data
   rsp : rspOf st'.data = rspOf st.data + 8#64
@@ -83,7 +83,7 @@ def TlsGo [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W J : BitVec 64 �
           TlsGo rt S tb R W J m stop End k ⟨{ st'.data with dmem := d' }, st'.pc⟩) st
 
 /-- The return of claim `c`, entered at `m`: its bytes hold its effect. -/
-def ClaimEnd [Host] (eff : Claim → DataMem → DataMem) (W : Claim → BitVec 64 → Prop) (c : Claim) (m : MachineData)
+def ClaimEnd [Kraken.Labels] (eff : Claim → DataMem → DataMem) (W : Claim → BitVec 64 → Prop) (c : Claim) (m : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
     (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧ st.data.df = false ∧
@@ -528,6 +528,21 @@ theorem slotEnd_late [Host] {γ : Ghost} {m' : MachineData} (F : FoldsOwn D.T D.
 
 end
 
+/-- Such a walk makes no request for memory: it is one at the host with the cause `short` too. -/
+theorem TlsGo.because [Host] (short : Prop) {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W J : BitVec 64 → Prop} {m : MachineData} {stop End : MachineState → Prop} :
+    ∀ {k : Nat} {st : MachineState}, TlsGo rt S tb R W J m stop End k st → @TlsGo (Host.because short) rt S tb R W J m stop End k st
+  | 0, _, h => h
+  | _ + 1, _, h => by
+    unfold TlsGo at h ⊢
+    exact Eventually.monoR h fun _ h ↦ h.imp_right fun ⟨a, S', b, c⟩ ↦ ⟨a, S', b, fun st' d' h1 h2 h3 ↦ TlsGo.because short (c st' d' h1 h2 h3)⟩
+
+/-- Claims that write their worker's slot and their own bytes are safe on the machine, for one place of their stacks. -/
+theorem ClaimRunTls.safe [H : Host] {D : Disp} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {V : Nat → BitVec 64 → Prop} {P R : Claim → BitVec 64 → Prop} {N : Claim → Nat}
+    (hrun : ClaimRunTls D.rt D.S D.T D.tbs D.job D.cell Inv J eff (ownW V P) R N D.stop) (E : EntryAt D) (hB : BarFix D) (hPl : Placed D.S D.T D.stk D.σ D.m D.mem) (F : FoldsOwn D.T D.job.tasks Inv J eff V P R)
+    (hJ : JobOk D J R (ownW V P)) (hnw : ∀ w < D.T, NoWrap (D.tbs w + addrOf workerIdDtpoffLabel) 8) (h0 : Inv D.m.dmem) :
+    ∃ (X : Type) (I : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem D.S D.T D.stk D.m j M d → ∀ σ' d', Late D.rt D.T D.wp D.tbs γ.rt d σ' d' → SlotReal D False False (effSlots V eff D.m.dmem) (ownW V P) (ownQ P eff D.m.dmem) { γ with rt := σ' } d') I fp :=
+  SlotJob.dispatch E hPl (ClaimRunTls.slotJob E hB hPl hrun F hJ hnw h0)
+
 section
 variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
@@ -549,11 +564,9 @@ theorem ClaimRunTls.dispatchOwn (hd : DrainSpecMachine rt S cell off)
   subst e
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T job 0 σ tbs lines (fun γ d ↦ SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False False
-    (effSlots V eff m.dmem) (ownW V P) (ownQ P eff m.dmem) γ d) slot out priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet hA.stops fun stk mem hPl ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
-  · have E := hA.entry stk mem
-    exact SlotJob.dispatch E hPl (ClaimRunTls.slotJob (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) E
-      (hA.pool stk mem) hPl hrun F (hJ stk mem) hnw h0)
+    (effSlots V eff m.dmem) (ownW V P) (ownQ P eff m.dmem) γ d) slot out priv J₀ I (fun _ ↦ stop) μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
+    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet (fun _ ↦ hA.stops) fun short stk mem hPl ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp (fun ⟨_, _, h⟩ ↦ h) ?_
+  · exact ClaimRunTls.safe (H := Host.because short) (fun c hc m hm hg hn ↦ (hrun c hc m hm hg hn).because short) (hA.entry stk mem) (hA.pool stk mem) hPl F (hJ stk mem) hnw h0
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     obtain ⟨-, -, -, -, -, -, hwk, -⟩ := SlotReal.out hγ
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, slotEnd_late (m' := { m with dmem := st.data.dmem })

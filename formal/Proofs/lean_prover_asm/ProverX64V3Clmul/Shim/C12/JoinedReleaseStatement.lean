@@ -34,7 +34,8 @@ The runtime bridge is `DrainSpecMachine` (reference revision
 35c3eaa964, `Bridge/ProverAsm/Statement/Runtime/Machine.lean`), conditional on its
 `TCB-runtime.md` assumptions, including FairWorkers, WaitEnds, StackViews, OneGhost,
 LibraryView and late-start behavior. `Safe` for every `Placed` stack view is the
-C12.12 worker obligation, with its abstract END transferred through `EndMem` and
+C12.12 worker obligation, for each cause `short` of a refused request as the contract
+asks, with its abstract END transferred through `EndMem` and
 `Late`. `post` keeps the workers' numbers (`WorkerIdsSet` at `before` gives it at the end), as the end's
 `PoolReady` needs them: a claim writes no worker's `WORKER_ID` word, and a worker that starts late sets its own
 before its handle's word (`Late.ids`), so the caller's `Safe` carries it through `EndMem` and `Late`.
@@ -109,12 +110,12 @@ def joinedDispatchRelease [Host] {code : List Directive} {K : DispSite}
   (∀ a, (w, a) ∈ tb → ∀ t d, Quiet.Sat ctx t a d →
     rspOf d = c.base + 16#64 ∧ reg d D.pR = p ∧
     (∀ r ∈ K.itRegs, reg d r = c.X.it) ∧ (∀ r ∈ K.lockRegs, reg d r = lock)) →
-  (∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
+  (∀ (short : Prop) stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
     let W := dispOf c.rt S T c.X.tbs c.X.off job c.X.cell σ lines 0 m ctx.Slot priv
       (fun _ ↦ False) stk mem
     W.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot),
-      Safe W (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
-        ∀ σ' d', Late c.rt T wp c.X.tbs γ.rt d σ' d' → post { γ with rt := σ' } d') Inv fp) →
+      @Safe (Host.because short) W (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
+        ∀ σ' d', Late c.rt T wp c.X.tbs γ.rt d σ' d' → post { γ with rt := σ' } d') X Inv fp) →
   Eventually (step1 Host.exe) (fun u ↦
     u.pc = Host.addrOf (k + D.un) ∧
     WordAt u.data.dmem lock 4 1 ∧ WordAt u.data.dmem c.X.it 1 1 ∧

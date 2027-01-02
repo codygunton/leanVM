@@ -139,7 +139,7 @@ def Q (c : Claim) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
   bs = [] ∧ ∀ i, c.start ≤ i → i < c.stop → x.Good i d
 
 /-- **Part `i` in memory**: its six words, the first position, the live rows, the source. -/
-structure PartIn [Host] (d : DataMem) (i : Nat) : Prop where
+structure PartIn [Kraken.Labels] (d : DataMem) (i : Nat) : Prop where
   dst : UsizeAt d (off (x.partAt i) 0) (x.part i).dst.toNat
   dstLen : UsizeAt d (off (x.partAt i) 8) (x.part i).dstLen
   run : UsizeAt d (off (x.partAt i) 16) (x.part i).run.toNat
@@ -151,7 +151,7 @@ structure PartIn [Host] (d : DataMem) (i : Nat) : Prop where
   src : KsAt d (x.srcAt i) (x.ys i)
 
 /-- **The job's words in memory.** -/
-structure Words [Host] (d : DataMem) : Prop where
+structure Words [Kraken.Labels] (d : DataMem) : Prop where
   env : UsizeAt d x.env x.e.toNat
   e0 : UsizeAt d (off x.e 0) x.clp.toNat
   e8 : UsizeAt d (off x.e 8) x.view.toNat

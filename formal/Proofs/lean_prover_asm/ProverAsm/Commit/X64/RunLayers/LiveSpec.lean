@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- **`run_layers`' entry with a table of its own dimension `D`**, with `S` bytes of stack and any list of live rows:
 `RunLayersWidePre`, with `RunLayersPre`'s clause for the list. The list is in the rows' order, its rows are in the

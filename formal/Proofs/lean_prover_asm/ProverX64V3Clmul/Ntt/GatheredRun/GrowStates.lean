@@ -37,7 +37,7 @@ set_option Elab.async false
 abbrev cellOf (D : Disp) (c : Claim) : BitVec 64 := scratchCell (D.tbs c.worker) D.off
 
 /-- **What the growth needs of a dispatch beside `Site`.** -/
-structure GrowOk [Host] (D : Disp) {κ : SrcKind} (y : GJob κ) : Prop where
+structure GrowOk [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) : Prop where
   room : D.rt.budget + 640 ≤ D.S
   cells : CellsGot D.T D.tbs D.off
   small : y.gp.g ≤ 18

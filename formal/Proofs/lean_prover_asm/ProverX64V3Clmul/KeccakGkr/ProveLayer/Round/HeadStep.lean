@@ -359,7 +359,9 @@ theorem crC_eval {env : Env} {f : F192} (h0 : (Sym.load 2 0 8).eval env = f.c0) 
   simp only [Bool.not_eq_true', decide_eq_false_iff_not, ne_eq, F192.mk.injEq, not_iff_not]
   constructor
   · intro h
-    refine ⟨?_, ?_, ?_⟩ <;> bv_decide
+    obtain ⟨h, hz⟩ := BitVec.or_eq_zero_iff.mp h
+    obtain ⟨hy, hx⟩ := BitVec.or_eq_zero_iff.mp h
+    exact ⟨hx, hy, hz⟩
   · rintro ⟨rfl, rfl, rfl⟩
     rfl
 

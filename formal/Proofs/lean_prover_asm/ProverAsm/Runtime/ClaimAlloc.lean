@@ -296,6 +296,16 @@ theorem AllocGo.mono (hM : ∀ bs d, Mid bs d → Mid' bs d) (hE : ∀ bs st, En
     exact Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ h2.mono fun bs' st' h3 ↦
       ⟨hM _ _ h3.1, AllocGo.mono hM hE k bs' st' h3.2⟩)
 
+/-- The same walk with a larger set of stops. -/
+theorem AllocGo.mono_stop {stop' : MachineState → Prop} (hs : ∀ st, stop st → stop' st) : ∀ (k : Nat) (bs : List (BitVec 64 × Nat))
+    (st : MachineState), AllocGo rt S tb R W m Mid stop End k bs st → AllocGo rt S tb R W m Mid stop' End k bs st
+  | 0, bs, st, h => by
+    rw [AllocGo] at *
+    exact Eventually.monoR h fun st1 h1 ↦ h1.imp_left (hs st1)
+  | k + 1, bs, st, h => by
+    rw [AllocGo] at *
+    exact Eventually.monoR h fun st1 h1 ↦ h1.imp (hs st1) (And.imp_right fun h2 ↦ h2.mono fun bs' st' h3 ↦ ⟨h3.1, AllocGo.mono_stop hs k bs' st' h3.2⟩)
+
 /-- **More segment ends than the walk has calls**: the claim pauses first. -/
 theorem AllocGo.pad {k : Nat} {bs : List (BitVec 64 × Nat)} : ∀ (j : Nat) (st : MachineState),
     (∀ d', (∀ q, AllocRd S R W m bs q → d'.get? q = st.data.dmem.get? q) → Mid bs d' ∧
@@ -307,6 +317,16 @@ theorem AllocGo.pad {k : Nat} {bs : List (BitVec 64 × Nat)} : ∀ (j : Nat) (st
       h d'' fun q hq ↦ (hd'' q hq).trans (hd q hq)⟩⟩)
 
 end
+
+theorem ClaimRunAlloc.mono_stop [H : Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {ids : Prop} {job : Job} {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
+    {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} {N : Claim → Nat} {stop stop' : MachineState → Prop} (hs : ∀ st, stop st → stop' st)
+    (h : ClaimRunAlloc rt S T tbs ids job cell Inv J eff W R N stop) : ClaimRunAlloc rt S T tbs ids job cell Inv J eff W R N stop' := fun c hc m h1 h2 h3 h4 ↦
+  AllocGo.mono_stop hs _ _ _ (h c hc m h1 h2 h3 h4)
+
+theorem ClaimRunSlots.mono_stop [H : Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {ids : Prop} {job : Job} {cell : BitVec 64} {J : BitVec 64 → Prop} {K : Slots}
+    {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {N : Claim → Nat} {stop stop' : MachineState → Prop} {e : DataMem} (hs : ∀ st, stop st → stop' st)
+    (h : ClaimRunSlots rt S T tbs ids job cell J K R W Q N stop e) : ClaimRunSlots rt S T tbs ids job cell J K R W Q N stop' e := fun c hc m ks h1 h2 h3 h4 h5 h6 h7 h8 ↦
+  AllocGo.mono_stop hs _ _ _ (h c hc m ks h1 h2 h3 h4 h5 h6 h7 h8)
 
 /-- No claim writes those slots. -/
 theorem HeapGot.fixed [Host] {D : Disp} {q : BitVec 64} (h : HeapGot q) : D.Fixed q := by
@@ -1055,61 +1075,79 @@ theorem EntryAt.hole [Host] {D : Disp} (E : EntryAt D) (P : Placed D.S D.T D.stk
   · rw [P.eq hs]; exact h q hq
 
 section
+variable [H : Host] {D : Disp} {ids : Prop} {J : BitVec 64 → Prop} {N : Claim → Nat}
+
+/-- Claims that allocate and use their worker's slot are safe on the machine, for one place of their stacks. -/
+theorem ClaimRunSlots.safe {K : Slots} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} (hrun : ClaimRunSlots D.rt D.S D.T D.tbs ids D.job D.cell J K R W Q N D.stop D.m.dmem)
+    (E : EntryAt D) (hB : BarFix D) (P : Placed D.S D.T D.stk D.σ D.m D.mem) (hK : SlotUse D.T D.job.tasks J K R W Q D.m.dmem) (hJ : JobOk D J R W)
+    (hhu : HoleUnmapped D.m.dmem) (hnw : ids → ∀ w < D.T, NoWrap (D.tbs w + addrOf workerIdDtpoffLabel) 8) :
+    ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem D.S D.T D.stk D.m j M d → ∀ σ' d', Late D.rt D.T D.wp D.tbs γ.rt d σ' d' → SlotReal D False False K W Q { γ with rt := σ' } d') Inv fp := by
+  obtain ⟨X, Inv, fp, h⟩ := SlotJob.dispatch E P (ClaimRunSlots.slotJob (U := False) (E.ok P) (hJ.bytes E hB P) hrun hK (E.hole P hhu) fun h ↦ ⟨E.idsOk, fun w hw ↦ ⟨E.idAt w, by rw [E.idAt]; exact hnw h w hw⟩⟩)
+  exact ⟨X, Inv, fp, h.post_mono fun γ M h j hj d hd σ' d' hl ↦ by
+    obtain ⟨cs, gs, h1, h2, h3⟩ := h j hj d hd σ' d' hl
+    exact ⟨cs, gs, h1, fun w hw ↦ ⟨(h2 w hw).1.1, (h2 w hw).2⟩, h3⟩⟩
+
+/-- Claims that allocate and keep no block are safe on the machine, for one place of their stacks. -/
+theorem ClaimRunAlloc.safe {Inv : DataMem → Prop} {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} (hrun : ClaimRunAlloc D.rt D.S D.T D.tbs ids D.job D.cell Inv J eff W R N D.stop)
+    (E : EntryAt D) (hB : BarFix D) (P : Placed D.S D.T D.stk D.σ D.m D.mem) (hc : Confined eff W R D.cell)
+    (hap : ∀ c c', ClaimOf D.T D.job.tasks c → ClaimOf D.T D.job.tasks c' → RangesApart c c' → ∀ q, W c q → ¬ W c' q ∧ ¬ R c' q) (hJ : JobOk D J R W)
+    (hInv : ∀ c d, ClaimOf D.T D.job.tasks c → (∀ q, R c q ∨ W c q → d.get? q = D.m.dmem.get? q) → (∀ q, J q → (d.get? q).isSome) → Inv d)
+    (hhu : HoleUnmapped D.m.dmem) (hnw : ids → ∀ w < D.T, NoWrap (D.tbs w + addrOf workerIdDtpoffLabel) 8) :
+    ∃ (X : Type) (I : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem D.S D.T D.stk D.m j M d → ∀ σ' d', Late D.rt D.T D.wp D.tbs γ.rt d σ' d' → LocalReal D False W (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c D.m.dmem).get? q) { γ with rt := σ' } d') I fp :=
+  LocalJob.dispatch E P (ClaimRunAlloc.localJob (E.ok P) (hJ.bytes E hB P) hrun hc hap hInv (E.hole P hhu) fun h ↦ ⟨E.idsOk, fun w hw ↦ ⟨E.idAt w, by rw [E.idAt]; exact hnw h w hw⟩⟩)
+
+end
+
+section
 variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell wp : BitVec 64} {σ : RtState}
-  {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
+  {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop₀ : MachineState → Prop} {stop : Prop → MachineState → Prop}
 
 /-- **A dispatch of claims that allocate and use their worker's slot**, from the opening of the dispatch to the end of the site's wait: a claim
 stops, or the site is at `out` in a state of `I`, the wait over, and memory is as `SlotReal` says: the slots hold what the claims left, in
 their order, with the blocks that they kept. -/
 theorem ClaimRunSlots.dispatch (hd : DrainSpecMachine rt S cell off)
-    (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop) {ids : Prop}
+    (hA0 : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop₀) (hst : ∀ short, StopsOk (stop short)) {ids : Prop}
     {J : BitVec 64 → Prop} {K : Slots} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {N : Claim → Nat}
-    (hrun : ClaimRunSlots rt S T tbs ids job cell J K R W Q N stop m.dmem) (hK : SlotUse T job.tasks J K R W Q m.dmem)
-    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J R W)
+    (hrun : ∀ short : Prop, @ClaimRunSlots (Host.because short) rt S T tbs ids job cell J K R W Q N (stop short) m.dmem) (hK : SlotUse T job.tasks J K R W Q m.dmem)
+    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ stk mem) J R W)
     (hhu : HoleUnmapped m.dmem) (hnw : ids → ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
-      ∃ γ, SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False False K W Q γ st.data.dmem) o := by
-  have e := there_wp hA.there
+    Eventually (step1 Host.exe) (fun st ↦ DrainStop stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+      ∃ γ, SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) False False K W Q γ st.data.dmem) o := by
+  have e := there_wp hA0.there
   subst e
-  obtain ⟨μ, hopen⟩ := hA.opened
-  refine (hd T job 0 σ tbs lines (fun γ d ↦ SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False False
-    K W Q γ d) slot out priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet hA.stops fun stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
-  · have E := hA.entry stk mem
-    obtain ⟨X, Inv, fp, h⟩ := SlotJob.dispatch E P (ClaimRunSlots.slotJob (U := False)
-      (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) (E.ok P) ((hJ stk mem).bytes E (hA.pool stk mem) P) hrun hK (E.hole P hhu)
-      fun hid ↦ ⟨E.idsOk, fun w hw ↦ ⟨rfl, hnw hid w hw⟩⟩)
-    exact ⟨X, Inv, fp, h.post_mono fun γ M h j hj d hd σ' d' hl ↦ by
-      obtain ⟨cs, gs, h1, h2, h3⟩ := h j hj d hd σ' d' hl
-      exact ⟨cs, gs, h1, fun w hw ↦ ⟨(h2 w hw).1.1, (h2 w hw).2⟩, h3⟩⟩
+  obtain ⟨μ, hopen⟩ := hA0.opened
+  refine (hd T job 0 σ tbs lines (fun γ d ↦ SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) False False
+    K W Q γ d) slot out priv J₀ I stop μ _ o m hA0.pre hA0.cellEq hA0.rtAt hA0.tls hA0.cells
+    hA0.loc hA0.there hA0.room hA0.entry0 hA0.exited0 hopen hA0.quiet hst fun short stk mem P ↦ ⟨hA0.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
+  · have hA := hA0.restop (hst short)
+    exact ClaimRunSlots.safe (H := Host.because short) (hrun short) (hA.entry stk mem) (hA.pool stk mem) P hK ((hJ stk mem).restop (stop short)) hhu hnw
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, hγ⟩
 
 /-- **A dispatch of claims that allocate and keep no block**, with the premises and the result of `ClaimRunIn.dispatch`. -/
 theorem ClaimRunAlloc.dispatch (hd : DrainSpecMachine rt S cell off)
-    (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop) {ids : Prop}
-    {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} {N : Claim → Nat}
-    (hrun : ClaimRunAlloc rt S T tbs ids job cell Inv J eff W R N stop) (hc : Confined eff W R cell)
+    (hA0 : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop₀) (hst : ∀ short, StopsOk (stop short)) {ids : Prop}
+    {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} {N : Prop → Claim → Nat}
+    (hrun : ∀ short : Prop, @ClaimRunAlloc (Host.because short) rt S T tbs ids job cell Inv J eff W R (N short) (stop short)) (hc : Confined eff W R cell)
     (hap : ∀ c c', ClaimOf T job.tasks c → ClaimOf T job.tasks c' → RangesApart c c' → ∀ q, W c q → ¬ W c' q ∧ ¬ R c' q)
-    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J R W)
+    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ stk mem) J R W)
     (hInv : ∀ c d, ClaimOf T job.tasks c → (∀ q, R c q ∨ W c q → d.get? q = m.dmem.get? q) → (∀ q, J q → (d.get? q).isSome) → Inv d)
     (hhu : HoleUnmapped m.dmem) (hnw : ids → ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ DrainStop stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧
         Woken T wp σ.thr m.dmem st.data.dmem) o := by
-  have e := there_wp hA.there
+  have e := there_wp hA0.there
   subst e
-  obtain ⟨μ, hopen⟩ := hA.opened
-  refine (hd T job 0 σ tbs lines (fun γ d ↦ LocalReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False W
-    (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c m.dmem).get? q) γ d) slot out priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet hA.stops fun stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
-  · have E := hA.entry stk mem
-    exact LocalJob.dispatch E P (ClaimRunAlloc.localJob (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) (E.ok P)
-      ((hJ stk mem).bytes E (hA.pool stk mem) P) hrun hc hap hInv (E.hole P hhu) fun hid ↦ ⟨E.idsOk, fun w hw ↦ ⟨rfl, hnw hid w hw⟩⟩)
+  obtain ⟨μ, hopen⟩ := hA0.opened
+  refine (hd T job 0 σ tbs lines (fun γ d ↦ LocalReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) False W
+    (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c m.dmem).get? q) γ d) slot out priv J₀ I stop μ _ o m hA0.pre hA0.cellEq hA0.rtAt hA0.tls hA0.cells
+    hA0.loc hA0.there hA0.room hA0.entry0 hA0.exited0 hopen hA0.quiet hst fun short stk mem P ↦ ⟨hA0.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
+  · have hA := hA0.restop (hst short)
+    exact ClaimRunAlloc.safe (H := Host.because short) (hrun short) (hA.entry stk mem) (hA.pool stk mem) P hc hap ((hJ stk mem).restop (stop short)) hInv hhu hnw
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_late (m' := { m with dmem := st.data.dmem })
-      (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) hc hap hγ
-      (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2 hA.there.array.1⟩, hγ.2.1⟩
+      (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) hc hap hγ
+      (fun _ _ ↦ rfl) hA0.pre.2.2.2.2.2.2.2.2 hA0.there.array.1⟩, hγ.2.1⟩
 
 #guard_axioms ClaimRunSlots.slotJob
 #guard_axioms ClaimRunAlloc.localJob

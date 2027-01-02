@@ -265,9 +265,12 @@ theorem jobAt {Stp : MachineState → Prop} (h : AtTasks c σ1 ext sv s) (hc : c
     · exact hc.rt_pool hr (static_byte (.inr hy))
   · have hinv := invm hm
     have hB := blocks_ok h hc h224 hw he hinv
-    refine (hcl (c.env ext sv) c.T c.sc.tbs (addrOf fromCommittedVtableLabel) c.cell he fun p hp ↦ (jb hp).2.2.1.2.1).dispatch
-      hd hA (blocks_confined hB) (fun cl cl' _ _ ha q ⟨g, hg, hq⟩ ↦ ⟨fun ⟨g', hg', hq'⟩ ↦ ?_, hB.apart g q hq⟩) hJ
-      (fun cl d _ hag hmj ↦ FcEnv.inv_of_agree hinv (fun q hq ↦ hag q (.inl hq)) hmj) (fun q hq ↦ ?_) (fun h ↦ h.elim)
+    obtain ⟨-, own, hC, hcl⟩ := hcl
+    refine (ClaimRunAlloc.dispatch (ids := False) hd hA (hC.ok hA.stops) (fun short ↦ by
+      have h' := hcl short (c.env ext sv) c.T c.sc.tbs (addrOf fromCommittedVtableLabel) c.cell (he.because short) fun p hp ↦ (jb hp).2.2.1.2.1
+      unfold FcEnv.Claims at h'
+      exact ClaimRunAlloc.mono_stop (H := Host.because short) (fun _ ↦ .inl) h') (blocks_confined hB) (fun cl cl' _ _ ha q ⟨g, hg, hq⟩ ↦ ⟨fun ⟨g', hg', hq'⟩ ↦ ?_, hB.apart g q hq⟩) hJ
+      (fun cl d _ hag hmj ↦ FcEnv.inv_of_agree hinv (fun q hq ↦ hag q (.inl hq)) hmj) (fun q hq ↦ ?_) (fun h ↦ h.elim)).mono fun _ h ↦ h.imp_left hC.drain
     · simp only [List.mem_range'_1] at hg hg'
       exact hB.disjoint g g' q (by rcases ha with h | h <;> omega) hq hq'
     · have := h.holeUnmapped hc q hq
