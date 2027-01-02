@@ -193,22 +193,51 @@ is not ours: a premise on the caller. -/
 def CallerDisc (L : PoolLayout) (Ret : MachineState → Prop) : Prop :=
   ∀ (r : Run (arch lib Call Spawn)) n t, (r.s n).thr 0 = some t → Ret t.st → ∀ k, n ≤ k → Disc lib Call Spawn r L n k
 
+/-- **`Atomic` up to the first stop and to the end set `End`**: `AtomicTo` cut also at the first state of `End`. -/
+def AtomicToEnd (r : Run (arch lib Call Spawn)) (End : Sys MachineState DataMem Ent G → Prop) : Prop :=
+  ∀ i k, NoStopTo lib Call Spawn r k → (∀ j < k, ¬ End (r.s j)) → AtomicAt lib Call Spawn r i k
+
+/-- **`LibOff` up to the first stop and to the end set `End`.** -/
+def LibOffToEnd (r : Run (arch lib Call Spawn)) (End : Sys MachineState DataMem Ent G → Prop) : Prop :=
+  ∀ i k, NoStopTo lib Call Spawn r k → (∀ j < k, ¬ End (r.s j)) → LibOffAt lib Call Spawn r i k
+
+/-- **What happens after the return `Ret`**, for the end set `End`: at each moment thread 0 stands at the return,
+the run has reached `End` by then, or thread 0 keeps `Disc` from there on. The two rulings of trap (b) are one line:
+- the run's clauses end at the return: `End S := ∃ t, S.thr 0 = some t ∧ Ret t.st` (this premise holds by itself);
+- they go on past it: `End := fun _ ↦ False`, and this premise is `CallerDisc`. -/
+def AfterRet (L : PoolLayout) (Ret : MachineState → Prop) (End : Sys MachineState DataMem Ent G → Prop) : Prop :=
+  ∀ (r : Run (arch lib Call Spawn)) n t, (r.s n).thr 0 = some t → Ret t.st →
+    (∃ j ≤ n, End (r.s j)) ∨ ∀ k, n ≤ k → Disc lib Call Spawn r L n k
+
+variable {lib Call Spawn} in
+/-- With the end set at the return, `AfterRet` holds by itself. -/
+theorem afterRet_at (L : PoolLayout) (Ret : MachineState → Prop) :
+    AfterRet lib Call Spawn L Ret (fun S ↦ ∃ t, S.thr 0 = some t ∧ Ret t.st) :=
+  fun _ n t ht hR ↦ .inl ⟨n, Nat.le_refl _, t, ht, hR⟩
+
+variable {lib Call Spawn} in
+/-- With no end set, `AfterRet` is `CallerDisc`. -/
+theorem afterRet_none (L : PoolLayout) (Ret : MachineState → Prop) :
+    AfterRet lib Call Spawn L Ret (fun _ ↦ False) ↔ CallerDisc lib Call Spawn L Ret :=
+  ⟨fun h r n t ht hR ↦ (h r n t ht hR).resolve_left fun ⟨_, _, h⟩ ↦ h, fun h r n t ht hR ↦ .inr (h r n t ht hR)⟩
+
 /-- **RUN** (stated, not proved): from the three statements, for a program whose sites all meet `SitePrem` at the
 states the run hands them (`SiteIn`), whose stretches from each site's `out` reach the next site's opening state
-`o₂` or `Prove`'s return by `RunsMine` (the per-stretch premise), and whose caller keeps `Disc` after the return: in
-every run from a site's `S0`, `AtomicTo` and `LibOffTo`. -/
-def RunThm : Prop :=
+`o₂` or the return `Ret` (the return address at RSP of `Prove`'s call) by `RunsMine` (the per-stretch premise), with
+an end set `End` and what follows the return (`AfterRet`): in every run from a site's `S0`, `Atomic` and `LibOff` up
+to the first stop and to `End`. Trap (b)'s two rulings differ by `End` alone (`afterRet_at`, `afterRet_none`). -/
+def RunThm (End : Sys MachineState DataMem Ent G → Prop) : Prop :=
   Window lib Call Spawn → BetweenStep lib Call Spawn →
   ∀ (rt : Runtime) (L : PoolLayout) (Sites : SiteData (G := G) → Prop) (Ret : MachineState → Prop),
     SiteIn lib Call Spawn rt L Sites →
     (∀ d, Sites d → ∀ s H tb, s.pc = Host.addrOf (d.kS + d.P.out) →
       RunsMine lib Call Spawn tb L (fun s' _ ↦ (∃ d', Sites d' ∧ s' = d'.o₂) ∨ Ret s') s H) →
-    CallerDisc lib Call Spawn L Ret →
+    AfterRet lib Call Spawn L Ret End →
     ∀ d, Sites d → ∀ out I Post H A (S0 : Sys MachineState DataMem Ent G),
       SitePrem lib Call Spawn rt L S0 out I Post H A d →
       ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
       SpawnOk Call Spawn rt L →
-      ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → AtomicTo lib Call Spawn r ∧ LibOffTo lib Call Spawn r
+      ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → AtomicToEnd lib Call Spawn r End ∧ LibOffToEnd lib Call Spawn r End
 
 end
 
