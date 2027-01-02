@@ -162,7 +162,7 @@ theorem RtReach.rtMem [Host] (h : RtReach T p wp σ l d σ' l' d') {q : BitVec 6
     exact absurd this (by simp)
   · exact h.newLines i hi q hl
 
-variable [Host] {tbs : Nat → BitVec 64} {off : Nat}
+variable [Kraken.Labels] {tbs : Nat → BitVec 64} {off : Nat}
 
 theorem offRt_not_rtMem {q : BitVec 64} (h : OffRt σ T tbs off l q) (hm : (d.get? q).isSome) : ¬ RtMem σ T l d q := by
   rintro (ho | hu | ⟨i, hi, hl⟩)
@@ -191,7 +191,7 @@ theorem live_not_rtMem (hla : LiveApart σ d) (ht : TlsScratch σ T tbs off l d)
     exact absurd this (by simp)
   · exact hn i hi (live_eq hla hb ((ht i hi).2.1 (linePos h)) hq h)
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- A byte of a worker's scratch is one of the scratches' regions. -/
 theorem inScratch_regions {sc : ProverAsm.Statement.Commit.X64.Scratches} {i : Nat} (hi : i < T) {q : BitVec 64}
     (h : InScratch (scratchCell (sc.tbs i) sc.off) (sc.lines i) q) :
@@ -221,7 +221,7 @@ end
 
 namespace SiteG
 
-variable [Host] {F : SiteG} {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {m1 : DataMem}
+variable [Kraken.Labels] {F : SiteG} {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {m1 : DataMem}
 
 theorem Still.notRt {q : BitVec 64} (h : F.Still q) : ¬ RtMem F.σ F.T F.lines F.d q := offRt_not_rtMem h.off h.m
 
