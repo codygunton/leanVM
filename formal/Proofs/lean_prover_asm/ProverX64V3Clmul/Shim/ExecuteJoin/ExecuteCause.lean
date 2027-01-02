@@ -48,7 +48,7 @@ def SetupStopHere : Prop := ∀ c k ke σ M t p bl m2 m run r i, ExecuteCall c k
 theorem executeWithOn_of_causes (h1 : CauseOfExecute) (h2 : SetupStopHere) : ExecuteWithOn := by
   intro c k ke σ M t p bl m2 m run hl hc ha hw hrun r e hr h0 i hi
   have C : ExecuteCall c k ke σ M t p bl m2 m run r i := ⟨hl, hc, ha, hw, hrun, hr, h0, hi⟩
-  obtain ⟨j, hj, h⟩ := (executeWith_ends c k ke σ M t p bl m2 m run hl hc trivial ha hw hrun (h0 ▸ hi ▸ hr.runs (Nat.zero_le i))).along_trace hr hi
+  obtain ⟨j, hj, h⟩ := (executeWith_ends c k ke σ M t p bl m2 m run hl hc trivial ha hw hrun (h0 ▸ hi ▸ hr.runs (Nat.zero_le i))).along_trace hr (by rw [h0]; exact hc.thread) hi
   rcases h with h | h | h
   · exact ⟨j, hj, .inl h⟩
   · obtain ⟨j, hj, h | ⟨h, hn | ⟨_, hin⟩⟩ | h⟩ := h1 _ _ _ _ _ _ _ _ _ _ _ _ _ C j hj h

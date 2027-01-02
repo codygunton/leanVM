@@ -156,13 +156,14 @@ theorem entry_return [Host] (h1 : EntryToStart) (h2 : StartEndsFrom) (h3 : Start
   intro c hl hc r V e hr hH h0
   obtain ⟨k, hk⟩ := placed_at hl.1 9 (b := 5) rfl rfl
   obtain ⟨ke, hke⟩ := placed_at hl.1 2 (b := 7) rfl rfl
-  have at_ : ∀ {i : Nat} {st : MachineState}, r i = st → ∀ {P}, Eventually (step1 Host.exe) P st → ∃ j, i ≤ j ∧ P (r j) := fun hi _ h ↦ h.along_trace hr hi
+  have hbase : (r 0).data.fsBase = Host.tp := by rw [h0]; exact hc.thread
+  have at_ : ∀ {i : Nat} {st : MachineState}, r i = st → ∀ {P}, Eventually (step1 Host.exe) P st → ∃ j, i ≤ j ∧ P (r j) := fun hi _ h ↦ h.along_trace hr hbase hi
   -- `start`
   obtain ⟨i1, -, a1⟩ := at_ h0 (h1 c k hl hk hc)
   have e1 : r i1 = ⟨(r i1).data, Kraken.label! startLabel⟩ := by rw [← a1.pc]
   have hst : (∃ j, i1 ≤ j ∧ BackFrom (r i1).data (r j) ∧ StartPostK ProverAsm.Model.End.Repr.shimRepr c.rt c.S (TranscriptTier.InRegions (startWrites c.tb)) c.tb c.σ c.x (r i1).data (r j).data ∧
       (ProverAsm.Model.End.fieldOf (r j).data.dmem (reg (r i1).data .rdi) 0 = 2 ^ 64 - 1 → NoMemory r i1 j)) ∨ ∃ j, End e r j := by
-    obtain ⟨j, l, h | h | h⟩ := h2 c k hl hc r V e hr hH i1 a1
+    obtain ⟨j, l, h | h | h⟩ := h2 c k hl hc r V e hr hbase hH i1 a1
     · exact .inl ⟨j, l, h⟩
     · exact .inr ⟨j, .memory (noMemory_from h.2 (Nat.le_refl _)) h.1⟩
     · cases h with

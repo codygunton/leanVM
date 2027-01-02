@@ -68,8 +68,8 @@ def CauseOfStart : Prop := ∀ (c : Call) (k : Nat), AllPlaced → c.Legal → �
 
 /-- **`StartEndsFrom` from the cause alone.** -/
 theorem startEnds_of_cause (h : CauseOfStart) : StartEndsFrom := by
-  intro c k hl hc r V e hr hL i A
-  obtain ⟨j0, h1, h2⟩ := start_comes_back hl hc hr hL A
+  intro c k hl hc r V e hr hbase hL i A
+  obtain ⟨j0, h1, h2⟩ := start_comes_back hl hc hr hbase hL A
   obtain ⟨j, h3, h4, h5, h6⟩ := h c k hl hc r V e hr hL i A j0 h1 h2
   by_cases hb : RandomBytesEnd r V e i j
   · exact ⟨j, h3, .inr (.inr hb)⟩

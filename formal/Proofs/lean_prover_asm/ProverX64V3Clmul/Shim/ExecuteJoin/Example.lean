@@ -109,6 +109,8 @@ theorem proper_again (C : Proper p K σ a m) (h : Closed.Returned p K σ a m K' 
     align := C.align
     flag := C.flag
     outside := fun f hf k hk i hi ↦ by rw [hret]; exact C.outside f hf k hk i hi
+    thread := C.thread
+    back := by rw [hret]; exact C.back
     stack := ⟨C.stack.1, C.stack.2.1, fun i hi ↦ stay (.inr (.inr (.inr (inRange_add hi)))) (C.stack.2.2 i hi)⟩
     room := C.room
     apart := ⟨fun q hq ↦ C.apart.1 q hq.1, C.apart.2⟩
@@ -389,6 +391,8 @@ theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : Rt
       outside := fun f _ k _ i _ ↦ by
         rw [hret]
         exact noCode_ne _
+      thread := rfl
+      back := fun h ↦ h
       stack := V'.rt.1
       room := by
         refine ⟨?_, ?_⟩
