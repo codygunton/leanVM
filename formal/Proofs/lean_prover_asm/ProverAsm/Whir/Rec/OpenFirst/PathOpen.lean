@@ -145,7 +145,7 @@ theorem tokens_listed (hp : Placed recCode k) (hmal : MallocSpec rt Sr) (hgr : G
     (h : ListAt rt S σ T pool wp' tb cell sc a m0 mQ own qs v2 σ1 lines gp rp vp wp lp sp tp bs gc rc wc st.data) (hpc : st.pc = Host.addrOf (k + 3977)) (hr : Reaches s0 st) (stop : ∀ st', StageStop (recStage k) s0 st' → Z st')
     (cont : ∀ st' σ2 tp' tc' ts' ks', st'.pc = Host.addrOf (k + 4284) →
       PathAt rt S σ T pool wp' tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 lines (restBs a qs lp wp vp rp gp wc rc gc own) (pathOf a qs sp lp wp (reg st.data .rbx)) st.data recFrame [] σ2 tp' tc' ts' ks' st'.data →
-      ts'.map (·.2) = tokensOf a qs → reg st'.data .rbp = sp → reg st'.data .r15 = a.ps → reg st'.data .rbx = reg st.data .rbx → Reaches s0 st' → Eventually (step1 Host.exe) Z st') : Eventually (step1 Host.exe) Z st := by
+      ts'.map (·.2) = tokensOf a qs → reg st'.data .rbp = sp → reg st'.data .r15 = a.ps → reg st'.data .rbx = reg st.data .rbx → reg st'.data .rsi = fr m0 3136 → Reaches s0 st' → Eventually (step1 Host.exe) Z st') : Eventually (step1 Host.exe) Z st := by
   have hfr : recFrame = 7816 := rfl
   have hS : recFrame + 8 ≤ S := by omega
   have H := home_of hE hI htb
@@ -282,7 +282,7 @@ theorem tokens_listed (hp : Placed recCode k) (hmal : MallocSpec rt Sr) (hgr : G
   have hlen0 := once_some hC.some
   refine levels_from H hAr hp hS hcx hSr0 hmal hgr stop (all := tokensOf a qs) cont (dom a - 1) 0 ((sortedOnce qs).map fun q ↦ (rowK a q).flatMap K.toBytes, sortedOnce qs) (by show _ = dom a; omega) ?_
     ⟨once_pairwise qs, fun x ↦ by simp [once_mem]⟩ (by simpa using hlen0) (by simp; omega) st3 σ1 tp (sortedOnce qs).length (rowToks a qs bs) hl.2.2
-    ⟨hpath, f8 (o := 16) (v := .lit 0) rfl rfl (by decide), hmap, leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, (leaf_reg hl (v := .var (1000 + 48)) rfl).trans f48⟩ hr3
+    ⟨hpath, f8 (o := 16) (v := .lit 0) rfl rfl (by decide), hmap, leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, (leaf_reg hl (v := .var (1000 + 48)) rfl).trans f48, (leaf_reg hl (v := .ptr 0 3144) rfl).trans (ptr8 hA 3136)⟩ hr3
   show ((List.range' 0 (dom a - 1 + 1)).foldl (openLevel (nodeOf a qs)) ((sortedOnce qs).map fun q ↦ (rowK a q).flatMap K.toBytes, sortedOnce qs)).1 = _
   rw [show dom a - 1 + 1 = dom a by omega]
   unfold tokensOf openTokens

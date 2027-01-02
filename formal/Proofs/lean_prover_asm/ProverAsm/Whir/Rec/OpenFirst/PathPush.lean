@@ -40,7 +40,7 @@ local notation "Go" => Eventually (step1 Host.exe)
 theorem path_push (h : Path' recFrame [(b, 32)] σ' tp tc ts ks st.data) (hc : 8 * ks.length ≤ P.cS) (hlt : ts.length < tc) (hxl : xs.length = 32) (hb : BytesAt st.data.dmem b xs) (w96 : FrWord m0 96 K st.data)
     (w560 : FrWord m0 560 e.toNat st.data) (hpc : st.pc = Host.addrOf (k + 4037)) (hbp : reg st.data .rbp = P.sp) (h15 : reg st.data .r15 = rr) (hbx : reg st.data .rbx = BitVec.ofNat 64 ts.length) (h13 : reg st.data .r13 = b) (hr : Reaches s0 st)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 4049) → Path' recFrame [] σ' tp tc (ts ++ [(b, xs)]) ks st'.data → FrSame m0 recFrame (recFrame + 8 + 8) [(1184, 1192)] st.data.dmem st'.data.dmem → reg st'.data .rbp = P.sp → reg st'.data .r15 = rr →
-      reg st'.data .r8 = BitVec.ofNat 64 K → reg st'.data .r9 = e → reg st'.data .r10 = BitVec.ofNat 64 P.c → Reaches s0 st' → Go Z st') : Go Z st := by
+      reg st'.data .r8 = BitVec.ofNat 64 K → reg st'.data .r9 = e → reg st'.data .r10 = BitVec.ofNat 64 P.c → reg st'.data .rsi = fr m0 3136 → Reaches s0 st' → Go Z st') : Go Z st := by
   obtain ⟨m1, m2, m3, hnd⟩ := h.mem
   have hk := h.kept
   have ht : tp.toNat + 24 * tc < 2 ^ 64 := (hk.la.2.2 _ (hk.own.live _ m1)).2.2.2.2.2
@@ -122,7 +122,7 @@ theorem path_push (h : Path' recFrame [(b, 32)] σ' tp tc ts ks st.data) (hc : 8
     rw [tokBs_snoc, hxl]
     exact hm.kept
   refine cont st' hl.2.2 ?_ hm.frame (leaf_reg hl (v := .var 18) rfl) (leaf_reg hl (v := .var 21) rfl) ((leaf_reg hl (v := .var (1000 + 96)) rfl).trans f96) ((leaf_reg hl (v := .var (1000 + 560)) rfl).trans f560)
-    ((leaf_reg hl (v := .var (1000 + 48)) rfl).trans f48) hr'
+    ((leaf_reg hl (v := .var (1000 + 48)) rfl).trans f48) ((leaf_reg hl (v := .ptr 0 3144) rfl).trans (ptr8 hA 3136)) hr'
   exact {
     kept := hkept
     frame := (h.frame.trans hm.frame).mono (by decide)

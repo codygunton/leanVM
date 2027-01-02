@@ -62,6 +62,7 @@ structure LevAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool w
   rbp : reg m .rbp = P.sp
   r8 : reg m .r8 = BitVec.ofNat 64 acc.2.length
   r10 : reg m .r10 = BitVec.ofNat 64 P.c
+  rsi : reg m .rsi = fr m0 3136
 
 end
 
@@ -145,10 +146,10 @@ variable (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T p
 include H hAr hp hS C
 
 /-- **The known nodes become their parents**: from 4137 to 4003. -/
-theorem level_up {N : LevN} {ks : List Nat} (hkn : Known pos l ks) (hK : N.K = ks.length) (h : SibAt rt S σ T pool wp tb cell sc blocks ps m0 lines own1 P mS N ks σ' tp tc ts st.data) (hg : SibRegs P N N.e st.data)
+theorem level_up {N : LevN} {ks : List Nat} (hkn : Known pos l ks) (hK : N.K = ks.length) (h : SibAt rt S σ T pool wp tb cell sc blocks ps m0 lines own1 P mS N ks σ' tp tc ts st.data) (hg : SibRegs m0 P N N.e st.data)
     (hpc : st.pc = Host.addrOf (k + 4137)) (hr : Reaches s0 st)
     (cont : ∀ st' w, st'.pc = Host.addrOf (k + 4003) → w = ((dedupByKey (· >>> 1) ks).map (· >>> 1)).length → Path' recFrame [] σ' tp tc ts ((dedupByKey (· >>> 1) ks).map (· >>> 1)) st'.data → FrWord m0 16 N.l st'.data →
-      reg st'.data .rbp = P.sp → reg st'.data .rax = BitVec.ofNat 64 w → reg st'.data .r15 = P.pv → reg st'.data .rbx = P.tag → reg st'.data .r10 = BitVec.ofNat 64 P.c → Reaches s0 st' → Go Z st') : Go Z st := by
+      reg st'.data .rbp = P.sp → reg st'.data .rax = BitVec.ofNat 64 w → reg st'.data .r15 = P.pv → reg st'.data .rbx = P.tag → reg st'.data .r10 = BitVec.ofNat 64 P.c → reg st'.data .rsi = fr m0 3136 → Reaches s0 st' → Go Z st') : Go Z st := by
   have hfewp := C.few; have hcp := C.cap
   have hfew := known_few hkn
   have h0 := known_pos hkn C.some
@@ -168,7 +169,7 @@ theorem level_up {N : LevN} {ks : List Nat} (hkn : Known pos l ks) (hK : N.K = k
   have w7824 : FrWord m0 7824 P.pv.toNat st.data := h.path.word (p := (7824, P.pv.toNat)) 13 rfl
   have w72 : FrWord m0 72 P.tag.toNat st.data := h.path.word (p := (72, P.tag.toNat)) 1 rfl
   have w192 : FrWord m0 192 (0 - 8#64 - P.sp).toNat st.data := h.path.word (p := (192, (0 - 8#64 - P.sp).toNat)) 4 rfl
-  refine drop_sibs H hAr hS hp D h0 (Mid.start h.path.kept) rfl h.path.nums w360 w7824 w72 hpc hg.rbp (hK ▸ hg.r8) hr
+  refine drop_sibs H hAr hS hp D h0 (Mid.start h.path.kept) ⟨rfl, rfl⟩ h.path.nums w360 w7824 w72 hpc hg.rbp (hK ▸ hg.r8) hr
     fun st1 w G hpc1 h1 hD hax hcx hr1 ↦ ?_
   have w0 := hD.pos
   have wn := hD.le
@@ -183,7 +184,7 @@ theorem level_up {N : LevN} {ks : List Nat} (hkn : Known pos l ks) (hK : N.K = k
     rw [← this, List.map_map]
     rfl
   have hlen : w = ((dedupByKey (· >>> 1) ks).map (· >>> 1)).length := by rw [← hkeys]; simp
-  refine halve_nodes (v := ![P.pv, P.tag]) (G := G) H hAr hS hp D2 w0 w192 hpc1 ⟨h1.mid, h1.r10, fun i hi ↦ ?_, h1.rbp, hax, h1.r15, h1.rbx, hcx⟩ hr1 fun st2 hpc2 h2 hr2 ↦ ?_
+  refine halve_nodes (v := ![P.pv, P.tag]) (G := G) H hAr hS hp D2 w0 w192 hpc1 ⟨h1.mid, h1.kept, fun i hi ↦ ?_, h1.rbp, hax, h1.r15, h1.rbx, hcx⟩ hr1 fun st2 hpc2 h2 hr2 ↦ ?_
   · rw [show halved G 0 i = G i from ite_eq_right (Nat.not_lt_zero i)]
     exact h1.nums i (by omega)
   · have hn : Has ((dedupByKey (· >>> 1) ks).map (· >>> 1)).length (fun i ↦ ((dedupByKey (· >>> 1) ks).map (· >>> 1)).getD i 0) P.sp st2.data := by
@@ -193,11 +194,11 @@ theorem level_up {N : LevN} {ks : List Nat} (hkn : Known pos l ks) (hK : N.K = k
       show _ = ((List.range w).map fun i ↦ G i >>> 1).getD i 0
       rw [show halved G w i = G i >>> 1 from ite_eq_left hi, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hi), List.getElem_map, List.getElem_range]
       rfl
-    exact cont st2 w hpc2 hlen (h.path.renum h2.mid hn) (h2.mid.frame.frWord (h.lev (16, N.l) (by simp [LevN.words])) rfl (by decide)) h2.rbp h2.rax h2.r15 h2.rbx (h2.r10.trans hg.r10) hr2
+    exact cont st2 w hpc2 hlen (h.path.renum h2.mid hn) (h2.mid.frame.frWord (h.lev (16, N.l) (by simp [LevN.words])) rfl (by decide)) h2.rbp h2.rax h2.r15 h2.rbx (h2.kept.1.trans hg.r10) (h2.kept.2.trans hg.rsi) hr2
 
 /-- **A level's numbers are made**: from 4010 to 4053. -/
 theorem level_head (hl : l < P.h) (hkn : Known pos l acc.2) (h : Lev' l acc σ' tp tc ts st.data) (hpc : st.pc = Host.addrOf (k + 4010)) (hr : Reaches s0 st)
-    (cont : ∀ st' N, st'.pc = Host.addrOf (k + 4053) → N.l = l → LevCx own1 P N mS acc.2 (nd l) → SibAt rt S σ T pool wp tb cell sc blocks ps m0 lines own1 P mS N acc.2 σ' tp tc ts st'.data → SibRegs P N (P.sp + BitVec.ofNat 64 (8 * 0)) st'.data →
+    (cont : ∀ st' N, st'.pc = Host.addrOf (k + 4053) → N.l = l → LevCx own1 P N mS acc.2 (nd l) → SibAt rt S σ T pool wp tb cell sc blocks ps m0 lines own1 P mS N acc.2 σ' tp tc ts st'.data → SibRegs m0 P N (P.sp + BitVec.ofNat 64 (8 * 0)) st'.data →
       Reaches s0 st' → Go Z st') : Go Z st := by
   obtain ⟨c1, c2, c3, c4⟩ := C.h
   have hfewp := C.few; have hcp := C.cap; have hn := C.n
@@ -246,7 +247,7 @@ theorem level_head (hl : l < P.h) (hkn : Known pos l acc.2) (h : Lev' l acc σ' 
     show (NativeRustcX64.Sym.eval _ _).toNat = _
     rw [show NativeRustcX64.Sym.eval _ _ = _ from e3, toNat_of (Nat.lt_of_le_of_lt (Nat.sub_le _ _) (by omega))]
   have hmem : ∀ x ∈ acc.2, ∃ p ∈ pos, p >>> l = x := fun x hx ↦ (hkn.2 x).mp hx
-  refine cont st' N hl'.2.2 rfl ?_ ⟨h1, hNw⟩ ⟨leaf_reg hl' (v := .var 18) rfl, leaf_reg hl' (v := .var 19) rfl, leaf_reg hl' (v := .var 20) rfl, (leaf_reg hl' (v := .var 18) rfl).trans (p0 P.sp), (leaf_reg hl' rfl).trans e9⟩ hr'
+  refine cont st' N hl'.2.2 rfl ?_ ⟨h1, hNw⟩ ⟨leaf_reg hl' (v := .var 18) rfl, leaf_reg hl' (v := .var 19) rfl, leaf_reg hl' (v := .var 20) rfl, (leaf_reg hl' (v := .var 18) rfl).trans (p0 P.sp), (leaf_reg hl' rfl).trans e9, (leaf_reg hl' (v := .reg .rsi) rfl).trans h.rsi⟩ hr'
   exact {
     K := rfl
     pos := h0
@@ -294,7 +295,7 @@ theorem level_head (hl : l < P.h) (hkn : Known pos l acc.2) (h : Lev' l acc σ' 
 /-- **The levels from `l` on.** -/
 theorem levels_from (hSr0 : Sr + (recFrame + 16) ≤ S) (hmal : MallocSpec rt Sr) (hg : GrowVecsSpec rt Sr) (stop : ∀ st', StageStop (recStage k) s0 st' → Z st') {all : List (List UInt8)}
     (cont : ∀ st' σ2 tp' tc' ts' ks', st'.pc = Host.addrOf (k + 4284) → Path' recFrame [] σ2 tp' tc' ts' ks' st'.data → ts'.map (·.2) = all → reg st'.data .rbp = P.sp → reg st'.data .r15 = P.pv → reg st'.data .rbx = P.tag →
-      Reaches s0 st' → Go Z st') :
+      reg st'.data .rsi = fr m0 3136 → Reaches s0 st' → Go Z st') :
     ∀ (n l : Nat) (acc : List (List UInt8) × List Nat), l + n + 1 = P.h → ((List.range' l (n + 1)).foldl (openLevel nd) acc).1 = all → Known pos l acc.2 → 0 < acc.1.length → acc.1.length ≤ 1000 * (l + 1) →
       ∀ st σ' tp tc ts, st.pc = Host.addrOf (k + 4010) → Lev' l acc σ' tp tc ts st.data → Reaches s0 st → Go Z st := by
   obtain ⟨c1, c2, c3, c4⟩ := C.h
@@ -307,7 +308,7 @@ theorem levels_from (hSr0 : Sr + (recFrame + 16) ≤ S) (hmal : MallocSpec rt Sr
   have hne := hC.pos
   refine sibs_from H hAr hp hSr0 hmal hg hC a0 (by omega) stop (fun st2 σ2 tp2 tc2 ts2 hpc2 h2 g2 hts2 hr2 ↦ ?_) (acc.2.length - 1) 0 (by omega) st1 σ' tp tc ts hpc1 h1 g1 (by rw [h.toks, sibToks_zero, List.append_nil]) hr1
   have hacc : ts2.map (·.2) = (openLevel nd acc l).1 := by rw [hts2, sibToks_all]; rfl
-  refine level_up H hAr hp hS C hkn hC.K h2 g2 hpc2 hr2 fun st3 w hpc3 hw h3 w16 b1 b2 b3 b4 b5 hr3 ↦ ?_
+  refine level_up H hAr hp hS C hkn hC.K h2 g2 hpc2 hr2 fun st3 w hpc3 hw h3 w16 b1 b2 b3 b4 b5 b6 hr3 ↦ ?_
   have h3 : Path' recFrame [] σ2 tp2 tc2 ts2 (openLevel nd acc l).2 st3.data := h3
   have hkn' := known_next (nd := nd) hkn
   have hkl := known_few hkn'
@@ -326,7 +327,7 @@ theorem levels_from (hSr0 : Sr + (recFrame + 16) ≤ S) (hmal : MallocSpec rt Sr
     rw [List.range'_succ, List.foldl_cons] at hall
   · have hc := isT q hl.2.1.1
     obtain rfl : n = 0 := by omega
-    exact cont st4 σ2 tp2 tc2 ts2 _ hl.2.2 h4 (hacc.trans hall) (leaf_reg hl (v := .var 18) rfl) (leaf_reg hl (v := .var 20) rfl) (leaf_reg hl (v := .var 21) rfl) hr4
+    exact cont st4 σ2 tp2 tc2 ts2 _ hl.2.2 h4 (hacc.trans hall) (leaf_reg hl (v := .var 18) rfl) (leaf_reg hl (v := .var 20) rfl) (leaf_reg hl (v := .var 21) rfl) ((leaf_reg hl (v := .reg .rsi) rfl).trans b6) hr4
   · have hc := isF q hl.2.1.1
     have w' := fr8 hA hl (o := 16) (v := .bin .add .W64 (.var (1000 + 16)) (.lit 1)) rfl
     rw [show NativeRustcX64.Sym.eval _ _ = _ from i1, toNat_of (by omega)] at w'
@@ -341,7 +342,7 @@ theorem levels_from (hSr0 : Sr + (recFrame + 16) ≤ S) (hmal : MallocSpec rt Sr
     have hkl0 := known_few hkn
     obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
     exact ih n' (by omega) (l + 1) (openLevel nd acc l) (by omega) hall hkn' (by omega) (by omega) st4 σ2 tp2 tc2 ts2 hl.2.2
-      ⟨h4, w', hacc, leaf_reg hl (v := .var 18) rfl, (leaf_reg hl (v := .var 19) rfl).trans (by show BitVec.ofNat 64 w = _; rw [hw]; rfl), (leaf_reg hl (v := .reg .r10) rfl).trans b5⟩ hr4
+      ⟨h4, w', hacc, leaf_reg hl (v := .var 18) rfl, (leaf_reg hl (v := .var 19) rfl).trans (by show BitVec.ofNat 64 w = _; rw [hw]; rfl), (leaf_reg hl (v := .reg .r10) rfl).trans b5, (leaf_reg hl (v := .reg .rsi) rfl).trans b6⟩ hr4
 
 end
 

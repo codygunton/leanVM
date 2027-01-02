@@ -49,12 +49,13 @@ structure SibAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool w
   lev : ∀ p ∈ N.words, FrWord m0 p.1 p.2 m
 
 /-- The registers of that loop; `v` is R15. -/
-structure SibRegs (P : PathN) (N : LevN) (v : BitVec 64) (m : MachineData) : Prop where
+structure SibRegs (m0 : MachineData) (P : PathN) (N : LevN) (v : BitVec 64) (m : MachineData) : Prop where
   rbp : reg m .rbp = P.sp
   r8 : reg m .r8 = BitVec.ofNat 64 N.K
   r10 : reg m .r10 = BitVec.ofNat 64 P.c
   r15 : reg m .r15 = v
   r9 : reg m .r9 = N.e
+  rsi : reg m .rsi = fr m0 3136
 
 end
 
@@ -119,8 +120,8 @@ theorem SibAt.leaf {es : List (BitVec 64 × Nat)} {A : Cut2} {g : Nat → BitVec
 
 /-- **The search of node `x` among the known nodes.** -/
 theorem find_node (hK : N.K = ks.length) (hfew : N.K ≤ 2 ^ 31) (hc : 8 * ks.length ≤ P.cS) (mono : ∀ i j, i < j → j < ks.length → ks.getD i 0 < ks.getD j 0) (hx : x < 2 ^ 64)
-    (cont : ∀ st' b, st'.pc = Host.addrOf (k + 4074) → Sib' st'.data → SibRegs P N v st'.data → b < ks.length → (∀ j < ks.length, ks.getD j 0 = x → j = b) → reg st'.data .rbx = BitVec.ofNat 64 x → reg st'.data .rcx = BitVec.ofNat 64 b → Reaches s0 st' → Go Z st') :
-    ∀ (s b : Nat), 2 ≤ s → b + s ≤ ks.length → (∀ j < ks.length, ks.getD j 0 = x → b ≤ j ∧ j < b + s) → ∀ st, st.pc = Host.addrOf (k + 4064) → Sib' st.data → SibRegs P N v st.data → reg st.data .rbx = BitVec.ofNat 64 x → reg st.data .rcx = BitVec.ofNat 64 b →
+    (cont : ∀ st' b, st'.pc = Host.addrOf (k + 4074) → Sib' st'.data → SibRegs m0 P N v st'.data → b < ks.length → (∀ j < ks.length, ks.getD j 0 = x → j = b) → reg st'.data .rbx = BitVec.ofNat 64 x → reg st'.data .rcx = BitVec.ofNat 64 b → Reaches s0 st' → Go Z st') :
+    ∀ (s b : Nat), 2 ≤ s → b + s ≤ ks.length → (∀ j < ks.length, ks.getD j 0 = x → b ≤ j ∧ j < b + s) → ∀ st, st.pc = Host.addrOf (k + 4064) → Sib' st.data → SibRegs m0 P N v st.data → reg st.data .rbx = BitVec.ofNat 64 x → reg st.data .rcx = BitVec.ofNat 64 b →
       reg st.data .rax = BitVec.ofNat 64 s → Reaches s0 st → Go Z st := by
   intro s
   induction s using Nat.strong_induction_on with
@@ -149,7 +150,7 @@ theorem find_node (hK : N.K = ks.length) (hfew : N.K ≤ 2 ^ 31) (hc : 8 * ks.le
     ⟨⟨rfl, b1.symm ▸ w1⟩, trivial⟩ ⟨al1, trivial⟩ trivial ⟨trivial, trivial, trivial⟩ hr ⟨fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, trivial⟩
   all_goals
     obtain ⟨h', -⟩ := SibAt.leaf H hAr hS h hc hA hE hO hl rfl rfl rfl
-    have hg' : SibRegs P N v st'.data := ⟨leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, leaf_reg hl (v := .var 20) rfl, leaf_reg hl (v := .var 21) rfl, leaf_reg hl (v := .var 22) rfl⟩
+    have hg' : SibRegs m0 P N v st'.data := ⟨leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, leaf_reg hl (v := .var 20) rfl, leaf_reg hl (v := .var 21) rfl, leaf_reg hl (v := .var 22) rfl, (leaf_reg hl (v := .reg .rsi) rfl).trans hg.rsi⟩
   · have hn := isT cs hl.2.1.1
     exact ih (s - s / 2) (by omega) _ hn c1 c2 st' hl.2.2 h' hg' (leaf_reg hl (v := .var 23) rfl) ((leaf_reg hl rfl).trans vi) ((leaf_reg hl rfl).trans vs) hr'
   · have hn := isF cs hl.2.1.1

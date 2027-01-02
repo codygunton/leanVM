@@ -97,27 +97,27 @@ local notation "Sib'" => SibAt rt S σ T pool wp tb cell sc blocks ps m0 lines o
 local notation "Go" => Eventually (step1 Host.exe)
 
 /-- The end of a node's step, 4049: its sibling's digest is a token, unless the sibling is known. -/
-abbrev NodeEnd (Q : RtState → BitVec 64 → Nat → List (BitVec 64 × List UInt8) → MachineData → Prop) (k : Nat) (P : PathN) (N : LevN) (v : BitVec 64) (new : List (List UInt8)) (ts : List (BitVec 64 × List UInt8)) (s0 : MachineState)
+abbrev NodeEnd (Q : RtState → BitVec 64 → Nat → List (BitVec 64 × List UInt8) → MachineData → Prop) (k : Nat) (P : PathN) (N : LevN) (m0 : MachineData) (v : BitVec 64) (new : List (List UInt8)) (ts : List (BitVec 64 × List UInt8)) (s0 : MachineState)
     (G : MachineState → Prop) : Prop :=
-  ∀ st' σ2 tp' tc' ts', st'.pc = Host.addrOf (k + 4049) → Q σ2 tp' tc' ts' st'.data → SibRegs P N v st'.data → ts'.map (·.2) = ts.map (·.2) ++ new → Reaches s0 st' → G st'
+  ∀ st' σ2 tp' tc' ts', st'.pc = Host.addrOf (k + 4049) → Q σ2 tp' tc' ts' st'.data → SibRegs m0 P N v st'.data → ts'.map (·.2) = ts.map (·.2) ++ new → Reaches s0 st' → G st'
 
 /-- From 4120 the digest `xs` of a node becomes a token. -/
 theorem node_put {xs : List UInt8} {bp : BitVec 64} {bc y : Nat} (h : Sib' σ' tp tc ts st.data) (h0 : 0 < ts.length) (ht : ts.length ≤ 2 ^ 30) (hs : (bp, bc) ∈ own1) (hy : 32 * (y + 1) ≤ bc) (hxl : xs.length = 32)
     (hx : BytesAt mS.dmem (bp + BitVec.ofNat 64 (32 * y)) xs) (hpc : st.pc = Host.addrOf (k + 4120)) (hbp : reg st.data .rbp = P.sp) (h15 : reg st.data .r15 = v) (hbx : reg st.data .rbx = BitVec.ofNat 64 y)
-    (h12 : reg st.data .r12 = bp) (hr : Reaches s0 st) (stop : ∀ st', StageStop (recStage k) s0 st' → Z st') (cont : NodeEnd (fun σ2 tp' tc' ts' m ↦ Sib' σ2 tp' tc' ts' m) k P N v [xs] ts s0 (Go Z)) : Go Z st := by
+    (h12 : reg st.data .r12 = bp) (hr : Reaches s0 st) (stop : ∀ st', StageStop (recStage k) s0 st' → Z st') (cont : NodeEnd (fun σ2 tp' tc' ts' m ↦ Sib' σ2 tp' tc' ts' m) k P N m0 v [xs] ts s0 (Go Z)) : Go Z st := by
   have hx1 : BytesAt st.data.dmem (bp + BitVec.ofNat 64 (32 * y)) xs := fun i hi ↦ by
     have hi' : i < 32 := hxl ▸ hi
     have hq : InRange bp bc (bp + BitVec.ofNat 64 (32 * y) + BitVec.ofNat 64 i) := by rw [HeapWalk.shift_add]; exact inRange_lt' (by omega)
     rw [← hx i hi]
     exact h.path.same (bp, bc) (List.mem_cons_of_mem _ hs) _ hq
   refine path_put H hAr hp hSr0 hmal hg h.path C.cap h0 ht hs hy hxl hx1 (h.lev (96, N.K) (by simp [LevN.words])) (h.lev (560, N.e.toNat) (by simp [LevN.words])) hpc hbp h15 hbx h12 hr stop
-    fun st' σ2 tp' tc' b hpc' h' hf a1 a2 a3 a4 a5 hr' ↦ ?_
-  exact cont st' σ2 tp' tc' _ hpc' ⟨h', SibAt.lev_keep h.lev hf (by decide)⟩ ⟨a1, a3, a5, a2, a4⟩ (by simp) hr'
+    fun st' σ2 tp' tc' b hpc' h' hf a1 a2 a3 a4 a5 a6 hr' ↦ ?_
+  exact cont st' σ2 tp' tc' _ hpc' ⟨h', SibAt.lev_keep h.lev hf (by decide)⟩ ⟨a1, a3, a5, a2, a4, a6⟩ (by simp) hr'
 
 /-- **The sibling in the local tree.** RCX is its group's place. -/
 theorem node_far {y : Nat} (hyl : y < 2 ^ 41) (hl : N.l < P.c) (hj : ∃ j, InLocal P N mS nd y j) (h : Sib' σ' tp tc ts st.data) (h0 : 0 < ts.length) (ht : ts.length ≤ 2 ^ 30)
     (hpc : st.pc = Host.addrOf (k + 4109)) (hg' : GrRegs P N v y (y / 2 ^ N.w) st.data) (hb : b < P.g) (hu : ∀ j < P.g, P.gs j = y / 2 ^ N.w → j = b) (hcx : reg st.data .rcx = BitVec.ofNat 64 b)
-    (hr : Reaches s0 st) (stop : ∀ st', StageStop (recStage k) s0 st' → Z st') (cont : NodeEnd (fun σ2 tp' tc' ts' m ↦ Sib' σ2 tp' tc' ts' m) k P N v [digestBytes (nd y)] ts s0 (Go Z)) : Go Z st := by
+    (hr : Reaches s0 st) (stop : ∀ st', StageStop (recStage k) s0 st' → Z st') (cont : NodeEnd (fun σ2 tp' tc' ts' m ↦ Sib' σ2 tp' tc' ts' m) k P N m0 v [digestBytes (nd y)] ts s0 (Go Z)) : Go Z st := by
   have hfr : recFrame = 7816 := rfl
   have hS : recFrame + 8 ≤ S := by omega
   obtain ⟨⟨d1, d2, d3, d4, d5⟩, ⟨cL, l1, l2⟩, ⟨cG, g1, g2⟩, hgs, mono, -⟩ := C.down hl
@@ -158,9 +158,9 @@ theorem node_far {y : Nat} (hyl : y < 2 ^ 41) (hl : N.l < P.c) (hj : ∃ j, InLo
     ((leaf_reg hl (v := .var (1000 + 168)) rfl).trans f168) hr' stop cont
 
 /-- **The sibling of node `x`**, after the search among the known nodes, that ended at `b`. -/
-theorem node_new (hx : x ∈ ks) (h : Sib' σ' tp tc ts st.data) (h0 : 0 < ts.length) (ht : ts.length ≤ 2 ^ 30) (hpc : st.pc = Host.addrOf (k + 4074)) (hg' : SibRegs P N v st.data) (hb : b < ks.length)
+theorem node_new (hx : x ∈ ks) (h : Sib' σ' tp tc ts st.data) (h0 : 0 < ts.length) (ht : ts.length ≤ 2 ^ 30) (hpc : st.pc = Host.addrOf (k + 4074)) (hg' : SibRegs m0 P N v st.data) (hb : b < ks.length)
     (hu : ∀ j < ks.length, ks.getD j 0 = x ^^^ 1 → j = b) (hbx : reg st.data .rbx = BitVec.ofNat 64 (x ^^^ 1)) (hcx : reg st.data .rcx = BitVec.ofNat 64 b) (hr : Reaches s0 st)
-    (stop : ∀ st', StageStop (recStage k) s0 st' → Z st') (cont : NodeEnd (fun σ2 tp' tc' ts' m ↦ Sib' σ2 tp' tc' ts' m) k P N v (if x ^^^ 1 ∈ ks then [] else [digestBytes (nd (x ^^^ 1))]) ts s0 (Go Z)) : Go Z st := by
+    (stop : ∀ st', StageStop (recStage k) s0 st' → Z st') (cont : NodeEnd (fun σ2 tp' tc' ts' m ↦ Sib' σ2 tp' tc' ts' m) k P N m0 v (if x ^^^ 1 ∈ ks then [] else [digestBytes (nd (x ^^^ 1))]) ts s0 (Go Z)) : Go Z st := by
   have hfr : recFrame = 7816 := rfl
   have hS : recFrame + 8 ≤ S := by omega
   have hyl : x ^^^ 1 < 2 ^ 41 := Nat.lt_trans (xor_lt (C.lt x hx) (by decide)) (by decide)
@@ -211,7 +211,7 @@ theorem node_new (hx : x ∈ ks) (h : Sib' σ' tp tc ts st.data) (h0 : 0 < ts.le
     ⟨fun st' hl hr' ↦ ?_, fun st' hl _ ↦ ?_, fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, fun st' hl _ ↦ ?_, fun st' hl hr' ↦ ?_, trivial⟩
   · obtain ⟨h', -⟩ := SibAt.leaf H hAr hS h C.cap hA hE hO hl rfl rfl rfl
     have hc := isT q hl.2.1.1
-    exact cont st' σ' tp tc ts hl.2.2 h' ⟨leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, leaf_reg hl (v := .var 20) rfl, leaf_reg hl (v := .var 21) rfl, leaf_reg hl (v := .var 22) rfl⟩
+    exact cont st' σ' tp tc ts hl.2.2 h' ⟨leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, leaf_reg hl (v := .var 20) rfl, leaf_reg hl (v := .var 21) rfl, leaf_reg hl (v := .var 22) rfl, (leaf_reg hl (v := .reg .rsi) rfl).trans hg'.rsi⟩
       (by rw [ite_eq_left (mem.mpr hc), List.append_nil]) hr'
   · obtain ⟨cN, n1, n2, n3, n4⟩ := C.up ((ql hl.2.1.2.1).mp rfl)
     have := (n4 x hx).1
@@ -248,8 +248,8 @@ theorem node_new (hx : x ∈ ks) (h : Sib' σ' tp tc ts st.data) (h0 : 0 < ts.le
 
 /-- **The siblings of a level's nodes**: from node `i` on. `T0` are the tokens before the level. -/
 theorem sibs_from {T0 : List (List UInt8)} (h0 : 0 < T0.length) (ht : T0.length ≤ 2 ^ 29) (stop : ∀ st', StageStop (recStage k) s0 st' → Z st')
-    (cont : ∀ st' σ2 tp' tc' ts', st'.pc = Host.addrOf (k + 4137) → Sib' σ2 tp' tc' ts' st'.data → SibRegs P N N.e st'.data → ts'.map (·.2) = T0 ++ sibToks nd ks ks.length → Reaches s0 st' → Go Z st') :
-    ∀ (n i : Nat), i + n + 1 = ks.length → ∀ st σ' tp tc ts, st.pc = Host.addrOf (k + 4053) → Sib' σ' tp tc ts st.data → SibRegs P N (P.sp + BitVec.ofNat 64 (8 * i)) st.data → ts.map (·.2) = T0 ++ sibToks nd ks i → Reaches s0 st → Go Z st := by
+    (cont : ∀ st' σ2 tp' tc' ts', st'.pc = Host.addrOf (k + 4137) → Sib' σ2 tp' tc' ts' st'.data → SibRegs m0 P N N.e st'.data → ts'.map (·.2) = T0 ++ sibToks nd ks ks.length → Reaches s0 st' → Go Z st') :
+    ∀ (n i : Nat), i + n + 1 = ks.length → ∀ st σ' tp tc ts, st.pc = Host.addrOf (k + 4053) → Sib' σ' tp tc ts st.data → SibRegs m0 P N (P.sp + BitVec.ofNat 64 (8 * i)) st.data → ts.map (·.2) = T0 ++ sibToks nd ks i → Reaches s0 st → Go Z st := by
   have hfr : recFrame = 7816 := rfl
   have hS : recFrame + 8 ≤ S := by omega
   have hfew := C.few
@@ -276,7 +276,7 @@ theorem sibs_from {T0 : List (List UInt8)} (h0 : 0 < T0.length) (ht : T0.length 
   obtain ⟨hE, hO⟩ := one_part H hk m2 (o := i) (c := 1) (by omega) (by decide)
   obtain ⟨w1, lg⟩ := num_word hk m2 C.cap h.path.nums (j := i) hil (o := i) (i := 0) rfl
   -- The end of a node's step.
-  have next : NodeEnd (fun σ2 tp' tc' ts' m ↦ Sib' σ2 tp' tc' ts' m) k P N (P.sp + BitVec.ofNat 64 (8 * i)) (if ks.getD i 0 ^^^ 1 ∈ ks then [] else [digestBytes (nd (ks.getD i 0 ^^^ 1))]) ts s0 (Go Z) :=
+  have next : NodeEnd (fun σ2 tp' tc' ts' m ↦ Sib' σ2 tp' tc' ts' m) k P N m0 (P.sp + BitVec.ofNat 64 (8 * i)) (if ks.getD i 0 ^^^ 1 ∈ ks then [] else [digestBytes (nd (ks.getD i 0 ^^^ 1))]) ts s0 (Go Z) :=
     fun st2 σ2 tp2 tc2 ts2 hpc2 h2 hg2 hts2 hr2 ↦ by
     have hts3 : ts2.map (·.2) = T0 ++ sibToks nd ks (i + 1) := by rw [hts2, hts, hsn, List.append_assoc]
     let rs : List (BitVec 64) := [P.sp, BitVec.ofNat 64 N.K, BitVec.ofNat 64 P.c, P.sp + BitVec.ofNat 64 (8 * i), N.e]
@@ -294,7 +294,7 @@ theorem sibs_from {T0 : List (List UInt8)} (h0 : 0 < T0.length) (ht : T0.length 
       trivial trivial trivial ⟨trivial, trivial, trivial⟩ hr2 ⟨fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, trivial⟩
     all_goals
       obtain ⟨h', -⟩ := SibAt.leaf H hAr hS h2 C.cap hA extra_nil .nil hl rfl rfl rfl
-      have g' : SibRegs P N (P.sp + BitVec.ofNat 64 (8 * (i + 1))) st'.data := ⟨leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, leaf_reg hl (v := .var 20) rfl, (leaf_reg hl rfl).trans v8, leaf_reg hl (v := .var 22) rfl⟩
+      have g' : SibRegs m0 P N (P.sp + BitVec.ofNat 64 (8 * (i + 1))) st'.data := ⟨leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, leaf_reg hl (v := .var 20) rfl, (leaf_reg hl rfl).trans v8, leaf_reg hl (v := .var 22) rfl, (leaf_reg hl (v := .reg .rsi) rfl).trans hg2.rsi⟩
     · have hc := isT q hl.2.1.1
       rw [hc] at g' hts3
       rw [← C.e] at g'
@@ -324,7 +324,7 @@ theorem sibs_from {T0 : List (List UInt8)} (h0 : 0 < T0.length) (ht : T0.length 
     ⟨⟨rfl, b1.symm ▸ w1⟩, trivial⟩ ⟨al1, trivial⟩ trivial ⟨trivial, trivial, trivial⟩ hr ⟨fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, trivial⟩
   all_goals
     obtain ⟨h', -⟩ := SibAt.leaf H hAr hS h C.cap hA hE hO hl rfl rfl rfl
-    have g' : SibRegs P N (P.sp + BitVec.ofNat 64 (8 * i)) st'.data := ⟨leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, leaf_reg hl (v := .var 20) rfl, leaf_reg hl (v := .var 21) rfl, leaf_reg hl (v := .var 22) rfl⟩
+    have g' : SibRegs m0 P N (P.sp + BitVec.ofNat 64 (8 * i)) st'.data := ⟨leaf_reg hl (v := .var 18) rfl, leaf_reg hl (v := .var 19) rfl, leaf_reg hl (v := .var 20) rfl, leaf_reg hl (v := .var 21) rfl, leaf_reg hl (v := .var 22) rfl, (leaf_reg hl (v := .reg .rsi) rfl).trans hg'.rsi⟩
   · have hc := isN q hl.2.1.1
     exact find_node H hAr hS hp hKe (by omega) C.cap C.mono hyl
       (fun st2 b2 hpc2 h2 hg2 hb2 hu2 hbx2 hcx2 hr2 ↦ node_new H hAr hp hSr0 hmal hg C hx h2 (by omega) (by omega) hpc2 hg2 hb2 hu2 hbx2 hcx2 hr2 stop next) ks.length 0 (by omega) (by omega) (fun j hj _ ↦ by omega) st' hl.2.2 h' g'

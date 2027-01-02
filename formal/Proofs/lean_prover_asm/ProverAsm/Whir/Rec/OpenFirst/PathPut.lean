@@ -58,7 +58,7 @@ local notation "Go" => Eventually (step1 Host.exe)
 abbrev PutEnd (Q : RtState → BitVec 64 → Nat → List (BitVec 64 × List UInt8) → MachineData → Prop) (k : Nat) (m0 : MachineData) (d : DataMem) (sp rr e : BitVec 64) (K c : Nat)
     (ts : List (BitVec 64 × List UInt8)) (xs : List UInt8) (s0 : MachineState) (G : MachineState → Prop) : Prop :=
   ∀ st' σ2 tp' tc' b, st'.pc = Host.addrOf (k + 4049) → Q σ2 tp' tc' (ts ++ [(b, xs)]) st'.data → FrSame m0 recFrame (recFrame + 8 + 8) [(0, 8), (1168, 1192)] d st'.data.dmem → reg st'.data .rbp = sp → reg st'.data .r15 = rr →
-    reg st'.data .r8 = BitVec.ofNat 64 K → reg st'.data .r9 = e → reg st'.data .r10 = BitVec.ofNat 64 c → Reaches s0 st' → G st'
+    reg st'.data .r8 = BitVec.ofNat 64 K → reg st'.data .r9 = e → reg st'.data .r10 = BitVec.ofNat 64 c → reg st'.data .rsi = fr m0 3136 → Reaches s0 st' → G st'
 
 /-- The exit of a refused block of a digest, directive 9067. -/
 theorem refused_digest {σ2 : RtState} {own : List (BitVec 64 × Nat)} (hk : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ2 lines own st.data) (hpc : st.pc = Host.addrOf (k + 9067)) (hr : Reaches s0 st)
@@ -148,8 +148,8 @@ theorem path_copy (hg : GrowVecsSpec rt Sr) (h : Path' recFrame [(b, 32)] σ' tp
     obtain ⟨h1, hf1⟩ := hlim (f' := recFrame) (o := 8) (lim := [(2, 0, 32)]) hl rfl (by omega) rfl rfl rfl (by simp)
     have hle := h.le
     refine path_push H hAr hS hp h1 hc (by omega) hxl (copied hl v0) (hf1.frWord w96 (by decide) (by decide)) (hf1.frWord w560 (by decide) (by decide)) hl.2.2 (leaf_reg hl (v := .var 18) rfl) (leaf_reg hl (v := .var 21) rfl)
-      ((leaf_reg hl rfl).trans (gv h.len)) (leaf_reg hl (v := .var 19) rfl) hr1 fun st2 hpc2 h2 hf2 a1 a2 a3 a4 a5 hr2 ↦ ?_
-    exact cont st2 σ' tp tc b hpc2 h2 ((hf1.trans hf2).mono (by decide)) a1 a2 a3 a4 a5 hr2
+      ((leaf_reg hl rfl).trans (gv h.len)) (leaf_reg hl (v := .var 19) rfl) hr1 fun st2 hpc2 h2 hf2 a1 a2 a3 a4 a5 a6 hr2 ↦ ?_
+    exact cont st2 σ' tp tc b hpc2 h2 ((hf1.trans hf2).mono (by decide)) a1 a2 a3 a4 a5 a6 hr2
   · have hc1 := isNN q hl.2.1.1
     obtain ⟨h1, hf1⟩ := hlim (f' := recFrame + 8) (o := 0) (lim := [(0, 0, 8), (2, 0, 32)]) hl rfl (by omega) rfl rfl rfl (by simp; omega)
     refine path_grow hg H hAr (by omega) h1 hc (by omega) (by omega) hl.2.2.1 ((leaf_reg hl (v := .ptr 0 1176) rfl).trans (ptr8 hA 1168)) hr1 (fun st2 σ2 tp' tc' hpc2 h2 hlt2 hle2 hf2 hs2 hsv2 hr2 ↦ ?_)
@@ -179,8 +179,8 @@ theorem path_copy (hg : GrowVecsSpec rt Sr) (h : Path' recFrame [(b, 32)] σ' tp
       exact hs3 (b, 32) (List.mem_cons_of_mem _ (by simp)) _ (inRange_lt' hi')
     have f13 := (hf1.trans hf2).trans hf3
     refine path_push H hAr hS hp h3 hc (by omega) hxl hb3 (f13.frWord w96 (by decide) (by decide)) (f13.frWord w560 (by decide) (by decide)) hl3.2.2 (leaf_reg hl3 (v := .var 18) rfl) (leaf_reg hl3 (v := .var 21) rfl)
-      (leaf_reg hl3 (v := .var 23) rfl) (leaf_reg hl3 (v := .var 19) rfl) hr3 fun st4 hpc4 h4 hf4 a1 a2 a3 a4 a5 hr4 ↦ ?_
-    exact cont st4 σ2 tp' tc' b hpc4 h4 ((f13.trans hf4).mono (by decide)) a1 a2 a3 a4 a5 hr4
+      (leaf_reg hl3 (v := .var 23) rfl) (leaf_reg hl3 (v := .var 19) rfl) hr3 fun st4 hpc4 h4 hf4 a1 a2 a3 a4 a5 a6 hr4 ↦ ?_
+    exact cont st4 σ2 tp' tc' b hpc4 h4 ((f13.trans hf4).mono (by decide)) a1 a2 a3 a4 a5 a6 hr4
 
 /-- **The node's digest becomes a token.** -/
 theorem path_put (hmal : MallocSpec rt Sr) (hg : GrowVecsSpec rt Sr) (h : Path' recFrame [] σ' tp tc ts ks st.data) (hc : 8 * ks.length ≤ P.cS) (hts : 0 < ts.length) (ht : ts.length ≤ 2 ^ 30) (hs : (bp, bc) ∈ own1) (hy : 32 * (y + 1) ≤ bc)
@@ -261,7 +261,7 @@ theorem path_put (hmal : MallocSpec rt Sr) (hg : GrowVecsSpec rt Sr) (h : Path' 
       rw [← hx i hi]
       exact (hs3 (bp, bc) (List.mem_cons_of_mem _ (by simp [hs])) _ hq).trans (O2 (bp, bc) (List.mem_cons_of_mem _ (by simp [hs])) _ hq)
     exact path_copy H hAr hp hSr0 hg h3 hc hts ht hs hy hxl hx3 (f13.frWord w96 (by decide) (by decide)) (f13.frWord w560 (by decide) (by decide)) hl3.2.2 (leaf_reg hl3 (v := .var 19) rfl) (leaf_reg hl3 (v := .var 18) rfl)
-      (leaf_reg hl3 (v := .var 21) rfl) (leaf_reg hl3 (v := .var 23) rfl) (leaf_reg hl3 (v := .var 24) rfl) hr3 stop fun st4 σ4 tp' tc' b' a0 a1 a2 a3 a4 a5 a6 a7 a8 ↦ cont st4 σ4 tp' tc' b' a0 a1 ((f13.trans a2).mono (by decide)) a3 a4 a5 a6 a7 a8
+      (leaf_reg hl3 (v := .var 21) rfl) (leaf_reg hl3 (v := .var 23) rfl) (leaf_reg hl3 (v := .var 24) rfl) hr3 stop fun st4 σ4 tp' tc' b' a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ↦ cont st4 σ4 tp' tc' b' a0 a1 ((f13.trans a2).mono (by decide)) a3 a4 a5 a6 a7 a8 a9
 
 end
 
