@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Seg
+public import ProverAsm.Contract.Commit.RoomNamed
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.EqTab
 public import ProverAsm.Model.KeccakGkr.Open.SlotWeights
 public import ProverAsm.Heavy
@@ -52,11 +53,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
   {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 : MachineData}
 
-/-- **The zeroing's loop**: from its head, a stop, the first segment's head or the end. -/
+/-- **The zeroing's loop**: from its head, the first segment's head or the end. -/
 theorem zeros_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
         (PO rt S σ X lines D m0 sh c wp first count) g' st' (rtRel (SwRel σ X lines))) ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
@@ -67,8 +68,8 @@ theorem zeros_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (fun _ _ _ h ↦ (edgeZ hpre hp h).mono fun _ h' ↦ by
       rcases h' with ⟨g', h', hlt⟩ | h' | h'
       · exact .inr ⟨0, g', h', hlt⟩
-      · exact .inl (.inr (.inl h'))
-      · exact .inl (.inr (.inr h'))) (j := 0) hA
+      · exact .inl (.inl h')
+      · exact .inl (.inr h')) (j := 0) hA
 
 /-- `slot_weights`' return: `SwPost` at the caller's return address. -/
 @[expose] def Done (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
@@ -330,43 +331,84 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     exact hR1.blOff _ (List.mem_cons_of_mem _ List.mem_cons_self) p hin
       (.inl (.inr (.inr ⟨i, hi, hp⟩)))
 
-/-- **`slot_weights` meets its contract** or stops at a panic entry, given `eq_table`'s contract
-(`EqTableSpec`, with the dispatch `X`), `malloc`'s at its call and `free`'s at its tail call. -/
-theorem sw_spec (hp : Placed OpenSlotWeights.code k) (heq : Mle.EqTab.EqTableSpec rt Sc X)
-    (hmal : MallocSpec rt S) (hfree : FreeSpec rt (S + frameBytes)) (σ : RtState)
-    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (sh : Shape) (c : KeccakClaim)
-    (pp wp : BitVec 64) (first count : Nat) :
-    SwSpec rt S Sc σ X lines D sh c pp wp first count := by
-  intro m0 hpre
-  rw [hp.label OpenSlotWeights.entry_at, show OpenSlotWeights.entryOffset = 0 from rfl,
-    Nat.add_zero]
+/-- **`slot_weights` meets its contract with the stops `Stp`**, given `eq_table`'s contract with them (`EqTableIn`, with the dispatch `X`), `malloc`'s
+at its call and `free`'s at its tail call. Its own stops are the failure of its `malloc` (`swCalls`), and a check of the sizes, which passes for the
+sizes `SwFits`. -/
+theorem sw_in {Stp : MachineState → Prop} (hp : Placed OpenSlotWeights.code k) {σ : RtState} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
+    {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 : MachineData} (heq : Mle.EqTab.EqTableIn Stp rt Sc X)
+    (hmal : MallocSpec rt S) (hfree : FreeSpec rt (S + frameBytes))
+    (hNam : FailNames (FailedFrom ⟨m0, Kraken.label! OpenSlotWeights.entryLabel⟩) Stp (swCalls k))
+    (hbad : ¬ SwFits sh c first count → ∀ st, AtStop st → Stp st) (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SwPost rt S σ X lines D sh c first count m0 st.data) ∨
+      Stp st) ⟨m0, Kraken.label! OpenSlotWeights.entryLabel⟩ := by
+  have hent : Kraken.label! OpenSlotWeights.entryLabel = Host.addrOf k := by
+    rw [hp.label OpenSlotWeights.entry_at, show OpenSlotWeights.entryOffset = 0 from rfl, Nat.add_zero]
+  rw [hent] at hNam ⊢
   -- From the end.
   have hX : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
       (PX rt S σ X lines D m0 sh c first count) g st (rtRel (SwRel σ X lines)) → Eventually (step1 Host.exe) (fun st ↦
         (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-          SwPost rt S σ X lines D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦
+          SwPost rt S σ X lines D sh c first count m0 st.data) ∨ Stp st) st := fun _ _ h ↦
     (edgeX hpre hp hfree h).mono fun _ h ↦ .inl h
   -- From `malloc`'s return.
   have hM : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines)) →
+      CallAnswered "malloc" ⟨m0, Host.addrOf k⟩ st (g 25) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-        SwPost rt S σ X lines D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦ by
-    refine Eventually.bind (edgeM hpre hp h) fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h))
-      fun ⟨_, h⟩ ↦ ?_
+        SwPost rt S σ X lines D sh c first count m0 st.data) ∨ Stp st) st := fun g st h ha ↦ by
+    refine Eventually.bind (eventually_reaches (edgeM hpre hp h)) fun _ ⟨h', r⟩ ↦ h'.elim (fun ⟨h0, hs⟩ ↦ ?_) fun ⟨_, h⟩ ↦ ?_
+    · obtain ⟨cl, h1, h2, h3, h4, h5, h6⟩ := ha
+      refine .done _ (.inr (hNam ("malloc", _) List.mem_cons_self st _ h.pc ⟨cl, ⟨h1, h2, h3⟩, h4, h5, ?_⟩ r hs))
+      show allocFails "malloc" _
+      unfold allocFails
+      rw [ite_eq_right (by decide), h6, h0]
     refine Eventually.bind (zeros_spec hpre hp h) fun _ h ↦ ?_
-    rcases h with h | ⟨_, h⟩ | ⟨_, h⟩
-    · exact .done _ (.inr h)
-    · exact Eventually.bind (segs_spec hpre hp h) fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h))
+    rcases h with ⟨_, h⟩ | ⟨_, h⟩
+    · exact Eventually.bind (segs_spec hpre hp h) fun _ h ↦ h.elim (fun h ↦ .done _ (.inr (hbad h.1 _ h.2)))
         fun ⟨_, h⟩ ↦ hX _ _ h
     · exact hX _ _ h
-  refine Eventually.bind (edgeEntry hpre hp (eqCall_of_spec heq hpre) (at_entry hpre))
-    fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h)) fun ⟨_, h⟩ ↦ ?_
-  refine Eventually.bind (edgeE hpre hmal hp h) fun _ h ↦ h.elim (fun ⟨_, h⟩ ↦ ?_) fun ⟨_, h⟩ ↦
-    hM _ _ h
-  exact Eventually.bind (edgeD hpre hp h) fun _ ⟨_, h⟩ ↦
-    Eventually.bind (edgeD1 hpre hmal hp h) fun _ ⟨_, h⟩ ↦ hM _ _ h
+  refine Eventually.bind (eventually_reaches (edgeEntry hpre hp (eqCall_of_spec heq hpre) (at_entry hpre)))
+    fun _ ⟨h, r1⟩ ↦ ?_
+  rcases h with h | h | ⟨_, h⟩
+  · exact .done _ (.inr h)
+  · exact .done _ (.inr (hbad h.1 _ h.2))
+  refine Eventually.bind (eventually_reaches (edgeE hpre hmal hp h)) fun _ ⟨h, r2⟩ ↦ h.elim (fun ⟨_, h⟩ ↦ ?_) fun ⟨_, h, ha⟩ ↦
+    hM _ _ h (ha.pre r1)
+  exact Eventually.bind (eventually_reaches (edgeD hpre hp h)) fun _ ⟨⟨_, h⟩, r3⟩ ↦
+    Eventually.bind (edgeD1 hpre hmal hp h) fun _ ⟨_, h, ha⟩ ↦ hM _ _ h (ha.pre ((r1.trans r2).trans r3))
+
+/-- **`slot_weights` with its stops named**: for the sizes `SwFits` and the condition `c'` of `eq_table`'s contract, a stop is the failure of a call
+of `swCalls` or of `eq_table`'s `calls`, in the run from the entry. -/
+theorem sw_named (hp : Placed OpenSlotWeights.code k) {calls : List (Label × Int64)} {c' : Prop}
+    (heq : ∀ S σ lines D r, SpecNamed (failStage calls) c' (Kraken.label! Field.MultilinearEqTable.entryLabel)
+      (Mle.EqTab.EqTabPre rt S Sc σ X lines D r) (Mle.EqTab.EqTabPost rt S σ X lines D r))
+    (hmal : MallocSpec rt S) (hfree : FreeSpec rt (S + frameBytes)) (σ : RtState)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (sh : Shape) (c : KeccakClaim) (pp wp : BitVec 64) (first count : Nat) :
+    SpecNamed (failStage (swCalls k ++ calls)) (SwFits sh c first count ∧ c') (Kraken.label! OpenSlotWeights.entryLabel)
+      (SwPre rt S Sc σ X lines D sh c pp wp first count) (SwPost rt S σ X lines D sh c first count) := fun m0 hpre ↦ by
+  refine StopIf.of_run (sw_in (Stp := fun st ↦ StopIf (failStage (swCalls k ++ calls)) (SwFits sh c first count ∧ c') _ st ∨ ¬ Reaches _ st) hp
+    (fun S σ lines D r m hm ↦ ?_) hmal hfree
+    ((FailNames.stopIf (c := SwFits sh c first count ∧ c')).sub fun _ h ↦ List.mem_append_left _ h)
+    (fun h _ hs ↦ .inl (.inr ⟨fun h' ↦ h h'.1, hs⟩)) hpre)
+  by_cases hr : Reaches ⟨m0, Kraken.label! OpenSlotWeights.entryLabel⟩ ⟨m, Kraken.label! Field.MultilinearEqTable.entryLabel⟩
+  swap
+  · exact .done _ (.inr (.inr hr))
+  refine (heq S σ lines D r m hm).mono fun _ h ↦ h.imp_right fun h ↦ .inl ?_
+  exact h.imp (fun h ↦ h.up hr (fun x hx ↦ by
+    simp only [failStage, List.mem_map, List.mem_append] at hx ⊢
+    exact hx.imp fun _ h ↦ ⟨.inr h.1, h.2⟩) (fun _ h ↦ h) fun _ h ↦ h) fun h ↦ ⟨fun h' ↦ h.1 h'.2, h.2⟩
+
+/-- **`slot_weights` meets its contract** or stops, given `eq_table`'s contract (`EqTableSpec`), `malloc`'s and `free`'s. -/
+theorem sw_spec (hp : Placed OpenSlotWeights.code k) (heq : Mle.EqTab.EqTableSpec rt Sc X)
+    (hmal : MallocSpec rt S) (hfree : FreeSpec rt (S + frameBytes)) (σ : RtState)
+    (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (sh : Shape) (c : KeccakClaim)
+    (pp wp : BitVec 64) (first count : Nat) :
+    SwSpec rt S Sc σ X lines D sh c pp wp first count := fun _ hpre ↦
+  sw_in (Stp := AtStop) hp heq hmal hfree (fun _ _ _ _ _ _ _ h ↦ h.atStop) (fun _ _ h ↦ h) hpre
 
 end
 
+#guard_axioms sw_in
+#guard_axioms sw_named
 #guard_axioms sw_spec
 
 end ProverX64V3Clmul.KeccakGkr.SlotWeights

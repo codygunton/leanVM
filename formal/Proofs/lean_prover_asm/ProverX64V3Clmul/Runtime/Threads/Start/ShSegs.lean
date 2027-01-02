@@ -11,7 +11,8 @@ The shim's two walks of `Start/Hooks.lean` as runs: its frame is the 176 bytes a
 address and the return address), `fb` 16-byte aligned.
 
 - `shHead_run` (0 → the spawn hooks' call at 23): it reads the closure's 56 bytes at `dp` (read only) and writes only
-  the frame, where it copies them to `fb + 64`; RDI the copy, RBX `dp`, RAX the closure's word at 48;
+  the frame, where it copies them to `fb + 64` (the copy's seven words, the leaf's writes); RDI the copy, RBX `dp`,
+  RAX the closure's word at 48;
 - `shLoop_run` (24 → the pool loop's call at 26): on the frame alone; RDI and RSI the copy's words at 96 and 104
   (the frame's words at `fb + 96` and `fb + 104`).
 -/
@@ -60,9 +61,10 @@ theorem shAlign_ok {E : Env} (h0 : E.base 0 = fb) (hal : fb.toNat % 16 = 0) :
 variable (hp : Placed Closure0Closure1Shim.code k) (hal : fb.toNat % 16 = 0)
 include hp hal
 
-/-- **The shim's head** (0 → 23): it copies the closure's 56 bytes at `dp` into the frame at `fb + 64` and calls the
-spawn hooks with RDI the copy; RBX `dp`, RAX the closure's word at 48; RBP and R12 to R15 kept. Its steps read the
-frame and the closure's bytes and write only the frame, each from a directive of the shim (`CodePc`). -/
+/-- **The shim's head** (0 → 23): it copies the closure's 56 bytes at `dp` into the frame at `fb + 64` (each of the
+seven words at `fb + 64 + 8 w` is the closure's word at `dp + 8 w`) and calls the spawn hooks with RDI the copy; RBX
+`dp`, RAX the closure's word at 48; RBP, R12 to R15 and DF kept. Its steps read the frame and the closure's bytes and
+write only the frame, each from a directive of the shim (`CodePc`). -/
 theorem shHead_run (hfn : NoWrap fb 176) {u : MachineState} (hu : ShEntry k fb dp u)
     (hdm : Mapped u.data.dmem dp 56) (hdn : NoWrap dp 56)
     (hap : Apart fb 176 dp 56) :
@@ -72,7 +74,9 @@ theorem shHead_run (hfn : NoWrap fb 176) {u : MachineState} (hu : ShEntry k fb d
         reg st.data .rax = BitVec.ofNat 64 (wordOf u.data.dmem (dp + 48#64) 8) ∧
         reg st.data .rbp = reg u.data .rbp ∧ reg st.data .r12 = reg u.data .r12 ∧
         reg st.data .r13 = reg u.data .r13 ∧ reg st.data .r14 = reg u.data .r14 ∧
-        reg st.data .r15 = reg u.data .r15) u := by
+        reg st.data .r15 = reg u.data .r15 ∧ st.data.df = u.data.df ∧
+        ∀ w < 7, WordAt st.data.dmem (fb + 64#64 + BitVec.ofNat 64 (8 * w)) 8
+          (wordOf u.data.dmem (dp + BitVec.ofNat 64 (8 * w)) 8)) u := by
   have hwf : (envSh fb dp u.data).WFRo :=
     Env.wf_of_ro ⟨⟨hu.mapped, hfn⟩, ⟨hdm, hdn⟩, trivial⟩ fun r r' b b' n n' hro hne hb hb' ↦ by
       match r, r', hb, hb' with
@@ -88,9 +92,16 @@ theorem shHead_run (hfn : NoWrap fb 176) {u : MachineState} (hu : ShEntry k fb d
         by show reg u.data .rdi = dp + BitVec.ofInt 64 0
            rw [hu.rdi, show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero], trivial⟩ trivial
       ⟨shAlign_ok rfl hal, trivial⟩ trivial
+  -- the closure's words, as the copy's loads read them
+  have hld : ∀ w < 7, (Sym.load 1 (8 * w) 8).eval (envSh fb dp u.data) =
+      BitVec.ofNat 64 (wordOf u.data.dmem (dp + BitVec.ofNat 64 (8 * w)) 8) := fun w hw ↦
+    Hrk.load_eval rfl ⟨fun i hi ↦ by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hdm (8 * w + i) (by omega), rfl⟩
   refine walkOk hp shHead hwf (fun r b n hb i hi ↦ ?_) (fun r b n hb hro i hi ↦ ?_) hu.pc hm ⟨trivial, trivial⟩
     ⟨fun st ⟨hs, _, hq⟩ ↦ .done _ ⟨⟨hq, ?_, fun i hi ↦ hs.kept_ro hwf _ (hu.mapped i hi)⟩, ?_, ?_, ?_,
-      hs.regs .rbp _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl, hs.regs .r14 _ rfl, hs.regs .r15 _ rfl⟩, trivial⟩
+      hs.regs .rbp _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl, hs.regs .r14 _ rfl, hs.regs .r15 _ rfl,
+      hs.df, fun w hw ↦ ?_⟩, trivial⟩
     (C := fun _ ↦ True) (fun _ _ ↦ trivial) (fun j _ hj ↦ codePc_of hp (by simp [startCodes]) hj) trivial
   · match r, hb with
     | 0, hb => cases hb; exact .inl (inRange_ofNat hi (by decide))
@@ -110,13 +121,18 @@ theorem shHead_run (hfn : NoWrap fb 176) {u : MachineState} (hu : ShEntry k fb d
   · exact (hs.regs .rax _ rfl).trans (Hrk.load_eval rfl ⟨fun i hi ↦ by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hdm (48 + i) (by omega), rfl⟩)
+  · -- the copy's bytes at `64 + 8 w + i` are the last writes of byte `i` of the load of the closure's word `w`
+    have h := word_sym_at hs (r := 0) (o := 64 + 8 * w) (v := .load 1 (8 * w) 8) rfl (by omega)
+      (by revert w; decide)
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    rwa [hld w hw, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordOf_lt8 _ _)] at h
 
 /-- **After the spawn hooks** (24 → the pool loop's call at 26): on the frame alone; RDI and RSI the frame's words at
-`fb + 96` and `fb + 104` (the copied closure's words at 32 and 40). -/
+`fb + 96` and `fb + 104` (the copied closure's words at 32 and 40); DF kept. -/
 theorem shLoop_run (hnw : fb.toNat + 176 ≤ 2 ^ 64) {u : MachineState} (hu : ShAt k fb 24 u) :
     Eventually (FAcc fb 176) (fun st ↦ ShAt k fb 26 st ∧ Saved u.data st.data ∧
       reg st.data .rdi = BitVec.ofNat 64 (wordOf u.data.dmem (fb + 96#64) 8) ∧
-      reg st.data .rsi = BitVec.ofNat 64 (wordOf u.data.dmem (fb + 104#64) 8)) u :=
+      reg st.data .rsi = BitVec.ofNat 64 (wordOf u.data.dmem (fb + 104#64) 8) ∧ st.data.df = u.data.df) u :=
   fwalk (ret := 0) hp shLoop hnw hu.pc hu.mapped
     (match_ofMachine ⟨rfl, trivial⟩ ⟨by
       show rspOf u.data = fb + BitVec.ofInt 64 0
@@ -125,7 +141,7 @@ theorem shLoop_run (hnw : fb.toNat + 176 ≤ 2 ^ 64) {u : MachineState} (hu : Sh
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨⟨hq, (leaf_ptr (o := 0) hs rfl).trans (by rw [BitVec.add_zero]),
       leaf_mapped hnw hu.mapped hs⟩, leaf_saved hs rfl rfl rfl rfl rfl,
       (hs.regs .rdi _ rfl).trans (load_frame hu.mapped (by omega)),
-      (hs.regs .rsi _ rfl).trans (load_frame hu.mapped (by omega))⟩, trivial⟩
+      (hs.regs .rsi _ rfl).trans (load_frame hu.mapped (by omega)), hs.df⟩, trivial⟩
 
 end
 

@@ -11,11 +11,11 @@ import ProverAsm.Script.Basic
 
 What a round of the loop over the table does to the state that the cuts hold, without the machine.
 
-- `RdModel`: before round `i`, the specification's state after `i` rounds, the code's model of the loop's state on words, and the facts that tie them;
+- `RdCore`, `RdModel`: before round `i`, the specification's state after `i` rounds, the code's model of the loop's state on words, and the facts that tie them;
 - `RdModel.coefs`: the coefficients that the code sends are the specification's round polynomial;
 - `RdModel.bound`: after `bind` on them the transcript has one round more, and the claim's value is the next state's;
-- `RdModel.quad`, `RdModel.fold`: the loop's state before the next round, when the quad gives its values and when a fold and a pass do;
-- `RdModel.last`: after all rounds the table's first row is the specification's last row.
+- `RdCore.quad`, `RdCore.fold`: the loop's state before the next round, when the quad gives its values and when a fold and a pass do;
+- `RdCore.last`: after all rounds the table's first row is the specification's last row.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.ProveLayer.Round
@@ -35,13 +35,19 @@ open Row (LayerArgs)
 abbrev nextSt (x : LayerState) (ch : E) : LayerState := ⟨x.s, x.rs ++ [ch], packFold x.st ch⟩
 
 /-- **Before round `i`**: `x` is the specification's state, `tw` the code's model of the loop's state on words, `ts` the same over the field. The table has the rows of `base`. -/
-structure RdModel (a : LayerArgs) (d i : Nat) (x : LayerState) (base : PackState) (tw : TailStateW) (ts : TailState) (padsW : Array WRow)
-    (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) : Prop where
+structure RdCore (a : LayerArgs) (i : Nat) (x : LayerState) (base : PackState) (tw : TailStateW) (ts : TailState) (padsW : Array WRow)
+    (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) : Prop where
   le : i ≤ a.claim.point.length
   len : x.rs.length = i
   rest : x.st.rest = a.claim.point.drop i
   rep : TailRep x.s tw ts ∧ RepArr x.s padsW pads
   inv : TailInv (roundData a x.s) pads x.st ts base
+  /-- A quad comes only from a pass with two rounds to go. -/
+  quadLt : tw.quad.isSome = true → i + 1 < a.claim.point.length
+
+/-- **The state before round `i` with the transcript of `i` rounds.** -/
+structure RdModel (a : LayerArgs) (d i : Nat) (x : LayerState) (base : PackState) (tw : TailStateW) (ts : TailState) (padsW : Array WRow)
+    (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) : Prop extends RdCore a i x base tw ts padsW pads where
   drive : drive (a.at_ d i) a.sponge a.proof = some (x, sp, pf)
 
 /-- The coefficients that the code sends in round `i`, from the model of its state. -/
@@ -152,6 +158,13 @@ theorem bound (hi : i < a.claim.point.length) {ch v : E}
 omit h in
 theorem length_ne {α : Type} {l : List α} {i : Nat} (h : i < l.length) : l.drop i ≠ [] := by simpa using h
 
+end RdModel
+
+namespace RdCore
+
+variable (h : RdCore a i x base tw ts padsW pads)
+include h
+
 /-- **The quad gives the next round's values**, if the next coordinate is not zero. -/
 theorem quad (hi : i < a.claim.point.length) {q : Quad} (hq : tw.quad = some q) (h0 : a.claim.point.getD (i + 1) 0 ≠ 0) {ch : E}
     (hd : Prove.drive (a.at_ d (i + 1)) a.sponge a.proof = some (nextSt x ch, sp', pf')) :
@@ -159,7 +172,7 @@ theorem quad (hi : i < a.claim.point.length) {q : Quad} (hq : tw.quad = some q) 
       ⟨q.at ch, none, (nextSt x ch).value a.claim, ts.point ++ [ch], ts.bound ++ [ch], ts.layout, ts.src⟩ padsW pads sp' pf' := by
   have hst : x.st.rest = a.claim.point.getD i 0 :: a.claim.point.drop (i + 1) := h.rest.trans (drop_getD hi 0)
   obtain ⟨⟨r1, r2, r3, r4, r5, r6, r7⟩, hp⟩ := h.rep
-  refine ⟨hi, by simp [h.len], ?_, ⟨⟨rfl, rfl, rfl, congrArg (· ++ [ch]) r4, congrArg (· ++ [ch]) r5, r6, r7⟩, hp⟩, ?_, hd⟩
+  refine ⟨⟨hi, by simp [h.len], ?_, ⟨⟨rfl, rfl, rfl, congrArg (· ++ [ch]) r4, congrArg (· ++ [ch]) r5, r6, r7⟩, hp⟩, ?_, fun h ↦ (by cases h)⟩, hd⟩
   · show x.st.rest.tail = _
     rw [hst, List.tail_cons]
   · refine ProverAsm.Model.KeccakGkr.Layer.tailInv_quad (roundData a x.s) h.inv hst (r2 ▸ hq) ?_ ch _
@@ -174,18 +187,42 @@ theorem fold (hi : i < a.claim.point.length) {ch : E}
   have hdd : (a.claim.point.drop (i + 1)).drop 1 = a.claim.point.drop (i + 2) := by rw [List.drop_drop]
   have hinv := ProverAsm.Model.KeccakGkr.Layer.tailInv_fold (roundData a x.s) h.inv hst ch (ts.point ++ [ch])
   rw [hdd] at hinv
-  have hf := foldPassW_eq h.basis (roundData a x.s) r7 hp tw.layout (tw.bound ++ [ch]) (a.claim.point.drop (i + 2))
+  have hf := foldPassW_eq (at_basis hd) (roundData a x.s) r7 hp tw.layout (tw.bound ++ [ch]) (a.claim.point.drop (i + 2))
   have e : ProverAsm.Model.KeccakGkr.Layer.foldPass (roundData a x.s) ts.src tw.layout pads (tw.bound ++ [ch]) (a.claim.point.drop (i + 2)) =
       ProverAsm.Model.KeccakGkr.Layer.foldPass (roundData a x.s) ts.src ts.layout pads (ts.bound ++ [ch]) (a.claim.point.drop (i + 2)) := by rw [r5, r6]
   rw [e] at hf
   set f := ProverAsm.Model.KeccakGkr.Layer.foldPass (roundData a x.s) ts.src ts.layout pads (ts.bound ++ [ch]) (a.claim.point.drop (i + 2)) with hfd
-  refine ⟨⟨f.2.1.1, f.2.1.2, (nextSt x ch).value a.claim, ts.point ++ [ch], [], f.2.2, f.1⟩, hi, by simp [h.len], ?_,
-    ⟨⟨?_, ?_, rfl, congrArg (· ++ [ch]) r4, rfl, ?_, hf.2⟩, hp⟩, hinv, hd⟩
+  refine ⟨⟨f.2.1.1, f.2.1.2, (nextSt x ch).value a.claim, ts.point ++ [ch], [], f.2.2, f.1⟩, ⟨hi, by simp [h.len], ?_,
+    ⟨⟨?_, ?_, rfl, congrArg (· ++ [ch]) r4, rfl, ?_, hf.2⟩, hp⟩, hinv, fun hq ↦ ?_⟩, hd⟩
   · show x.st.rest.tail = _
     rw [hst, List.tail_cons]
   · exact congrArg (·.1.1) hf.1
   · exact congrArg (·.1.2) hf.1
   · exact congrArg (·.2) hf.1
+  · have hm : ¬min f.2.2.m 4 < 4 := fun hlt ↦ by
+      have h1 : f.2.2 = (tw.bound ++ [ch]).foldl (fun layout _ ↦ layout.next) tw.layout := (congrArg (·.2) hf.1).symm
+      rw [h1] at hlt
+      have hq : (passW (basisAt x.s) x.s (roundData a x.s) ((tw.bound ++ [ch]).foldl (fun layout _ ↦ layout.next) tw.layout) padsW (a.claim.point.drop (i + 2))
+        (foldWriteW (basisAt x.s) x.s tw.src tw.layout padsW (tw.bound ++ [ch]))).2.2.isSome = true := hq
+      unfold passW at hq
+      rw [ite_eq_left hlt] at hq
+      cases hq
+    have ht := hinv.layout.total
+    have hr : (packFold x.st ch).rest.length = a.claim.point.length - (i + 1) := by
+      show x.st.rest.tail.length = _
+      rw [hst, List.tail_cons, List.length_drop]
+    rw [hr] at ht
+    have hs : 1 ≤ f.2.2.segments := by
+      rcases hinv.layout.segs with h | h
+      · rw [show f.2.2.segments = _ from h]
+      · rw [show f.2.2.segments = _ from h]; decide
+    have h4 : 4 ≤ 2 ^ (a.claim.point.length - (i + 1)) := by
+      rw [← ht]
+      calc 4 = 4 * 1 := rfl
+        _ ≤ f.2.2.m * f.2.2.segments := Nat.mul_le_mul (by omega) hs
+    by_contra hc
+    have := Nat.pow_le_pow_right (show 0 < 2 by decide) (show a.claim.point.length - (i + 1) ≤ 1 by omega)
+    omega
 
 /-- **After all rounds** the table's first row stands for the specification's last row, and no challenge is left. -/
 theorem last (hi : i = a.claim.point.length) {j : Nat} (hj : j < keccakBits) :
@@ -194,14 +231,14 @@ theorem last (hi : i = a.claim.point.length) {j : Nat} (hj : j < keccakBits) :
   rw [(h.rep.1.src 0).get j hj, ProverAsm.Model.KeccakGkr.Layer.tailInv_last h.inv hst hj]
   simp [LayerState.row, hj]
 
-end RdModel
+end RdCore
 
 end
 
 #guard_axioms RdModel.coefs
 #guard_axioms RdModel.bound
-#guard_axioms RdModel.quad
-#guard_axioms RdModel.fold
-#guard_axioms RdModel.last
+#guard_axioms RdCore.quad
+#guard_axioms RdCore.fold
+#guard_axioms RdCore.last
 
 end ProverX64V3Clmul.KeccakGkr.ProveLayer.Round

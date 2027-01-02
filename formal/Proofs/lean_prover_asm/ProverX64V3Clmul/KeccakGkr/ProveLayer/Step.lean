@@ -47,6 +47,11 @@ def To.ok (T : To) (lf : Leaf) : Bool :=
     keepsBy 0 74480 ((0, 16) :: T.fr) lf.S.mem && T.hp.all (fun x ↦ (lf.S.regions[x.1]?).isSome && keepsBy x.1 (szOf lf.S x.1) x.2 lf.S.mem) && T.conds.all (fun c ↦ decide (c ∈ lf.conds)) &&
     decide (lf.S.reg .rbp = some (.reg .rbp)) && T.more lf.S
 
+/-- A leaf at a cut that has a condition of `dead`. -/
+def deadLf (dead : List (SBool × Bool)) (lf : Leaf) : Bool := match lf.stop with
+  | .at _ => dead.any fun p ↦ decide (p ∈ lf.conds)
+  | _ => false
+
 /-- The bytes of the written regions past the frame. -/
 def To.Heap [Kraken.Labels] (T : To) (env : Env) (q : BitVec 64) : Prop := ∃ x ∈ T.hp, ∃ b n, env.regions[x.1]? = some (b, n) ∧ InRange b n q
 
@@ -70,39 +75,48 @@ public section
 
 variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState}
 
-/-- **A walk with the run**: every leaf is at one of `Ts`. -/
-theorem LRun.go {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (he : LEntry c) {st : MachineState} (h : LRun c lines bl sp' pf' pv σc st.data)
+/-- **A walk with the run**, in any environment on the state's memory with the frame first: every leaf is at one of `Ts`, or dead: at a cut, with a condition of `dead`, none of which holds. -/
+theorem LRun.goD {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (he : LEntry c) {st : MachineState} (h : LRun c lines bl sp' pf' pv σc st.data)
     {r0 : Nat} (hr : rspOf st.data = c.l + BitVec.ofNat 64 r0) (hdf : st.data.df = false) {i : Nat} (hpc : st.pc = Host.addrOf (k + i))
-    {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} (hwf : (LEnv st.data c.dc rs ro ret).WFRo) {S0 : SState} (hm0 : Match (LEnv st.data c.dc rs ro ret) S0 st.data)
-    {Ts : List To} (hw : ∃ lv, run code jt cuts i S0 = some lv ∧ lv.all (fun lf ↦ Ts.any (·.ok lf)) = true)
-    (hret : ∀ T ∈ Ts, T.stop.RetOk (LEnv st.data c.dc rs ro ret) k) (hB : ∀ T ∈ Ts, ∀ q, T.Heap (LEnv st.data c.dc rs ro ret) q → Ours c bl q)
-    {R : MachineState → Prop} (cont : ∀ T ∈ Ts, ∀ st', Went k c lines bl sp' pf' pv σc (LEnv st.data c.dc rs ro ret) T st st' → Eventually (step1 Host.exe) R st') :
+    {env : Env} (e0 : env.mem0 = st.data.dmem) (e1 : env.df = st.data.df) (e2 : env.regions[0]? = some (c.l, 74480)) (hwf : env.WFRo) {S0 : SState} (hm0 : Match env S0 st.data)
+    {dead : List (SBool × Bool)} (hd : ∀ p ∈ dead, p.1.eval env ≠ p.2) {Ts : List To} (hw : ∃ lv, run code jt cuts i S0 = some lv ∧ lv.all (fun lf ↦ deadLf dead lf || Ts.any (·.ok lf)) = true)
+    (hret : ∀ T ∈ Ts, T.stop.RetOk env k) (hB : ∀ T ∈ Ts, ∀ q, T.Heap env q → Ours c bl q)
+    {R : MachineState → Prop} (cont : ∀ T ∈ Ts, ∀ st', Went k c lines bl sp' pf' pv σc env T st st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨lv, hw, hall⟩ := hw
-  have hl : ∀ lf ∈ lv, ∃ T ∈ Ts, T.ok lf = true := fun lf hlf ↦ List.any_eq_true.mp (List.all_eq_true.mp hall lf hlf)
+  have hl : ∀ lf ∈ lv, deadLf dead lf = true ∨ ∃ T ∈ Ts, T.ok lf = true := fun lf hlf ↦ (Bool.or_eq_true_iff.mp (List.all_eq_true.mp hall lf hlf)).imp_right List.any_eq_true.mp
   have L0 := h.lst he hr hdf
-  have hev : Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds (LEnv st.data c.dc rs ro ret) k st') st := by
+  have hev : Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st') st := by
     refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) hpc hm0 fun lf hlf st' h' ↦ .done _ ⟨lf, hlf, h'⟩
-    obtain ⟨T, hT, ho⟩ := hl lf hlf
+    rcases hl lf hlf with hx | ⟨T, hT, ho⟩
+    · unfold deadLf at hx
+      split at hx
+      · next h0 => rw [h0]; trivial
+      · cases hx
     simp only [To.ok, Bool.and_eq_true, decide_eq_true_eq] at ho
     rw [ho.1.1.1.1.1.1.1.1.1]
     exact hret T hT
   refine (eventually_reaches hev).bind fun st' ⟨⟨lf, hlf, hm, hcs, hst⟩, hre⟩ ↦ ?_
-  obtain ⟨T, hT, ho⟩ := hl lf hlf
+  rcases hl lf hlf with hx | ⟨T, hT, ho⟩
+  · unfold deadLf at hx
+    split at hx
+    · obtain ⟨p, hp, hc⟩ := List.any_eq_true.mp hx
+      exact absurd (mem_of_allOf hcs (of_decide_eq_true hc)) (hd p hp)
+    · cases hx
   simp only [To.ok, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at ho
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h10⟩, h9⟩ := ho
-  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hwf
-  have hs : SameOutside st.data.dmem st'.data.dmem fun q ↦ InRange c.l 74480 q ∨ T.Heap (LEnv st.data c.dc rs ro ret) q := fun q hq ↦
-    get?_of_unwritten hm hwf h2 fun r hr b sz hb hin ↦ hq <| by
+  have hk : Kept st.data.dmem st'.data.dmem := e0 ▸ hm.kept_ro hwf
+  have hs : SameOutside st.data.dmem st'.data.dmem fun q ↦ InRange c.l 74480 q ∨ T.Heap env q := fun q hq ↦
+    e0 ▸ get?_of_unwritten hm hwf h2 fun r hr b sz hb hin ↦ hq <| by
       rcases List.mem_cons.mp hr with rfl | hr
-      · have hb : some (c.l, 74480) = some (b, sz) := hb
+      · rw [e2] at hb
         cases hb
         exact .inl hin
       · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hr
         exact .inr ⟨x, hx, b, sz, hb, hin⟩
-  have hO : ∀ q, T.Heap (LEnv st.data c.dc rs ro ret) q → Ours c bl q := hB T hT
+  have hO : ∀ q, T.Heap env q → Ours c bl q := hB T hT
   have hrun : LRun c lines bl sp' pf' pv σc st'.data := h.write he hk hs fun q hq ↦ hq.elim (fun hq ↦ .inl (he.stk_scratch (he.frameOk.1.frame_stk hq))) fun hq ↦ .inr (hO q hq)
-  have hrg : ∀ {r o : Nat}, o + 8 ≤ szOf lf.S r → ∃ b n, (LEnv st.data c.dc rs ro ret).regions[r]? = some (b, n) ∧ o + 8 ≤ n := fun {r o} ho ↦ by
+  have hrg : ∀ {r o : Nat}, o + 8 ≤ szOf lf.S r → ∃ b n, env.regions[r]? = some (b, n) ∧ o + 8 ≤ n := fun {r o} ho ↦ by
     unfold szOf at ho
     cases hr : lf.S.regions[r]? with
     | none => rw [hr] at ho; simp at ho
@@ -114,10 +128,10 @@ theorem LRun.go {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
     obtain ⟨b, n, hbn, hle⟩ := hrg ha
     rw [Env.base_eq hbn]
     exact ProverX64V3Clmul.Trace.wordAt_of_bytesAt (hm.bytesAt_write hbn hle (wroteAt_get hb))
-  · refine (L0.sub (X' := KeepBut c σc st.data.dmem (fun _ ↦ False) (T.Heap (LEnv st.data c.dc rs ro ret))) fun q hq ↦ hq.1).writesD (D := T.Heap (LEnv st.data c.dc rs ro ret))
-      (fun ab hab ↦ List.mem_singleton.mp hab ▸ List.mem_cons_self ..) ((hm.regs .rsp _ h3).trans ?_) (hm.df.trans hdf) hk hs (fun q hq ↦ ?_) fun j hj ho ↦ ?_
+  · refine (L0.sub (X' := KeepBut c σc st.data.dmem (fun _ ↦ False) (T.Heap env)) fun q hq ↦ hq.1).writesD (D := T.Heap env)
+      (fun ab hab ↦ List.mem_singleton.mp hab ▸ List.mem_cons_self ..) ((hm.regs .rsp _ h3).trans ?_) (hm.df.trans (e1.trans hdf)) hk hs (fun q hq ↦ ?_) fun j hj ho ↦ ?_
     · show Env.base _ 0 + BitVec.ofInt 64 (T.rsp : Int) = _
-      rw [Env.base_eq (b := c.l) (n := 74480) rfl, BitVec.ofInt_natCast]
+      rw [Env.base_eq e2, BitVec.ofInt_natCast]
       rfl
     · have hq' : ¬Born σc st.data.dmem q ∧ ¬scratchRet c.m0 c.N q := (hO q hq).elim (fun hq ↦ ⟨h.fix_off he (.inr (.inr (out_rs hq))), (he.rsOff q (out_rs hq)).1⟩)
         fun ⟨b, hb, hq⟩ ↦ ⟨h.live_off (h.blocks b hb).1 hq, (h.block_off he hb hq).1⟩
@@ -128,9 +142,9 @@ theorem LRun.go {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
         exact (hO q hq).elim (fun hq ↦ g2 (out_rs hq)) fun ⟨b, hb, hq⟩ ↦ g4 b (h.blocks b hb).1 hq
       · refine Classical.byContradiction fun hn ↦ hq'.1 (.inr ?_)
         cases hq' : st.data.dmem.get? q <;> simp_all
-    · have := hm.mem 0 c.l 74480 rfl j hj
+    · have := hm.mem 0 c.l 74480 e2 j hj
       unfold memByte at this
-      rw [keepsBy_none h6 hj ho] at this
+      rw [keepsBy_none h6 hj ho, e0] at this
       exact this
   · have hsz : szOf lf.S x.1 = n := by
       unfold szOf
@@ -142,8 +156,28 @@ theorem LRun.go {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
       rfl
     have := hm.mem x.1 b n hb j hj
     unfold memByte at this
-    rw [keepsBy_none (hsz ▸ (h7 x hx).2) hj hoff] at this
+    rw [keepsBy_none (hsz ▸ (h7 x hx).2) hj hoff, e0] at this
     exact this
+
+/-- **A walk with the run**, in any environment on the state's memory with the frame first: every leaf is at one of `Ts`. -/
+theorem LRun.goE {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (he : LEntry c) {st : MachineState} (h : LRun c lines bl sp' pf' pv σc st.data)
+    {r0 : Nat} (hr : rspOf st.data = c.l + BitVec.ofNat 64 r0) (hdf : st.data.df = false) {i : Nat} (hpc : st.pc = Host.addrOf (k + i))
+    {env : Env} (e0 : env.mem0 = st.data.dmem) (e1 : env.df = st.data.df) (e2 : env.regions[0]? = some (c.l, 74480)) (hwf : env.WFRo) {S0 : SState} (hm0 : Match env S0 st.data)
+    {Ts : List To} (hw : ∃ lv, run code jt cuts i S0 = some lv ∧ lv.all (fun lf ↦ Ts.any (·.ok lf)) = true)
+    (hret : ∀ T ∈ Ts, T.stop.RetOk env k) (hB : ∀ T ∈ Ts, ∀ q, T.Heap env q → Ours c bl q)
+    {R : MachineState → Prop} (cont : ∀ T ∈ Ts, ∀ st', Went k c lines bl sp' pf' pv σc env T st st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨lv, h1, h2⟩ := hw
+  exact h.goD hp he hr hdf hpc e0 e1 e2 hwf hm0 (dead := []) (fun _ h ↦ absurd h List.not_mem_nil) ⟨lv, h1, List.all_eq_true.mpr fun lf hlf ↦ Bool.or_eq_true_iff.mpr (.inr (List.all_eq_true.mp h2 lf hlf))⟩ hret hB cont
+
+/-- `LRun.goE` in the environment `LEnv`. -/
+theorem LRun.go {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (he : LEntry c) {st : MachineState} (h : LRun c lines bl sp' pf' pv σc st.data)
+    {r0 : Nat} (hr : rspOf st.data = c.l + BitVec.ofNat 64 r0) (hdf : st.data.df = false) {i : Nat} (hpc : st.pc = Host.addrOf (k + i))
+    {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} (hwf : (LEnv st.data c.dc rs ro ret).WFRo) {S0 : SState} (hm0 : Match (LEnv st.data c.dc rs ro ret) S0 st.data)
+    {Ts : List To} (hw : ∃ lv, run code jt cuts i S0 = some lv ∧ lv.all (fun lf ↦ Ts.any (·.ok lf)) = true)
+    (hret : ∀ T ∈ Ts, T.stop.RetOk (LEnv st.data c.dc rs ro ret) k) (hB : ∀ T ∈ Ts, ∀ q, T.Heap (LEnv st.data c.dc rs ro ret) q → Ours c bl q)
+    {R : MachineState → Prop} (cont : ∀ T ∈ Ts, ∀ st', Went k c lines bl sp' pf' pv σc (LEnv st.data c.dc rs ro ret) T st st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := h.goE hp he hr hdf hpc rfl rfl rfl hwf hm0 hw hret hB cont
 
 /-! ## The refused allocations -/
 

@@ -115,7 +115,7 @@ theorem ends_on {W : Seen} {A : Label → Int64 → Prop} : Ends Comes R.Lowers 
   start hi _ := (R.total _ _ hi).imp fun _ h ↦ ⟨h, fun _ _ h ↦ h⟩
   frame h hq := R.frame _ _ _ _ h hq
   down hu hi h := let ⟨n', h1, h2⟩ := hu _ hi; h n' h1 h2
-  call {n l F st P} hl hA _ h hc := by
+  call {n l F st P} hl hA _ _ h hc := by
     refine call_bind (On := On) hl h (fun _ h ↦ .inr (.inr h)) fun r h1 h2 hm ↦ ?_
     have hr : CallBefore On A l st.data r.data r := ⟨hm, hA, by rw [← h1]; exact .refl _⟩
     have ho : Seen.Le (W.one l st.data r.data) (W.before On A r) :=

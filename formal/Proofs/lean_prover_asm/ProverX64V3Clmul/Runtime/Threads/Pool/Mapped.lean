@@ -160,7 +160,7 @@ theorem libCallAt_kept [Kraken.Labels] {G : Type} {rt : Runtime} {C : LibCalls G
     {R W Rel : MachineData → BitVec 64 → Prop} {Pre : MachineData → Prop} {Post : G → MachineData → MachineData → Prop}
     {g : G} {st : MachineState} {P : G → MachineState → Prop} (h : LibCallAt rt C l R W Rel Pre Post g st P) :
     LibCallAt rt C l R W Rel Pre Post g st fun g' st' ↦ P g' st' ∧
-      KeptOff (fun q ↦ C.own g q ∨ C.own g' q ∨ Rel st.data q) st.data.dmem st'.data.dmem := by
+      KeptOff (fun q ↦ C.own g' q ∨ Rel st.data q) st.data.dmem st'.data.dmem := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun g' st' hr ↦ ⟨h8 g' st' hr, hr.2.2.2.1.2⟩⟩
 
@@ -260,7 +260,7 @@ theorem mapInv_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step 
     split
     · intro e he; simp at he
     · exact hI.2 j
-  | wake W ht _ hb _ hm hv _ _ =>
+  | wake W R ht _ hb _ hm hv _ _ =>
     refine ⟨fun q hq ↦ ?_, hI.2⟩
     show ((_ : DataMem).get? q).isSome
     rw [← hv]

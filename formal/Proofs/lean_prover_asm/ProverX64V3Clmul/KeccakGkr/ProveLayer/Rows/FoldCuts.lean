@@ -21,7 +21,7 @@ open Pair (tabL kappaW keepW)
 /-- The loop's head. -/
 def c9096 : Cut2 :=
   { i := 9096, rs := [(17, 74480)], bounds := [].map fun o ↦ alignFactAt 0 o 16
-    regs := [(.rsp, .ptr 0 16), (.rbp, .var 5), (.r13, .var 54), (.r14, .var 60), (.rax, .var 55), (.rbx, .var 59)]
+    regs := [(.rsp, .ptr 0 16), (.rbp, .var 7), (.r13, .var 54), (.r14, .var 60), (.rax, .var 55), (.rbx, .var 59)]
     vregs := [(.mm0, [.var 127, .var 128]), (.mm1, [.var 129, .bin .xor .W64 (.var 128) (.var 127)]),
       (.mm2, [.bin .xor .W64 (.var 129) (.var 127), .bin .xor .W64 (.var 129) (.var 128)])]
     words := ⟨0, 256, 8, .var 57⟩ :: ⟨0, 1408, 8, .var 58⟩ :: ⟨0, 176, 8, .var 60⟩ :: kappaW ++ keepW }
@@ -48,7 +48,7 @@ def c9096P : Cut2 := { c9096L with words := tabW ++ c9096L.words }
 
 /-- A cut inside. -/
 def mkP (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 :=
-  { c9096' with i, regs := (.rsp, .ptr 0 16) :: (.rbp, .var 5) :: (.r13, .var 54) :: (.r14, .var 60) :: (.rax, .var 55) :: regs, words := words ++ (objW ++ c9096.words) }
+  { c9096' with i, regs := (.rsp, .ptr 0 16) :: (.rbp, .var 7) :: (.r13, .var 54) :: (.r14, .var 60) :: (.rax, .var 55) :: regs, words := words ++ (objW ++ c9096.words) }
 
 def c9108 : Cut2 :=
   { mkP 9108 [
@@ -187,7 +187,7 @@ def nm9299 : List (Nat × List Nat) := [
 def gs9299 : List Nat := [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211]
 
 /-- After the loop. -/
-def c9302 : Cut2 := { c9096 with i := 9302, regs := [(.rsp, .ptr 0 16), (.rbp, .var 5), (.r13, .var 54)], vregs := [] }
+def c9302 : Cut2 := { c9096 with i := 9302, regs := [(.rsp, .ptr 0 16), (.rbp, .var 7), (.r13, .var 54)], vregs := [] }
 
 def cuts : List Nat := [9096, 9108, 9122, 9155, 9169, 9195, 9219, 9243, 9263, 9299, 9302]
 

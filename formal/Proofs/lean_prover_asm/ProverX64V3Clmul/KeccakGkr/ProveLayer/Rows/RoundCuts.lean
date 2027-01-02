@@ -24,7 +24,7 @@ open Fold (c9096 c9302)
 
 /-- A cut of a round: the frame, the kept words and `κ`. -/
 def mkR (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) : Cut2 :=
-  { i, rs := [(17, 74480)], regs := (.rsp, .ptr 0 16) :: (.rbp, .var 5) :: regs, words := ws ++ (kappaW ++ keepW) }
+  { i, rs := [(17, 74480)], regs := (.rsp, .ptr 0 16) :: (.rbp, .var 7) :: regs, words := ws ++ (kappaW ++ keepW) }
 
 /-- Without the word of the tables' capacity. -/
 def noCap (c : Cut2) : Cut2 := { c with words := c.words.filter fun w ↦ w.off != 1264 }
@@ -93,10 +93,10 @@ def c9302R : Cut2 := { c9302 with ret := 9316, rs := [(17, 74480), (19, 8)], ro 
 def c9302W : Cut2 := { c9302R with words := [⟨1, 0, 8, .label "free"⟩] ++ c9302R.words }
 
 /-- The old block is free. -/
-def c9316 : Cut2 := noCap (mkR 9316 [(.rbx, .var 58), (.r12, .var 57)] [⟨0, 176, 8, .var 60⟩])
+def c9316 : Cut2 := noCap (mkR 9316 [(.rbx, .var 58), (.r12, .var 57), (.r15, .var 24)] [⟨0, 176, 8, .var 60⟩])
 
 /-- After the last round. -/
-def c9317 : Cut2 := mkR 9317 [(.r12, .var 61), (.r13, .var 54)] [⟨0, 1272, 8, .var 54⟩]
+def c9317 : Cut2 := mkR 9317 [(.r12, .var 61), (.r13, .var 54), (.r15, .var 24)] [⟨0, 1272, 8, .var 54⟩]
 
 def cuts : List Nat := [8373, 8389, 8408, 9012, 9020, 9063, 9096, 9302, 9306, 9317]
 

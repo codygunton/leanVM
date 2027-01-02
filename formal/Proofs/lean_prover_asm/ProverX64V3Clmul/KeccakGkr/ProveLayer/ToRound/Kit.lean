@@ -160,9 +160,7 @@ theorem fx_reg (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) (hr : rspOf m
     exact ho.elim (fun h' ↦ g2 (out_rs h')) fun ⟨b, hb, h'⟩ ↦ g4 b (h.blocks b hb).1 h'
   | red =>
     obtain ⟨-, ha, hk⟩ := h.tableAt he red_mem
-    have ha : (addrOf redLbl).toNat % 16 = 0 := by
-      have := Nat.dvd_trans (Nat.dvd_of_mod_eq_zero red_align) (Nat.dvd_of_mod_eq_zero ha)
-      exact Nat.mod_eq_zero_of_dvd this
+    have ha : (addrOf redLbl).toNat % 16 = 0 := he.link.align _ red_align
     have hN : NoWrap (addrOf redLbl) 16 := by
       have := (addrOf redLbl).isLt
       unfold NoWrap
@@ -371,7 +369,7 @@ theorem rs_keep (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) {q : BitVec 
   exact ⟨Option.isSome_iff_ne_none.mpr fun e ↦ hb (.inr (by rw [e]; rfl)), fun h ↦ hb (.inl h), fun hs ↦ (he.rsOff q hq).1 (he.stk_ret hs)⟩
 
 theorem KeptB.keep (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) {b : Region} (hb : KeptB c bl b) {q : BitVec 64} (hq : InRange b.1 b.2 q) : Keep c σ m.dmem q :=
-  hb.elim (fun hb ↦ R.block_keep he hb hq) fun hb ↦ rs_keep he R ⟨b, hb, hq⟩
+  hb.elim (fun hb ↦ R.blk_keep he hb hq) fun hb ↦ rs_keep he R ⟨b, hb, hq⟩
 
 /-- **From the kit's state**: what it keeps, but `G` and `D`, which are off `K`. -/
 theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LSt.eff {r : Nat} {X : BitVec 64 → Prop} (L : LSt c.dc r X W m σ' m') (hX : ∀ b ∈ K, ∀ q, InRange b.1 b.2 q → X q) : Eff c K W m.dmem m'.dmem := by
@@ -475,7 +473,7 @@ structure NullB (k : Nat) (s0 : MachineState) (c : LCall) (lines : Nat → BitVe
   at_ : ∃ σ', AtL k c lines bl sp pf pv σ' i st'
   null : NullFrom s0 f st'
 
-theorem callocG (hca : CallocSpec c.rt S') (hSi : S' ≤ 32760) (he : LEntry c) (h : AtCall k c lines bl sp pf pv σ "calloc" i st) {n : Nat} (hn : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = n) (hpos : 0 < n)
+theorem callocG (hca : CallocSpec c.rt S') (hSi : Fits c S') (he : LEntry c) (h : AtCall k c lines bl sp pf pv σ "calloc" i st) {n : Nat} (hn : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = n) (hpos : 0 < n)
     (null : ∀ st', NullB k s0 c lines bl sp pf pv i "calloc" st' → Goes k s0 M st')
     (ok : ∀ st', NewB k c lines bl sp pf pv i n st st' → BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0) → Goes k s0 M st') : Goes k s0 M st := by
   refine Goes.cpsR (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σ st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
@@ -488,7 +486,7 @@ theorem callocG (hca : CallocSpec c.rt S') (hSi : S' ≤ 32760) (he : LEntry c) 
   · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩⟩
   · exact ok st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, h2, fun K hK ↦ L.eff fun b hb q hq ↦ (hK b hb).keep he h.run hq⟩ hz
 
-theorem mallocG (hmal : MallocSpec c.rt S') (hSi : S' ≤ 32760) (he : LEntry c) (h : AtCall k c lines bl sp pf pv σ "malloc" i st) {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
+theorem mallocG (hmal : MallocSpec c.rt S') (hSi : Fits c S') (he : LEntry c) (h : AtCall k c lines bl sp pf pv σ "malloc" i st) {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
     (null : ∀ st', NullB k s0 c lines bl sp pf pv i "malloc" st' → Goes k s0 M st')
     (ok : ∀ st', NewB k c lines bl sp pf pv i n st st' → Goes k s0 M st') : Goes k s0 M st := by
   refine Goes.cpsR (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σ st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
@@ -501,7 +499,7 @@ theorem mallocG (hmal : MallocSpec c.rt S') (hSi : S' ≤ 32760) (he : LEntry c)
   · exact ok st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, h2, fun K hK ↦ L.eff fun b hb q hq ↦ (hK b hb).keep he h.run hq⟩
 
 /-- **A call of `free`.** -/
-theorem freeG (hfree : FreeSpec c.rt S') (hSi : S' ≤ 32760) (he : LEntry c) (h : AtCall k c lines bl sp pf pv σ "free" i st) {b : Region} (hdi : reg st.data .rdi = b.1) (hb : b ∈ bl) (hsub : bl'.Sublist bl) (hnb : b ∉ bl')
+theorem freeG (hfree : FreeSpec c.rt S') (hSi : Fits c S') (he : LEntry c) (h : AtCall k c lines bl sp pf pv σ "free" i st) {b : Region} (hdi : reg st.data .rdi = b.1) (hb : b ∈ bl) (hsub : bl'.Sublist bl) (hnb : b ∉ bl')
     (ok : ∀ st' σ', AtL k c lines bl' sp pf pv σ' i st' → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → (∀ K, (∀ b' ∈ K, KeptB c bl' b') → Eff c K [(0, 16)] st.data.dmem st'.data.dmem) → Goes k s0 M st') : Goes k s0 M st := by
   refine Goes.cps (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LRun c lines bl' sp pf pv σ' st'.data ∧
       LSt c.dc 16 (KeepBut c σ st.data.dmem (InRange b.1 b.2) fun _ ↦ False) [(0, 16)] st.data σ' st'.data)

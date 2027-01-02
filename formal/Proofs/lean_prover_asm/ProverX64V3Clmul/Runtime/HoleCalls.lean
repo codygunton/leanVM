@@ -105,9 +105,9 @@ theorem tls_get_addr_hole {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) : TlsGet
 
 /-- **`__cxa_thread_atexit_impl`'s contract with the hole owned.** -/
 theorem cxa_thread_atexit_hole (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (holeRt rt d0) S := by
-  intro σ m ⟨hpre, hrest⟩
+  intro σ m hpre hc hd
   obtain ⟨σ0, rfl, hpre0, hn⟩ := rtPre_hole hpre
-  exact (h σ0 m ⟨hpre0, hrest⟩).mono fun st ⟨hpc, hrsp, ⟨σ1, hrt, hl, hk⟩, hdf'⟩ ↦
+  exact (h σ0 m hpre0 hc hd).mono fun st ↦ .imp_left fun ⟨hpc, hrsp, ⟨σ1, hrt, hl, hk⟩, hdf'⟩ ↦
     ⟨hpc, hrsp, ⟨withHole σ1 d0, rtPost_hole hrt hn hk, hl, hk⟩, hdf'⟩
 
 end

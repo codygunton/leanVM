@@ -16,6 +16,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Model.KeccakGkr.Power
 open ProverX64V3Clmul.KeccakGkr.ProverSumsClosure12
 open ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd
+open ProverX64V3Clmul.KeccakGkr.Layer.Pass (wroteS wrote8 wrote8_at)
 open ProverX64V3Clmul.KeccakGkr.FoldGroup (Lift)
 open ProverX64V3Clmul.KeccakGkr.SlotSlices (wenv add_off ldW ld ptr0)
 open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte)

@@ -59,6 +59,15 @@ structure FillDblPre [Kraken.Labels] (r : List E) (m : MachineData) : Prop where
   apFS32 : Apart (stackBelow m 152) 160 (addrOf spill32) 32
   apFS16 : Apart (stackBelow m 152) 160 (addrOf spill16) 16
 
+/-- **`fill_eq_doubling`'s bytes are the run's**: it writes `out` and its frame, and reads `r`, the constants and the return address besides. -/
+structure FillDblIn [Kraken.Labels] (r : List E) (m : MachineData) (Rd Wr : BitVec 64 → Prop) : Prop where
+  out : ∀ i < 24 * 2 ^ r.length, Rd (reg m .rdx + BitVec.ofNat 64 i) ∧ Wr (reg m .rdx + BitVec.ofNat 64 i)
+  frame : ∀ i < 160, Rd (stackBelow m 152 + BitVec.ofNat 64 i) ∧ Wr (stackBelow m 152 + BitVec.ofNat 64 i)
+  rR : ∀ i < 24 * r.length, Rd (reg m .rdi + BitVec.ofNat 64 i)
+  one : ∀ i < 16, Rd (addrOf oneConst + BitVec.ofNat 64 i)
+  s32 : ∀ i < 32, Rd (addrOf spill32 + BitVec.ofNat 64 i)
+  s16 : ∀ i < 16, Rd (addrOf spill16 + BitVec.ofNat 64 i)
+
 /-- `fill_eq_doubling`'s postcondition: `out[x] = eq(r, x)`. -/
 def FillDblPost (r : List E) (m m' : MachineData) : Prop :=
   (∀ x < 2 ^ r.length,

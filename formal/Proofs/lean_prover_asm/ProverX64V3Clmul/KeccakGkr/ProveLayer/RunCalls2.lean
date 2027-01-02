@@ -81,7 +81,7 @@ theorem LRun.rcAt (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) : RcAt 
   · exact h6 (.inl h')
 
 /-- **The precondition of a call on the transcript**, from the run's state at the callee's entry: its other arguments are the round constants, regions `fs` of the frame and blocks `bs` of the run. -/
-theorem LRun.psPre (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Si ≤ 32760) {fs : List (Nat × Nat)}
+theorem LRun.psPre (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) {fs : List (Nat × Nat)}
     (hfs : ∀ f ∈ fs, 16 ≤ f.1 ∧ 0 < f.2 ∧ f.1 + f.2 ≤ 74480) (hfp : fs.Pairwise fun f g ↦ f.1 + f.2 ≤ g.1 ∨ g.1 + g.2 ≤ f.1) {bs : List Region} (hbs : bs.Sublist bl) :
     PsCallPre c.rt Si σc c.ps sp' pf' c.os (hT c pv) ((rcAddr, rcSize) :: (fs.map (frameReg c) ++ bs)) d := by
   obtain ⟨hpre, hcr, hSi'⟩ := h.callPre he hr hdf hSi
@@ -208,7 +208,7 @@ theorem frame_of_rel {rt : Runtime} {n : Nat} {σ σ' : RtState} {W G G0 Rel : B
 
 /-- **After a call that may move the proof's block and the run's blocks `gone`** to the blocks `pv'.block 1 ++ nb`: it writes its stack, the frame's ranges `dr`, the transcript's `288` bytes and the run's own bytes `D`.
 The blocks `keep` stay. -/
-theorem LRun.moved (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Si ≤ 32760) {W D : BitVec 64 → Prop}
+theorem LRun.moved (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) {W D : BitVec 64 → Prop}
     {gone keep nb : List Region} {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 (fun q ↦ scratch d Si q ∨ W q) (InRegions (pv.block 1 ++ gone)) d d')
     (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) (hlow : (0, 16) ∈ dr) (hW : ∀ q, W q → InDr c dr q ∨ InRange c.ps psSize q ∨ D q) (hD : ∀ q, D q → Ours c bl q)
     (hgone : ∀ b ∈ gone, b ∈ bl) (hkeep : keep.Sublist bl) (hdisj : ∀ b ∈ keep, b ∉ gone) {sp'' : Sponge} {pf'' : List UInt8} {pv' : VecHdr}
@@ -317,7 +317,7 @@ theorem withReach {P : MachineState → Prop} (h : ∀ R, (∀ s, P s → Eventu
   (eventually_reaches (h P fun _ hs ↦ .done _ hs)).bind fun s ⟨h1, h2⟩ ↦ cont s h1 h2
 
 /-- **A call of `add_scalar`** on the element at the frame's offset `o`. Its other end is a failed allocation. -/
-theorem LRun.addScalar (hadd : AddScalarAt c.rt S) (hSi : addScalarStack S ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64)
+theorem LRun.addScalar (hadd : AddScalarAt c.rt S) (hSi : Fits c (addScalarStack S)) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64)
     (hdf : st.data.df = false) (hpc : st.pc = Kraken.label! addScalarSym) (hdi : reg st.data .rdi = c.ps) {o : Nat} (hsi : reg st.data .rsi = c.l + BitVec.ofNat 64 o) (ho : 16 ≤ o) (ho' : o + 24 ≤ 74480)
     {x : E} (hx : BytesAt st.data.dmem (c.l + BitVec.ofNat 64 o) x.toBytes) (hgr : sp'.ground = none) (hlen : pf'.length < 2 ^ 61) (hab : ∀ st', AllocAbort st' → Reaches st st' → R st')
     (cont : ∀ st' σ' pv', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LRun c lines bl (observed sp' x) (pf' ++ x.toBytes) pv' σ' st'.data →
@@ -354,7 +354,7 @@ theorem LRun.duplex (hdup : DuplexSpec) (he : LEntry c) (h : LRun c lines bl sp'
       LSt c.dc 16 (KeepBut c σc st.data.dmem (InRegions (pv.block 1)) (InRange c.ps psSize)) [(0, 16), (o, o + 24)] st.data σc st'.data →
       BytesAt st'.data.dmem (c.l + BitVec.ofNat 64 o) (sampled sp').1.toBytes → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  have hSi : duplexStack ≤ 32760 := by decide
+  have hSi : Fits c duplexStack := Nat.le_trans (by decide) he.room
   have hP := h.psPre he hr hdf hSi (fs := [(o, 24)]) (bs := []) (fun f hf ↦ by rw [List.mem_singleton.mp hf]; exact ⟨ho, Nat.succ_pos 23, ho'⟩) (List.pairwise_singleton ..) (List.nil_sublist _)
   obtain ⟨-, -, hrt, hps, hdj, hno, -⟩ := hP
   have hdj : ProverAsm.Statement.TranscriptTier.Disjoint (stackRegion st.data duplexStack :: (rcAddr, rcSize) :: frameReg c (o, 24) :: (c.ps, psSize) :: (hT c pv).blocks) := hdj
@@ -402,7 +402,7 @@ theorem LRun.duplex (hdup : DuplexSpec) (he : LEntry c) (h : LRun c lines bl sp'
     · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       rw [Prove.add_add_ofNat]
       exact .inl (he.stk_ret (he.frameOk.1.frame_stack (o := o + i) (show o + i < 74480 by omega)))
-    · exact .inl (he.stk_ret (scratchRet_stk he.frameOk.1 hr (by have := he.frameOk.2; omega) (scratch_ret hq)))
+    · exact .inl (he.stk_ret (scratchRet_stk he.frameOk.1 hr (he.fits hSi) (scratch_ret hq)))
   have hnwP : NoWrap c.ps psSize := he.psNoWrap
   have hps' : ProverStateAt σc st'.data.dmem c.ps (duplexed sp') pf' c.os (hT c pv) := ProverAsm.Transcript.X64Tier.ProverStateAt.keep_fs h.ps hfs hsv.2 hs
     (fun q hq ↦ by

@@ -186,14 +186,14 @@ theorem tls_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
 
 /-- **Segment 1**: `LocalJob.walk` from `__tls_get_addr`'s return. -/
 theorem seg1 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {kr : Nat}
-    (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr) (h : Site D y) {A : Prop} (hA : ¬ A)
+    (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr) (h : Site D y) (habort : ∀ st, LibAbort st → D.stop st) {A : Prop} (hA : ¬ A)
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
     {Rest : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (hn : 2 ≠ n c)
     {γ : Ghost} {st : MachineState} (hco : ClaimOf D.T D.job.tasks c) (hb : Bd k D y Rest c m0 1 (γ.tok c.worker) st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem) :
     Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun st₁ => SegPost D True A y.W Q n (Bd k D y Rest) c m0 1 γ st (fun _ => False) st₁ ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) st₁
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) D.stop st₁
           (SegPost D True A y.W Q n (Bd k D y Rest) c m0 1 γ st fun _ => False)) st := by
   obtain ⟨r, a⟩ := hb
   have hO := h.ok
@@ -259,7 +259,7 @@ theorem seg1 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of hO hco r.stk hs0 hg hpl (fun q hq => hC.saved.2 q (hL.kept q hq)) hs2 hC.df (j := 512)
         (hsp2.trans (fr_zero m0)) (by omega)
-    refine hq2.cxa trivial hA hn (Nat.le_refl _)
+    refine hq2.cxa trivial hA habort hn (Nat.le_refl _)
       (.of_sub (n := 512) r.pre.2.2.2.2.1 (hsp2.trans (fr_zero m0)) (by decide) hC.df) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
     -- the frame is above `register`'s 56 bytes, and the C library's
     have hab : ∀ o, o < 520 → st'.data.dmem.get? (fr m0 o) = s.data.dmem.get? (fr m0 o) := fun o ho =>

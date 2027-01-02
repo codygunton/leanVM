@@ -102,6 +102,9 @@ theorem allocFill : wAlloc.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wAlloc.S1.reg 
 theorem entryCap : wEntry.S1.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
+/-- RDI at `malloc`'s failure: the alignment. -/
+theorem errRdi : wErr.S0.reg .rdi = some (.lit 8) := by decide +kernel
+
 theorem allocErr : wAlloc.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 

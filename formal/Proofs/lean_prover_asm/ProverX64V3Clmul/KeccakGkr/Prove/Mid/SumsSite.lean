@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsEnd
 /-!
 # `Witness::prove`'s sums dispatch: the pool's path (x86-64)
 
-- `JobByte`: what a byte of the job is at the head (none of the dispatch's shared bytes, of the runtime's or of its GOT slots, data memory);
+- `jobByte_src`, `SumsHead.byte`: the job's bytes at the head (`JobByte`);
 - `SumsHead.inv`: the job's invariant at the head; `SumsHead.view`: in the sequential view of `drain`'s call;
 - `sums_pool`: from `POOL`'s test to the dispatch's end (`SumsEnd`), by `AtOpen.sums` from the opening to the end of the wait.
 -/
@@ -19,64 +19,24 @@ open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Statement (SliceAt F192At KAt)
 open ProverX64V3Clmul.KeccakGkr.StepSums (Layout JobEnv Inv Reads RdG Bytes)
 
-@[expose] public section
-
-/-- **A byte of the job at the head**, in memory `d` with the lines `lines`, the runtime `σc`: none of the dispatch's shared bytes, none of the
-runtime's memory or its GOT slots, data memory, off what the dispatch's own code writes; on the call's stack only in the frame from `104`. -/
-structure JobByte [Host] (c : Call) (lines : Nat → BitVec 64 × Nat) (σc : RtState) (d : MachineData) (q : BitVec 64) : Prop where
-  shared : ¬ c.X.Shared lines d.dmem q
-  own : ¬ σc.own q
-  map : (d.dmem.get? q).isSome
-  got : GotApart q 1
-  disp : ¬ (DispW kitK2 c d q ∨ (2 ≤ c.X.T ∧ LateFree σc c.X.wp c.X.T c.X.tbs q) ∨ RtMem σc c.X.T lines d.dmem q)
-  stack : scratchRet c.m0 c.n q → c.base.toNat + 104 ≤ q.toNat
-
-end
-
 public section
 
 variable [Host] {k : Nat} {c : Call} {g : Nat → BitVec 64} {tns : List (BitVec 64 × BitVec 64)} {sps : List (BitVec 64)} {d : MachineData}
   {lines : Nat → BitVec 64 × Nat} {σc : RtState}
 
-/-- A byte of a block of the run. -/
-theorem jobByte_block (he : Entry c) {bl : List Region} (hr : RunAt c lines bl (sp1 c) σc d) {b : Region} (hb : b ∈ bl) {q : BitVec 64}
-    (hin : InRange b.1 b.2 q) : JobByte c lines σc d q := by
-  obtain ⟨b1, b2, b3, b4, hn, hS0⟩ := he.rsp_toNat
-  obtain ⟨ho, hm⟩ := hr.block_off hb hin
-  have hns := he.block_not_stack hr hb hin
-  have hS := (hr.blOff b hb q hin).1
-  refine ⟨hS, ho, hm, gotApart_one (hr.frame.rtAt.2.2.2.1 b (hr.blocks b hb).1) hin, off_disp hr hS ho hm
-    (fun h ↦ hns (frame_scratch he (by unfold InRange at h ⊢; omega))) (fun h ↦ hns (frame_scratch he (by
-      obtain ⟨j, hj, e⟩ := eq_add_of_inRange h
-      rw [e, add_add_ofNat]
-      exact inRange_of_lt _ (by omega)))) fun h ↦ hns (he.out_stack h).1, fun h ↦ absurd h hns⟩
-
 /-- A byte that the job reads. -/
 theorem jobByte_src (he : Entry c) {bl : List Region} (hr : RunAt c lines bl (sp1 c) σc d) {q : BitVec 64} (hq : JobSrc c bl q) :
-    JobByte c lines σc d q := by
+    JobByte kitK2 c lines σc d q := by
   obtain ⟨b1, b2, b3, b4, hn, hS0⟩ := he.rsp_toNat
   rcases hq with ⟨h1, h2, h3⟩ | ⟨b, hb, hin⟩ | hR
-  · have hst : scratchRet c.m0 c.n q := frame_scratch he (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega)
-    have hS := hr.stackX q (.inl hst)
-    have ho : ¬ σc.own q := KeccakGkr.Frame.not_own he.rt hr.frame (fun _ hp ↦ (he.oldLine_off hp).1) hst
-    have hm := hr.stackMapped he hst
+  · refine jobByte_frame he hr h1 (by omega) fun s hs ↦ ?_
+    obtain rfl := List.mem_singleton.mp hs
     have hv : (c.base + BitVec.ofNat 64 312).toNat = c.base.toNat + 312 := toNat_add_ofNat _ _ (by omega)
-    refine ⟨hS, ho, hm, fun l hl i hi hin ↦ he.rt.2.2.2.2.2 l hl i hi ?_, off_disp hr hS ho hm
-      (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega) (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hv]; omega)
-      (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega), fun _ ↦ h1⟩
-    rw [ProverX64V3Clmul.Runtime.eq_of_inRange_one hin]
-    exact hst
-  · exact jobByte_block he hr hb hin
-  · have hm0 := he.rdMap q hR
-    have hS := hr.rd_notShared he hR hm0
-    have hns := (he.rd q hR).2.1
-    have ho : ¬ σc.own q := fun h ↦ (rel_of_born (hr.born (.inl h))).elim (he.rd_not_rel hR) (not_unm_of_isSome hm0)
-    have hm : (d.dmem.get? q).isSome := by rw [hr.rd_get he hR hm0]; exact hm0
-    refine ⟨hS, ho, hm, (he.rdX q hR).2, off_disp hr hS ho hm
-      (fun h ↦ hns (frame_scratch he (by unfold InRange at h ⊢; omega))) (fun h ↦ hns (frame_scratch he (by
-        obtain ⟨j, hj, e⟩ := eq_add_of_inRange h
-        rw [e, add_add_ofNat]
-        exact inRange_of_lt _ (by omega)))) fun h ↦ hns (he.out_stack h).1, fun h ↦ absurd h hns⟩
+    change ¬ InRange (c.base + BitVec.ofNat 64 312) 8 _
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hv]
+    omega
+  · exact jobByte_block he slotsIn2 hr hb hin
+  · exact jobByte_rd he slotsIn2 hr hR
 
 /-- The buffer's bytes: `48 n` from ghost `82`. -/
 theorem layM_buf {q : BitVec 64} : InRange (layM c g tns sps).buf (24 * (layM c g tns sps).N) q ↔ InRange (g 82) (48 * nM c) q := by
@@ -85,10 +45,10 @@ theorem layM_buf {q : BitVec 64} : InRange (layM c g tns sps).buf (24 * (layM c 
 
 /-- **Every byte of the job** at the head. -/
 theorem SumsHead.byte (H : SumsHead c g tns sps d) (he : Entry c) (hr : RunAt c lines (sumsBl c g :: blkF c g tns) (sp1 c) σc d) {q : BitVec 64}
-    (hq : Bytes (layM c g tns sps) q) : JobByte c lines σc d q := by
+    (hq : Bytes (layM c g tns sps) q) : JobByte kitK2 c lines σc d q := by
   rcases hq with hq | hq
   · exact jobByte_src he hr ((H.src q hq).imp_right (·.imp_left fun ⟨b, hb, h⟩ ↦ ⟨b, List.mem_cons_of_mem _ hb, h⟩))
-  · exact jobByte_block he hr (b := sumsBl c g) List.mem_cons_self (layM_buf.mp hq)
+  · exact jobByte_block he slotsIn2 hr (b := sumsBl c g) List.mem_cons_self (layM_buf.mp hq)
 
 /-- **The job's invariant at the head.** -/
 theorem SumsHead.inv (H : SumsHead c g tns sps d) (he : Entry c) (hr : RunAt c lines (sumsBl c g :: blkF c g tns) (sp1 c) σc d) :
@@ -107,23 +67,6 @@ theorem SumsHead.inv (H : SumsHead c g tns sps d) (he : Entry c) (hr : RunAt c l
     · exact (hr.rdByte he hR (he.rdMap q hR)).2 _ List.mem_cons_self hq
   · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hR
     exact hr.frame.rtAt.2.2.2.1 _ (hr.blocks _ List.mem_cons_self).1 "memset" (by simp [runtimeSyms]) j hj hq
-
-/-- **What the publication leaves of the job's memory**: each byte of the job as at the head, and `memset`'s GOT slot. -/
-theorem pub_job (hI : ProverX64V3Clmul.DispKit.HeadInv kitK2.kit c σc lines d) {sl : List (Nat × Nat × DVal)} {d' : DataMem}
-    (hk : ProverX64V3Clmul.DispKit.PubKeep kitK2.kit c sl d d') {q : BitVec 64}
-    (hq : JobByte c lines σc d q ∨ InRange (gotAddr "memset") 8 q) : d'.get? q = d.dmem.get? q := by
-  rcases hq with hq | hq
-  · by_cases hin : InRange c.base 2016 q
-    · exact hk.frame q (fun h ↦ hq.disp (.inl h)) hin
-    · refine hk.same q fun h ↦ hq.disp (.inl ?_)
-      rcases h with h | h | h | h
-      · exact .inl h
-      · exact absurd h hin
-      · exact .inr (.inr (.inr (.inl h)))
-      · exact .inr (.inr (.inr (.inr h)))
-  · refine hk.same q fun h ↦ ?_
-    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-    exact (ProverX64V3Clmul.DispKit.pub_offRt hI h).2 "memset" (by simp [runtimeSyms]) j hj (ProverX64V3Clmul.Mle.FillTab.inRange_self _)
 
 /-- The claims of the sums' job write only the buffer. -/
 theorem sums_eff {y : Layout} {d1 : DataMem} (hI : Inv y d1) {cell : BitVec 64} (hcell : ∀ i < 8, ¬ InRange y.buf (24 * y.N) (cell + BitVec.ofNat 64 i))
@@ -219,56 +162,19 @@ theorem sums_call (he : Entry c) {st0 : MachineState}
   have hk := hh.kit he (sumsVt_kit he)
   have hI := hk.inv
   have HP := openPre_of (K := kitK2) he hr hT (sumsVt_kit he) hh.rsp
-  have hdisp := hr.disp
-  obtain ⟨b1, b2, b3, b4, hn, hS0⟩ := he.rsp_toNat
   let y := layM c g tns sps
-  have hrsp : rspOf m = c.base + 8#64 := OF.rsp
-  have hrdi : reg m .rdi = c.X.p := OF.rdi
   -- The job's memory at the call.
   have hinv0 := H.inv he hr
   have hbyte := fun {q} (hq : Bytes y q) ↦ H.byte he hr hq
-  have hjm : ∀ {q}, (JobByte c lines σc st0.data q ∨ InRange (gotAddr "memset") 8 q) → m.dmem.get? q = st0.data.dmem.get? q := fun hq ↦
-    pub_job hI OF.memV.keep hq
+  have hjm : ∀ {q}, (JobByte kitK2 c lines σc st0.data q ∨ InRange (gotAddr "memset") 8 q) → m.dmem.get? q = st0.data.dmem.get? q := fun hq ↦
+    pub_job hI OF.memV.keep (by simp [runtimeSyms]) hq
   have hinv : Inv y m.dmem := hinv0.congr (fun q hq ↦ hjm (hq.imp_left fun h ↦ hbyte (.inl h))) fun q hq ↦ OF.memV.keep.kept q (hbyte hq).map
-  have hscJ : ∀ {q}, JobByte c lines σc st0.data q → ¬ scratch m (Sd + drainFrame) q := fun {q} hq hs ↦ by
-    have hsR : scratchRet m (Sd + drainFrame) q := by unfold scratch at hs; unfold scratchRet; unfold InRange at hs ⊢; omega
-    have h1 := hq.stack ((stk_iff he).mp (OF.scr q hsR))
-    have h8 : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
-    have hSd' : Sd + drainFrame ≤ c.base.toNat + 8 := by omega
-    have e1 : (c.base + 8#64 - BitVec.ofNat 64 (Sd + drainFrame)).toNat = c.base.toNat + 8 - (Sd + drainFrame) := by
-      rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat, h8]; omega), h8, BitVec.toNat_ofNat]; omega
-    unfold scratch at hs
-    rw [hrsp, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1] at hs
-    omega
-  have hpb : ∀ {q}, JobByte c lines σc st0.data q → ¬ PoolBytes σc c.X.T c.X.p c.X.wp c.X.cell c.X.tbs st0.data.dmem q := fun hq hb ↦
-    hq.shared (Disp.shared_iff.mpr (.inl (ProverX64V3Clmul.Mle.FillTab.poolBytes_fixed hdisp.thr hb)))
-  have hoff : ∀ {q}, JobByte c lines σc st0.data q → OffRt σc c.X.T c.X.tbs c.X.off lines q := fun hq ↦
-    ⟨hq.own, hq.got, fun i hi hs ↦ hq.shared (hs.elim (fun hs ↦ .inr (.inr (.inr (.inl ⟨i, hi, hs⟩)))) fun hs ↦ .inl (.inr (.inr ⟨i, hi, hs⟩)))⟩
   refine ⟨hinv, fun q hq ↦ ?_, ?_⟩
   · rw [hjm (.inl (hbyte (.inr hq)))]
     obtain ⟨j, hj', rfl⟩ := eq_add_of_inRange (layM_buf.mp hq)
     exact H.zero j hj'
-  · intro slot hsl stk mem
-    refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_⟩
-    · have hb := hbyte hq
-      obtain ⟨f1, f2⟩ := free_byte (rt := c.rt) (S' := Sd) (job := kitK2.kit.job c (nM c / 512)) (c0 := 0) (stk := stk) (mem := mem) (slot := slot)
-        (priv := fun _ ↦ False) (stop := AtStop) (sc := ⟨c.X.tbs, c.X.off, lines⟩) hT HP.E OF.sinceV hrdi (hpb hb) hb.got fun h ↦ h
-      exact ⟨hscJ hb, f2, f1, hoff hb⟩
-    · have hb := hbyte (.inr hq)
-      have hq' := layM_buf.mp hq
-      have hns := he.block_not_stack hr (b := sumsBl c g) List.mem_cons_self hq'
-      refine free_write (rt := c.rt) (S' := Sd) (σ := σc) (sc := ⟨c.X.tbs, c.X.off, lines⟩) (md := m) (job := kitK2.kit.job c (nM c / 512))
-        (lines := lines) (c0 := 0) (stk := stk) (mem := mem) (slot := slot) (priv := fun _ ↦ False) (stop := AtStop) (hpb hb) hb.got
-        (fun hv ↦ ?_) (fun hs ↦ ?_) (hsl q) fun ht ↦ hb.shared (Disp.shared_of_ro hT ht)
-      · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hv
-        have hrd := he.vtS.2.2 (40 + i) (by omega)
-        rw [← add_add_ofNat] at hrd
-        exact (hr.rdByte he hrd (he.rdMap _ hrd)).2 _ List.mem_cons_self hq'
-      · rw [hrsp] at hs
-        refine hns (frame_scratch he ?_)
-        rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [toNat_add_ofNat _ 8 (by omega)]; omega), toNat_add_ofNat _ 8 (by omega)] at hs
-        rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
-        omega
+  · exact fun slot hsl stk mem ↦ ⟨fun q hq ↦ (hbyte hq).off he hr hT hSd HP OF slot stk mem, fun q hq ↦
+      JobByte.fixed he slotsIn2 hr hT (sumsVt_kit he) OF List.mem_cons_self (layM_buf.mp hq) hsl stk mem⟩
 
 open ProverX64V3Clmul.KeccakGkr.StepSums.SiteProve (AtOpen) in
 /-- **The sums' site at the opening** (`AtOpen`). -/

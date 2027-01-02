@@ -42,23 +42,25 @@ open NativeRustcX64.Sym.Cfg (stopS)
 @[expose] public section
 
 /-- At the entry: region 0 the stack, RSP 8 into it; region 1 the witness, at RDI. -/
-def entryS : SState := init [16, 88] [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
+def entryS : SState := initRo [1] [16, 88] [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
 
 /-- At the search's head: region 0 the stack, RSP at its start. -/
 def testS : SState := init [16] [(.rsp, .ptr 0 0)]
 
 /-- At the extent's load: region 1 the next extent, 40 bytes after RCX. -/
-def loadS : SState := init [16, 40] [(.rsp, .ptr 0 0)] [] [] [(.reg .rcx, 1, -40)]
+def loadS : SState := initRo [1] [16, 40] [(.rsp, .ptr 0 0)] [] [] [(.reg .rcx, 1, -40)]
 
 /-- At the found extent: region 1 the extent, at RCX. -/
-def foundS : SState := init [16, 40] [(.rsp, .ptr 0 0)] [] [] [(.reg .rcx, 1, 0)]
+def foundS : SState := initRo [1] [16, 40] [(.rsp, .ptr 0 0)] [] [] [(.reg .rcx, 1, 0)]
 
 /-- At the padding: region 1 the witness, at RDI. -/
-def padS : SState := init [16, 88] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)]
+def padS : SState := initRo [1] [16, 88] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)]
 
 end
 
 set_option Elab.async false
+
+/-! The witness's region is read-only, so that a walk's accesses are those of a confined run. -/
 
 sym_walk wEntry := run code (jumpTable code) [10, 34] 0 entryS
 sym_walk wTest := run code (jumpTable code) [13, 64] 10 testS

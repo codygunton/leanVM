@@ -17,10 +17,7 @@ What the pool line's lemmas ask of a site, discharged at `replicate`'s from its 
   bytes before one (`not_lib_chain`);
 - `repl_noSlot`: the site has no slot, so `site0_rely`'s `hKw` and `hLw` hold trivially;
 - `first_pc`: the first arrival of a thread at a place from a moment on, which gives `site0_q`'s `hnd` (thread 0's
-  first arrival at `drain`'s entry from `s`, as `n 0`) and `hnout` (its first arrival at `out` from `e₀`, as `b`);
-- `fword_apart`, `fword_not_pool`: the loop frame's two words (`FWordByte`) are off `drain`'s frame and the stack it
-  gives its claims (`Own`, below RSP `sp - 8`) and off the pool's words, so `repl_worker_drain_disp`'s `hKf`, `hKc`
-  for `K := FWordByte sp`, the layout's part of `WorkerHyp.drainW`.
+  first arrival at `drain`'s entry from `s`, as `n 0`) and `hnout` (its first arrival at `out` from `e₀`, as `b`).
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -115,49 +112,5 @@ theorem first_pc {r : Run (arch lib Call Spawn)} {i s : Nat} {pc : Int64}
   exact ⟨n, h1, h2, fun m g1 g2 t ht hpc ↦ h3 m g1 g2 ⟨t, ht, hpc⟩⟩
 
 end
-
-/-- **The loop frame's two words are off `drain`'s frame and its claims' stack**, below RSP `sp - 8` at `drain`'s
-entry (`Own`, `S + 88` bytes up to the return address), for any stack size that leaves the ring room. -/
-theorem fword_apart {sp q : BitVec 64} {x : MachineData} {S : Nat} (hx : rspOf x = sp - 8#64)
-    (hS : S + 200 < 2 ^ 64) (hq : FWordByte sp q) : ¬ Own x S q ∧ ¬ InRange (frame x) 88 q := by
-  simp only [FWordByte, Own, InRange, frame, hx] at *
-  constructor <;> bv_omega
-
-/-- **The loop frame's two words are off the pool's words**: the frame apart from the pool (`WorkerHyp.apart`), not
-wrapping (`WorkerHyp.nwF`), and the pool not wrapping. -/
-theorem fword_not_pool {sp p q : BitVec 64} (ha : Apart (wframe sp) 80 p poolBytes) (hnw : NoWrap p poolBytes)
-    (hw : (wframe sp).toNat + 80 ≤ 2 ^ 64) {o : Nat} (ho : o + 8 ≤ poolBytes) (hq : FWordByte sp q) :
-    ¬ InRange (p + BitVec.ofNat 64 o) 8 q := by
-  simp only [FWordByte, InRange, Apart, NoWrap, wframe, poolBytes] at *
-  bv_omega
-
-/-- **The loop frame's two words are in the worker's stack**: its start's stack (`StartStackIn`, `startDepth` bytes
-below the start's RSP `sp0`) holds the loop frame at `sp0 − 376`. -/
-theorem fword_stack [Kraken.Labels] {L : PoolLayout} {i : Nat} {rt : Runtime} {sp0 sp q : BitVec 64}
-    (hS : Start.StartStackIn L i rt sp0) (hsp : sp0 - 376#64 = sp) (hd : 376 ≤ Start.startDepth rt)
-    (hd' : Start.startDepth rt + 8 < 2 ^ 64) (hq : FWordByte sp q) : InRange (L.stack i).1 (L.stack i).2 q := by
-  refine hS q ?_
-  have hD : (BitVec.ofNat 64 (Start.startDepth rt)).toNat = Start.startDepth rt := by
-    rw [BitVec.toNat_ofNat]; omega
-  subst hsp
-  generalize BitVec.ofNat 64 (Start.startDepth rt) = c at *
-  generalize Start.startDepth rt = D at *
-  simp only [FWordByte, InRange] at *
-  bv_omega
-
-/-- **`repl_worker_drain_disp`'s `hKl` at the loop frame's words** (`OwnApart`): they are the worker's stack's. -/
-theorem fword_hKl {G : Type} {Call : LibCalls G} {L : PoolLayout} {i : Nat} {sp : BitVec 64}
-    (hown : OwnApart Call (ThreadsOwn L)) (hi : i < L.T)
-    (hfr : ∀ q, FWordByte sp q → InRange (L.stack i).1 (L.stack i).2 q) :
-    ∀ (g : G) q, FWordByte sp q → ¬ Call.own g q :=
-  fun g q hq ↦ hown g q ⟨i, hi, .inl (hfr q hq)⟩
-
-/-- **`repl_worker_drain_disp`'s `hKw` at the loop frame's words**: the claims write no byte of the threads' own
-(`hWT`, the job's layout), and the words are the worker's stack's. -/
-theorem fword_hKw {L : PoolLayout} {i : Nat} {sp : BitVec 64} {W : Claim → BitVec 64 → Prop}
-    (hWT : ∀ cl q, W cl q → ¬ ThreadsOwn L q) (hi : i < L.T)
-    (hfr : ∀ q, FWordByte sp q → InRange (L.stack i).1 (L.stack i).2 q) :
-    ∀ cl q, FWordByte sp q → ¬ W cl q :=
-  fun cl q hq hw ↦ hWT cl q hw ⟨i, hi, .inl (hfr q hq)⟩
 
 end ProverAsm.Threads.Pool
