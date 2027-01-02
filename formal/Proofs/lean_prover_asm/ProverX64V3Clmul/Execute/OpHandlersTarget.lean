@@ -9,7 +9,8 @@ import ProverAsm.Heavy
 JUMP's row before its target is `JumpRowBeforeTarget` (`JumpRowTarget.lean`), the order inside KECCAK's handler is `KeccakBodyOrder` (`KeccakOrderTarget.lean`).
 **Open**: a serial KECCAK whose write ends in a conflict (`C6.16:LateConflict`).
 
-`Runtime.Witness.Joint.walkRows_joint` shows the premises on one host together, with a claim's table in a state at the entry of `segments::run`; no state at a handler is shown.
+`Runtime.Witness.Joint.walkRows_joint` shows the premises on one host together, with a claim's table in a state at the entry of `segments::run`; `Joint.Launch.keccak_input_met` has a call of
+`keccak_input`. No state at an opcode's handler is shown.
 -/
 
 namespace Deployment.C6.Target

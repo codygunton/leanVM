@@ -230,6 +230,50 @@ structure EntryOf (c : SegRun.Top.Ctx) (σ : RtState) (xb : List Region) (d : Da
   heap : HeapInv σ d 0x12000000
   bytes : ∀ e ∈ newPuts ++ objPuts c, Has d e
 
+/-- **A memory with the bytes of the loop**, in blocks that the library gave out, is one where the call starts again. -/
+theorem again_ok (R : Real c tls off Sw) {σ : RtState} {xb : List Region} {d : DataMem} (so2 : Sofar c σ (xb ++ c.bl0) c.tb0 d) (hx : ∀ b ∈ newB, b ∈ xb) (hbt : ∀ e ∈ newPuts ++ objPuts c, Has d e) :
+    AgainOk c (EnvW c) theKit pl thePlan theProg (St 0) [] σ xb [(pl, 1872)] objB d := by
+  have hI : SegRunImage d := R.start.entry.image.of_agree fun q hq ↦ (so2.image q (.inl hq)).2.2
+  obtain ⟨g1, g2⟩ := hI.segRo.2.2.1 _ List.mem_cons_self
+  have hm : Has d (c.ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) (pl + 80#64) gH T0 N0 0)) := hbt _ (by simp [objPuts])
+  have hr : Has d (c.ra, 288, wf (raW stA cnA 8 0 0 0 0 0)) := hbt _ (by simp [objPuts])
+  have nd := newB_perm.nodup_iff.1 newB_nodup
+  exact {
+    so := so2
+    topo := R.launch.env
+    planAt := ⟨plH, plan_of (hbt _ (by simp [newPuts])) _, has_word hm 728 _ rfl (by decide) rfl⟩
+    planWF := planWF
+    ins := theIns
+    noPrint := planWF.noPrint
+    marks := fun pc l st h h' ↦ by
+      obtain ⟨-, rfl⟩ := plan_lists h
+      cases h'
+      show ProverAsm.Model.Segments.mayBeLoop ents.size = true
+      unfold ents
+      rw [Array.size_ofFn]
+      decide
+    streams := Nat.le_refl _
+    counts := counts0.1
+    cnts := counts0.2
+    fp := by show F 0 < _; decide
+    reads := fun q h ↦ ⟨_, List.mem_cons_self, h⟩
+    head := fun q h ↦ ⟨_, List.mem_cons_self, Nat.lt_of_lt_of_le h (by decide)⟩
+    planIn := fun b hb ↦ by
+      rw [List.mem_singleton.1 hb]
+      exact hx _ (List.mem_cons_self ..)
+    objsIn := fun b hb ↦ ⟨hx _ (newB_perm.mem_iff.2 (List.mem_cons_of_mem _ hb)), fun h ↦ (List.nodup_cons.1 nd).1 (List.mem_singleton.1 h ▸ hb)⟩
+    apart := (List.nodup_cons.1 nd).2
+    objs := objs_of hbt g1 g2
+    len := has_word hr 40 1 rfl (by decide) rfl
+    links := fun ctrl h1 _ ↦ BitVec.eq_of_toNat_eq (h1.2.symm.trans (has_word hm 696 (addrOf SegRun.Args.emptyGroupLabel).toNat rfl (by decide) rfl).2)
+    rows := fun rh h ↦ by
+      obtain rfl := ProverX64V3Clmul.Execute.SegRun.rowSetAt_unique h (rows_of hr).1
+      intro r hr
+      obtain rfl := (List.mem_replicate.1 hr).2
+      exact ⟨⟨by decide, by decide⟩, fun v hv ↦ by cases hv⟩
+    old := R.old
+    writes := fun q hq ↦ R.writes hq }
+
 theorem entry_of (R : Real c tls off Sw) {Q : RtState → List Region → DataMem → Prop} (K : Carried c Q) (h0 : Q c.σ0 c.bl0 c.m0.dmem) : ∃ σ xb d, EntryOf c σ xb d ∧ Q σ (xb ++ c.bl0) d ∧
     ∀ p, (d.get? p).isSome → (c.m0.dmem.get? p).isSome := by
   obtain ⟨hb, hle, hi⟩ := R.heap
@@ -274,46 +318,7 @@ theorem entry_of (R : Real c tls off Sw) {Q : RtState → List Region → DataMe
       cases h1
   generalize putAll d1 (newPuts ++ objPuts c) = d at so2 hbt hso hk S2 hun
   have ho : ∀ p, σ.own p → d.get? p = d1.get? p := fun p hp ↦ hso p fun hw ↦ (so1.wOk p (.inr hw)).1 hp
-  have hI : SegRunImage d := R.start.entry.image.of_agree fun q hq ↦ (so2.image q (.inl hq)).2.2
-  obtain ⟨g1, g2⟩ := hI.segRo.2.2.1 _ List.mem_cons_self
-  have hm : Has d (c.ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) (pl + 80#64) gH T0 N0 0)) := hbt _ (by simp [objPuts])
-  have hr : Has d (c.ra, 288, wf (raW stA cnA 8 0 0 0 0 0)) := hbt _ (by simp [objPuts])
-  have nd := newB_perm.nodup_iff.1 newB_nodup
-  have A : AgainOk c (EnvW c) theKit pl thePlan theProg (St 0) [] σ xb [(pl, 1872)] objB d := {
-    so := so2
-    topo := R.launch.env
-    planAt := ⟨plH, plan_of (hbt _ (by simp [newPuts])) _, has_word hm 728 _ rfl (by decide) rfl⟩
-    planWF := planWF
-    ins := theIns
-    noPrint := planWF.noPrint
-    marks := fun pc l st h h' ↦ by
-      obtain ⟨-, rfl⟩ := plan_lists h
-      cases h'
-      show ProverAsm.Model.Segments.mayBeLoop ents.size = true
-      unfold ents
-      rw [Array.size_ofFn]
-      decide
-    streams := Nat.le_refl _
-    counts := counts0.1
-    cnts := counts0.2
-    fp := by show F 0 < _; decide
-    reads := fun q h ↦ ⟨_, List.mem_cons_self, h⟩
-    head := fun q h ↦ ⟨_, List.mem_cons_self, Nat.lt_of_lt_of_le h (by decide)⟩
-    planIn := fun b hb ↦ by
-      rw [List.mem_singleton.1 hb]
-      exact List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_cons_self ..))
-    objsIn := fun b hb ↦ ⟨List.mem_cons_of_mem _ (List.mem_append_left _ (newB_perm.mem_iff.2 (List.mem_cons_of_mem _ hb))), fun h ↦ (List.nodup_cons.1 nd).1 (List.mem_singleton.1 h ▸ hb)⟩
-    apart := (List.nodup_cons.1 nd).2
-    objs := objs_of hbt g1 g2
-    len := has_word hr 40 1 rfl (by decide) rfl
-    links := fun ctrl h1 _ ↦ BitVec.eq_of_toNat_eq (h1.2.symm.trans (has_word hm 696 (addrOf SegRun.Args.emptyGroupLabel).toNat rfl (by decide) rfl).2)
-    rows := fun rh h ↦ by
-      obtain rfl := ProverX64V3Clmul.Execute.SegRun.rowSetAt_unique h (rows_of hr).1
-      intro r hr
-      obtain rfl := (List.mem_replicate.1 hr).2
-      exact ⟨⟨by decide, by decide⟩, fun v hv ↦ by cases hv⟩
-    old := R.old
-    writes := fun q hq ↦ R.writes hq }
+  have A := again_ok R so2 (fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hb)) hbt
   exact ⟨σ, xb, d, ⟨A, fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hb), G.inv.frame ho, hbt⟩, S2, hun⟩
 
 /-- **The pool at the new call**; no dispatch reads or writes the plan but by its job. -/

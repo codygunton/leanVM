@@ -9,7 +9,8 @@ import ProverAsm.Heavy
 
 The pop before the destination's writes, inside the handlers, is `WitnessPopCuts` (`WitnessPopTarget.lean`). **Open**: that a late serial conflict is reported with the cursor moved (`C6.12:ConflictAfterPop`).
 
-`Runtime.Witness.Joint.walkRows_joint` shows the premises on one host together, with a claim's table in a state at the entry of `segments::run`; no state at a handler is shown.
+`Runtime.Witness.Joint.walkRows_joint` shows the premises on one host together, with a claim's table in a state at the entry of `segments::run`; `Joint.Launch.serial_hint_met` has a
+state at the serial handler of a witness hint, which the walk reaches, and `Joint.Launch.pop_met` has calls of `Stream::pop` that succeed and that fail. No state at a handler of `walk::<Segment>` is shown.
 -/
 
 namespace Deployment.C6.Target
