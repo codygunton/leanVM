@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Prove.Shape
+public import ProverX64V3Clmul.KeccakGkr.Prove.Ends
 public import ProverX64V3Clmul.KeccakGkr.Prove.Callees
 public import ProverX64V3Clmul.KeccakGkr.Prove.Run
 public import ProverX64V3Clmul.Runtime.Common
@@ -162,6 +162,26 @@ abbrev sp1 (c : Call) : Sponge := (ProverAsm.Statement.Commit.X64.sampledN c.sp 
   if segN c = 0 then [] else [(g 36, 24 * (g 35).toNat)]
 
 omit [Kraken.Labels] in
+/-- A squeeze leaves no grind's challenge waiting. -/
+theorem sampled_ground (sp : Sponge) : (ProverAsm.Statement.Transcript.sampled sp).2.ground = none := by
+  unfold ProverAsm.Statement.Transcript.sampled LeanVM.Protocol.Compile.squeeze
+  cases hg : sp.ground with
+  | some _ => rfl
+  | none => simpa [LeanVM.Protocol.Compile.duplex] using hg
+
+omit [Kraken.Labels] in
+/-- Challenges drawn from a sponge with no grind's challenge waiting leave none waiting. -/
+theorem sampledN_ground : ∀ (sp : Sponge) (n : Nat), sp.ground = none →
+    (ProverAsm.Statement.Commit.X64.sampledN sp n).2.ground = none
+  | _, 0, h => h
+  | sp, n + 1, _ => sampledN_ground _ n (sampled_ground sp)
+
+omit [Kraken.Labels] in
+/-- After the segment's challenges, no grind's challenge waits . -/
+theorem sp1_ground (h : c.sp.ground = none) : (sp1 c).ground = none :=
+  sampledN_ground _ _ h
+
+omit [Kraken.Labels] in
 theorem length_sampledN (sp : Sponge) :
     ∀ n, (ProverAsm.Statement.Commit.X64.sampledN sp n).1.length = n
   | 0 => rfl
@@ -220,7 +240,7 @@ structure SegCall (k : Nat) (c : Call) (st : MachineState) : Prop where
   rdx : (reg st.data .rdx).toNat = segN c
   pre : ProverAsm.Transcript.X64Tier.SampleVec.CallPre c.rt c.S c.σ c.sp c.pf c.os c.h st.data
   run : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec c.rt c.S → Eventually (step1 Host.exe) (fun st2 ↦
-    (∃ g', At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g' st2 (rtRel (RelC c))) ∨ AtStop st2) st
+    Refused k st st2 ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g' st2 (rtRel (RelC c))) st
 
 /-- **The segment's `sample_vec` call**, from a cut `A` over the entry's regions before any call. -/
 theorem seg_call (he : Entry c) {A : Cut2} {PA : (Nat → BitVec 64) → MachineData → Prop}
@@ -274,10 +294,10 @@ theorem seg_call (he : Entry c) {A : Cut2} {PA : (Nat → BitVec 64) → Machine
   let env := A.envAt k g st.data
   let Rc : BitVec 64 → Prop := fun a ↦
     c.σ.own a ∨ InRange c.lo (c.S - 8) a ∨ (st1.data.dmem.get? a).isNone
-  refine (At2.callS (Stp := ProverAsm.Runtime.AllocStop) (B := c64) (P' := P64 c) (H' := NoH) hA hm hpc
+  refine sub_back (.head _) (.refl _) hpc ((At2.callS (Stp := ProverAsm.Runtime.AllocStop) (B := c64) (P' := P64 c) (H' := NoH) hA hm hpc
     (hsv c.σ c.sp c.pf c.os c.h) hpre rfl (σ := []) (res := []) (resM := segRes) (p := 8)
     (lim := lim0) (clim := segClim) (cp := []) (Rc := Rc) hok fun st2 hpost ↦ ?_).mono
-    fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) fun h ↦ .inr h.atStop
+    fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) fun h ↦ .inr (.of_stop h))
   obtain ⟨⟨σ', hrp, hdf2, hno, hps2, hvec, cap, ptr, hcapW, hptrW, hlive⟩, -⟩ := hpost
   rw [hsi1, hdx] at hps2
   rw [hdi1, hdx] at hvec
@@ -518,9 +538,9 @@ theorem to_segCall : Eventually (step1 Host.exe) (SegCall k c) ⟨c.m0, Host.add
 
 /-- **From the entry to the segment**: a stop, or `sample_vec`'s return at `c64`. -/
 theorem to_seg (hsv : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec c.rt c.S) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
+    Eventually (step1 Host.exe) (fun st ↦ Refused k ⟨c.m0, Host.addrOf k⟩ st ∨
       ∃ g, At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g st (rtRel (RelC c))) ⟨c.m0, Host.addrOf k⟩ :=
-  (to_segCall hp he).bind fun _ h ↦ (h.run hsv).mono fun _ h ↦ h.symm
+  thenRun (to_segCall hp he) fun _ h ↦ h.run hsv
 
 end
 

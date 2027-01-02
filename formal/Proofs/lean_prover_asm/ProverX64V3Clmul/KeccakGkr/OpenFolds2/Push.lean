@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.OpenFolds.Row
+public import ProverX64V3Clmul.KeccakGkr.OpenFolds2.FoldCalls
 public import ProverX64V3Clmul.KeccakGkr.OpenFolds2.Walks
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure02
@@ -12,7 +13,6 @@ import ProverAsm.Heavy
 
 The vector has space for `64` elements and doubles (`realloc`) when it is full.
 
-- `foldCalls`: the calls whose failures a claim names.
 - `Lp`: the loop's registers with `i` elements in the vector and `c` slots taken; `AtPush` (its head), `AtEl` (an element to load), `AtTmp` (the
   element in the frame), `AtFull` (the row is complete).
 - `push_step`, `el_step`, `store_step`: the passes; `grow`: the call of `realloc`; `push_go`: the loop, to the complete row.
@@ -27,10 +27,6 @@ open ProverX64V3Clmul.KeccakGkr.SlotSlices (WinOk Wins RegOk wenv ldW ld at0 ptr
 open ProverX64V3Clmul.KeccakGkr.OpenFolds
 
 @[expose] public section
-
-/-- **The calls whose failures are the claim's only stops**: the row's vector, its growth, and the two blocks of `BitFold::new`, placed at `kn`. -/
-def foldCalls [Host] (k kn : Nat) : List LibSite :=
-  .c "malloc" (Host.addrOf (k + 53)) VecExit :: .c "realloc" (Host.addrOf (k + 146)) VecExit :: BitFold.nullCalls kn
 
 /-- The words that a task adds to the frame. -/
 def taskL (x : Ctx 2) (t : Nat) : List (Nat × BitVec 64) := [(88, x.y.buf), (56, BitVec.ofNat 64 t), (24, x.y.sa t)]

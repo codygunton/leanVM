@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Prove.CallAt
+public import ProverX64V3Clmul.KeccakGkr.Prove.TailWhole
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailOpen
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailPre
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailAt267
@@ -21,6 +23,7 @@ Code offset `o` of RSP is the frame's region's `o + 16`.
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
@@ -31,9 +34,6 @@ open ProverX64V3Clmul.Runtime (not_inRange_of_apart)
 @[expose] public section
 
 variable [Kraken.Labels]
-
-/-- The frame's region's byte `o` (code offset `o - 16`). -/
-abbrev fa (c : Call) (o : Nat) : BitVec 64 := c.base + BitVec.ofNat 64 o
 
 /-- The last claim's blocks (ghosts `70` to `73`). -/
 def lastPb (g : Nat → BitVec 64) : BitVec 64 × Nat := (g 71, (g 70).toNat)
@@ -66,10 +66,7 @@ structure P2032 (c : Call)
     VecEAt (fun p ↦ InRange (fa c 592) 72 p ∨ InRegions [vecBlock a.bb] p) d.dmem (fa c 640)
       a.ai.blockWeights.toList ∧
     WordAt d.dmem (fa c 640) 8 a.bb.2 ∧ WordAt d.dmem (fa c 648) 8 a.bb.1.toNat ∧
-    ∀ (o : ProverAsm.Model.KeccakGkr.Opening) (sp' : Sponge) (pf' : List UInt8),
-      drive (ProverAsm.Model.KeccakGkr.«open» (shM c) c.committed cl a.eq a.ai) sp pf =
-        some (o, sp', pf') →
-      drive (c.w.prove pl c.committed c.output) c.sp c.pf = some (o, sp', pf')
+    Whole c pl a c.w.shape.depth cl sp pf
 
 end
 
@@ -414,16 +411,16 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **`open`'s call**: from `c2032`, its return at `c2046` with the drops' state, or a stop. -/
 theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryImage c)
-    (hopen : OpenKSpec c.rt (c.S - 32) c.X) {g : Nat → BitVec 64} {st : MachineState}
+    (hopen : OpenAt c pl) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      At2 k c.m0 2008 (OutT c) NoH c2046 (fun g d ↦ PD c pl (dropBl g) d) g st' (rtRel (RelC c)) ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨
+      At2 k c.m0 2008 (OutT c) NoH c2046 (fun g d ↦ PD c pl (dropBl g) d) g st' (rtRel (RelC c))) st := by
   obtain ⟨hdf, h30, h31, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, heq, he0,
     he1, hs, hs0, hs1, hcw, hc0, hc1, hbw, hb0, hb1, hcont⟩ := hA.p
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hS40 : 40 ≤ c.S := by
     have := he.eqStack; unfold SlotWeights.frameBytes Mle.EqTab.frameSize at this; omega
-  refine At2.walk hp hA w2032 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine walkReach hp hA w2032 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ hrs ↦ ?_, trivial⟩
   obtain ⟨rsp1, rdi1, rsi1, rdx1, rcx1, r81, r91, w16, w24, w0⟩ := r2032
   let env := c2032.envAt k g st.data
   have hreg := c2032_regions hA
@@ -680,10 +677,15 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryIm
     · exact .inl hin
     · exact .inr (.inl (he.framePiece_bytes hf hin).1)
     · exact .inr (.inr ((hrun1.blocks r hb).2 p hin))
-  refine (At2.callS (Stp := AtStop) hA hm hpc (hopen σc lines Rd' (shM c) c.committed cl
-    (lastPb g) (lastWb g) a (fa c 1048) (fa c 208) (fa c 592) sp pf c.os (hT c pv)) (And.intro hPc hIm) rfl
+  refine sub_back (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))) hrs hpc (At2.callS (Stp := AllocAbort)
+    (Pc := fun m ↦ m = st1.data) (Qc := fun m m' ↦ OpenKPost c.rt (c.S - 32) σc c.X lines (shM c) c.committed cl a sp pf c.os (hT c pv) m m') hA hm hpc
+    (fun m hm' ↦ hm' ▸ hopen lines _ pv σc Rd' cl (lastPb g) (lastWb g) a sp pf _ hrun1 hr1 (fun _ h ↦ h.1)
+      (fun b hb ↦ by
+        rcases List.mem_append.mp hb with hb | hb
+        · exact List.mem_append_left _ hb
+        · exact hmemC b hb) hcont.runs hcont.eq hcont.ai hPc hIm) rfl rfl
     (σ := []) (res := []) (resM := []) (p := 8) (lim := limO) (clim := climO) (cp := [])
-    (Rc := RcOfT c env) e2046 fun st2 hq ↦ ?_).mono fun _ h ↦ h
+    (Rc := RcOfT c env) e2046 fun st2 hq ↦ ?_)
   obtain ⟨o, sp', pf', σ2, ob, sb, hdr, hop, w1, w2, w3, w4, htc⟩ := hq
   have hrp := htc.1
   have hg' : gC [] [] [] env st2.data = g := rfl
@@ -753,7 +755,7 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryIm
         unfold scratchRet; unfold scratch at hp; unfold InRange at hp ⊢; omega
       exact (hcs p this).1
     refine open_pd he hrun1 (N := c.S - 32) hsc' hrdi1 hrsi1
-      (fun b hb ↦ List.mem_append_left _ hb) hpos (bl' := dropBl g) (fun b hb ↦ ?_) ?_ hcont
+      (fun b hb ↦ List.mem_append_left _ hb) hpos (bl' := dropBl g) (fun b hb ↦ ?_) ?_ (fun _ _ _ h ↦ Cont.done hcont.cont _ h)
       ⟨o, sp', pf', σ2, ob, sb, hdr, hop, ?_⟩
     · rw [← hce] at hb
       exact ⟨List.mem_append_right _ hb, not_mem_of_pairwise hdisj hpos hb⟩

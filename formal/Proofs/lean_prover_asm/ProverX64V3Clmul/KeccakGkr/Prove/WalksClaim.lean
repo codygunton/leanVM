@@ -43,6 +43,8 @@ end
 
 public section
 
+/-- `w199`'s leaf at a refused allocation: the alignment in RDI. -/
+theorem w199_rdi : w199.S0.reg .rdi = some (.lit 8) := by heavy_decide
 /-- `w199`'s leaves: the stop, `fill_eq_doubling(instance, 4, mu, 16)`. -/
 theorem w199_ok : w199.S0.reg .rsp = some (.ptr 0 16) ∧ w199.S1.reg .rsp = some (.ptr 0 8) ∧
     w199.S1.reg .rdi = some (.var 41) ∧ w199.S1.reg .rsi = some (.lit 4) ∧

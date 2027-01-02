@@ -169,15 +169,38 @@ public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m 
   obtain ⟨l, S', j, hl, hw⟩ := stop_walk i hi
   exact site_call hp hw hmap hnw fun _ _ h ↦ ⟨l, hl, h⟩
 
-/-- **The two sites of the slot scans' failed allocations** (646 after `realloc`, 2580 after `malloc`), with an alignment in RDI: the run comes to
-`raw_vec::handle_error` with it (`FailStop`). -/
-public theorem fail_at (hp : Placed code k) {i : Nat} (hi : i = 646 ∨ i = 2580) {m : MachineData}
+/-- The sites that come to `raw_vec::handle_error` after a failed allocation, with an alignment in RDI. -/
+@[expose] public def failSites : List Nat := [79, 646, 716, 896, 1296, 1808, 2563, 2568, 2580, 2609, 2619, 2633]
+
+/-- **A failed allocation's site** (`failSites`), with an alignment in RDI: the run comes to `raw_vec::handle_error` with it (`FailStop`). -/
+public theorem fail_at (hp : Placed code k) {i : Nat} (hi : i ∈ failSites) {m : MachineData}
     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) (hrdi : reg m .rdi ≠ 0) :
     Eventually (step1 Host.exe) FailStop ⟨m, Host.addrOf (k + i)⟩ := by
-  rcases hi with rfl | rfl
+  simp only [failSites, List.mem_cons, List.not_mem_nil, or_false] at hi
+  rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact site_call hp wS79 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
   · exact site_call hp wS646 hmap hnw fun st h hpc ↦ ⟨hpc, by
       rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS716 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS896 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS1296 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS1808 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS2563 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS2568 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
   · exact site_call hp wS2580 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS2609 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS2619 hmap hnw fun st h hpc ↦ ⟨hpc, by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS2633 hmap hnw fun st h hpc ↦ ⟨hpc, by
       rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
 
 end

@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1State
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Walks
+public import ProverX64V3Clmul.KeccakGkr.Prove.SwCall
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanK
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
@@ -24,6 +26,7 @@ the callee's.
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
+open ProverAsm.Contract.Prove.Cut (RefusedExit)
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
@@ -59,15 +62,45 @@ end
 
 public section
 
+theorem splitGroups_length : ∀ n l, (ProverAsm.Model.KeccakGkr.splitGroups n l).length ≤ n
+  | 0, _ => by simp [ProverAsm.Model.KeccakGkr.splitGroups]
+  | _ + 1, [] => by simp [ProverAsm.Model.KeccakGkr.splitGroups]
+  | n + 1, _ :: _ => by
+    simp only [ProverAsm.Model.KeccakGkr.splitGroups, List.length_cons]
+    exact Nat.succ_le_succ (splitGroups_length n _)
+
+/-- **The groups are few**: at most one for each slot of the two tables. -/
+theorem nG_small [Host] {c : Call} (he : Entry c) : nG c ≤ 2048 := by
+  have h10 := slotLog_shM he
+  have hp : 2 ^ (shM c).slotLog ≤ 2 ^ 10 := Nat.pow_le_pow_right (by decide) h10
+  have h0 : ∀ k < 2, (slotsM c k).length ≤ 1024 := fun k hk ↦ by
+    refine (ProverAsm.Model.KeccakGkr.slotsUpto_length_le _ _).trans ?_
+    interval_cases k
+    · show (cwM c).size / 64 ≤ _
+      rw [show (cwM c).size = 64 * 2 ^ (shM c).slotLog from ProverAsm.Model.KeccakGkr.size_slotWeights _ _ _ _]
+      omega
+    · show c.output.blockWeights.size / 64 ≤ _
+      rw [show c.output.blockWeights.size = 64 * 2 ^ (shM c).slotLog from he.bws]
+      omega
+  unfold nG
+  have h1 : ∀ k < 2, (tblGroups c k).length ≤ 1024 := fun k hk ↦ by
+    unfold tblGroups grps
+    rw [List.length_map]
+    exact (splitGroups_length _ _).trans (h0 k hk)
+  rw [groupsM_eq, List.length_append]
+  have := h1 0 (by decide)
+  have := h1 1 (by decide)
+  omega
+
 variable [Host] {k : Nat} {c : Call}
 
 /-- **From the groups** (`c702`): no group, to the dangling buffer (`c731`); or the buffer's
-`malloc` (`c724`); the overflow stops. -/
+`malloc` (`c724`); its size does not overflow (`nG_small`). -/
 theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c724 (P724 c) g' st' (rtRel (RelC c))) ∨
+    Eventually (step1 Host.exe) (fun st' ↦
+      Back k c (Out c) st "malloc" c724 (P724 c) st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨wm0, wl0, r1, rdi1, wl1, wm1, r2⟩ := w702_ok
@@ -81,17 +114,17 @@ theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
         (SBool.cmp .eq .W64 (.var 102) (.lit 164703072086692425))).eval env = b →
       b = decide (nG c ≤ 164703072086692425) := fun h ↦ by
     rw [← h, le_cond h102 hn64 (by norm_num)]
-  refine At2.walk hp hA w702 ⟨trivial, rfl, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
+  refine walkReach hp hA w702 ⟨trivial, rfl, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
   · -- no group: the dangling buffer `8`, capacity `0`
-    rintro st' ⟨hm, hc, hpc⟩
+    rintro st' ⟨hm, hc, hpc⟩ -
     have hb := hbound hc.2.1
     have hz := hc.1
     simp only at hz
     rw [zero_cond (mul56_eval h102) (by simp at hb; omega)] at hz
     simp only [decide_eq_true_eq] at hz
     have hn0 : nG c = 0 := by omega
-    refine .done _ (.inr (.inr ⟨_, edge_step (B := c731) he hA rfl hm hpc wl0 e731z e731z_cov
-      (by decide) rfl (by decide) rfl rfl fun hk _ hdf ↦ ?_⟩))
+    refine .done _ (.inr ⟨_, edge_step (B := c731) he hA rfl hm hpc wl0 e731z e731z_cov
+      (by decide) rfl (by decide) rfl rfl fun hk _ hdf ↦ ?_⟩)
     have hs0 := hm.sameOutside_within hA.wf wm0
     set g' := gOf σ731z env
     have e : ∀ i < 107, g' i = g i := fun i hi ↦ gOf_keep fun q hq ↦ by
@@ -105,7 +138,7 @@ theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       hbl ▸ hP.run.write he hk hs0 (fun p ↦ limMu_stack he hb0),
       by rw [hn0]; rfl, by rw [show g' 108 = BitVec.ofNat 64 8 from rfl, hn0]; norm_num⟩
   · -- the buffer's `malloc(56 n)`
-    rintro st1 ⟨hm, hc, hpc⟩
+    rintro st1 ⟨hm, hc, hpc⟩ hr
     have hb := hbound hc.2.1
     have hz := hc.1
     simp only at hz
@@ -121,9 +154,9 @@ theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       rw [Env.base_eq hb0]
       exact sub_add_8 _
     have hs1 := hm.sameOutside_within hA.wf wm1
-    refine (malloc_step (B := c724) he hmal hA rfl ⟨rfl, rfl⟩ (hP.k.pv hP.run) segBl_blk702 hm hpc
+    refine (back_of hr hpc hr1 rfl rfl rfl ((malloc_step (B := c724) he hmal hA rfl ⟨rfl, rfl⟩ (hP.k.pv hP.run) segBl_blk702 hm hpc
       wl1 r1 e724 e724_cov rfl (by decide) rfl rfl (by decide) (by rw [hrdi]; omega)
-      fun d hdf hagB hagS hres ↦ ?_).mono fun _ h ↦ .inr (.inl ⟨_, h⟩)
+      fun d hdf hagB hagS hres ↦ ?_).mono fun _ h ↦ ⟨_, h⟩)).mono fun _ ↦ .inl
     rw [hrdi] at hres
     set g' := gC [] [(.rax, 108)] [] env d
     have e : ∀ i < 107, g' i = g i := fun i hi ↦
@@ -140,14 +173,17 @@ theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
     · exact .inl h0
     · exact .inr ⟨hne, by rw [blk702_congr e]; exact hpv.midRun⟩
   · -- the overflow: `handle_error`
-    rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA rfl hm r2 (by decide) hpc).mono fun _ h ↦ .inl h
+    rintro st' ⟨-, hc, -⟩ -
+    have hb := hbound hc.1
+    have := nG_small he
+    simp at hb
+    omega
 
 /-- **From the buffer's `malloc`** (`c724`): null stops; otherwise to `c731`, the buffer a block of
 the run. -/
 theorem c724_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c724 (P724 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (reg st.data .rax = 0 ∧ RefusedExit st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, wm1, wl1⟩ := w724_ok
@@ -155,7 +191,7 @@ theorem c724_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hb0 := region0 hA (A := c724) rfl
   have hn64 : nG c < 2 ^ 64 := lt_of_le_of_lt hP.p.groupsLen.2 (g 100).isLt
   refine At2.walk hp hA w724 ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm r0 w724_rdi (by decide) hpc rfl hc.1,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have hne : g 108 ≠ 0 := by
     have h0 := hc.1

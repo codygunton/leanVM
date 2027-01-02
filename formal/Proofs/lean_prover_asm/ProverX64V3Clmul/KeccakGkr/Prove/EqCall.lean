@@ -23,6 +23,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverAsm.Statement (ElemsAt SliceAt F192At)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
@@ -278,9 +279,9 @@ variable [Host] {k : Nat} {c : Call}
 /-- **From `c227`**: `eq_table` on the instance, its buffer a new block of the run holding `eqM`,
 at `c244`, or a stop. -/
 theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
-    (heq : Mle.EqTab.EqTableSpec c.rt c.Sc c.X) {g : Nat → BitVec 64} {st : MachineState}
+    (heq : Mle.EqTab.EqTableIn AllocAbort c.rt c.Sc c.X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c244 (P244 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hw, h43, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW, cW1576⟩ := w227_ok
@@ -291,7 +292,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have h9 := he.shape.nLog_ge
   have hsg : ∀ b ∈ segBl c g, b ∈ clBl c g := fun b hb ↦
     List.mem_append_right _ (List.mem_cons_of_mem _ hb)
-  refine At2.walk hp hA w227 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine walkReach hp hA w227 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ hr ↦ ?_, trivial⟩
   let env := c227.envAt k g st.data
   have hb0 := region0 hA (A := c227) rfl
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
@@ -356,10 +357,10 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
       refine apart_of_bytes (by decide) (by rw [hil]; omega) fun i hi hin ↦ ?_
       obtain ⟨t, ht1, ht2, he'⟩ := frame_of_inRange hin
       exact (he.rd _ (hirb i hi).1).2.1 (by rw [he']; exact he.frame_stack (by omega))
-  refine (At2.callS (Stp := AtStop) hA hm hpc (heq c.S σc lines D c.output.instance) hpre rfl
+  refine sub_back (.tail _ (.head _)) hr hpc ((At2.callS (Stp := AllocAbort) hA hm hpc (heq c.S σc lines D c.output.instance) hpre rfl
     (σ := []) (res := []) (resM := eqRes) (p := 8) (lim := lim0) (clim := [cstk, (0, 512, 536)])
     (cp := []) (Rc := RcOf c env) e244 fun st2 hq ↦ ?_).mono
-    fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
+    fun _ h ↦ h.imp_left fun h ↦ ⟨_, h⟩)
   obtain ⟨hsv, hdf2, -, σ2, buf, hf2, hw0, hw8, hw16, hval, hbne, hbal, hlive, hown, hkeep, l', hdisp,
     hnew, hnb, harr, -⟩ := hq
   rw [hrdi] at hw0 hw8 hw16 hf2

@@ -27,6 +27,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Prove
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime hiding Disp
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverAsm.Statement (ElemsAt SliceAt F192At NatAt)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
@@ -401,14 +402,19 @@ theorem tailBl_pos {c : Call} {g : Nat → BitVec 64} (hn : 5 ≤ c.w.shape.nLog
       have : (segment c).length = segN c := length_sampledN _ _
       show 0 < 24 * (g 35).toNat; omega
 
+/-- **`slot_weights` at its call on the committed outputs** returns, or an allocation was refused. -/
+@[expose] def SwSeg (c : Call) : Prop :=
+  ∀ σ lines D pp wp, ProverAsm.Contract.Commit.Room.SpecVia AllocAbort (Kraken.label! OpenSlotWeights.entryLabel)
+    (SlotWeights.SwPre c.rt (c.S - SlotWeights.frameBytes) c.Sc σ c.X lines D (shM c) (firstM c) pp wp 1 ((shM c).segments - 1))
+    (SlotWeights.SwPost c.rt (c.S - SlotWeights.frameBytes) σ c.X lines D (shM c) (firstM c) 1 ((shM c).segments - 1))
+
 /-- **From `c253`**: `slot_weights(shape, &first, 1, segments - 1)`, its buffer a new block of the
 run holding the committed outputs' weights, at `c267` with `P267`, or a stop. -/
 theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hsw : ∀ σ lines D pp wp, SlotWeights.SwSpec c.rt (c.S - SlotWeights.frameBytes) c.Sc σ c.X
-      lines D (shM c) (firstM c) pp wp 1 ((shM c).segments - 1))
+    (hsw : SwSeg c)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c253 (P252 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c267 (P267 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨⟨hG, hw, ⟨h43n, h43a⟩, hV, hEq, ⟨h52n, h52a⟩, hmu, hfv⟩, hbw, hbl, h56, h63⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, rcx, r8, r9, cW, cW1576⟩ := w253_ok
@@ -436,7 +442,7 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
     simp [clBl, hwb]
   have hsg : ∀ b ∈ segBl c g, b ∈ (g 52, 24 * (g 51).toNat) :: clBl c g := fun b hb ↦
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _ hb))
-  refine At2.walk hp hA w253 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine walkReach hp hA w253 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ hr ↦ ?_, trivial⟩
   let env := c253.envAt k g st.data
   have hb0 := region0 hA (A := c253) rfl
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
@@ -640,10 +646,10 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
       simp only [Mle.FillTab.stackFor] at hst ⊢
       unfold SlotWeights.frameBytes at hst ⊢
       omega
-  refine (At2.callS (Stp := AtStop) hA hm hpc (hsw σc lines D (g 38) (g 43)) hpre rfl
+  refine sub_back (.tail _ (.tail _ (.head _))) hr hpc ((At2.callS (Stp := AllocAbort) hA hm hpc (hsw σc lines D (g 38) (g 43)) hpre rfl
     (σ := []) (res := []) (resM := swRes) (p := 8) (lim := lim0) (clim := [cstk, (0, 208, 232)])
     (cp := []) (Rc := RcOf c env) e267 fun st2 hq ↦ ?_).mono
-    fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
+    fun _ h ↦ h.imp_left fun h ↦ ⟨_, h⟩)
   obtain ⟨hsv, hdf2, σ2, buf, hf2, hw0, hw8, hw16, hval, hbne, hbal, hlive, hown, hkeep, l', hdisp,
     hnew, hnb, harr⟩ := hq
   rw [hrdi] at hw0 hw8 hw16 hf2
@@ -852,18 +858,17 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
 twice and the table freed, `eq` of the instance, the output's `block_weights`, the fourth division,
 the committed outputs' weights; at `c267` with `P267`, or a stop. -/
 theorem c207_to_267 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.rt c.S)
-    (hfree : FreeSpec c.rt c.S) (heq : Mle.EqTab.EqTableSpec c.rt c.Sc c.X)
-    (hsw : ∀ σ lines D pp wp, SlotWeights.SwSpec c.rt (c.S - SlotWeights.frameBytes) c.Sc σ c.X
-      lines D (shM c) (firstM c) pp wp 1 ((shM c).segments - 1))
+    (hfree : FreeSpec c.rt c.S) (heq : Mle.EqTab.EqTableIn AllocAbort c.rt c.Sc c.X)
+    (hsw : SwSeg c)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', At267 k c g' st') st :=
-  (c207_step hp he hmc hA).bind fun _ ⟨_, h218⟩ ↦
-    (c218_step hp he hfree h218).bind fun _ h220 ↦
-    (c220_step hp he hmc h220).bind fun _ h227 ↦
-    (c227_step hp he heq h227).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h244⟩ ↦
-    (c244_step hp he h244).bind fun _ ⟨_, h252⟩ ↦
-    (c252_step hp he h252).bind fun _ h253 ↦
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨ ∃ g', At267 k c g' st') st :=
+  thenRun (c207_step hp he hmc hA) fun _ ⟨_, h218⟩ ↦
+    thenRun (c218_step hp he hfree h218) fun _ h220 ↦
+    thenRun (c220_step hp he hmc h220) fun _ h227 ↦
+    andThen (c227_step hp he heq h227) fun _ ⟨_, h244⟩ ↦
+    thenRun (c244_step hp he h244) fun _ ⟨_, h252⟩ ↦
+    thenRun (c252_step hp he h252) fun _ h253 ↦
     c253_step hp he hsw h253
 
 end

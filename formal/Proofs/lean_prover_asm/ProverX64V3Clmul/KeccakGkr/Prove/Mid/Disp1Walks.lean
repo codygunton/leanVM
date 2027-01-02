@@ -50,6 +50,8 @@ theorem e724 : callOk2 [] [(.rax, 108)] [] c702 c724 8 w702.S1 lim0 [cstk] [] = 
 theorem e724_cov :
     (c702.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 108)] []) c702 c724) = true := by
   heavy_decide
+/-- `w724`'s leaf at a refused allocation: the alignment in RDI. -/
+theorem w724_rdi : w724.S0.reg .rdi = some (.lit 8) := by heavy_decide
 theorem w724_ok : w724.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w724.S1 limMu = true ∧
     writesWithin w724.S1 lim0 = true := by
   heavy_decide
