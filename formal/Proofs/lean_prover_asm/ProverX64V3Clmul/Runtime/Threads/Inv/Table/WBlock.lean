@@ -176,14 +176,21 @@ def XR.ok : XR → LK → SState → List (SBool × Bool) → LK → Bool
 /-- The rules. -/
 def XR.all : List XR := [.frR, .recd, .pw, .park9, .r13, .join, .toIdle, .frLd, .z24]
 
-/-- **The atoms of the place an exit goes to, set by the run**: RAX the frame word `[rsp+16]` (79). -/
+/-- **The atoms of the place an exit goes to, set by the run**: RAX the frame word `[rsp+16]` (79), RAX or RCX the
+array's pointer, RDX or RSI the frame word `[rsp+56]` (74, 101). -/
 def uxEst (as : List Atom) (S : SState) : Bool :=
-  as.all fun a ↦ a == .raxF16 && S.reg .rax == some (.load 0 16 8) && unwr S [16]
+  as.all fun a ↦ match a with
+    | .raxF16 => S.reg .rax == some (.load 0 16 8) && unwr S [16]
+    | .rdxF56 => S.reg .rdx == some (.load 0 56 8) && unwr S [56]
+    | .rsiF56 => S.reg .rsi == some (.load 0 56 8) && unwr S [56]
+    | .raxWp => S.reg .rax == some (.load 1 0 8)
+    | .rcxWp => S.reg .rcx == some (.load 1 0 8)
+    | _ => false
 
 /-- The blocks of the loop. -/
 def wBlocks : List Blk :=
-  [⟨56, 58, 59, .idle, []⟩, ⟨67, 75, 75, .idleR, [.below]⟩, ⟨81, 82, 83, .idleC, [.nlt2, .ne2]⟩,
-   ⟨85, 85, 86, .idleC2, []⟩, ⟨95, 102, 102, .idleR, [.below]⟩, ⟨148, 148, 149, .park 0, []⟩,
+  [⟨56, 58, 59, .idle, []⟩, ⟨67, 74, 75, .idleR, [.below]⟩, ⟨81, 82, 83, .idleC, [.nlt2, .ne2]⟩,
+   ⟨85, 85, 86, .idleC2, []⟩, ⟨95, 101, 102, .idleR, [.below]⟩, ⟨148, 148, 149, .park 0, []⟩,
    ⟨163, 172, 173, .park 2, [.f24]⟩, ⟨190, 190, 191, .idle12, []⟩, ⟨198, 200, 201, .gated, []⟩,
    ⟨206, 206, 207, .idle12, []⟩, ⟨79, 79, 80, .idleR, []⟩, ⟨90, 90, 91, .idleZ, []⟩, ⟨157, 157, 158, .park 1, []⟩]
 
@@ -783,13 +790,24 @@ theorem XIn.loaded (h : XIn L m0 K tb d0 pc0 m S' cs l) {r : Reg64} {o : Nat} (h
   refine ⟨fun j hj ↦ ?_, (wordOf_congr fun j hj ↦ h.word ho hu j hj)⟩
   rw [h.word ho hu j hj, BitVec.add_assoc, ← BitVec.ofNat_add]; exact h.ok.2.2.2.2.1 (o + j) (by omega)
 
-/-- **The atoms the run sets hold at the exit.** -/
-theorem XIn.ux (h : XIn L m0 K tb d0 pc0 m S' cs l) {as : List Atom} (hx : uxEst as S' = true) :
+/-- **The atoms the run sets hold at the exit**, the array's pointer `m0`'s word (`hwp`). -/
+theorem XIn.ux (hwp : WordAt m0 (L.p + BitVec.ofNat 64 poolWorkers) 8 L.wp.toNat)
+    (h : XIn L m0 K tb d0 pc0 m S' cs l) {as : List Atom} (hx : uxEst as S' = true) :
     ∀ a ∈ as, a.holds L m0 l := fun a ha ↦ by
   have := List.all_eq_true.1 hx a ha
-  simp only [Bool.and_eq_true, beq_iff_eq] at this
-  obtain ⟨⟨rfl, hr⟩, hu⟩ := this
-  exact h.loaded (by omega) hr hu
+  have hw1 : (Sym.load 1 0 8).eval (bE L d0) = L.wp := by
+    refine (DrainWalk.load_word (env := bE L d0) (r := 1) (o := 0) ?_).trans
+      (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
+    show WordAt d0.dmem (L.p + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 0) 8 L.wp.toNat
+    rw [BitVec.add_zero]
+    exact wordAt_of_agree (fun j hj ↦ h.ro _ (inRange_add _ (by omega) (by omega))) hwp
+  cases a with
+  | raxWp => simp only [beq_iff_eq] at this; exact (h.ev this).trans hw1
+  | rcxWp => simp only [beq_iff_eq] at this; exact (h.ev this).trans hw1
+  | rdxF56 => simp only [Bool.and_eq_true, beq_iff_eq] at this; exact h.loaded (by omega) this.1 this.2
+  | rsiF56 => simp only [Bool.and_eq_true, beq_iff_eq] at this; exact h.loaded (by omega) this.1 this.2
+  | raxF16 => simp only [Bool.and_eq_true, beq_iff_eq] at this; exact h.loaded (by omega) this.1 this.2
+  | _ => simp at this
 
 /-- `FrR` kept with R13 and `[rsp+64]`. -/
 theorem XIn.fr64 (h : XIn L m0 K tb d0 pc0 m S' cs l) (hu : unwr S' [64] = true)
@@ -986,7 +1004,8 @@ theorem sym_movesW (hp : Placed wCode k) {J : Nat} {S S' : SState} {x : Exit} (h
 entry's): the entries on the frame; to the next place with its fact, or out to a place with the facts of its kind,
 the phase and the remembered generation of the entry. -/
 theorem bcore (hp : Placed wCode k) (hnw : NoWrap L.p poolBytes)
-    (hm0 : Mapped m0 (L.p + BitVec.ofNat 64 poolWorkers) 16) (hlay : LayoutApart L) {b : Blk} (hb : b ∈ wBlocks)
+    (hm0 : Mapped m0 (L.p + BitVec.ofNat 64 poolWorkers) 16)
+    (hwp : WordAt m0 (L.p + BitVec.ofNat 64 poolWorkers) 8 L.wp.toNat) (hlay : LayoutApart L) {b : Blk} (hb : b ∈ wBlocks)
     {J : Nat} (hJ1 : b.e ≤ J) (hJ2 : J < b.stop) {tb : BitVec 64} {s : MachineState} {m : DataMem}
     {d0 : MachineData} {pc0 : Int64} (hth0 : LoopTh L tb ⟨d0, pc0⟩) (hok : LoopOk L m0 ⟨d0, pc0⟩)
     (hc : CntFact L b.kind ⟨d0, pc0⟩) (hpf : PlaceFact L b.kind ⟨d0, pc0⟩) (hro : RoArr L m0 d0.dmem)
@@ -1050,7 +1069,7 @@ theorem bcore (hp : Placed wCode k) (hnw : NoWrap L.p poolBytes)
     have hb' := hbm hm hsuf hok' hsh
     have hX : XIn L m0 b.kind tb d0 pc0 m S' cs l :=
       ⟨hth0, hok, hc, hpf, hro, he0, hb', hm, hcs', hkb, hu, hoff hl⟩
-    refine ⟨J', hJ', hpcl, hX.ux hux, hbl, ?_⟩
+    refine ⟨J', hJ', hpcl, hX.ux hwp hux, hbl, ?_⟩
     rcases hcase with ⟨⟨⟨hK, hk⟩, hk'⟩, hu'⟩ | hx
     · obtain ⟨hr, hf⟩ := bkeepBM (pc := l.pc) (pc' := pc0) he0 hk' hb'
       -- the facts of `lk J'` at the entry
@@ -1207,7 +1226,8 @@ theorem roArr_of {p : Ph} {m : DataMem}
 /-- **`Classified.ev` at every step of every block** on `x64ClsB`: the block's facts carry the step by the
 executor alone. -/
 theorem ev_blk (hp : Placed wCode k) (hnw : NoWrap L.p poolBytes)
-    (hm0 : Mapped m0 (L.p + BitVec.ofNat 64 poolWorkers) 16) (hlay : LayoutApart L) {b : Blk} (hb : b ∈ wBlocks)
+    (hm0 : Mapped m0 (L.p + BitVec.ofNat 64 poolWorkers) 16)
+    (hwp : WordAt m0 (L.p + BitVec.ofNat 64 poolWorkers) 8 L.wp.toNat) (hlay : LayoutApart L) {b : Blk} (hb : b ∈ wBlocks)
     {J : Nat} (hJ1 : b.e ≤ J) (hJ2 : J < b.stop) {P : Gen.Site} {tb : BitVec 64} {g g' : G} {s l : MachineState}
     {m : DataMem} {es : List Ent} {p : Ph}
     (hstk : ∀ s : MachineState, LoopTh L tb s → FrOk L (rspOf s.data)) (hpt : ∀ x, x64Pv L tb x → ¬ P.Trk x)
@@ -1286,7 +1306,7 @@ theorem ev_blk (hp : Placed wCode k) (hnw : NoWrap L.p poolBytes)
           fun i hi ↦ by rw [hag _ (hsp ▸ frame_pv hth hi)]; exact bm_mapped hf.ej hf.ok.2.2.2.2.1 i hi,
           fun q hq hnf ↦ (hag q hq).trans (hf.pv q hq hnf), hph, hph2, hrm2⟩
       · cases hph
-  obtain ⟨hes, hout⟩ := bcore hp hnw hm0 hlay hb hJ1 hJ2 hth0 hok0 hc0 hpf0 hro0 hfo he0 hpre hag0 hcs hmr hmf hpv
+  obtain ⟨hes, hout⟩ := bcore hp hnw hm0 hwp hlay hb hJ1 hJ2 hth0 hok0 hc0 hpf0 hro0 hfo he0 hpre hag0 hcs hmr hmf hpv
     hpc hnl hmv
   have hoff : Gen.Off x64Rd P.Trk es := fun e he x ⟨y, hy, hyx⟩ ↦ by
     obtain ⟨i, hi, hq⟩ := hes e he y hy
