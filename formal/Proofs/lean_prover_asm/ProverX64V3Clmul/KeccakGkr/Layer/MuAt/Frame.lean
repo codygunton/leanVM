@@ -44,7 +44,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0 d d' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0 d d' : MachineData}
 
 theorem MuAtPre.T (P : MuAtPre rt S σ s m0) : Tt S ≤ (rspOf m0).toNat := P.rt.1.1
 theorem MuAtPre.top (P : MuAtPre rt S σ s m0) : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := P.rt.1.2.1
@@ -61,11 +61,11 @@ theorem fa_toNat (P : MuAtPre rt S σ s m0) {o : Nat} (ho : o < 440) :
   unfold Tt muFrame powersFrame at *
   rw [fa, toNat_add_of_lt (by rw [base_toNat P]; omega), base_toNat P]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fa_add (o i : Nat) : fa m0 o + BitVec.ofNat 64 i = fa m0 (o + i) := by
   rw [fa, fa, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fa_zero : fa m0 0 = base m0 := by
   rw [fa, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
 
@@ -89,7 +89,7 @@ theorem stack_not_fresh (P : MuAtPre rt S σ s m0) {p : BitVec 64} (hp : scratch
   · exact P.rt.2.2.2.1 p hp h
   · exact not_isNone_of_isSome (stack_mapped P hp) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of an area is not `Fresh`. -/
 theorem area_not_fresh {T : Nat} {a p : BitVec 64} {n : Nat} (h : Area T σ m0 a n)
     (hp : InRange a n p) : ¬ Fresh σ m0 p := by
@@ -119,7 +119,7 @@ theorem area_not_stack (P : MuAtPre rt S σ s m0) {a p : BitVec 64} {n : Nat}
   rw [scratchRet_iff P.T P.top]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Byte `i` of a range. -/
 theorem inRange_of_lt {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
@@ -156,17 +156,16 @@ theorem area_apart_fa (P : MuAtPre rt S σ s m0) {a : BitVec 64} {n : Nat}
   unfold Tt muFrame powersFrame at *
   omega
 
-omit [Kraken.Labels] in
 /-- **Bytes kept**: bytes that a `Frame` neither writes nor gives, not the runtime's and mapped,
 keep their values. -/
-theorem keep_bytes {σa σb : RtState} {W G : BitVec 64 → Prop} [Host]
+theorem keep_bytes {σa σb : RtState} {W G : BitVec 64 → Prop}
     (hf : Frame rt σa σb W G d d') {a : BitVec 64} {bs : List UInt8} (hb : BytesAt d.dmem a bs)
     (h : ∀ i < bs.length, ¬ σa.own (a + BitVec.ofNat 64 i) ∧ ¬ W (a + BitVec.ofNat 64 i) ∧
       ¬ G (a + BitVec.ofNat 64 i)) : BytesAt d'.dmem a bs := fun i hi ↦ by
   rw [Frame.get_eq hf (h i hi).1 (h i hi).2.1 (h i hi).2.2 (by rw [hb i hi]; rfl)]
   exact hb i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes the same in a second memory. -/
 theorem bytes_same {d0 d1 : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d0 a bs)
     (hs : ∀ i < bs.length, d1.get? (a + BitVec.ofNat 64 i) = d0.get? (a + BitVec.ofNat 64 i)) :
@@ -190,7 +189,7 @@ end
 `buf`: the run's effect a `Frame`, the buffer live and `Fresh`; in the frame `powers`' `Vec`
 (`24`, `buf`, `24`) at 8, the pushed RBX and R14 at 416 and 424; the return address, `RMFE.emb` and
 the GOT slots of `memcpy` and `free` as at the entry. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (buf : BitVec 64) (σc : RtState) (d : MachineData) : Prop where
   fr : Frame rt σ σc (Wr S σ m0) (fun _ ↦ False) m0 d
   live : σc.live = (buf, 576) :: σ.live

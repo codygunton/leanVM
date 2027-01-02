@@ -59,7 +59,7 @@ theorem poolInit_own_mask {rt : Runtime} {tb : BitVec 64} {off S : Nat} (ht : Tr
     have h1 := h g.1.1 g.1.2 g.2.1 g.2.2
     unfold CallOrEnd at h1
     rw [mask_inst] at h1
-    exact ends_to (h1 m (by unfold PoolInitPre at hm ⊢; rw [mask_inst]; exact hm)) fun _ h _ ↦ poolInitEnd_unmask h
+    exact ends_to (H' := H.mask N) (h1 m hm) fun _ h _ ↦ poolInitEnd_unmask h
   unfold PoolInitIn CallOrStop
   rw [mask_inst]
   exact fun σ T m hm ↦ callOrStop_own_mask hM (fun p g h1 h2 ↦ noReturn_of ht hb hR h1 h2) (⟨S, hS⟩, σ, T) m hm
