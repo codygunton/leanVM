@@ -64,6 +64,8 @@ def Off (a : BitVec 64) (n : Nat) : Prop := a.toNat + n ≤ Y.lo ∨ Y.hi ≤ a.
 structure Ok : Prop where
   vw : NoWrap Y.v (8 * Y.N)
   bw : NoWrap Y.b (8 * Y.NB)
+  vs : Y.v.toNat + 8 * Y.N < 2 ^ 64
+  bs : Y.b.toNat + 8 * Y.NB < 2 ^ 64
   kw : ∀ p ∈ Y.P, NoWrap (p + BitVec.ofNat 64 32) 8
   aw : Y.hasAn = true → NoWrap Y.an 8
   gw : NoWrap Y.got 8
