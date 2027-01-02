@@ -75,13 +75,15 @@ theorem RB_succ {y : Project.Lay} {t s h : Nat} (hr : y.T.rings.length = 1) (hh 
     unfold Projection.ringBlock; rw [ring_eq hr]; rfl
   rw [e2]
   generalize flushB y t h (RB y t s h) = Q at hs ⊢
+  obtain ⟨q0, q1, q2, q3, q4, q5, q6⟩ := Q
+  simp only at hs
+  subst hs
   unfold Projection.ringAt atRing eH
-  simp only [hs]
   by_cases h0 : y.ring.eHi.getD (Body.lo y t + h) 0 = 0
   · rw [ite_eq_left h0]; simp [h0]
   · rw [ite_eq_right h0]
     simp only [beq_iff_eq, h0, ite_false]
-    cases hq : Q.folds.getD 0 none with
+    cases hq : q5.getD 0 none with
     | none => rfl
     | some a => rfl
 
@@ -137,14 +139,9 @@ theorem Tk.ehIn (T : Tk x k kf ka kd y t o) (n : Nums y t) (hh : h < Body.len y 
   rw [shift_add]; exact this
 
 /-- The place of a block's entry of `e_hi`, as the code finds it. -/
-theorem el_e (n : Nums y t) {u : Nat → BitVec 64} (hg : Gh y t o b u) (h1 : (u 118).toNat = h) (hh : h < Body.len y t) {env : Env} (he : env.vars = u) :
+theorem el_e (n : Nums y t) {u : Nat → BitVec 64} (hg : Gh y t o b u) (h1 : (u 118).toNat = h) {env : Env} (he : env.vars = u) :
     (el 58 (.bin .add .W64 (.var 62) (.var 118))).eval env = y.ehp + BitVec.ofNat 64 (24 * (Body.lo y t + h)) := by
-  have hb := n.PB
-  have hP := n.P0
-  have hl := n.hiB
-  have hB : nB y ≤ nB y * y.P := Nat.le_mul_of_pos_right _ hP
   have v62 := (hg.nv n).v62
-  unfold Body.len at hh
   show BinOp.apply .add .W64 (env.vars 58) ((Sym.bin .mul .W64 (.bin .add .W64 (.bin .add .W64 (.var 62) (.var 118)) (.bin .mul .W64 (.bin .add .W64 (.var 62) (.var 118)) (.lit 2))) (.lit 8)).eval env) = _
   rw [nv_eval _ (by num_simp), add64, he, hg 58 (by decide) (by decide)]
   congr 2
@@ -175,7 +172,7 @@ theorem good3581 (T : Tk x k kf ka kd y t o) (n : Nums y t) : Good x k c3581 (fi
     rcases hq with rfl | rfl | rfl
     · refine ⟨(111, 24), rfl, by decide, ?_⟩
       show _ = g 111 + 0#64
-      rw [el_e (env := c3581.envAt k g d) n A.rg.gh A.v118 A.hl rfl, H.v111, BitVec.add_zero]
+      rw [el_e (env := c3581.envAt k g d) n A.rg.gh A.v118 rfl, H.v111, BitVec.add_zero]
     · exact ⟨(73, 8), rfl, by decide, (BitVec.add_zero _).symm⟩
     · exact ⟨(74, 24), rfl, by decide, (BitVec.add_zero _).symm⟩
 
@@ -200,21 +197,21 @@ theorem tag_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3560 (f
     have hpq : (five y t b).Pairwise (· ≠ ·) := H.hp.sep.imp_of_mem fun {a c} ha _ hd e ↦ by
       subst e
       have h0 := (H.hp.blk _ ha).pos
-      have hb := inRange_lt (b := a.1) h0
+      have hb := inRange_lt (a := a.1) h0
       exact hd _ hb hb
     refine (HAt.flush T H hm hpc c2 ((hm.regs _ _ c3).trans (A.rg.gh 73 (by decide) (by decide))) ((hm.regs _ _ c4).trans rfl) ((hm.regs _ _ c5).trans (A.rg.gh 74 (by decide) (by decide))) ((hm.regs _ _ c6).trans rfl)
       ((hm.regs _ _ c7).trans (A.rg.gh 71 (by decide) (by decide))) ((hm.regs _ _ c8).trans rfl) (fun _ h ↦ h) hpq hp1 hj1 (B := c3575) rfl c1 (fun q hq r bb nn h0 hr hin ↦ ?_)
       (good3560 T (b := b) (s := s) (h := h) (P := P.flush)).2.2.1 fun d2 _ _ hj2 ↦ A.to (fun j _ ↦ gC_nil _ _ j) hj2).bindR fun st2 H2 ↦ ?_
     · have hsh : Walk.Shape { L0 with words := [] } [] [] [] c3567 := ⟨rfl, rfl, rfl, rfl, rfl⟩
       rcases hsh.get h0 hr with ⟨-, -, p, hp, rfl, rfl⟩ | ⟨-, -, p, hp, -⟩ | ⟨i, p, -, -, -, hp, -⟩
-      · obtain ⟨w1, w2, w3⟩ := T.ro A.rg.gh p (by simpa using hp)
+      · obtain ⟨w1, w2, w3⟩ := T.ro A.rg.gh p (by rw [List.append_nil] at hp; exact hp)
         have hw := (inRange_iff w1).1 hin
         obtain ⟨i, hi, rfl⟩ := addr_of_range hw.1 hw.2
         have hbl : ∃ c ∈ five y t b, InRange c.1 c.2 (g p.1 + BitVec.ofNat 64 i) := by
           rcases hq with hq | hq | hq
           · refine ⟨_, mem_f, ?_⟩
-            have nwf := H.hp.noWrap (mem_f (y := y) (t := t) (b := b))
-            rw [inRange_iff (by unfold NoWrap at nwf ⊢; omega)] at hq
+            have nwf : NoWrap b.f 1544 := H.hp.noWrap (mem_f (y := y) (t := t) (b := b))
+            rw [inRange_iff (by unfold NoWrap at nwf; omega)] at hq
             exact (inRange_iff nwf).2 (by simp only; omega)
           · exact ⟨_, mem_m, hq⟩
           · exact ⟨_, mem_s, hq⟩
@@ -224,7 +221,7 @@ theorem tag_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3560 (f
       · simp at hp
     · obtain A2 := H2.p
       exact H2.walkJ T.ok T.pc R3575 ⟨trivial, trivial⟩ ⟨fun st3 hl ↦ .done _ ⟨_, H2.to T.ok (good3581 T n) T.F hl h3575 fun hp' hs ↦ ⟨by rw [hfb]; exact A2.to (keep1 rfl) (A2.rg.pj.same hs fun q hq ↦ absurd hq lim_none),
-        el_e n A2.rg.gh A2.v118 A2.hl rfl⟩⟩, trivial⟩
+        el_e n A2.rg.gh A2.v118 rfl⟩⟩, trivial⟩
   have A := H.p
   have V := A.rg.gh.nv n
   have v118 := A.v118
@@ -254,11 +251,12 @@ theorem tag_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3560 (f
     · have c : _ = true := hl3.2.1.1
       rw [SBool.eval, tg.1] at c
       have hr : rep y t h = true := by simpa using c
-      exact .done _ ⟨_, H2.to T.ok (good3581 T n) T.F hl3 h3564.1 fun hp' hs ↦ ⟨by unfold flushB; rw [hr]; exact A2.to (keep1 rfl) (A2.rg.pj.same hs fun q hq ↦ absurd hq lim_none), el_e n A2.rg.gh A2.v118 A2.hl rfl⟩⟩
+      exact .done _ ⟨_, H2.to T.ok (good3581 T n) T.F hl3 h3564.1 fun hp' hs ↦ ⟨by unfold flushB; rw [hr]; exact A2.to (keep1 rfl) (A2.rg.pj.same hs fun q hq ↦ absurd hq lim_none), el_e n A2.rg.gh A2.v118 rfl⟩⟩
     · have c : _ = false := hl3.2.1.1
       rw [SBool.eval, tg.1] at c
       exact fl _ _ (by simpa using c) (H2.to T.ok (good3560 T).2.1 T.F hl3 h3564.2 fun hp' hs ↦ A2.to (fun _ _ ↦ rfl) (A2.rg.pj.same hs fun q hq ↦ absurd hq lim_none))
 
+omit [Host] in
 theorem or_zero3 {a b c : BitVec 64} : a ||| b ||| c = 0 ↔ a = 0 ∧ b = 0 ∧ c = 0 := by
   constructor
   · intro h
@@ -371,7 +369,7 @@ theorem ring_loop (T : Tk x k kf ka kd y t o) (n : Nums y t) : ∀ u h (g : Nat 
     have A := H3.p
     have v110 := A.v110; have v117 := A.rg.v117
     rw [← RB_succ hSh.rings hlo hst] at A
-    refine H3.walkJ T.ok T.pc R3554 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ .done _ ⟨_, H3.to T.ok (good3560 T).2.2.2 T.F hl h3554.1 fun hp' hs ↦ A.rg.to (fun _ _ ↦ rfl) ?_⟩, fun st' hl ↦ ?_, trivial⟩
+    refine H3.walkJ T.ok T.pc R3554 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ .done _ ⟨_, H3.to T.ok (good3560 T (h := h)).2.2.2 T.F hl h3554.1 fun hp' hs ↦ A.rg.to (fun _ _ ↦ rfl) ?_⟩, fun st' hl ↦ ?_, trivial⟩
     · rw [← RB_last, ← hu]; exact A.rg.pj.same hs fun q hq ↦ absurd hq lim_none
     · have c := condF hl.2.1.1 (by num_simp; omega)
       num_at c

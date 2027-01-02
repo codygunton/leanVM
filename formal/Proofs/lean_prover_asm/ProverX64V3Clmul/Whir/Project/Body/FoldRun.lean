@@ -33,6 +33,7 @@ theorem Rows.next {x : Fx} {eL : Array E} {B : Array K} {kk : Nat} {d : DataMem}
 section
 variable [Host] {x : Fx} {k kf ka kd : Nat} {y : Project.Lay} {t : Nat} {o : BitVec 64} {b : Pt} {s h : Nat} {P : Projection} {g : Nat → BitVec 64} {st st1 : MachineState}
 
+omit [Host] in
 theorem acc_zero {eL : Array E} {B : Array K} {kk hb : Nat} {v : Nat → BitVec 64} (hv : ∀ i < 32, v i = 0) : Acc eL B kk hb 0 v := fun b hb w hw c hc e he ↦ by
   rw [hv _ (by omega), fS_zero, limb_zero]; simp
 
@@ -67,13 +68,15 @@ theorem rows_store (T : Tk x k kf ka kd y t o) {A : Cut2} {F : (Nat → BitVec 6
     rwa [e] at W
   · exact (C.1.2.2.2 l r hr (by omega)).same fun u hu ↦ by rw [shift_add]; exact fr _ (by omega) (by omega)
 
-theorem m480_eq {kk : Nat} (hk : kk < 3) (p : BitVec 64) : p + BitVec.ofNat 64 (480 + 512 * kk) + BitVec.ofNat 64 18446744073709551136 = p + BitVec.ofNat 64 (1536 * 0 + 512 * kk) := by
-  rw [shift_add]; congr 1
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_ofNat]; omega
+omit [Host] in
+theorem m480_eq {kk : Nat} (p : BitVec 64) : p + BitVec.ofNat 64 (480 + 512 * kk) + BitVec.ofNat 64 18446744073709551136 = p + BitVec.ofNat 64 (1536 * 0 + 512 * kk) := by
+  have e : BitVec.ofNat 64 (480 + 512 * kk + 18446744073709551136) = BitVec.ofNat 64 (1536 * 0 + 512 * kk) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  rw [shift_add, e]
 
 theorem f_keep {E : Env} : (∀ j, j < 93 ∨ j ∈ keepF ∨ j = 146 → gOf f3738 E j = E.vars j) ∧ ∀ j, j < 93 ∨ j ∈ keepF ∨ j = 146 → gOf f3807 E j = E.vars j := by
-  have h1 : ∀ p ∈ f3738 ++ f3807, 143 ≤ p.1 ∧ p.1 ≠ 146 := by decide
+  have h1 : ∀ p ∈ f3738 ++ f3807, 143 ≤ p.1 ∧ p.1 ≠ 146 := by decide +kernel
   constructor <;>
   · intro j hj
     refine gOf_out fun p hp e ↦ ?_
@@ -93,11 +96,15 @@ theorem goodF (T : Tk x k kf ka kd y t o) {B : Cut2} (hs : Walk.Shape { L0 with 
   intro q hq; obtain rfl := List.mem_singleton.mp hq; show Bl _ (g 73) 8; rw [h g d H 73 (by decide) (by decide)]; exact ⟨_, mem_f, 0, (BitVec.add_zero _).symm, by show 0 + 8 ≤ 1544; decide, by decide⟩,
   List.pairwise_singleton _ _, by intro q hq; obtain rfl := List.mem_singleton.mp hq; exact ⟨_, rfl, by decide, (BitVec.add_zero _).symm⟩⟩
 
+omit [Host] in
 theorem shape_91 : Walk.Shape { L0 with words := [] } [] [] [(73, 8)] c3991 := ⟨rfl, rfl, rfl, rfl, rfl⟩
 theorem good3958 (T : Tk x k kf ka kd y t o) : Good x k c3958 (five y t b) (At58 x y t o b s h P) := goodF T ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl fun _ _ h ↦ h.1.rg.gh
 theorem good3991 (T : Tk x k kf ka kd y t o) : Good x k c3991 (five y t b) (At91 x y t o b s h P) := goodF T ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl fun _ _ h ↦ h.1.rg.gh
 theorem good3997 (T : Tk x k kf ka kd y t o) : Good x k c3997 (five y t b) (AtFo y t o b s h P) ∧ Good x k c3554 (five y t b) (AtFo y t o b s h P) :=
   ⟨good0 T ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl fun _ _ h ↦ h.rg.gh, good0 T ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl fun _ _ h ↦ h.rg.gh⟩
+
+theorem goodLU (T : Tk x k kf ka kd y t o) {kk J : Nat} (hk : kk < 3) : Good x k (c3750 kk) (five y t b) (AtL x y t o b s h P kk J) ∧ Good x k (c3857 kk) (five y t b) (AtU x y t o b s h P kk J) :=
+  ⟨good3750 T hk ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl, good3857 T hk ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl⟩
 
 /-- **A limb**, up to the store of its last rows. -/
 theorem limb_run (T : Tk x k kf ka kd y t o) {kk : Nat} (hk : kk < 3) (H : HAt x k (c3738 kk) (five y t b) (At38 x y t o b s h P kk) g st) :
@@ -107,25 +114,25 @@ theorem limb_run (T : Tk x k kf ka kd y t o) {kk : Nat} (hk : kk < 3) (H : HAt x
   refine H.walkJ T.ok T.pc hrun ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
   have z : ∀ i < 32, gOf f3738 ((c3738 kk).envAt k g st.data) (150 + i) = 0 := fun i hi ↦ by
     show (sv f3738 (150 + i)).eval _ = _; rw [(zer_acc i hi).1]; rfl
-  have H2 : HAt x k (c3750 kk) (five y t b) (AtL x y t o b s h P kk 0) _ st' := H.to T.ok (good3750 T hk ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl) T.F hl e1 fun hp' hs ↦ by
+  have H2 : HAt x k (c3750 kk) (five y t b) (AtL x y t o b s h P kk 0) _ st' := H.to T.ok (goodLU T hk).1 T.F hl e1 fun hp' hs ↦ by
     have fr : ∀ i < 11992, st'.data.dmem.get? (x.fb + BitVec.ofNat 64 i) = st.data.dmem.get? (x.fb + BitVec.ofNat 64 i) := fun i hi ↦ H.frameB T.ok hl.1 hw (by rw [T.F]; exact hi) fun q hq ↦ by cases hq
     refine ⟨⟨hA.to (fun j hj ↦ f_keep.1 j (hj.imp_right .inl)) (hA.rg.pj.same hs fun q hq ↦ absurd hq lim_none), hC.same (by decide) fun i _ _ ↦ fr i (by omega), (f_keep.1 146 (.inr (.inr rfl))).trans h146,
       hR.same (.inl (by omega)) (by decide) fun i _ _ ↦ fr i (by omega), by decide, rfl, ?_, acc_zero z⟩, ?_⟩
     · show BinOp.apply .add .W64 (g 146) (BitVec.ofNat 64 18446744073709551136) = _
-      rw [add64, h146, m480_eq hk]
+      rw [add64, h146, m480_eq]
     · show g 146 = _
-      rw [h146]; congr 2; omega
+      rw [h146, show 480 + 512 * kk = 1536 * 0 + 512 * kk + 480 by omega]
   refine (cols_lo T hk 127 0 _ _ rfl H2).bindR fun st3 ⟨g3, H3⟩ ↦ ?_
   obtain ⟨S', hrun', e1', ho', hw'⟩ := g3807 kk hk
   refine H3.walkJ T.ok T.pc hrun' ⟨trivial, trivial⟩ ⟨fun st4 hl4 ↦ ?_, trivial⟩
   obtain ⟨r1, r2⟩ := rows_store T H3 H3.p hk (.inl rfl) hl4.1 (by rw [Nat.mul_zero, Nat.add_zero]; exact ho') (by rw [show 664 + 512 * kk + 8 * 0 + 256 = 920 + 512 * kk by omega]; exact hw')
   have z' : ∀ i < 32, gOf f3807 ((c3807 kk).envAt k g3 st3.data) (150 + i) = 0 := fun i hi ↦ by
     show (sv f3807 (150 + i)).eval _ = _; rw [(zer_acc i hi).2]; rfl
-  have H4 : HAt x k (c3857 kk) (five y t b) (AtU x y t o b s h P kk 0) _ st4 := H3.to T.ok (good3857 T hk ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl) T.F hl4 e1' fun hp' hs ↦ by
+  have H4 : HAt x k (c3857 kk) (five y t b) (AtU x y t o b s h P kk 0) _ st4 := H3.to T.ok (goodLU T hk).2 T.F hl4 e1' fun hp' hs ↦ by
     obtain ⟨⟨hA3, hC3, h3, hR3⟩, -⟩ := H3.p
     refine ⟨⟨hA3.to (fun j hj ↦ f_keep.2 j (hj.imp_right .inl)) (hA3.rg.pj.same hs fun q hq ↦ absurd hq lim_none), r2, (f_keep.2 146 (.inr (.inr rfl))).trans h3, r1, by decide, rfl, ?_, acc_zero z'⟩, rfl⟩
     show BinOp.apply .add .W64 (g3 146) (BitVec.ofNat 64 18446744073709551136) = _
-    rw [add64, h3, m480_eq hk]
+    rw [add64, h3, m480_eq]
   exact cols_hi T hk 127 0 _ _ rfl H4
 
 /-- **The three limbs.** -/
@@ -141,7 +148,7 @@ theorem limbs_run (T : Tk x k kf ka kd y t o) (H : HAt x k (c3738 0) (five y t b
     obtain ⟨⟨hA, -, h3, -⟩, -⟩ := H2.p
     refine ⟨hA.to (fun j hj ↦ keepsF_out (by decide) hj) (hA.rg.pj.same hs fun q hq ↦ absurd hq lim_none), r2, ?_, r1.next⟩
     show BinOp.apply .add .W64 (g2 146) (BitVec.ofNat 64 512) = _
-    rw [add64, h3, shift_add]; congr 2
+    rw [add64, h3, shift_add, show 480 + 512 * kk + 512 = 480 + 512 * (kk + 1) by omega]
   refine (step 0 (by decide) g st H).bindR fun st2 ⟨g2, H2⟩ ↦ (step 1 (by decide) g2 st2 H2).bindR fun st3 ⟨g3, H3⟩ ↦ (limb_run T (by decide) H3).bindR fun st4 ⟨g4, H4⟩ ↦ ?_
   obtain ⟨e1, ho, hw⟩ := g3914e
   refine H4.walkJ T.ok T.pc F3914_2 ⟨trivial, trivial⟩ ⟨fun st5 hl ↦ .done _ ⟨_, H4.to T.ok (good3958 T) T.F hl e1 fun hp' hs ↦ ?_⟩, trivial⟩
@@ -183,7 +190,7 @@ theorem copy_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3958 (
     rwa [← unjD_eval, w2, load8 e0 (hR l i hi (by omega))] at this
   refine (HAt.mcpyF T H hm hpc (a := 664) (c := 2200) (by decide) c2 c3 c4 c5 rfl c1 (good3991 T (b := b) (s := s) (h := h) (P := P)) fun g' d2 hg hk hc ↦
     ⟨hA.to (fun j _ ↦ hg j) (hA.rg.pj.of_eq hk), fun i hi l hl u hu ↦ ?_⟩).bindR fun st2 ⟨g2, H2⟩ ↦ ?_
-  · rw [shift_add, shift_add, Nat.add_assoc, hc _ (by omega)]
+  · rw [shift_add, shift_add, hc _ (by omega)]
     have := (hE i hi l hl).get hu
     rwa [show 2200 + 24 * i + 8 * l + u = 2200 + (24 * i + 8 * l + u) by omega] at this
   obtain ⟨hA2, hE2⟩ := H2.p
@@ -195,7 +202,7 @@ theorem copy_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3958 (
   have nwd : NoWrap (b.f + BitVec.ofNat 64 8) 1536 := by unfold NoWrap at nwf ⊢; omega
   have sub : ∀ q, InRange (b.f + BitVec.ofNat 64 8) 1536 q → InRange b.f 1544 q ∧ ¬ InRange b.f 8 q := fun q hq ↦ by
     rw [inRange_iff nwd, e8] at hq; rw [inRange_iff nwf, inRange_iff nw8]; omega
-  obtain ⟨nws, es, -, rgs⟩ := frame_rg T (a := 664) (n := 1536) (by decide) (by decide) (by decide)
+  obtain ⟨nws, es, ers, rgs⟩ := frame_rg T (a := 664) (n := 1536) (by decide) (by decide) (by decide)
   refine H2.walkJ T.ok T.pc F3991 ⟨rfl, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
   have hb := env_reg (k := k) (d := st2.data) (A := c3991) (r := 33) (p := (73, 8)) rfl g73
   have hnR : ∀ q, InRange b.f 1544 q → ¬ x.Fr q ∧ ¬ x.Rd q := fun q hq ↦ by
@@ -206,20 +213,23 @@ theorem copy_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3958 (
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl
       · simp only [ite_true]; omega
-      · decide
+      · rw [ite_eq_right (by decide)]; decide
+  have hap : Apart (b.f + BitVec.ofNat 64 8) 1536 (x.fb + BitVec.ofNat 64 664) 1536 := by
+    refine apart_of (by decide) (by decide) fun i hi j hj e ↦ (hnR _ (sub _ (sub_range nwd hi)).1).1 ?_
+    have := rgs _ (sub_range nws hj)
+    rw [e]; unfold Fx.Fr; rw [T.F]; omega
   refine (H2.memcpy (B := c3997) T.ok hm3 hpc3 (budget T) d2 (dst := b.f + BitVec.ofNat 64 8) (src := x.fb + BitVec.ofNat 64 664) (n := 1536) ?_ (HAt.frPtr H2 hm3 d4)
     (by rw [show NativeRustcX64.reg st3.data .rdx = _ from hm3.regs _ _ d5]; rfl) nwd nws (by decide) (fun q hq ↦ .inr (.inr ⟨_, mem_f, (sub q hq).1⟩)) (fun q hq ↦ .inl ?_)
-    (apart_of (by decide) (by decide) fun i hi j hj e ↦ (hnR _ (sub _ (sub_range nwd hi)).1).1 (e ▸ ?_)) rfl (by rw [T.F]; exact d1) (fun q hq ↦ .inr ?_) (good3997 T (b := b) (s := s) (h := h) (P := setF (rowFold y.ring.fold (bk y t h)) P)).1
+    hap rfl (by rw [T.F]; exact d1) (fun q hq ↦ .inr ?_) (good3997 T (b := b) (s := s) (h := h) (P := setF (rowFold y.ring.fold (bk y t h)) P)).1
     fun d4' hp4 hs4 hl4 hc4 ↦ ?_).bindR fun st4 H4 ↦ ?_
   · refine (hm3.regs _ _ d3).trans ?_
     show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (g2 73) = _
     rw [add64, g73, BitVec.add_comm]
   · have := rgs q hq; unfold Fx.Fr; rw [T.F]; omega
-  · have := rgs _ (sub_range nws hj); unfold Fx.Fr; rw [T.F]; omega
   · obtain ⟨q1, q2⟩ := sub q hq
     refine ⟨(hnR q q1).1, (hnR q q1).2, fun r bb nn h0 hr hin ↦ ?_⟩
     rcases shape_91.get h0 hr with ⟨-, -, p, hp, rfl, rfl⟩ | ⟨-, -, p, hp, -⟩ | ⟨i, p, e, -, -, hp, rfl, rfl⟩
-    · obtain ⟨w1, w2, w3⟩ := T.ro hA2.rg.gh p (by simpa using hp)
+    · obtain ⟨w1, w2, w3⟩ := T.ro hA2.rg.gh p (by rw [List.append_nil] at hp; exact hp)
       have hw := (inRange_iff w1).1 hin
       obtain ⟨i, hi, rfl⟩ := addr_of_range hw.1 hw.2
       exact (hnR _ q1).2 (w3 i hi)
@@ -245,8 +255,9 @@ theorem copy_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3958 (
     · have h1 := hc4 (24 * i + 8 * l + u) (by omega)
       rw [shift_add, shift_add, hfb _ (by omega)] at h1
       have h2 := hE2 i hi l hl u hu
-      rw [shift_add, shift_add, Nat.add_assoc 664] at h2
-      rw [fS_last _ bs hi, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, shift_add, shift_add, Nat.add_assoc 8, h1]; exact h2
+      rw [shift_add, shift_add] at h2
+      show _ = some (NativeRustcX64.Sym.byteOf (limb ((rowFold y.ring.fold (bk y t h)).getD i 0) l) u)
+      rw [fS_last _ bs hi, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, shift_add, shift_add, h1]; exact h2
   · have A4 := H4.p
     exact H4.walkJ T.ok T.pc F3997 ⟨trivial, trivial⟩ ⟨fun st5 hl ↦ .done _ ⟨_, H4.to T.ok (good3997 T).2 T.F hl g3997 fun hp' hs ↦ A4.to (fun _ _ ↦ rfl) (A4.rg.pj.same hs fun q hq ↦ absurd hq lim_none)⟩, trivial⟩
 

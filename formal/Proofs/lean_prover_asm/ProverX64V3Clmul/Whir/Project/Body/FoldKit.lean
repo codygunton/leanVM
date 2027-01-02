@@ -28,6 +28,16 @@ end
 
 public section
 
+/-- The end of a loop whose counter goes up by `a` to `n`. -/
+theorem turn_eq [Kraken.Labels] {E : Env} {i a n : Nat} {v : Bool} (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit a) (.var i)) (.lit n))).eval E = v) (hi : a + (E.vars i).toNat < 2 ^ 64) (hn : n < 2 ^ 64) :
+    (a + (E.vars i).toNat = n) = (v = false) := by
+  have e : (Sym.eval E (.bin .add .W64 (.lit a) (.var i))).toNat = a + (E.vars i).toNat := by
+    show (BinOp.apply .add .W64 (BitVec.ofNat 64 a) (E.vars i)).toNat = _
+    rw [ChunkWalk.add64, BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have en : (Sym.eval E (.lit n)).toNat = n := by show (BitVec.ofNat 64 n).toNat = n; rw [BitVec.toNat_ofNat]; omega
+  rw [← h, SBool.eval, ChunkWalk.ev_eq, Bool.not_eq_false', decide_eq_true_eq]
+  exact propext ⟨fun h ↦ BitVec.eq_of_toNat_eq (by rw [e, en]; exact h), fun h ↦ by rw [← e, ← en]; exact congrArg BitVec.toNat h⟩
+
 section
 variable [Host] {x : Fx} {k : Nat} {A B : Cut2} {new : List (BitVec 64 × Nat)} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
