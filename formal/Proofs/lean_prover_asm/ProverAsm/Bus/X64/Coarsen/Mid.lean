@@ -22,6 +22,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
+open ProverX64V3Clmul.Runtime (AllocEnds)
 
 set_option Elab.async false
 
@@ -102,16 +103,16 @@ theorem fresh_blk (hB : Base rt S σ0 m0) (hS : 96 ≤ S) {c : Cut2}
     | 1, _ => rw [← hB1]; exact hb2)
 
 /-- **After `malloc`**: a null block ends at `handle_error`; a block is `blk`'s born region. -/
-theorem pm_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
+theorem pm_step {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 ones) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ones m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 ones m0 st' ∨
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧
         jOf m0 g' = jOf m0 g) st := by
   obtain ⟨hdf, hpos, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)))
+  · exact .done _ (.inl (.inr (AllocEnds.alloc (.of_raw hpc.1 (by rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]; exact (by decide : BitVec.ofNat 64 8 ≠ 0))))))
   · have hc1 : (BinOp.apply .and .W64 (g 22) (g 22) == 0#64) = false := by
       have := hc.1; simpa [SBool.eval, Sym.eval, eq64, envAt_vars] using this
     have h0 : g 22 ≠ 0#64 := by simpa [and64] using hc1

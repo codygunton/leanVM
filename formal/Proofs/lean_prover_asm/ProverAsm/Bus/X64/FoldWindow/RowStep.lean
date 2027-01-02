@@ -84,7 +84,7 @@ theorem fst_vals {x : Nat → E} {r : E} {g : Nat → BitVec 64} (h : FactsHold 
   simp only [show (3 * c + m) / 3 = c by omega, show (3 * c + m) % 3 = m by omega] at this
   rw [← Nat.add_assoc] at this
   rw [this]
-  simp only [lims, List.map_cons, List.map_nil, xsD, List.foldr_cons, List.foldr_nil, Lf.val, rowArith, rowVal,
+  simp only [lims, List.filter_cons, List.filter_nil, Bool.not_false, ↓reduceIte, List.map_cons, List.map_nil, xsD, List.foldr_cons, List.foldr_nil, Lf.val, rowArith, rowVal,
     BitVec.xor_zero]
   rw [← Closure.lwk_add, add_comm]
 

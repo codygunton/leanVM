@@ -22,6 +22,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat add_ofNat_sub unm_of_kept)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
+open ProverX64V3Clmul.Runtime (ReserveStopFew)
 open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive stackRegion)
 open ProverAsm.Statement.RawVec
 
@@ -100,7 +101,7 @@ theorem l2_facts (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {g : Nat �
     rw [ult64, hceil, hfloor]
 
 /-- **The second loop's run**: back to the head, the slot, or `do_reserve_and_handle`. -/
-theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) (hSr : Sr + 96 ≤ S)
+theorem l2_step {Stp : MachineState → Prop} {few : Nat → Prop} (hp : Placed code k) (hres : ReserveStopFew Stp few coreReserveSym 16 8 rt Sr) (hfew : ∀ n ≤ ones.length, few (n + 1)) (hSr : Sr + 96 ≤ S)
     (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 ones) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -109,7 +110,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧
         jOf m0 g' = jOf m0 g + 1) ∨
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) rv (PRv rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧
-        jOf m0 g' = jOf m0 g + 1) ∨ AtStop st') st := by
+        jOf m0 g' = jOf m0 g + 1) ∨ Stp st') st := by
   have hS : 96 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre.base
   have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
@@ -309,13 +310,20 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       · intro l hl i hi hin
         rw [hrdi, inRange_iff (by rw [hrdin]; omega), hrdin] at hin
         exact (got_mine hpre.base hl hi).1.2.2 (frame_stack hpre.base hS (by omega) (by omega))
+    have hPre2 := And.intro hPre (And.intro (show (g 27).toNat ≤ (reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat by rw [hrsi, heq]; exact Nat.le_add_right _ _)
+      (show few ((reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat) by
+        rw [hrsi, hrdx, ← hlen]
+        refine hfew _ ?_
+        show (((ones.take j).map _).filter _).length ≤ _
+        exact (List.length_filter_le _ _).trans ((List.length_map _).le.trans (List.length_take_le _ _ |>.trans hj.le))))
     have hG : (fun x => InRange (reg st1.data .rdi) 16 x ∨
         ProverAsm.Statement.TranscriptTier.InRegions (VecHdr.block ⟨g 27, g 25⟩ 16) x) =
         fun x => InRange (g 17 + BitVec.ofNat 64 16) 16 x ∨ InRange (g 25) (16 * (g 27).toNat) x := by
       funext x
       rw [hrdi, hblk16]
       simp [ProverAsm.Statement.TranscriptTier.InRegions]
-    refine Eventually.mono (At2.callS hA hm hpc (hres σ ⟨g 27, g 25⟩) hPre rfl
+    refine Eventually.mono (At2.callS hA hm hpc (Pc := fun m => ReservePreFor 16 8 true rt Sr σ ⟨g 27, g 25⟩ m ∧ (g 27).toNat ≤ (reg m .rsi).toNat + (reg m .rdx).toNat ∧ few ((reg m .rsi).toNat + (reg m .rdx).toNat))
+      (fun m h => hres σ ⟨g 27, g 25⟩ m h.1 h.2.1 h.2.2) hPre2 rfl
       (σ := σR) (res := []) (resM := [(0, 16, 30), (0, 24, 31)]) (p := 2) (lim := [(0, 0, 96)])
       (clim := [(0, 16, 32)]) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (g 25) (16 * (g 27).toNat) a ∨

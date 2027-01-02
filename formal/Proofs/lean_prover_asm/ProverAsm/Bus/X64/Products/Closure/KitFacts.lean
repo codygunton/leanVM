@@ -45,6 +45,9 @@ structure Arith (A : Type) where
   load : Nat → Nat → Option (A × Nat × Nat)
   lane : A → Nat → Nat := fun _ i => i
   lane_val : ∀ a i, val a (lane a i) = val a i := by intros; rfl
+  /-- The limbs that are zero in each lane, which the code leaves out (those of a constant). -/
+  zero : A → Nat → Bool := fun _ _ => false
+  zero_val : ∀ a m i, zero a m = true → lwk m (val a i) = 0#64 := by intro _ _ _ h; cases h
 
 /-- Lane `i` of a XOR of atoms. -/
 def Arith.sum {A : Type} (R : Arith A) (as : List A) (i : Nat) : E := (as.map fun a => R.val a i).sum
@@ -75,7 +78,7 @@ inductive Fact (A : Type) where
 
 /-- The atoms `as`' limb `m` of lane `i`, as leaves. -/
 def lims {A : Type} (R : Arith A) (as : List A) (m i : Nat) : List (Lf A) :=
-  as.map fun a => .at a m (R.lane a i)
+  (as.filter fun a => !R.zero a m).map fun a => .at a m (R.lane a i)
 
 /-- The limbs `l` as leaves. -/
 def xsLf {A : Type} (l : List (A × Nat × Nat)) : List (Lf A) := l.map fun q => .at q.1 q.2.1 q.2.2
@@ -138,14 +141,15 @@ def redLeaf (F : List (Nat × Fact A)) (T : Sym) : Option (List (Lf A)) :=
     | _ => none
 
 /-- The leaves a source cut's value is: a ghost with a `lim`, an `acc` or an `xs` fact, an input's
-load, a reduction of a product's unreduced words. -/
+load, zero, a reduction of a product's unreduced words. -/
 def leafOf (R : Arith A) (F : List (Nat × Fact A)) : Sym → Option (List (Lf A))
   | .var j => match F.lookup j with
     | some (.lim as m i) => some (lims R as m i)
     | some (.acc _ _ _) => some [.word j]
     | some (.xs l) => some (xsLf l)
     | _ => none
-  | .load r off 8 => (R.load r off).map fun q => [.at q.1 q.2.1 q.2.2]
+  | .load r off 8 => (R.load r off).map fun q => if R.zero q.1 q.2.1 then [] else [.at q.1 q.2.1 q.2.2]
+  | .lit 0 => some []
   | T => redLeaf F T
 
 /-- A target's fact `f` of the value `T`. -/
@@ -196,9 +200,14 @@ theorem xsD_lims (R : Arith A) (g : Nat → BitVec 64) (as : List A) (m i : Nat)
   induction as with
   | nil => simp [xsD, lims, Arith.sum, lwk]; split <;> rfl
   | cons a as ih =>
-    simp only [lims, List.map_cons, xsD, List.foldr_cons] at ih ⊢
-    rw [ih]
-    simp only [Arith.sum, List.map_cons, List.sum_cons, lwk_add, Lf.val, R.lane_val]
+    have e : lwk m (R.sum (a :: as) i) = lwk m (R.val a i) ^^^ lwk m (R.sum as i) := by
+      simp only [Arith.sum, List.map_cons, List.sum_cons, lwk_add]
+    rw [e, ← ih]
+    unfold lims
+    rw [List.filter_cons]
+    cases h : R.zero a m with
+    | true => simp [R.zero_val a m i h]
+    | false => simp [xsD, Lf.val, R.lane_val]
 
 /-- The limbs' XOR does not read the ghosts. -/
 theorem xsD_xsLf (R : Arith A) (g g' : Nat → BitVec 64) :
@@ -363,10 +372,17 @@ theorem leafOf_eval (hR : R.Ok) (hF : FactsHold R F env.vars)
     · subst hn
       simp only [leafOf, Option.map_eq_some_iff] at h
       obtain ⟨q, hq, rfl⟩ := h
-      simp only [xsD, List.foldr_cons, List.foldr_nil, BitVec.xor_zero, Lf.val]
-      exact hload r off q hq
+      split
+      · rename_i hz
+        exact (hload r off q hq).trans (R.zero_val _ _ _ hz)
+      · simp only [xsD, List.foldr_cons, List.foldr_nil, BitVec.xor_zero, Lf.val]
+        exact hload r off q hq
     · exact hred _ (by simpa [leafOf, hn] using h)
-  | .lit _, h | .reg _, h | .ptr _ _, h | .label _, h | .loadx _ _ _ _, h | .retAddr, h
+  | .lit n, h =>
+    cases n with
+    | zero => cases h; rfl
+    | succ n => exact hred _ h
+  | .reg _, h | .ptr _ _, h | .label _, h | .loadx _ _ _ _, h | .retAddr, h
   | .vreg _ _, h | .bin _ _ _ _, h | .un _ _ _, h | .tern _ _ _ _ _, h | .ite _ _ _, h =>
     exact hred _ h
 

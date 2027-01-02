@@ -150,10 +150,10 @@ theorem nil_post_rt (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {d : Ma
 theorem h1_vars {g : Nat → BitVec 64} {d : MachineData} (j : Nat) : (h1.envAt k g d).vars j = g j := rfl
 
 /-- **The first loop's head**: the exit with no run left, else the run. -/
-theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
+theorem h1_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ones m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 ones m0 st' ∨
       At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 ones) g st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hrt, j, hj, hpos, h21, hout⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wH1 ⟨trivial, trivial, trivial⟩ ?_

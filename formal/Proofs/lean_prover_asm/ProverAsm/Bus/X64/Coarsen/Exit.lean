@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Bus.X64.Coarsen.Entry
+public import ProverX64V3Clmul.Runtime.StopIn
 
 /-!
 # `gkr::coarsen`: the return
@@ -160,11 +161,11 @@ theorem jOf_eq (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {j :
   rw [h20, add_sub_cancel_left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   omega
 
-/-- Where a run of `coarsen` ends: the return with `CoarsenPost`, or a stop entry. -/
-def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (ones : List (Nat × Nat)) (m0 : MachineData)
+/-- Where a run of `coarsen` ends: the return with `CoarsenPost`, or a stop in `Stp`. -/
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (ones : List (Nat × Nat)) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CoarsenPost rt S σ0 ones m0 st.data) ∨
-    AtStop st
+    Stp st
 
 /-- The runtime owns no byte the function only reads. -/
 theorem mine_not_own {d : MachineData} (hrt : RtAt rt σ0 m0 σ d) {a : BitVec 64}

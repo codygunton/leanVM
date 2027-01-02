@@ -17,6 +17,7 @@ namespace ProverAsm.Bus.X64.Coarsen
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverX64V3Clmul.Bus.GkrCoarsen
+open ProverX64V3Clmul.Runtime (AllocEnds AllocAbort ReserveStopFew SpecOrAbort)
 open ProverAsm.Statement.RawVec
 
 set_option Elab.async false
@@ -30,6 +31,10 @@ def node : Nat → Cut2
 /-- The order of the cuts within a run. -/
 def phase : Nat → Nat
   | 0 => 9 | 1 => 8 | 2 => 7 | 3 => 6 | 4 => 3 | 5 => 2 | 6 => 5 | _ => 4
+
+/-- **`gkr::coarsen`'s contract without a panic**: it returns, or an allocation was refused. -/
+def CoarsenAbort [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ ones, ones.length + 1 < 2 ^ 52 → SpecOrAbort (Kraken.label! coarsenLabel) (CoarsenPre rt S σ ones) (CoarsenPost rt S σ ones)
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {ones : List (Nat × Nat)}
@@ -47,11 +52,11 @@ def μ (ones : List (Nat × Nat)) (m0 : MachineData) (j : Nat) (g : Nat → BitV
     Nat := 10 * (ones.length - jOf m0 g) + phase j
 
 /-- **Each cut's step.** -/
-theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr)
-    (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) (hSr : Sr + 96 ≤ S) (hpre : CoarsenPre rt S σ0 ones m0)
+theorem cut_step {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (hmal : MallocSpec rt Sr)
+    (hres : ReserveStopFew Stp few coreReserveSym 16 8 rt Sr) (hfew : ∀ n ≤ ones.length, few (n + 1)) (hSr : Sr + 96 ≤ S) (hpre : CoarsenPre rt S σ0 ones m0)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 96 (Out σ0 S m0) (fun _ => Hp σ0 m0 g) (node j) (fact rt σ0 m0 ones j) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ones m0 st' ∨ ∃ j' g',
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 ones m0 st' ∨ ∃ j' g',
       At2 k m0 96 (Out σ0 S m0) (fun _ => Hp σ0 m0 g') (node j') (fact rt σ0 m0 ones j') g' st' (rtRel σ0.own) ∧
         μ ones m0 j' g' st'.data < μ ones m0 j g st.data) st := by
   have hS : 96 ≤ S := by omega
@@ -77,7 +82,7 @@ theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr)
   | 5, hA =>
     obtain ⟨-, j, hj, hpos, -⟩ := hA.p
     have hJ := jOf_eq hpre hj.le hpos.2
-    exact Eventually.mono (l2_step hp hres hSr hpre hA) fun st' h => by
+    exact Eventually.mono (l2_step hp hres hfew hSr hpre hA) fun st' h => by
       rcases h with ⟨g', h, he⟩ | ⟨g', h, he⟩ | ⟨g', h, he⟩ | h
       · exact .inr ⟨4, g', h, by simp only [μ, phase, he, hJ]; omega⟩
       · exact .inr ⟨7, g', h, by simp only [μ, phase, he, hJ]; omega⟩
@@ -90,22 +95,32 @@ theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr)
     exact Eventually.mono (t_step hp hpre hS hA) fun st' ⟨g', h, he⟩ =>
       .inr ⟨4, g', h, by simp only [μ, phase, he]; omega⟩
 
-/-- **`gkr::coarsen` meets its contract**, with `malloc`'s and `do_reserve_and_handle`'s contracts
-for `Sr` bytes of stack and `Sr + 96` bytes for `coarsen`. -/
-theorem coarsen_spec (hp : Placed code k) (hmal : MallocSpec rt Sr)
-    (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) (hSr : Sr + 96 ≤ S) : CoarsenSpec rt S := by
-  intro σ0 ones m0 hpre
+/-- **A run of `gkr::coarsen`**, with `malloc`'s and `do_reserve_and_handle`'s contracts for `Sr` bytes of stack and `Sr + 96` bytes for `coarsen`: it returns with its postcondition, or stops in `Stp`. -/
+theorem coarsen_run {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (hmal : MallocSpec rt Sr)
+    (hres : ReserveStopFew Stp few coreReserveSym 16 8 rt Sr) (hfew : ∀ n ≤ ones.length, few (n + 1)) (hSr : Sr + 96 ≤ S) (hpre : CoarsenPre rt S σ0 ones m0) :
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 ones m0) ⟨m0, Kraken.label! coarsenLabel⟩ := by
   have hS : 96 ≤ S := by omega
   have hl : Kraken.label! coarsenLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hpre hS) fun st ⟨g, hA⟩ => ?_
   exact Cfg.spec2 (node) (fun _ => Hp σ0 m0) (fact rt σ0 m0 ones) (μ ones m0)
-    (fun j g st hA => cut_step hp hmal hres hSr hpre j g st hA) (j := 0) hA
+    (fun j g st hA => cut_step hp hmal hres hfew hSr hpre j g st hA) (j := 0) hA
+
+/-- **`gkr::coarsen` meets its contract.** -/
+theorem coarsen_spec (hp : Placed code k) (hmal : MallocSpec rt Sr)
+    (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) (hSr : Sr + 96 ≤ S) : CoarsenSpec rt S := fun _ _ _ hpre =>
+  coarsen_run hp hmal (hres.stopFew (few := fun _ => True)) (fun _ _ => trivial) hSr hpre
+
+/-- **`gkr::coarsen` of less than `2 ^ 52 - 1` runs stops at a refused allocation only.** -/
+theorem coarsen_abort (hp : Placed code k) (hmal : MallocSpec rt Sr)
+    (hres : ReserveStopFew AllocAbort (· < 2 ^ 52) coreReserveSym 16 8 rt Sr) (hSr : Sr + 96 ≤ S) : CoarsenAbort rt S := fun _ _ hn _ hpre =>
+  coarsen_run hp hmal hres (fun n h => by omega) hSr hpre
 
 end
 
 end
 
 #guard_axioms coarsen_spec
+#guard_axioms coarsen_abort
 
 end ProverAsm.Bus.X64.Coarsen
