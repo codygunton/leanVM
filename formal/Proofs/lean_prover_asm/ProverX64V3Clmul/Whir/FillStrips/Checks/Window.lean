@@ -20,7 +20,10 @@ theorem kA9 : ∀ b : Bool, Chk (cA9 (pd b)) ([]) (eA9 (pd b)) := by decide +ker
 theorem kH : ∀ b : Bool, Chk (cH (pd b)) ([]) (eH (pd b)) := by decide +kernel
 theorem kS : ∀ b : Bool, Chk (cS (pd b)) ([]) (eS (pd b)) := by decide +kernel
 theorem kX0 : ∀ b : Bool, Chk (cX0 (pd b)) ([]) (eX0 (pd b)) := by decide +kernel
-theorem kS1 : ∀ b : Bool, Chk (cS1 (pd b)) (dS1) (eS1 (pd b)) := by decide +kernel
+/-- Of the window's end alone: that there is a nonzero follows only where the window holds one. -/
+@[expose] def dS1w : List (SBool × Bool) := [(.not (ltS (v 53) (v 44)), true)]
+@[expose] def eS1w (p : Nat) : List Ed := failE 232 [(noOcc, false), (zeroS (v 45), true)] :: eS1 p
+theorem kS1 : ∀ b : Bool, Chk (cS1 (pd b)) dS1w (eS1w (pd b)) := by decide +kernel
 theorem kB0 : ∀ b : Bool, Chk (cB0 (pd b)) ([]) (eB0 (pd b)) := by decide +kernel
 theorem kB1 : ∀ b : Bool, Chk (cB1 (pd b)) ([]) (eB1 (pd b)) := by decide +kernel
 theorem kB3 : ∀ b : Bool, Chk (cB3 (pd b)) ([]) (eB3 (pd b)) := by decide +kernel
