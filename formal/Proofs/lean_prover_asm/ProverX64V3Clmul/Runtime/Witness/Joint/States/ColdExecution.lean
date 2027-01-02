@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.Execution
 import ProverAsm.Witness.ColdCaller
 import ProverAsm.Contract.Prove.PublishCaller
+import ProverAsm.Witness.ColdHost
 import ProverAsm.Heavy
 
 /-!
@@ -370,6 +371,23 @@ theorem entryY {Block : Type} (hP : Shaped L ws bl) (hF : HostFacts G C) :
       exact .inr (.inr (.inr (.inl (.inl (stack_zoneK (by omega))))))
     · exact .inr (.inr (.inr (obj_zoneK (objs (.inl ho)) hq)))
 
+/-- **The process has no pool at this state.** -/
+theorem given_cold (hP : Shaped L ws bl) (hF : HostFacts G C) : PoolGiven (wrt B) σ tbP (C scratchDtpoffLabel) bl (mX d) (scK C) (some 2) := by
+  have E := afterY H hF
+  have I := E.image hF (m := mX d) (S := stackX - 1024) rfl rfl fun q hq ↦ by
+    have := stackMx hq
+    omega
+  have hlive : ∀ r ∈ imageList tbP, Mapped (mX d).dmem r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := fun r hr ↦
+    let ⟨h1, h2⟩ := (List.mem_append.mp hr).elim (I.held.held r) (I.held.cells r)
+    ⟨h1, fun q hq ↦ ⟨(h2 q hq).1, (h2 q hq).2.1⟩⟩
+  have hin : ∀ r ∈ imageRegions proveImage tbP, r ∈ imageList tbP := fun r hr ↦ (List.mem_append.mp hr).elim (fun h ↦ List.mem_append_left _ (prove_sub_all.all h)) fun h ↦ List.mem_append_right _ (prove_sub_all.cells tbP h)
+  have hR := rtY (B := B) H hF
+  refine ⟨by decide, scratchEmpty, rfl, (coldC (B := B) hF).later (I.imageLink (ProverAsm.Witness.EntryProve.path_ne hF)).prove ⟨hR.2.1, hR.2.2.1, hR.2.2.2.2.1⟩ E.threads.1 E.hole (E.pool hF rfl I).poolReady.tls (fun q ⟨r, hr, hq⟩ ↦ ?_) (fun q ⟨r, hr, hq⟩ _ _ ↦ ?_),
+    (entryY (Block := Unit) (B := B) H hP hF).coldCaller (image_K hF) (fun q hz ⟨r, hr, hq⟩ ↦ hz.elim (fixed_offK (ws := ws) hF hr hq).1 (fixed_offK (ws := ws) hF hr hq).2) fun r hr q hq ↦ ((hlive r hr).2 q hq).2⟩
+  · exact ⟨BarFix.mapped (hlive r (hin r hr)).1 hq, (hlive r (hin r hr)).2 q hq⟩
+  · have := imageC hF ⟨r, hin r hr, hq⟩
+    exact E.same q (free_ownC (by omega)) (by unfold Args; omega)
+
 /-- **`AtProveExecution` holds at this state**, before the pool's first use. -/
 theorem entry_cold {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} (hC : ∀ p h i, C₀.executeWith p h i = (.ok (run0 Block), lanes0)) (hP : Shaped L ws bl) (hF : HostFacts G C) :
     @AtProveExecution L _ Block C₀ (bK ws G C B) tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) (callMem tbP (memC C) none) wInput σK wProgram bl (mK ws G C) σ (run0 Block) lanes0
@@ -417,7 +435,8 @@ theorem entry_cold {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} (
       exact (h.2.2 b (live_blocksK (hP.sub b hb))).2.1) execAtX
     pool := E.pool hF rfl (E.image hF (m := mX d) rfl rfl fun q hq ↦ by
       have := stackMx hq
-      omega) }
+      omega)
+    given := given_cold H hP hF }
   · show SharedEntry _ _ _ _ _ _ _ (fun p ↦ callMine stackX (mK ws G C) p ∨ HeldMem σK (callMem tbP (memC C) none (dK ws 0x101008C0 G C)) p) _ _ _ _ _ _ _ _ _ _ _ _ _ _
     rw [callMem_cold hF]
     exact entryY H hP hF
@@ -455,10 +474,10 @@ theorem entry_at_cold (Block : Type) {σ : RtState} {d : DataMem} (H : OneCold s
     more := P.more
     link := { P.link with claim := EntryProve.claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2 }
     secs := P.secs
-    library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68736)⟩
+    library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68848)⟩
     worker := Nat.le_refl _
     hole := holeOff_lib
-    model := model0 hC ho
+    model := input0 hC ho
     entry := A.addOwn (hole A.prove.shared.hole) (hole A.pool.hole)
     trace := ht
     base := by rw [h0]; rfl

@@ -297,7 +297,7 @@ section
 variable [Host] {p : Thread} {K : BitVec 64 → Prop} {σ : RtState} {m0 m : MachineData} {a : Args} {r r' : Nat → MachineState} {e : BitVec 64}
 
 /-- The library's contracts at the stacks of the calls below Prove. -/
-theorem prove_library (B : Library p) {S : Nat} (h1 : 2 * p.rt.budget + 131072 ≤ 912 + S) (h2 : p.rt.budget + 68736 ≤ p.Sw) :
+theorem prove_library (B : Library p) {S : Nat} (h1 : 2 * p.rt.budget + 131072 ≤ 912 + S) (h2 : p.rt.budget + 68848 ≤ p.Sw) :
     ProveLibraryDf p.rt S p.Sw (p.rt.budget + 6128 + ProverX64V3Clmul.Execute.SegRun.workerFrame + drainFrame + 232 + segRunFrame + ProverX64V3Clmul.Execute.ExecOnce.frameSize) p.tb (p.tb + addrOf workerIdDtpoffLabel) p.off := by
   have f1 : ProverX64V3Clmul.Execute.SegRun.workerFrame + drainFrame + 232 + segRunFrame + ProverX64V3Clmul.Execute.ExecOnce.frameSize + 1696 + 6128 ≤ 130160 := by decide +kernel
   exact {
@@ -323,7 +323,7 @@ theorem run_of (P : EndPremises p K σ m0 m a r r' e) (I : Inv p σ K m) {V : Pr
   obtain ⟨r1, r2⟩ := C.room
   have hS : a.n = ProverX64V3Clmul.Shim.frameSize + (a.n - 912) := (show a.n = 912 + (a.n - 912) by omega)
   obtain ⟨M, t, hK, hs, hc, hx⟩ := legalProve (S := a.n - 912) L hS hk I C
-  have f2 : 6128 + ProverX64V3Clmul.Execute.SegRun.workerFrame ≤ 68736 := by decide +kernel
+  have f2 : 6128 + ProverX64V3Clmul.Execute.SegRun.workerFrame ≤ 68848 := by decide +kernel
   exact ⟨ctxOf p σ a m k (a.n - 912), InMem a.R m.dmem, M, t, kp, ke, rfl, rfl, rfl, rfl, {
     hints := C.hints
     listed := hl.1
@@ -422,7 +422,7 @@ variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : 
 
 /-- **A legal call of `PacketReturn` with its execution**, from `ProveRun`, for an input with a reference witness. -/
 theorem packet_of (P : ProveRun r b x R M t p.tb p.off p.Sw (p.rt.budget + 6128 + ProverX64V3Clmul.Execute.SegRun.workerFrame + drainFrame + 232) (p.rt.budget + 6128) kp ke V e) (hL : ProveLink) (hrt : b.rt = p.rt)
-    (hS : 2 * p.rt.budget + 131072 ≤ 912 + b.S) (hw : p.rt.budget + 68736 ≤ p.Sw) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hW : ∃ W ex, x.execution = .ok ex ∧ LeanVM.Prover.witness? x.prog x.input ex = some W) (hK : KeepsOff p (retOf b.m0) r e)
+    (hS : 2 * p.rt.budget + 131072 ≤ 912 + b.S) (hw : p.rt.budget + 68848 ≤ p.Sw) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hW : ∃ W ex, x.execution = .ok ex ∧ LeanVM.Prover.witness? x.prog x.input ex = some W) (hK : KeepsOff p (retOf b.m0) r e)
     (hback : ¬ Host.library.entry (retOf b.m0)) (hout : ∀ j, retOf b.m0 ≠ Host.addrOf j) : ∃ c : PacketCall, c.Legal ∧ c.b = b ∧ c.x = x ∧ (∃ km k1 k2 k3, EvalPlaces km k1 k2 k3) ∧ c.Runs e r := by
   obtain ⟨W, ex, he, hW⟩ := hW
   obtain ⟨Rp, hRp⟩ := replay_of_execute x ex he

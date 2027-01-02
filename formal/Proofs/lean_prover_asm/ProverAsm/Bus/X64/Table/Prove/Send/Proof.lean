@@ -31,7 +31,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 set_option Elab.async false
 
 /-- **An element of a list in memory**, as the words of its limbs. -/
-theorem es_at {d : DataMem} {p : BitVec 64} {xs : List E} (h : Statement.Bus.EsAt d p xs) {j : Nat} {x : E} (hx : xs[j]? = some x) : ProverX64V3Clmul.Mle.EqEval.EAt d (off p (24 * j)) x := by
+public theorem es_at {d : DataMem} {p : BitVec 64} {xs : List E} (h : Statement.Bus.EsAt d p xs) {j : Nat} {x : E} (hx : xs[j]? = some x) : ProverX64V3Clmul.Mle.EqEval.EAt d (off p (24 * j)) x := by
   obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hx
   have hw := h.1
   have hw' : NoWrap (off p (24 * j)) 24 := by

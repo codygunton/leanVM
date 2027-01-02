@@ -253,7 +253,6 @@ theorem Proc.frame : FrameKept sC (mxC (dxC G C W)) (held σ) (mB R (dmB d W es)
     show Mapped (dmB d W es) (rspOf (mxC (dxC G C W)) - BitVec.ofNat 64 sC) (sC + 8)
     rw [lowM]
     exact P.mapped (by decide)
-  low := by rw [rspM]; decide
   own p hp ho := by have := stk hp; have := P.ownAt ho; omega
   live b hb := by
     have hm : NoWrap b.1 b.2 ∧ ∀ i < b.2, ¬ (b.1 + BitVec.ofNat 64 i).toNat < 0x10000000 := by

@@ -48,7 +48,7 @@ def Ends [Host] (e : BitVec 64) (r : Nat → MachineState) : Prop := ∃ j, NotL
 /-- **One execution of a legal call that stands still at the return address**, and no handler of std that ends the process is at that address. -/
 structure HaltedRun [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (R M : BitVec 64 → Prop) (t : Option GPowHdr) (tb : BitVec 64) (off Sw S Sc kp ke : Nat) (V : Seen) (eno : BitVec 64) : Prop where
   run : ProveRun r b x R M t tb off Sw S Sc kp ke V eno
-  worker : b.rt.budget + 68736 ≤ Sw
+  worker : b.rt.budget + 68848 ≤ Sw
   link : ProveLink
   hole : HoleOff b.rt
   halts : Halts1 (retOf b.m0) r
@@ -56,12 +56,12 @@ structure HaltedRun [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (R M
 
 /-! ## On the way -/
 
-/-- **The data of `prove_execution`'s call at the place `i`**, on an execution that has called `cpu::prove` with the data `m` and comes to the build: the executor gave the run `e` and the lanes `ks` (`AtProveExecution`), for a model `C` of the executor that the contracts know (`ProveModel`).
+/-- **The data of `prove_execution`'s call at the place `i`**, on an execution that has called `cpu::prove` with the data `m` and comes to the build: the executor gave the run `e` and the lanes `ks` (`AtProveExecution`), for a model `C` of the executor that the contracts know (`InputModel`).
 `clean`: the run has no error of the input, so `prove_execution` returns with none before its build. -/
 structure ExecutionPlace [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (M : BitVec 64 → Prop) (t : Option GPowHdr) (tb : BitVec 64) (off ke : Nat) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData)
     (C : Callees (EntryTypes RunTrace Unit)) (Rel : OnceRel RunTrace Unit) (σ1 : RtState) (e : Execution (EntryTypes RunTrace Unit)) (ks : Blocks) (ebl kbl : List HeapBlock) (mx : MachineData) (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : ProverAsm.Statement.Commit.X64.Scratches) (i : Nat) : Prop where
   here : r i = ⟨mx, Kraken.label! proveExecutionLabel⟩
-  model : ProveModel C Rel x
+  model : InputModel C Rel x
   entry : AtProveExecution C b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc
   clean : ∀ j, i ≤ j → ¬ FrontErr (warmHold σ1 tb T pool wp sc mx.dmem) C b.rt (execStack b) ke σ1 x program e ks ebl kbl x.rho mx (r j)
 

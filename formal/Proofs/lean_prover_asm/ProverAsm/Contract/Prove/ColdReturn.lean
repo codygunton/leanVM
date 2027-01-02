@@ -247,13 +247,15 @@ theorem EndAt.back (hd : σ0.tls 0 = tb) (hd1 : σ1.tls 0 = tb)
     subst hx
     exact reg_regs hr .r12)
   have hlf := E.layoutFree
+  have hlp := E.layoutPool
   have hls := E.layoutSame
   have hwo := E.witnessOff
+  have hwp := E.witnessPool
   have how := E.owned
   have hiv := E.seedIv
   have hsz := E.sizes
-  rw [hlay] at hlf hls
-  rw [hw] at hwo how
+  rw [hlay] at hlf hlp hls
+  rw [hw] at hwo hwp how
   rw [reg_regs hr] at hiv hsz
   rcases ha with rfl | rfl
   all_goals exact {
@@ -283,7 +285,9 @@ theorem EndAt.back (hd : σ0.tls 0 = tb) (hd1 : σ1.tls 0 = tb)
     caps := E.caps
     witness := E.witness
     witnessOff := hwo
+    witnessPool := hwp
     layoutFree := hlf
+    layoutPool := hlp
     layoutAt := E.layoutAt
     layoutSame := hls
     mu := E.mu
