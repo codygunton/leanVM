@@ -34,7 +34,7 @@ def tokBs (ts : List (BitVec 64 × List UInt8)) : List (BitVec 64 × Nat) := (ts
 `2 ^ h` leaves and is cut at level `c`; `n` leaves are opened with their groups. `pv` and `tag` are the words 7824 and 72. -/
 structure PathN where
   (sp np lp wp pv tag : BitVec 64)
-  (c h n g nl fl cS cN cL cG : Nat)
+  (c h n g nl fl cS : Nat)
   gs : Nat → Nat
 
 /-- The words of the frame that stay over the levels. -/
