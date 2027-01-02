@@ -1,4 +1,6 @@
 import ProverX64V3Clmul.Shim.ExecuteJoin.Example
+import ProverAsm.Runtime.AtomicLoad
+import ProverAsm.Witness.ModelLibrary
 import ProverAsm.Heavy
 
 /-!
@@ -16,7 +18,7 @@ pointer for a request for memory. It does not matter what the execution waits fo
 
 In the first two and the fourth the execution stands at the return address after one to three steps, and no end of `End` is at that place or before it. An end after it does not help.
 
-**What they do not show**: that each wrong entry is refused. In the third the wait is the model's: `syscall` is two instructions there, and its `ret` can not read the stack, as RSP is outside the mapped memory.
+**What they do not show**: that each wrong entry is refused. In the third the wait is the model's: RSP is outside the mapped memory at the request, so no contract speaks of it, and among the answers of the model's library is the state itself.
 -/
 
 namespace ProverX64V3Clmul.Shim.ExecuteJoin
@@ -100,102 +102,84 @@ private theorem pop_step {m : MachineData} {k : Nat} {g : Reg64} {v : BitVec 64}
   rw [hv']
   rfl
 
-/-- A `ret` that can not read the stack takes no step. -/
-private theorem ret_stuck {m : MachineData} {k : Nat} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 .ret))) (hm : (m.dmem.get? (rspOf m)).isNone) : ∀ Q, ¬ _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ Q := fun Q h ↦ by
-  have hz : 0 < Host.layout.size k := by
-    unfold Kraken.Layout.size
-    rw [hd]
-    exact Host.layout.instrSize_pos k
-  rw [step_at hd hz] at h
-  have hl : Mem.loadInt m.dmem (m.regs.get64 .rsp) Width.W64.bytes = none := by
-    unfold Mem.loadInt Mem.loadBytes
-    have h0 : m.dmem.get? (rspOf m) = none := Option.isNone_iff_eq_none.1 hm
-    have h0 : m.dmem.get? (m.regs.get64 .rsp + BitVec.ofNat 64 0) = none := by rw [BitVec.add_zero]; exact h0
-    have h0 : m.dmem[m.regs.get64 .rsp]? = none := by rw [BitVec.add_zero] at h0; exact h0
-    simp [List.range_succ_eq_map, h0]
-  simp only [Directives.interp, Directive.interp, Instr.interp, Kraken.X64.Operation.interp, MachineData.load, hl] at h
-  simp only [Kraken.Effects.All] at h
-  unfold Kraken.require_access at h
-  dsimp only at h
-  split at h <;> simp only [Kraken.Effects.All] at h
+/-- **An execution that stays from its place `n` on**, where the library may answer with the state itself. -/
+theorem stay_trace {n : Nat} (hr : Trace r) (he : Host.library.entry (r n).pc) (ha : Host.library.ans (r n) (r n)) : Trace fun i ↦ r (min i n) := fun i ↦ by
+  rcases Nat.lt_or_ge i n with h | h
+  · have h1 : min i n = i := Nat.min_eq_left (Nat.le_of_lt h)
+    have h2 : min (i + 1) n = i + 1 := Nat.min_eq_left h
+    dsimp only
+    rw [h1, h2]
+    exact hr i
+  · have h1 : min i n = n := Nat.min_eq_right h
+    have h2 : min (i + 1) n = n := Nat.min_eq_right (by omega)
+    dsimp only
+    rw [h1, h2]
+    exact .inl ⟨⟨_, .inl ⟨he, fun _ h ↦ h⟩⟩, fun _ h ↦ h.elim (fun h ↦ h.2 _ ha) fun h ↦ absurd he h.1⟩
 
 end
 
 attribute [local instance high] instLabelsOfHost
-attribute [local instance high] host2
+attribute [local instance high] hostE
 
 /-! ## Addresses -/
-
-private abbrev prog2 : Program := PlaceHost.placeProg Place.All.codes CallLabels.callLabels ++ lib2
-
-private theorem bytes_mono (p : Program) (a b : Nat) : SeqHost.bytes (p.take a) ≤ SeqHost.bytes (p.take (a + b)) := by
-  rw [List.take_add, SeqHost.bytes_append]
-  omega
-
-private theorem bytes_instr {p : Program} {k : Nat} {i : Instr} (h : p[k]? = some (.instr i)) : SeqHost.bytes (p.take (k + 1)) = SeqHost.bytes (p.take k) + 4 := by
-  rw [List.take_add_one, h, SeqHost.bytes_append]
-  rfl
-
-private theorem bytes_label {p : Program} {k : Nat} {l : Label} (h : p[k]? = some (.label l)) : SeqHost.bytes (p.take (k + 1)) = SeqHost.bytes (p.take k) := by
-  rw [List.take_add_one, h, SeqHost.bytes_append]
-  rfl
-
-/-- A label is at the address of the directive after it. -/
-private theorem addr_label {k : Nat} {l : Label} (h : Host.prog[k]? = some (.label l)) : Host.addrOf k = Host.addrOf (k + 1) := by
-  refine Int64.toBitVec_inj.1 (BitVec.eq_of_toNat_eq ?_)
-  rw [(addr_low k).1, (addr_low (k + 1)).1]
-  exact (bytes_label (p := prog2) h).symm
-
-/-- Two instructions at one address are one. -/
-private theorem addr_inj {a b : Nat} {i i' : Instr} (ha : Host.prog[a]? = some (.instr i)) (hb : Host.prog[b]? = some (.instr i')) (h : Host.addrOf a = Host.addrOf b) : a = b := by
-  have e : SeqHost.bytes (prog2.take a) = SeqHost.bytes (prog2.take b) := (addr_low a).1.symm.trans ((congrArg (fun a : Int64 ↦ a.toBitVec.toNat) h).trans (addr_low b).1)
-  have s1 := bytes_instr (p := prog2) ha
-  have s2 := bytes_instr (p := prog2) hb
-  rcases Nat.lt_trichotomy a b with hlt | rfl | hlt
-  · have := bytes_mono prog2 (a + 1) (b - (a + 1))
-    rw [show a + 1 + (b - (a + 1)) = b by omega] at this
-    omega
-  · rfl
-  · have := bytes_mono prog2 (b + 1) (a - (b + 1))
-    rw [show b + 1 + (a - (b + 1)) = a by omega] at this
-    omega
 
 /-- A directive of a placed function. -/
 theorem placed_get {F : List Directive} {k j : Nat} {d : Directive} (h : Placed F k) (hj : F[j]? = some d) : Host.prog[k + j]? = some d := by
   obtain ⟨hl, e⟩ := List.getElem?_eq_some_iff.1 hj
   exact (List.isInfixAt_iff_getElem?.1 h.1 j hl).trans (congrArg some e)
 
-/-- Each of these functions is in the program, and begins with its label and an instruction. -/
-theorem calls_in : ∀ f ∈ offCalls, ∃ k i, Host.prog[k]? = some (.label f) ∧ Host.prog[k + 1]? = some (.instr i) ∧ Kraken.label! f = Host.addrOf k := fun f hf ↦ by
+section
+variable {rt : Runtime} {tb : BitVec 64} {gives : MachineState → MachineState → Prop}
+
+/-- An instruction is at no entry of the library. -/
+theorem no_entry [Host] {q : Nat} {i : Instr} (h : Host.prog[q]? = some (.instr i)) : ¬ Host.library.entry (Host.addrOf q) := fun he ↦ Host.library.off q _ h (instr_size_pos h) he
+
+/-- Each of the functions of `endCalls` is in the program, and begins with its label and an instruction. -/
+theorem calls_in : ∀ f ∈ endCalls, letI : Host := hostM rt tb gives; ∃ k i, Host.prog[k]? = some (.label f) ∧ Host.prog[k + 1]? = some (.instr i) ∧ Kraken.label! f = Host.addrOf k := fun f hf ↦ by
+  let _ : Host := hostM rt tb gives
   have key : ∀ {F : List Directive} {i : Instr}, F[0]? = some (.label f) → F[1]? = some (.instr i) → (∃ k, Placed F k) → ∃ k i, Host.prog[k]? = some (.label f) ∧ Host.prog[k + 1]? = some (.instr i) ∧ Kraken.label! f = Host.addrOf k :=
     fun h0 h1 ⟨k, hk⟩ ↦ ⟨k, _, placed_get hk h0, placed_get hk h1, hk.label h0⟩
-  simp only [offCalls, endCalls, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl | rfl
-  · obtain ⟨_, hc⟩ := libc_in
-    exact key rfl rfl ⟨_, ProverX64V3Clmul.Trace.Append.Placed.infix hc (in_libc (i := 41) (b := pm0) rfl) (by simp [pm0])⟩
-  · exact key rfl rfl drain_in
-  · exact key rfl rfl topoEntry_in
-  · exact key rfl rfl poolEntry_in
-  · exact key rfl rfl (placed2 (f := Place.Isa1.fLinuxHashmapRandomKeys) (in_Isa1 (List.mem_of_getElem? (i := 25) rfl)))
+  simp only [endCalls, List.mem_cons, List.not_mem_nil, or_false] at hf
+  rcases hf with rfl | rfl | rfl | rfl
+  · exact key rfl rfl (placedM (f := Place.Pool1.fParallelDrain) (in_Pool1 (by simp [Place.Pool1.fns])))
+  · exact key rfl rfl (placedM (f := Place.Pool1.fTopologyTopologyClosure0) (in_Pool1 (by simp [Place.Pool1.fns])))
+  · exact key rfl rfl (placedM (f := Place.Pool1.fParallelPoolClosure0) (in_Pool1 (by simp [Place.Pool1.fns])))
+  · exact key rfl rfl (placedM (f := Place.Isa1.fLinuxHashmapRandomKeys) (in_Isa1 (List.mem_of_getElem? (i := 25) rfl)))
 
-private theorem noCode_off : ∀ f ∈ offCalls, noCode ≠ Kraken.label! f := fun f hf ↦ by
-  obtain ⟨k, _, -, -, e⟩ := calls_in f hf
-  exact e ▸ noCode_ne k
+/-- **An address above `2 ^ 31` is the entry of none of `offCalls`.** -/
+theorem high_off {a : Int64} (ha : 2 ^ 31 ≤ a.toBitVec.toNat) : ∀ f ∈ offCalls, a ≠ @Kraken.Labels.label! (@instLabelsOfHost (hostM rt tb gives)) f := fun f hf e ↦ by
+  rcases List.mem_cons.1 hf with rfl | hf
+  · exact back_M (rt := rt) (tb := tb) (more := gives) ha (e ▸ @Meets.entry (hostM rt tb gives) _ _ _ meetsM .memalign)
+  · obtain ⟨k, _, -, -, h⟩ := calls_in (rt := rt) (tb := tb) (gives := gives) f hf
+    have h1 := (addr_low k).2
+    rw [← addrM (rt := rt) (tb := tb) (gives := gives), ← h, ← e] at h1
+    omega
 
 /-- An instruction that does not follow the label of one of these functions is not at the entry of one. -/
-theorem instr_off {q : Nat} {i : Instr} {d : Directive} (h : Host.prog[q + 1]? = some (.instr i)) (hp : Host.prog[q]? = some d) (hd : ∀ f ∈ offCalls, d ≠ .label f) : ∀ f ∈ offCalls, Host.addrOf (q + 1) ≠ Kraken.label! f := fun f hf he ↦ by
-  obtain ⟨k, _, h0, h1, e⟩ := calls_in f hf
-  rw [e, addr_label h0] at he
-  obtain rfl := Nat.add_right_cancel (addr_inj h h1 he)
-  exact hd f hf (Option.some.inj (hp.symm.trans h0))
+theorem instr_off {q : Nat} {i : Instr} {d : Directive} : letI : Host := hostM rt tb gives; Host.prog[q + 1]? = some (.instr i) → Host.prog[q]? = some d → (∀ f ∈ offCalls, d ≠ .label f) → ∀ f ∈ offCalls, Host.addrOf (q + 1) ≠ Kraken.label! f := by
+  let _ : Host := hostM rt tb gives
+  intro h hp hd f hf he
+  rcases List.mem_cons.1 hf with rfl | hf'
+  · exact no_entry h (he ▸ @Meets.entry (hostM rt tb gives) _ _ _ meetsM .memalign)
+  · obtain ⟨k, _, h0, h1, e⟩ := calls_in (rt := rt) (tb := tb) (gives := gives) f hf'
+    rw [e, ← addrOf_label h0] at he
+    obtain rfl := Nat.add_right_cancel (addr_unique (instr_size_pos h) (instr_size_pos h1) he)
+    exact hd f hf (Option.some.inj (hp.symm.trans h0))
 
 theorem instr_ne {i : Instr} : ∀ f ∈ offCalls, (Kraken.Directive.instr i : Directive) ≠ .label f := fun _ _ h ↦ by cases h
 
+/-- **The code of a small function**: a store through RDI, then a return. -/
+theorem mount_in : ∃ k, @NativeRustcX64.Placed (hostM rt tb gives) ProverX64V3Clmul.Runtime.CgroupMount0.code k :=
+  placedM (f := Place.Runtime1.fCgroupMount0) (in_Runtime1 (List.mem_of_getElem? (i := 6) rfl))
+
+end
+
 /-! ## The steps -/
 
-/-- **The code of a small function**: a store through RDI, then a return. -/
-theorem mount_in : ∃ k, Placed ProverX64V3Clmul.Runtime.CgroupMount0.code k :=
-  placed2 (f := Place.Runtime1.fCgroupMount0) (in_Runtime1 (List.mem_of_getElem? (i := 6) rfl))
+/-- No directive is at the return address of the calls here. -/
+private theorem noCode_neE (j : Nat) : noCode ≠ Host.addrOf j := fun h ↦ noCode_ne j (h.trans (addrM j))
+
+private theorem noCode_off : ∀ f ∈ offCalls, noCode ≠ Kraken.label! f := high_off noCode_high
 
 /-- The state after the return from `m`. -/
 private def after (m : MachineData) : MachineState := ⟨{ m with regs := m.regs.set64 .rsp (rspOf m + 8) }, noCode⟩
@@ -224,20 +208,20 @@ end
 /-! ## A wrong status -/
 
 /-- **An entry that returns a wrong status at once does not meet the text**: a proper first call of it returns, with status 1. -/
-theorem wrong_status_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
+theorem wrong_status_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
     CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧ Trace r ∧ r 0 = ⟨m, entry⟩ ∧ KeepsOff p (retOf m) r e ∧
     BackFrom m (r 1) ∧ status (r 1).data = 1 ∧ ¬ CallsCorrect p entry := by
   obtain ⟨k, hk⟩ := mount_in
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
-  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm, -⟩ := written_call 1 0 0 0 0
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 8)⟩
-  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
+  obtain ⟨σ, m0, m, a, ⟨c1, c2, c3, c4, c5, c6, c7, -⟩, hret, -, -, -, -, hm, -⟩ := written_call 1 0 0 0 0
+  obtain ⟨r, hr, h0⟩ := traceG (tb := tbP) (B := 400 + 1312) ⟨m, Host.addrOf (k + 8)⟩
+  have he := c7 r hr
   rw [← hret] at he
-  have h1 : r 1 = after m := trace_step hr (fun h ↦ h) h0 (ret_step d8 (by rw [hm]; exact ret_mapped 0 (by decide)) (by rw [hm]; show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide) hret)
+  have h1 : r 1 = after m := trace_step hr (no_entry d8) h0 (ret_step d8 (by rw [hm]; exact ret_mapped 0 (by decide)) (by rw [hm]; show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide) hret)
   have back : BackFrom m (r 1) := by rw [h1]; exact ⟨hret.symm, by rw [hm]; rfl⟩
   have st : status (r 1).data = 1 := by rw [h1, hm]; rfl
-  refine ⟨p, _, σ, m0, m, a, r, e, c1, c2, c3, c4, c5, c6, hr, h0, he, back, st, fun h ↦ ?_⟩
+  refine ⟨_, thrE, _, σ, m0, m, a, r, _, c1, c2, c3, c4, c5, c6, hr, h0, he, back, st, fun h ↦ ?_⟩
   have cases1 : ∀ {P : Nat → Prop}, P 0 → P 1 → ∀ i ≤ 1, P i := fun h0 h1 i hi ↦ by
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
     exacts [h0, h1]
@@ -246,7 +230,7 @@ theorem wrong_status_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (
       (cases1 (P := fun i ↦ reg (r i).data .rax ≠ 0#64) (by rw [h0, hm]; exact (by decide : (1#64 : BitVec 64) ≠ 0#64)) (by rw [h1, hm]; exact (by decide : (1#64 : BitVec 64) ≠ 0#64)))
     obtain rfl : i = 0 := by omega
     rw [h0, hret]
-    exact (noCode_ne _).symm
+    exact (noCode_neE _).symm
   obtain ⟨_, _, R⟩ := R
   have O := R.outcome
   rw [st] at O
@@ -299,7 +283,7 @@ private theorem short_outcome {buf w : BitVec 64} {ex : LeanVM.Semantics.Executi
     bv_omega
 
 /-- **An entry that returns properly but for one write does not meet the text**: a proper first call of it returns with status 3 and the right length, so the outcome is right, and it has changed a byte of the caller's input. -/
-theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
+theorem wrong_write_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
     CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧ Trace r ∧ r 0 = ⟨m, entry⟩ ∧ KeepsOff p (retOf m) r e ∧
     BackFrom m (r 2) ∧ status (r 2).data = 3 ∧ ExecuteOutcome a.x (reg m .rsi) a.buf a.cap (r 2).data.dmem 3 ∧ (∃ q, a.R q ∧ (r 2).data.dmem.get? q ≠ m.dmem.get? q) ∧ ¬ CallsCorrect p entry := by
   obtain ⟨k, hk⟩ := mount_in
@@ -311,9 +295,9 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
     by_cases h : some (0 : UInt8) = (wrote (FirstCall.dX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) (executionWords ex).length 0).get? 0x28000020#64
     · exact ⟨1, fun h' ↦ absurd (h'.trans h.symm) (by decide)⟩
     · exact ⟨0, h⟩
-  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm, -⟩ := written_call 3 v 0 0 (executionWords ex).length
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 7)⟩
-  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
+  obtain ⟨σ, m0, m, a, ⟨c1, c2, c3, c4, c5, c6, c7, -⟩, hret, ax, aR, ab, ac, hm, -⟩ := written_call 3 v 0 0 (executionWords ex).length
+  obtain ⟨r, hr, h0⟩ := traceG (tb := tbP) (B := 400 + 1312) ⟨m, Host.addrOf (k + 7)⟩
+  have he := c7 r hr
   rw [← hret] at he
   have hs : rspOf m = 0x40000008#64 := by rw [hm]; rfl
   have hq : a.R 0x28000020#64 := by
@@ -339,11 +323,11 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
     unfold InRange at hx
     bv_omega
   have hret1 : retOf m1 = noCode := retOf_word (by show ProverAsm.Runtime.WordAt m1.dmem (rspOf m) 8 _; rw [hs]; exact words (k' := 0) (by decide))
-  have h1 : r 1 = ⟨m1, Host.addrOf (k + 7 + 1)⟩ := trace_step hr (fun h ↦ h) h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 7 + 1)⟩))
+  have h1 : r 1 = ⟨m1, Host.addrOf (k + 7 + 1)⟩ := trace_step hr (no_entry d7) h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 7 + 1)⟩))
     (store_step d7 (a := 0x28000020#64) (fun _ ↦ by rw [base_addr, hm]; rfl) hmap (by unfold NoWrap; decide) (fun _ _ ↦ trivial) (by
       have e : m.regs.get64 .rdx = v := by rw [hm]; rfl
       rw [e]))) fun _ h ↦ h.1)
-  have h2 : r 2 = after m1 := trace_step hr (fun h ↦ h) h1 (ret_step d8 (by show Mapped m1.dmem (rspOf m) 8; rw [hs]; exact (words (k' := 0) (by decide)).1) (by show (rspOf m).toNat + 8 ≤ 2 ^ 64; rw [hs]; decide) hret1)
+  have h2 : r 2 = after m1 := trace_step hr (no_entry d8) h1 (ret_step d8 (by show Mapped m1.dmem (rspOf m) 8; rw [hs]; exact (words (k' := 0) (by decide)).1) (by show (rspOf m).toNat + 8 ≤ 2 ^ 64; rw [hs]; decide) hret1)
   have back : BackFrom m (r 2) := by rw [h2]; exact ⟨hret.symm, rfl⟩
   have st : status (r 2).data = 3 := by rw [h2]; show status m = 3; rw [hm]; rfl
   have hd : (r 2).data.dmem = m1.dmem := by rw [h2]; rfl
@@ -359,7 +343,7 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
     refine short_outcome (w := 0) hex n0 hn fun q h ↦ ?_
     rw [hd, far q (fun hx ↦ by unfold InRange at hx; bv_omega), hm]
     rfl
-  refine ⟨p, _, σ, m0, m, a, r, e, c1, c2, c3, c4, c5, c6, hr, h0, he, back, st, out, ⟨_, hq, changed⟩, fun h ↦ ?_⟩
+  refine ⟨_, thrE, _, σ, m0, m, a, r, _, c1, c2, c3, c4, c5, c6, hr, h0, he, back, st, out, ⟨_, hq, changed⟩, fun h ↦ ?_⟩
   have cases2 : ∀ {P : Nat → Prop}, P 0 → P 1 → P 2 → ∀ i ≤ 2, P i := fun h0 h1 h2 i hi ↦ by
     obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
     exacts [h0, h1, h2]
@@ -370,8 +354,8 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
       (cases2 (P := fun i ↦ reg (r i).data .rax ≠ 0#64) (by rw [h0]; exact hax) (by rw [h1]; exact hax) (by rw [h2]; exact hax))
     rw [hret]
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
-    · rw [h0]; exact (noCode_ne _).symm
-    · rw [h1]; exact (noCode_ne _).symm
+    · rw [h0]; exact (noCode_neE _).symm
+    · rw [h1]; exact (noCode_neE _).symm
   obtain ⟨_, _, R⟩ := R
   refine changed (R.memory _ fun hx ↦ ?_)
   have hc := c6.own _ (.inl hq)
@@ -388,15 +372,11 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
 
 /-- The function at the place `b` of the directory at the place `a`. -/
 private theorem listed_in {a b : Nat} {dir : List (String × Program)} {l : String} {F : Program} (ha : ProverAsm.Statement.X64.proverDirs[a]? = some dir) (hb : dir[b]? = some (l, F)) : ∃ k, Placed F k :=
-  list2 (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
+  listM (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
 
 /-- **The end of a function with a frame pointer**: RSP from RBP, two `pop`, `vzeroupper`, `ret`. -/
 private theorem frame_in : ∃ k, Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure12.code k :=
   listed_in (a := 6) (b := 2) rfl rfl
-
-private theorem syscall_in : ∃ k, Placed syscallCode k := by
-  obtain ⟨_, hc⟩ := libc_in
-  exact ⟨_, ProverX64V3Clmul.Trace.Append.Placed.infix hc (in_libc (i := 16) (b := sysc) rfl) (by simp [syscallCode])⟩
 
 /-- Mapped bytes hold some word. -/
 private theorem some_word {d : DataMem} {a : BitVec 64} (h : Mapped d a 8) : ∃ v : BitVec 64, WordAt d a 8 v.toNat := by
@@ -404,25 +384,19 @@ private theorem some_word {d : DataMem} {a : BitVec 64} (h : Mapped d a 8) : ∃
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordOf_lt_pow d a 8)]
 
 /-- **An entry that waits for ever does not meet the text**: a proper first call of it enters the C library's `syscall` at the place 5 and never comes back from there, nor to the return address of Execute. -/
-theorem wrong_wait_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
+theorem wrong_wait_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
     CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧ Trace r ∧ r 0 = ⟨m, entry⟩ ∧ KeepsOff p (retOf m) r e ∧
     (r 5).pc = Kraken.label! "syscall" ∧ (∀ b, 5 < b → ¬ BackFrom (r 5).data (r b)) ∧ (∀ b, (r b).pc ≠ retOf m) ∧ ¬ CallsCorrect p entry := by
   obtain ⟨k, hk⟩ := frame_in
-  obtain ⟨s, hs⟩ := syscall_in
   have d0 := placed_get hk (j := 318) rfl
   have d1 := placed_get hk (j := 319) rfl
   have d2 := placed_get hk (j := 320) rfl
   have d3 := placed_get hk (j := 321) rfl
   have d4 := placed_get hk (j := 322) rfl
   have d5 := placed_get hk (j := 323) rfl
-  have t0 := placed_get hs (j := 0) rfl
-  have t1 := placed_get hs (j := 1) rfl
-  have t2 := placed_get hs (j := 2) rfl
-  have hl : Kraken.label! "syscall" = Host.addrOf s := hs.label (j := 0) rfl
-  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm, -⟩ := written_call 1 1 0x40000FF0 (Kraken.label! "syscall").toBitVec 0
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 319)⟩
-  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
-  rw [← hret] at he
+  have hl : Host.library.entry (Kraken.label! "syscall") := @Meets.entry hostE _ _ _ meetsM .syscall
+  obtain ⟨σ, m0, m, a, ⟨c1, c2, c3, c4, c5, c6, c7, -⟩, hret, -, -, -, -, hm, -⟩ := written_call 1 1 0x40000FF0 (Kraken.label! "syscall").toBitVec 0
+  obtain ⟨t, ht, h0⟩ := traceG (tb := tbP) (B := 400 + 1312) ⟨m, Host.addrOf (k + 319)⟩
   have map : ∀ {A : Nat}, A + 8 ≤ 0x40001000 → Mapped m.dmem (BitVec.ofNat 64 A) 8 := fun h i hi ↦ by
     rw [hm]
     exact (wrote_some _).trans (FirstCall.dX_mapped h i hi)
@@ -430,49 +404,63 @@ theorem wrong_wait_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0
   obtain ⟨v2, w2⟩ := some_word (map (A := 0x40000FF0) (by decide))
   have w3 : WordAt m.dmem 0x40000FF8#64 8 (Kraken.label! "syscall").toBitVec.toNat := by rw [hm]; exact wrote_word _ _ _
   have rax : reg m .rax = 1#64 := by rw [hm]; rfl
-  have rdx : reg m .rdx = 1#64 := by rw [hm]; rfl
-  -- the seven states
+  -- the six states
   let m1 : MachineData := { m with regs := m.regs.set64 .rsp 0x40000FE8#64 }
   let m2 : MachineData := { m1 with regs := (m1.regs.set64 .rsp (rspOf m1 + 8)).set64 .rbx v1 }
   let m3 : MachineData := { m2 with regs := (m2.regs.set64 .rsp (rspOf m2 + 8)).set64 .rbp v2 }
   let m4 : MachineData := { m3 with zmms := m3.zmms.zeroUpper }
   let m5 : MachineData := { m4 with regs := m4.regs.set64 .rsp (rspOf m4 + 8) }
-  let m6 : MachineData := { m5 with regs := m5.regs.set64 .rax (m5.regs.get64 .rdx) }
-  have h1 : r 1 = ⟨m1, Host.addrOf (k + 320)⟩ := trace_step hr (fun h ↦ h) h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 320)⟩))
+  have h1 : t 1 = ⟨m1, Host.addrOf (k + 320)⟩ := trace_step ht (no_entry d1) h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 320)⟩))
     (lea_step d1 (v := 0x40000FE8#64) (fun _ ↦ by rw [base_addr, hm]; rfl) rfl)) fun _ h ↦ h.1)
-  have h2 : r 2 = ⟨m2, Host.addrOf (k + 321)⟩ := trace_step hr (fun h ↦ h) h1 (pop_step d2 w1 (by show (0x40000FE8#64).toNat + 8 ≤ 2 ^ 64; decide))
-  have h3 : r 3 = ⟨m3, Host.addrOf (k + 322)⟩ := trace_step hr (fun h ↦ h) h2 (pop_step d3 w2 (by show (0x40000FF0#64).toNat + 8 ≤ 2 ^ 64; decide))
-  have h4 : r 4 = ⟨m4, Host.addrOf (k + 323)⟩ := trace_step hr (fun h ↦ h) h3 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m4, Host.addrOf (k + 323)⟩))
+  have h2 : t 2 = ⟨m2, Host.addrOf (k + 321)⟩ := trace_step ht (no_entry d2) h1 (pop_step d2 w1 (by show (0x40000FE8#64).toNat + 8 ≤ 2 ^ 64; decide))
+  have h3 : t 3 = ⟨m3, Host.addrOf (k + 322)⟩ := trace_step ht (no_entry d3) h2 (pop_step d3 w2 (by show (0x40000FF0#64).toNat + 8 ≤ 2 ^ 64; decide))
+  have h4 : t 4 = ⟨m4, Host.addrOf (k + 323)⟩ := trace_step ht (no_entry d4) h3 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m4, Host.addrOf (k + 323)⟩))
     (step1In_at d4 (by simp only [Instr.interp, AvxOperation.interp, AllIn]; rfl))) fun _ h ↦ h.1)
   have r4 : retOf m4 = Kraken.label! "syscall" := (retOf_word (m := m4) (x := (Kraken.label! "syscall").toBitVec) w3).trans (Int64.ofBitVec_toBitVec _)
-  have h5 : r 5 = ⟨m5, Host.addrOf s⟩ := trace_step hr (fun h ↦ h) h4 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m5, Host.addrOf s⟩))
-    (retq_step d5 w3.1 (by show (0x40000FF8#64).toNat + 8 ≤ 2 ^ 64; decide) (fun _ _ ↦ trivial) (by rw [r4, hl]))) fun _ h ↦ h.1)
-  have h5' : r 5 = ⟨m5, Host.addrOf (s + 1)⟩ := by rw [h5]; exact congrArg (fun a ↦ (⟨m5, a⟩ : MachineState)) (addr_label t0)
-  have h6 : r 6 = ⟨m6, Host.addrOf (s + 2)⟩ := trace_step hr (fun h ↦ h) h5' (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m6, Host.addrOf (s + 2)⟩)) (movr_step t1 rfl)) fun _ h ↦ h.1)
-  have stuck : ∀ Q, ¬ _root_.step1 Host.exe (r 6) Q := by
-    rw [h6]
-    refine ret_stuck t2 ?_
+  have h5 : t 5 = ⟨m5, Kraken.label! "syscall"⟩ := trace_step ht (no_entry d5) h4 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m5, Kraken.label! "syscall"⟩))
+    (retq_step d5 w3.1 (by show (0x40000FF8#64).toNat + 8 ≤ 2 ^ 64; decide) (fun _ _ ↦ trivial) r4)) fun _ h ↦ h.1)
+  -- the request has a stack that is not there, so its contract says nothing, and the library may answer with the state itself
+  have gone : (m5.dmem.get? (rspOf m5)).isNone = true := by
     show (m.dmem.get? 0x40001000#64).isNone = true
     have h := wrote_some (G := Place.All.slotOf) (C := PlaceCells.startOf Place.All.cellsAt) (n := 0) (w := (Kraken.label! "syscall").toBitVec) 0x40001000#64
     rw [FirstCall.dX_get, ite_eq_right (by decide)] at h
     rw [hm]
     exact Option.isNone_iff_eq_none.2 (Option.not_isSome_iff_eq_none.1 fun hx ↦ absurd (hx.symm.trans h) (by decide))
-  have tail : ∀ b, 6 ≤ b → r b = ⟨m6, Host.addrOf (s + 2)⟩ := fun b hb ↦ (hr.stays_from (fun Q h ↦ h.elim (·.1) (stuck Q ·.2)) b hb).trans h6
-  have all : ∀ {P : Nat → Prop}, P 0 → P 1 → P 2 → P 3 → P 4 → P 5 → (∀ b, 6 ≤ b → P b) → ∀ b, P b := fun h0 h1 h2 h3 h4 h5 h6 b ↦ by
-    obtain rfl | rfl | rfl | rfl | rfl | rfl | h : b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3 ∨ b = 4 ∨ b = 5 ∨ 6 ≤ b := by omega
-    exacts [h0, h1, h2, h3, h4, h5, h6 b h]
+  have noStack : ∀ S, ¬ StackOk m5 S := fun S h ↦ by
+    have h1 := h.2.2 S (by omega)
+    rw [BitVec.sub_add_cancel] at h1
+    exact ProverAsm.Runtime.not_none_of_some h1 gone
+  have ans : Host.library.ans (t 5) (t 5) := by
+    rw [h5]
+    have only : ∀ f : LibcWitness.Fn, @Kraken.Labels.label! (@instLabelsOfHost hostE) "syscall" = @Kraken.Labels.label! (@instLabelsOfHost host2) f.label → f = .syscall := fun f hf ↦ (differ2 .syscall f (by rw [← hf, labelsM]; rfl)).symm
+    refine ansM.2 ⟨⟨rfl, fun f hf ↦ ?_⟩, fun h ↦ nomatch only .malloc h, fun h ↦ nomatch only .open64 h⟩
+    obtain rfl := only f hf
+    exact ⟨fun S _ h ↦ absurd h.1.1.1 (noStack S), fun S h ↦ absurd h.1.1 (noStack S)⟩
+  let r : Nat → MachineState := fun i ↦ t (min i 5)
+  have hr : Trace r := stay_trace (n := 5) ht (by rw [h5]; exact hl) ans
+  have he := c7 r hr
+  rw [← hret] at he
+  have tail : ∀ b, 5 ≤ b → r b = ⟨m5, Kraken.label! "syscall"⟩ := fun b hb ↦ (congrArg t (Nat.min_eq_right hb)).trans h5
+  have all : ∀ {P : MachineState → Prop}, P (t 0) → P (t 1) → P (t 2) → P (t 3) → P (t 4) → P ⟨m5, Kraken.label! "syscall"⟩ → ∀ b, P (r b) := fun h0 h1 h2 h3 h4 h5 b ↦ by
+    obtain rfl | rfl | rfl | rfl | rfl | h : b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3 ∨ b = 4 ∨ 5 ≤ b := by omega
+    exacts [h0, h1, h2, h3, h4, by rw [tail b h]; exact h5]
   have never : ∀ b, (r b).pc ≠ retOf m := by
     rw [hret]
-    exact all (by rw [h0]; exact (noCode_ne _).symm) (by rw [h1]; exact (noCode_ne _).symm) (by rw [h2]; exact (noCode_ne _).symm) (by rw [h3]; exact (noCode_ne _).symm) (by rw [h4]; exact (noCode_ne _).symm)
-      (by rw [h5]; exact (noCode_ne _).symm) fun b hb ↦ by rw [tail b hb]; exact (noCode_ne _).symm
+    exact all (P := fun s ↦ s.pc ≠ noCode) (by rw [h0]; exact (noCode_neE _).symm) (by rw [h1]; exact (noCode_neE _).symm) (by rw [h2]; exact (noCode_neE _).symm) (by rw [h3]; exact (noCode_neE _).symm) (by rw [h4]; exact (noCode_neE _).symm)
+      fun e ↦ back_M noCode_high (e ▸ hl)
   have lab : ∀ {l : Label}, l ∉ offCalls → ∀ f ∈ offCalls, (Kraken.Directive.label l : Directive) ≠ .label f := fun h f hf e ↦ h ((Kraken.Directive.label.inj e) ▸ hf)
-  have offs : ∀ b, ∀ f ∈ offCalls, (r b).pc ≠ Kraken.label! f := all (by rw [h0]; exact instr_off d1 d0 (lab (by decide +kernel))) (by rw [h1]; exact instr_off d2 d1 instr_ne) (by rw [h2]; exact instr_off d3 d2 instr_ne) (by rw [h3]; exact instr_off d4 d3 instr_ne)
-      (by rw [h4]; exact instr_off d5 d4 instr_ne) (by rw [h5']; exact instr_off t1 t0 (lab (by decide +kernel))) fun b hb ↦ by rw [tail b hb]; exact instr_off t2 t1 instr_ne
-  have raxs : ∀ b, reg (r b).data .rax ≠ 0#64 := all (P := fun b ↦ reg (r b).data .rax ≠ 0#64) (by rw [h0]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h1]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h2]; show reg m .rax ≠ _; rw [rax]; decide)
-      (by rw [h3]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h4]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h5]; show reg m .rax ≠ _; rw [rax]; decide) (fun b hb ↦ by rw [tail b hb]; show reg m .rdx ≠ _; rw [rdx]; decide)
-  refine ⟨p, _, σ, m0, m, a, r, e, c1, c2, c3, c4, c5, c6, hr, h0, he, by rw [h5, hl], fun b hb hx ↦ ?_, never, waits_refused c4 c5 c6 hr h0 he never (fun b ↦ off_end (offs b)) fun j ⟨a, b, _, _, _, _, _, h⟩ ↦ h.elim (fun h ↦ raxs b h.2) fun h ↦ offs a _ List.mem_cons_self h.1⟩
+  have offs : ∀ b, ∀ f ∈ offCalls, (r b).pc ≠ Kraken.label! f := all (P := fun s ↦ ∀ f ∈ offCalls, s.pc ≠ Kraken.label! f) (by rw [h0]; exact instr_off d1 d0 (lab (by decide +kernel))) (by rw [h1]; exact instr_off d2 d1 instr_ne) (by rw [h2]; exact instr_off d3 d2 instr_ne)
+    (by rw [h3]; exact instr_off d4 d3 instr_ne) (by rw [h4]; exact instr_off d5 d4 instr_ne) fun f hf e ↦ by
+      rcases List.mem_cons.1 hf with rfl | hf
+      · exact nomatch differ2 .syscall .memalign (by rw [← labelsM]; exact e)
+      · obtain ⟨_, _, k0, k1, k2⟩ := calls_in f hf
+        exact no_entry k1 (by rw [addrOf_label k0, ← k2]; exact e ▸ hl)
+  have raxs : ∀ b, reg (r b).data .rax ≠ 0#64 := all (P := fun s ↦ reg s.data .rax ≠ 0#64) (by rw [h0]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h1]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h2]; show reg m .rax ≠ _; rw [rax]; decide)
+      (by rw [h3]; show reg m .rax ≠ _; rw [rax]; decide) (by rw [h4]; show reg m .rax ≠ _; rw [rax]; decide) (by show reg m .rax ≠ _; rw [rax]; decide)
+  have h05 := tail 5 (Nat.le_refl _)
+  refine ⟨_, thrE, _, σ, m0, m, a, r, _, c1, c2, c3, c4, c5, c6, hr, h0, he, by rw [h05], fun b hb hx ↦ ?_, never, waits_refused c4 c5 c6 hr h0 he never (fun b ↦ off_end (offs b)) fun j ⟨a, b, _, _, _, _, _, h⟩ ↦ h.elim (fun h ↦ raxs b h.2) fun h ↦ offs a _ List.mem_cons_self h.1⟩
   have h := hx.2
-  rw [tail b hb, h5] at h
+  rw [tail b (by omega), h05] at h
   exact absurd (show (0x40001000#64 : BitVec 64) = 0x40001000#64 + 8#64 from h) (by decide)
 
 /-! ## A wrong RSP -/
@@ -482,7 +470,7 @@ private theorem core_in : ∃ k, Placed ProverX64V3Clmul.Execute.ExecuteExecute.
   listed_in (a := 2) (b := 7) rfl rfl
 
 /-- **An entry that comes back with a wrong RSP does not meet the text**: a proper first call of it is at its return address after two steps, with status 3 and the right output, and RSP is 8 too high. -/
-theorem wrong_rsp_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
+theorem wrong_rsp_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
     CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧ Trace r ∧ r 0 = ⟨m, entry⟩ ∧ KeepsOff p (retOf m) r e ∧
     (r 2).pc = retOf m ∧ rspOf (r 2).data = rspOf m + 16#64 ∧ status (r 2).data = 3 ∧ ExecuteOutcome a.x (reg m .rsi) a.buf a.cap (r 2).data.dmem 3 ∧ ¬ CallsCorrect p entry := by
   obtain ⟨k, hk⟩ := core_in
@@ -490,20 +478,20 @@ theorem wrong_rsp_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 
   have d4 := placed_get hk (j := 14) rfl
   have d5 := placed_get hk (j := 15) rfl
   obtain ⟨ex, hex, n0, hn⟩ := short_result
-  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm, -⟩ := written_call 3 0 0 0 (executionWords ex).length
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 14)⟩
-  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
+  obtain ⟨σ, m0, m, a, ⟨c1, c2, c3, c4, c5, c6, c7, -⟩, hret, ax, aR, ab, ac, hm, -⟩ := written_call 3 0 0 0 (executionWords ex).length
+  obtain ⟨r, hr, h0⟩ := traceG (tb := tbP) (B := 400 + 1312) ⟨m, Host.addrOf (k + 14)⟩
+  have he := c7 r hr
   rw [← hret] at he
   have hs : rspOf m = 0x40000008#64 := by rw [hm]; rfl
   have words : ∀ {k' : Nat}, k' + 8 ≤ 16 → WordAt m.dmem (0x40000008#64 + BitVec.ofNat 64 k') 8 (BitVec.allOnes 64).toNat := fun hk' ↦ by rw [hm]; exact wrote_ret _ _ _ hk'
   let m1 : MachineData := { m with regs := (m.regs.set64 .rsp (rspOf m + 8)).set64 .rbx (BitVec.allOnes 64) }
   have hs1 : rspOf m1 = 0x40000010#64 := by show rspOf m + 8#64 = _; rw [hs]; decide
   have hret1 : retOf m1 = noCode := retOf_word (by rw [hs1]; exact words (k' := 8) (by decide))
-  have h1 : r 1 = ⟨m1, Host.addrOf (k + 15)⟩ := trace_step hr (fun h ↦ h) h0 (pop_step d4 (by rw [hs]; exact words (k' := 0) (by decide)) (by unfold NoWrap; rw [hs]; decide))
-  have h2 : r 2 = after m1 := trace_step hr (fun h ↦ h) h1 (ret_step d5 (by rw [hs1]; exact (words (k' := 8) (by decide)).1) (by unfold NoWrap; rw [hs1]; decide) hret1)
+  have h1 : r 1 = ⟨m1, Host.addrOf (k + 15)⟩ := trace_step hr (no_entry d4) h0 (pop_step d4 (by rw [hs]; exact words (k' := 0) (by decide)) (by unfold NoWrap; rw [hs]; decide))
+  have h2 : r 2 = after m1 := trace_step hr (no_entry d5) h1 (ret_step d5 (by rw [hs1]; exact (words (k' := 8) (by decide)).1) (by unfold NoWrap; rw [hs1]; decide) hret1)
   have rsp2 : rspOf (r 2).data = rspOf m + 16#64 := by rw [h2]; show rspOf m1 + 8#64 = _; rw [hs1, hs]; decide
   have at_ : (r 2).pc = retOf m := by rw [h2, hret]; rfl
-  refine ⟨p, _, σ, m0, m, a, r, e, c1, c2, c3, c4, c5, c6, hr, h0, he, at_, rsp2, by rw [h2]; show status m = 3; rw [hm]; rfl, ?_, fun h ↦ ?_⟩
+  refine ⟨_, thrE, _, σ, m0, m, a, r, _, c1, c2, c3, c4, c5, c6, hr, h0, he, at_, rsp2, by rw [h2]; show status m = 3; rw [hm]; rfl, ?_, fun h ↦ ?_⟩
   · rw [ax, ac, show reg m .rsi = 0x28000300#64 by rw [hm]; rfl]
     refine short_outcome (w := 0) hex n0 hn fun q _ ↦ ?_
     rw [h2]
@@ -520,8 +508,8 @@ theorem wrong_rsp_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 
       (cases2 (P := fun i ↦ reg (r i).data .rax ≠ 0#64) (by rw [h0]; exact hax) (by rw [h1]; exact hax) (by rw [h2]; exact hax))
     rw [hret]
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
-    · rw [h0]; exact (noCode_ne _).symm
-    · rw [h1]; exact (noCode_ne _).symm
+    · rw [h0]; exact (noCode_neE _).symm
+    · rw [h1]; exact (noCode_neE _).symm
   obtain ⟨_, _, R⟩ := R
   have h := R.back.2
   rw [rsp2, hs] at h

@@ -30,9 +30,8 @@ def lastOk (p : Program) : Bool := match p.getLast? with | some d => decide (0 <
 /-- The text begins with the label `l` and a directive that has a byte. -/
 def headOk (l : Label) (p : Program) : Bool := match p with | .label l' :: d :: _ => l' == l && decide (0 < unit d) | _ => false
 
-/-- The text has the label `l` between two directives that have bytes. -/
-def midOk (l : Label) (p : Program) : Bool :=
-  let i := p.findIdx (·.isLabel l)
+/-- The text has the label `l` at its place `i`, between two directives that have bytes. -/
+def midOk (l : Label) (p : Program) (i : Nat) : Bool :=
   decide (0 < i) && (match p[i - 1]? with | some d => decide (0 < unit d) | none => false) && (match p[i]? with | some (.label l') => l' == l | _ => false) && match p[i + 1]? with | some d => decide (0 < unit d) | none => false
 
 end
@@ -130,9 +129,8 @@ theorem atLabel_code {gs hs : List Fn} {L : List Label} {lib : Program} {l : Lab
   · cases h
 
 /-- **A label of the library's text** is at such a place. -/
-theorem atLabel_lib {p lib : Program} {l : Label} (h : midOk l lib = true) : AtLabel l (p ++ lib) := by
+theorem atLabel_lib {p lib : Program} {l : Label} {i : Nat} (h : midOk l lib i = true) : AtLabel l (p ++ lib) := by
   unfold midOk at h
-  generalize lib.findIdx (·.isLabel l) = i at h
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ : (((decide (0 < i) = true ∧ _) ∧ _) ∧ _) := by simpa only [Bool.and_eq_true] using h
   obtain ⟨i, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (of_decide_eq_true h1))
   rw [Nat.succ_sub_one] at h2

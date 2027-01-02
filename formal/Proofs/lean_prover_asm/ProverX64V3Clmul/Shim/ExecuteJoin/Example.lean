@@ -302,12 +302,12 @@ theorem back_M {a : Int64} (ha : 2 ^ 31 ≤ a.toBitVec.toNat) : ¬ (@Host.librar
 
 /-- **What `KeepsOff` asks**, on each execution: the library answers in one step, so it is at no return address on its way. -/
 theorem keepsOffM {p : Thread} (hL : @Library (hostM p.rt p.tb more) p) {a : Int64} (ha : 2 ^ 31 ≤ a.toBitVec.toNat) {r : Nat → MachineState} (hr : @Trace (hostM p.rt p.tb more) r) : @KeepsOff (hostM p.rt p.tb more) p a r bumpW := by
-  have h := @Meets.calls (hostM p.rt p.tb more) p.rt p.tb bumpW p.rt.budget meetsM r hr (· ∈ [a]) fun _ hb ↦ List.mem_singleton.1 hb ▸ back_M ha
+  obtain ⟨e0, e1, e2, e3, e4⟩ := @Meets.calls (hostM p.rt p.tb more) p.rt p.tb bumpW p.rt.budget meetsM r hr (· ∈ [a]) fun _ hb ↦ List.mem_singleton.1 hb ▸ back_M ha
   refine @KeepsOff.mk (hostM p.rt p.tb more) p a r bumpW (by rw [exit_sameM ha]; exact hL) ?_
   have weak : ∀ {l : Label} {P : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}, (∀ m m', Q m m' → Q' m m') → @ProverAsm.Runtime.Hrk.CallSpec (@Frozen.P08.exitHost (hostM p.rt p.tb more) [a]) (CallOff (· ∈ [a]) r) l P Q →
       @ProverAsm.Runtime.Hrk.CallSpec (@Frozen.P08.exitHost (hostM p.rt p.tb more) [a]) (CallOff (· ∈ [a]) r) l P Q' := fun hQ h m hm i hi ↦ (h m hm i hi).imp (fun ⟨b, h1, h2, h3⟩ ↦ ⟨b, h1, ⟨h2.1, h2.2.1, hQ _ _ h2.2.2⟩, h3⟩) id
-  exact @ProverAsm.Runtime.Hrk.HrkCallsWith.mk (@Frozen.P08.exitHost (hostM p.rt p.tb more) [a]) _ _ _ _ _ _ h.errno (fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.getrandom σ)) (fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.syscall σ))
-    (fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.read σ)) fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, trivial⟩) (h.open64 σ)
+  exact @ProverAsm.Runtime.Hrk.HrkCallsWith.mk (@Frozen.P08.exitHost (hostM p.rt p.tb more) [a]) _ _ _ _ _ _ e0 (fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (e1 σ)) (fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (e2 σ))
+    (fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (e3 σ)) fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, trivial⟩) (e4 σ)
 
 /-- **A call that is proper at `host2` is proper there.** -/
 theorem proper_M {p : Thread} {K : BitVec 64 → Prop} {σ : RtState} {a : Args} {m : MachineData} (h : @Proper host2 p K σ a m) (ha : 2 ^ 31 ≤ (retOf m).toBitVec.toNat) : @Proper (hostM rt tb more) p K σ a m := by
@@ -322,7 +322,7 @@ end
 theorem noCode_high : 2 ^ 31 ≤ noCode.toBitVec.toNat := by decide
 
 /-- **The thread of the examples**: the witness's runtime with 1712 bytes of stack for the library. -/
-def thrE : Thread := ⟨wrt (400 + 1312), tbP, PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel, 0x20000⟩
+abbrev thrE : Thread := ⟨wrt (400 + 1312), tbP, PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel, 0x20000⟩
 
 host_same Closed.Thread.file Closed.Placement Closed.Started Closed.Between Closed.Inv
 

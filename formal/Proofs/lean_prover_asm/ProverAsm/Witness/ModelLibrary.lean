@@ -69,18 +69,34 @@ public section
 
 /-! ## The stop entries -/
 
-private theorem alone_checks : ((codes.take 500).all fun f ↦ lastOk f.code) = true ∧ (stopLabels.all fun l ↦ midOk l lib2 || (codes.take 500).any fun f ↦ headOk l f.code) = true := by
-  constructor <;> heavy_decide
+/-- The place of each stop entry: in the library's text (`inl`), or the function among `codes` that begins with it (`inr`). -/
+@[expose] def stopSpots : List (Nat ⊕ Nat) :=
+  [.inl 206, .inr 467, .inl 501, .inr 333, .inl 503, .inl 505, .inl 507, .inr 290, .inr 323, .inr 326, .inl 509, .inl 511, .inl 513, .inr 318, .inl 515, .inl 517, .inr 267, .inl 519, .inl 521, .inl 523, .inl 525, .inl 527, .inl 529, .inl 531, .inl 533, .inl 563, .inl 535, .inl 537, .inl 539, .inl 541, .inr 331, .inl 543, .inr 303, .inl 545, .inl 547, .inl 549, .inr 291, .inl 551, .inl 553, .inl 555, .inl 557, .inl 559, .inl 561, .inr 290, .inr 333, .inr 291, .inr 326]
+
+/-- The place has the label, between two directives that have bytes. -/
+@[expose] def spotAt (l : Label) : Nat ⊕ Nat → Bool
+  | .inl i => midOk l lib2 i
+  | .inr i => decide (i < 500) && match codes[i]? with | some f => headOk l f.code | none => false
+
+private theorem alone_checks : ((codes.take 500).all fun f ↦ lastOk f.code) = true ∧ stopLabels.length = stopSpots.length ∧ ((stopLabels.zip stopSpots).all fun p ↦ spotAt p.1 p.2) = true := by
+  refine ⟨?_, rfl, ?_⟩ <;> heavy_decide
 
 /-- **No other label of `host2`'s program is at a stop entry.** -/
 theorem alone2 : @LabelsAlone host2 stopLabels := by
   refine alone_of (hb := lib_lt (Nat.le_trans (joined_bytes codes) size_ok) few_ok lib2_size) (lib_nodup labels2) fun l hl ↦ ?_
-  have h := List.all_eq_true.1 alone_checks.2 l hl
-  rcases Bool.or_eq_true_iff.1 h with h | h
+  obtain ⟨h1, h2, h3⟩ := alone_checks
+  obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hl
+  have h := List.all_eq_true.1 h3 (stopLabels[n], stopSpots[n]) (List.mem_of_getElem (i := n) (h := by rw [List.length_zip]; omega) (List.getElem_zip ..))
+  generalize stopSpots[n] = p at h
+  rcases p with i | i
   · exact atLabel_lib h
-  · obtain ⟨f, hf, h⟩ := List.any_eq_true.1 h
-    have h := atLabel_code (hs := codes.drop 500) (L := callLabels) (lib := lib2) (List.all_eq_true.1 alone_checks.1) hf h
-    rwa [List.take_append_drop] at h
+  · obtain ⟨hi, h⟩ := Bool.and_eq_true_iff.1 h
+    split at h
+    · next f e =>
+      have hm : f ∈ codes.take 500 := List.mem_of_getElem? (i := i) (by rw [List.getElem?_take, ite_eq_left (of_decide_eq_true hi)]; exact e)
+      have h := atLabel_code (hs := codes.drop 500) (L := callLabels) (lib := lib2) (List.all_eq_true.1 h1) hm h
+      rwa [List.take_append_drop] at h
+    · cases h
 
 /-! ## The entries of the library -/
 
@@ -172,6 +188,11 @@ theorem answersM (S : Nat) : @LibraryAnswers (hostM rt tb gives) rt S tb := @Mee
 
 theorem pltM : @PltJmp (hostM rt tb gives) "__tls_get_addr" := @Meets.plt (hostM rt tb gives) _ _ _ meetsM
 
+/-- **The library's answers**: what the contracts allow, and `gives` leaves. -/
+theorem ansM {s t : MachineState} : (@Host.library (hostM rt tb gives)).ans s t ↔ @Allowed (@instLabelsOfHost host2) rt tb bumpW s t ∧ gives s t ∧ @OpensStop (@instLabelsOfHost host2) s t := by
+  show @Allowed (@instLabelsOfHost (hostM rt tb gives)) rt tb bumpW s t ∧ _ ↔ _
+  rw [labelsM]
+
 /-- A call of `open64` stops, if its path is not `/dev/urandom`. -/
 private theorem opensM : @TopoStop.OpenStops (hostM rt tb gives) := by
   intro m b hb hz
@@ -231,10 +252,20 @@ theorem codeM (hcur : rt.current = @addrOf (@instLabelsOfHost host2) currentDtpo
 /-- **The library's entries are below `2 ^ 31`.** So a return address above is none. -/
 theorem lowM {a : Int64} (h : (@Host.library (hostM rt tb gives)).entry a) : a.toBitVec.toNat < 2 ^ 31 := by
   obtain ⟨f, rfl⟩ := contract_entry.1 h
-  have hm : ∀ f : LibcWitness.Fn, f.label ∈ progLabels lib2 := by
-    have h : (LibcWitness.Fn.all.all fun f ↦ decide (f.label ∈ progLabels lib2)) = true := by heavy_decide
-    exact fun f ↦ of_decide_eq_true (List.all_eq_true.1 h f (by cases f <;> simp [LibcWitness.Fn.all]))
-  exact @near2 f.label (.inr (hm f))
+  obtain ⟨_, h⟩ := spot_label spots2 f
+  exact @near2 f.label (.inr (mem_label h))
+
+/-- **No stop entry is an entry of the library.** -/
+theorem stops_offM {l : Label} (hl : l ∈ stopLabels) : ¬ (@Host.library (hostM rt tb gives)).entry (@Kraken.Labels.label! (@instLabelsOfHost (hostM rt tb gives)) l) := by
+  rw [labelsM]
+  intro h
+  obtain ⟨f, e⟩ := contract_entry.1 h
+  obtain ⟨i, hi⟩ := spot_label spots2 f
+  obtain ⟨b, hG⟩ := lib2_in
+  have hp : (@Host.prog host2)[b + i]? = some (.label f.label) := hG.1.getElem?_of hi rfl
+  have hm : f.label ∈ stopLabels := (@LabelsAlone.alone host2 _ alone2) l hl (b + i) f.label hp ((@NativeRustcX64.Placed.label host2 _ _ _ _ _ hG hi).symm.trans e.symm)
+  have no : ∀ f ∈ LibcWitness.Fn.all, f.label ∉ stopLabels := by decide +kernel
+  exact no f (by cases f <;> simp [LibcWitness.Fn.all]) hm
 
 /-! ## Executions -/
 
