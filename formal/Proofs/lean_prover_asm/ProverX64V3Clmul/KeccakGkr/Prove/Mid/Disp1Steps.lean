@@ -163,14 +163,14 @@ theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       gC_keep (fun _ h ↦ by cases h) (fun q hq ↦ by
         simp only [List.mem_singleton] at hq; subst hq; dsimp; omega) fun _ h ↦ by cases h
     have hrun : MidRun c (blk702 c g) d := by
-      rcases hres with ⟨-, hpv⟩ | ⟨-, -, hpv⟩
+      rcases hres with ⟨-, -, hpv⟩ | ⟨-, -, hpv⟩
       · exact hpv.midRun
       · exact hpv.midRun.sublist (List.sublist_cons_self _ _)
     refine ⟨(hP.keep (fun b hb i hi ↦ hagB b hb i hi)
         ((agree_muWalk he hb0 hs1).trans (mu_call he hr1 hagS)) hdf hrun).congr e,
       by omega, ?_⟩
-    rcases hres with ⟨h0, -⟩ | ⟨hne, -, hpv⟩
-    · exact .inl h0
+    rcases hres with ⟨h0, hrf, -⟩ | ⟨hne, -, hpv⟩
+    · exact .inl ⟨h0, hrf⟩
     · exact .inr ⟨hne, by rw [blk702_congr e]; exact hpv.midRun⟩
   · -- the overflow: `handle_error`
     rintro st' ⟨-, hc, -⟩ -
@@ -200,7 +200,7 @@ theorem c724_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       (by show g 108 = _; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]) (g 108).isLt] at h0
     simp only [decide_eq_false_iff_not] at h0
     exact fun h ↦ h0 (by rw [h]; rfl)
-  obtain ⟨-, hrun⟩ := hP.res.resolve_left hne
+  obtain ⟨-, hrun⟩ := hP.res.resolve_left fun h ↦ hne h.1
   refine .done _ (.inr ⟨_, edge_step (B := c731) he hA rfl hm hpc wl1 e731 e731_cov (by decide) rfl
     (by decide) rfl rfl fun hk _ hdf ↦ ?_⟩)
   have hs0 := hm.sameOutside_within hA.wf wm1

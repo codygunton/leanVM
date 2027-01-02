@@ -44,13 +44,13 @@ public section
 
 variable [Host] {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the proof's block is one of the transcript's blocks. -/
 theorem block_blocks {h : PsHeap} {p : BitVec 64} (hp : InRegions (h.proof.block 1) p) : InRegions h.blocks p := by
   obtain ⟨r, hr, hin⟩ := hp
   exact ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hin⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of the transcript is the proof's or one of the openings', which the call does not change. -/
 theorem hT_blocks {b : Region} (hb : b ∈ (hT c pv).blocks) : b ∈ pv.block 1 ∨ (b ∈ c.h.blocks ∧ ∀ pv', b ∈ (hT c pv').blocks) := by
   simp only [hT, PsHeap.blocks, List.mem_append] at hb ⊢
@@ -59,16 +59,16 @@ theorem hT_blocks {b : Region} (hb : b ∈ (hT c pv).blocks) : b ∈ pv.block 1 
   · exact .inr ⟨.inl (.inr hb), fun _ ↦ .inl (.inr hb)⟩
   · exact .inr ⟨.inr hb, fun _ ↦ .inr hb⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the proof's old block is one that the call gives back. -/
 theorem takes_proof {p : BitVec 64} (hp : InRegions (c.h.proof.block 1) p) : InRegions c.takes p := hp.imp fun _ h ↦ ⟨List.mem_append_left _ h.1, h.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem takes_cases {p : BitVec 64} (hp : InRegions c.takes p) : InRegions (c.h.proof.block 1) p ∨ InRegions c.mv.taken p := by
   obtain ⟨b, hb, h⟩ := hp
   exact (List.mem_append.mp hb).imp (fun hb ↦ ⟨b, hb, h⟩) fun hb ↦ ⟨b, hb, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the blocks that the call takes is none of a range that is off the proof's block and the precondition's regions. -/
 theorem takes_off {p : BitVec 64} (h4 : ¬InRegions c.h.blocks p) (hr : ¬InRegions c.rs p) : ¬InRegions c.takes p := fun h ↦
   (takes_cases h).elim (fun h ↦ h4 (block_blocks h)) fun h ↦ hr (h.imp fun _ h ↦ ⟨taken_rs h.1, h.2⟩)

@@ -69,7 +69,8 @@ def runParts (R : Rec) (s0 s : Stop) (S : Nat) (v : PsView) (bl : List (BitVec 6
     ("blocks", fun _ ↦ bl.all fun b ↦ live.contains b && looseB R s0 [] b), ("blOff", fun _ ↦ regionsApartB bl (dSh R s) && regionsApartB bl (ps :: v.heap.blocks)), ("disp", fun _ ↦ dispAtB R s),
     ("lines", fun _ ↦ (lineRanges s).all fun r ↦ r.2 == 0 || looseB R s0 [] r), ("stackX", fun _ ↦ regionsApartB (stk :: ps :: v.heap.blocks) (dSh R s)), ("ps", fun _ ↦ psAtB R s a v), ("sponge", fun _ ↦ spongeIsB s a sp),
     ("ids", fun _ ↦ (List.range s0.threadCount).all fun i ↦ let w := s0.tbs i + addrOf workerIdDtpoffLabel
-      i == 0 || !s0.started i || wordVal s0 w 8 != i || wordAtB s w 8 i)]
+      i == 0 || !s0.started i || wordVal s0 w 8 != i || wordAtB s w 8 i),
+    ("new blocks", fun _ ↦ live.all fun b ↦ (s0.liveBV.getD []).contains b || looseB R s0 [] b)]
 
 /-! ## The model's values -/
 

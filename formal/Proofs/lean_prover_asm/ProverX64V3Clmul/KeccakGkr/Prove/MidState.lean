@@ -115,7 +115,7 @@ def EqStepStmt [Host] : Prop :=
 
 /-- **(b) The first claim's value**: at `w1669`'s leaf (at `c1724`), the three words the walk stored at code offset `1536` are `cv + e · v`'s limbs, where region `8` holds
 `e`, region `4` holds `v` at `72` and the ghosts `64`, `65`, `66` hold `cv`'s limbs. -/
-def ValStmt [Kraken.Labels] : Prop :=
+def ValStmt : Prop :=
   ∀ (env : Env) (e v cv : LeanVM.Parameters.E),
     ((Sym.load 8 0 8).eval env).toNat = e.c0.lane.toNat →
     ((Sym.load 8 8 8).eval env).toNat = e.c1.lane.toNat →
@@ -192,7 +192,7 @@ structure P1765 (c : Call)
 /-- **(S2) From `c1664` to `c1727`**: the bound check of `segments - 1` (a stop past it), the
 product into the first claim's value (`ValStmt`), `eq_table(&segment)`'s block freed. Walks
 `w1664`, `w1669` and their checks (`WalksMidP`); `c1669e`/`c1669` (`RedConst.At2.withRed`). -/
-def S2Stmt [Host] : Prop :=
+def S2Stmt : Prop :=
   ∀ {k : Nat} {c : Call}
     {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
@@ -205,7 +205,7 @@ def S2Stmt [Host] : Prop :=
 /-- **(S3) From `c1727` to `c1765`**: `first.clone()`: the point's and the weights' `malloc` (a stop
 on a null block) and `memcpy`, then the value moved and `mu`'s `memcpy`. Walks `w1727` to `w1757`
 (`WalksMid`). -/
-def S3Stmt [Host] : Prop :=
+def S3Stmt : Prop :=
   ∀ {k : Nat} {c : Call}
     {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
@@ -221,7 +221,7 @@ def S3Stmt [Host] : Prop :=
 on a null block or an overflow), then the loop's state (`LoopH`, step `0`): the claim at code
 `1032` (`ClaimAt` from `cloneWords`, `cloneVal`, the copies), the scratch at `240` (`ScratchAt`).
 Walks `w1765` to `w1965` (`WalksMid`). -/
-def S4Stmt [Host] : Prop :=
+def S4Stmt : Prop :=
   ∀ {k : Nat} {c : Call}
     {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}

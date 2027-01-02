@@ -59,7 +59,7 @@ structure PPm (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   cnt : g 128 + g 129 = BitVec.ofNat 64 c.X.T
   run : ((g 130).setWidth 32 = 0 ∧ (g 131).toNat % 128 = 0 ∧
       MidRun c ((g 131, 128 * c.X.T) :: blk1239 c g) d) ∨
-    ((g 130).setWidth 32 ≠ 0 ∧ MidRun c (blk1239 c g) d)
+    ((g 130).setWidth 32 ≠ 0 ∧ Host.refuses ∧ MidRun c (blk1239 c g) d)
 
 end
 
@@ -446,7 +446,7 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     have hl' : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by rw [hl.1]; exact hb
     have hps := hrun1.ps_call he hf (fun p hp ↦ hpsW p (.inl hp)) (fun _ h ↦ h.elim) fun b hb ↦
       hl' b (hrun1.psLive he b hb)
-    exact .inr ⟨hax, ⟨lines, σ2, hrun1.call he hf (fun p hp ↦ hW' p (.inl hp)) (fun _ h ↦ h.elim)
+    exact .inr ⟨hax, hl.2, ⟨lines, σ2, hrun1.call he hf (fun p hp ↦ hW' p (.inl hp)) (fun _ h ↦ h.elim)
       (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ .inl (by rw [hl.1] at hb; exact hb))
       (fun b hb ↦ hold b hb σ2 hl') hps⟩, hpos, hdj⟩
 

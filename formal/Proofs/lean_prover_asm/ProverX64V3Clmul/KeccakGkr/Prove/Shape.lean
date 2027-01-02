@@ -280,7 +280,7 @@ theorem fail_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 �
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16)) {a : Nat} (hrdi : S.reg .rdi = some (.lit a))
-    {i : Nat} (hi : i ∈ failSites) (hpc : st'.pc = Host.addrOf (k + i)) (ha : BitVec.ofNat 64 a ≠ 0 := by decide) (href : Host.refuses) :
+    {i : Nat} (hi : i ∈ failSites) (hpc : st'.pc = Host.addrOf (k + i)) (href : Host.refuses) (ha : BitVec.ofNat 64 a ≠ 0 := by decide) :
     Eventually (step1 Host.exe) FailStop st' := by
   obtain ⟨d, pc⟩ := st'
   simp only at hpc

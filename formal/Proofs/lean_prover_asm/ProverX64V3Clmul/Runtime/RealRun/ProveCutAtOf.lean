@@ -100,7 +100,7 @@ theorem inRegions_pair {a b : BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} (
 theorem runAt_of {v : PsView} {bl : List (BitVec 64 × Nat)} {sp : Sponge} (hf : fits s0.dataRegions = true) (hinv : rt.Inv (s.σP R) s.data.dmem) (h : (runParts R s0 s S v bl sp).all (·.2 ()) = true) :
     RunAt (proveCall R s0 rt S v) s.scratches.lines bl sp (s.σP R) s.data := by
   simp only [runParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
-  obtain ⟨h1, ⟨h2, hf'⟩, h3, h4, ⟨h5, h5'⟩, h6, ⟨h7, h7'⟩, h8, h9, h10, h11, h12, h13⟩ := h
+  obtain ⟨h1, ⟨h2, hf'⟩, h3, h4, ⟨h5, h5'⟩, h6, ⟨h7, h7'⟩, h8, h9, h10, h11, h12, h13, h14⟩ := h
   have t : SameT R s0 s := sameT_of h2
   have hrt := rtAt_of h1 hinv
   have hdx : reg s0.data .rdx = s0.reg .rdx := Stop.reg_data ..
@@ -135,6 +135,10 @@ theorem runAt_of {v : PsView} {bl : List (BitVec 64 × Nat)} {sp : Sponge} (hf :
   refine {
     frame := ⟨kept, hrt.1, hrt.2.1, sameOut_of hf h4 (fun q hq ↦ ?_) (fun _ h ↦ .inl h) fun _ h ↦ .inr (.inr (.inr h)), own, hrt.2.2, t.tbs, t.thr⟩
     keep := fun b hb hp hn ↦ (hlive b hb).resolve_right fun h ↦ ?_
+    newLive := fun b hb hn p hp ↦ by
+      have h := List.all_eq_true.mp h14 b hb
+      rw [Bool.or_eq_true, List.contains_iff_mem] at h
+      exact loose0_of hf (h.resolve_left hn) hp
     blocks := fun b hb ↦ ?_
     blOff := fun b hb p hp ↦ ⟨fun hs ↦ regionsApart_of h7 p ⟨b, hb, hp⟩ (hsh hs), fun hs ↦ regionsApart_of h7' p ⟨b, hb, hp⟩ ?_⟩
     disp := by show ProverX64V3Clmul.Mle.FillTab.DispAt (s0.disp R) _ _ _; rw [← t.disp]; exact dispAt_of hf' h8

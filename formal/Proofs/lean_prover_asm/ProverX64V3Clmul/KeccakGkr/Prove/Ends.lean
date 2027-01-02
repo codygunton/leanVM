@@ -275,7 +275,7 @@ theorem null_leaf (hp : Placed WitnessProve.code k) {g : Nat → BitVec 64} {st 
   have hgj : g j = 0 := by
     rw [show reg st.data .rax = _ from hA.m.regs .rax _ hax] at hz
     exact hz
-  exact (fail_leaf hp hA h0 hm hrsp hrdi hi hpc (by decide) (hcause hgj)).mono fun _ h ↦ .inl ⟨hz, .inl h⟩
+  exact (fail_leaf hp hA h0 hm hrsp hrdi hi hpc (hcause hgj)).mono fun _ h ↦ .inl ⟨hz, .inl h⟩
 
 end
 

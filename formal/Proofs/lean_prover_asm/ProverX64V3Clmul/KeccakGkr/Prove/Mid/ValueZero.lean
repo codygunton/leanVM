@@ -390,7 +390,7 @@ theorem c1309_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
     have hax : (reg st.data .rax).setWidth 32 ≠ 0 := by
       rw [show reg st.data .rax = g 130 from hA.m.regs .rax (.var 130) rfl]
       exact cond_eax_ne hc.1
-    exact (fail_leaf hp hA rfl hm r0 w1309_rdi (by decide) hpc).mono fun _ h ↦ .inl ⟨hax, .inl h⟩
+    exact (fail_leaf hp hA rfl hm r0 w1309_rdi (by decide) hpc (hP.run.resolve_left fun h ↦ cond_eax_ne hc.1 h.1).2.1).mono fun _ h ↦ .inl ⟨hax, .inl h⟩
   · -- a null block: a live block is not at `0`
     exfalso
     obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := (hP.buf (cond_eax hc.2.1)).run

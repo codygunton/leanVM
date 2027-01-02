@@ -289,16 +289,16 @@ theorem ev_ult {env : Env} (x y : Sym) :
     (SBool.cmp .ult .W64 x y).eval env = decide ((x.eval env).toNat < (y.eval env).toNat) := by
   simp [SBool.eval, CmpOp.apply, BitVec.ult]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ap_and_self (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
   simp [BinOp.apply]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cmp_eq (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = decide (x = y) := by
   simp [CmpOp.apply]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cmp_ult (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
   simp [CmpOp.apply, BitVec.ult]
 

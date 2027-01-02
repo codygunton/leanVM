@@ -160,12 +160,12 @@ theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
     have hag : AgreeBl (blkF c g tns) st.data.dmem d.dmem := fun b hb i hi ↦ hagB b hb i hi
     have hmu := (agree_muWalk he hb0 hs1).trans (mu_call he hr1 hagS)
     have hrunF : MidRun c (blkF c g tns) d := by
-      rcases hres with ⟨-, hpv⟩ | ⟨-, -, hpv⟩
+      rcases hres with ⟨-, -, hpv⟩ | ⟨-, -, hpv⟩
       · exact hpv.midRun
       · exact hpv.midRun.sublist (List.sublist_cons_self _ _)
     refine ⟨(hP.keepF hf hag hrunF hmu hdf).congr e, hb, ?_⟩
-    rcases hres with ⟨h0, -⟩ | ⟨hne, hal, hpv⟩
-    · exact .inl h0
+    rcases hres with ⟨h0, hrf, -⟩ | ⟨hne, hal, hpv⟩
+    · exact .inl ⟨h0, hrf⟩
     · refine .inr ⟨hne, hal, tns, (hf.keep hag).congr e, ?_⟩
       rw [blkF_congr e]
       exact hpv.midRun
@@ -211,7 +211,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
         (by show g 82 = _; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]) (g 82).isLt] at h0
       simp only [decide_eq_false_iff_not] at h0
       exact fun h ↦ h0 (by rw [h]; rfl)
-    obtain ⟨-, hal, tns, hf, hrun⟩ := hP.res.resolve_left hne
+    obtain ⟨-, hal, tns, hf, hrun⟩ := hP.res.resolve_left fun h ↦ hne h.1
     set g' := gOf σ910 env
     have hlow : ∀ i < 127, g' i = g i := fun i hi ↦ gOf_keep fun q hq ↦ by
       simp only [σ910, List.mem_singleton] at hq; subst hq; dsimp; omega

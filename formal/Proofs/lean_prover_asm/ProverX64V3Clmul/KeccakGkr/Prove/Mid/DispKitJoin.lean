@@ -41,7 +41,7 @@ open ProverX64V3Clmul.KeccakGkr.SlotWeights (Frame.drop_born Frame.drop_gift)
 variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp' : Sponge} {σc : RtState} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the runtime could change at a later memory, which keeps what was mapped, it could change before. -/
 theorem newLive_kept {T : Nat} {σ1 σ2 : RtState} {e e' : DataMem} (hk : Kept e e')
     (h : ∀ b ∈ σ2.live, b ∉ σ1.live → ∀ p, InRange b.1 b.2 p → RtMem σ1 T lines e' p) :

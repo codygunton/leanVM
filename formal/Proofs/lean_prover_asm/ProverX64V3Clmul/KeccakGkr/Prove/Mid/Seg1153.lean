@@ -594,7 +594,8 @@ theorem c1203_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mall
     gC_keep (fun _ h ↦ by cases h) (fun q hq ↦ by
       simp only [List.mem_singleton] at hq; subst hq; dsimp; omega) fun _ h ↦ by cases h
   refine ⟨(hF.keepB (fun b hb i hi ↦ hagB b hb i hi)
-    ((agree_muWalk he hb0 hs1).trans (mu_call he hr1 hagS)) hdf).congr e, fun hne ↦ ?_⟩
+    ((agree_muWalk he hb0 hs1).trans (mu_call he hr1 hagS)) hdf).congr e,
+    hres.elim (fun h _ ↦ h.2.1) (fun h h0 ↦ absurd h0 h.1), fun hne ↦ ?_⟩
   rcases hres with ⟨h0, -⟩ | ⟨-, hal, hpv⟩
   · exact absurd h0 hne
   · refine ⟨hal, ?_⟩
@@ -620,7 +621,7 @@ theorem c1215_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcp
     rw [eqvA_cond rfl] at h0
     simp only [decide_eq_false_iff_not] at h0
     exact h0
-  obtain ⟨hal, hR⟩ := hres hne
+  obtain ⟨hal, hR⟩ := hres.2 hne
   let env := c1215.envAt k g st.data
   have hb0 := region0 hA (A := c1215) rfl
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by

@@ -46,7 +46,7 @@ theorem stageStop_alloc {F : List Directive} {k lo hi : Nat} {a : Int64} {calls 
   | claim mem _ _ _ at_ =>
     obtain rfl := List.mem_singleton.1 mem
     obtain ⟨s, hs, _, -, -, -, he⟩ := at_
-    exact hc s hs st he
+    exact hc s hs st he.1 he.2
   | record mem _ _ _ _ => exact absurd (show _ ∈ dtorsOf F lo hi from mem) (by rw [hd]; exact List.not_mem_nil)
 
 omit [Host] in
@@ -85,9 +85,8 @@ theorem KeccakCall.sizesAt (H : KeccakCall rt S tb cell off steps col c) {i : Na
   have := Nat.mul_le_mul hi hb
   omega
 
-omit [Host] in
 /-- A byte that the call only reads is none that the run may hand out. -/
-theorem rd_not_prov [Kraken.Labels] (he : Entry c) {p : BitVec 64} (hp : c.Rd p) (hm : (c.m0.dmem.get? p).isSome) : ¬Prov c p := by
+theorem rd_not_prov (he : Entry c) {p : BitVec 64} (hp : c.Rd p) (hm : (c.m0.dmem.get? p).isSome) : ¬Prov c p := by
   obtain ⟨ho, -, -, -, hbl⟩ := he.rd p hp
   rintro (h | h | h | ⟨b, hb, hin⟩)
   · exact ho h

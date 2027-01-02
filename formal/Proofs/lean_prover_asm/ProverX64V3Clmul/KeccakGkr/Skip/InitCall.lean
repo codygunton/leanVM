@@ -43,7 +43,7 @@ theorem callEnv_in {Rd Wr : BitVec 64 → Prop} {m : MachineData} {F : BitVec 64
   envIn_regs ⟨⟨wr_all (fun p h ↦ (hF p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hF p h).2) (Nat.le_refl _) (by decide))⟩,
     ⟨wr_all hG (Nat.le_refl _) (by decide), .inl (by simp [callEnv])⟩, trivial⟩
 
-theorem callEnv_wf [Kraken.Labels] {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
+theorem callEnv_wf {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
     (hfrM : Mapped m.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hgM : Mapped m.dmem (gotAddr f) 8) (hgN : NoWrap (gotAddr f) 8)
     (hap : Apart (F - 8#64) 33896 (gotAddr f) 8) : (callEnv m F f ret).WFRo := by
