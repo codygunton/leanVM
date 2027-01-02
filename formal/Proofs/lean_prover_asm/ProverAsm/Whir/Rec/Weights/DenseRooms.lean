@@ -288,7 +288,7 @@ theorem room_sks (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hms : M
     show BinOp.apply .add .W64 18446744073709551608#64 (BinOp.apply .add .W64 (BitVec.ofNat 64 (mu * 8)) np) = off np (8 * mu - 8) + BitVec.ofInt 64 0
     rw [ofInt0, off, ← e9]
     simp only [BinOp.apply, low_W64, ext_W64]
-    bv_omega
+    rw [BitVec.add_comm, BitVec.add_comm _ np, BitVec.add_assoc]
   obtain ⟨hM6, -⟩ := seg_leaf (own1 := own) H hAr hS hM5.kept hA5 hEy (hM5.sub) hl6 (f' := recFrame) (o := 8) rfl (by omega) (lim := [(1, 0, 8)]) (by decide +kernel) fun p hp' ↦ by
     obtain rfl := List.mem_singleton.mp hp'
     exact .inr ⟨0, _, rfl, rfl, Nat.le_refl _, _, hc2, hno2, hp1.2.2.1⟩
