@@ -89,14 +89,17 @@ theorem lv_perm (ex : List Region) : ((gNB ++ [(roA, 24), (ckA, 393216)] ++ vecB
 section
 variable [Host]
 
-/-- **The frame's words** in the call `e`. Byte 7 is not 0: no buffer of `frame1`. -/
-noncomputable def fW (e : SegRun.Top.Ctx) (j : Nat) : BitVec 64 :=
+/-- A word that the merge writes: 0 before it, where the objects hold iteration 5. -/
+def fin (n : Nat) (x : BitVec 64) : BitVec 64 := if n = 5 then 0 else x
+
+/-- **The frame's words** in the call `e`, where the run in the objects is at iteration `n`. Byte 7 is not 0: no buffer of `frame1`. -/
+noncomputable def fW (e : SegRun.Top.Ctx) (n : Nat) (j : Nat) : BitVec 64 :=
   if 218 ≤ j ∧ j < 299 then gW gH T0 (j - 218) else
   match j with
-  | 0 => BitVec.ofNat 64 (2 ^ 56) | 1 => e.ma | 8 => itOf e | 9 => 2 | 10 => 3 | 14 => bpA | 15 => e.ra | 34 => e.la | 40 => e.res
-  | 41 => 1 | 42 => cuA | 43 => 1 | 44 => BitVec.ofNat 64 (F 2 + N0 * 2 ^ 32) | 45 => 1 | 46 => dsA | 47 => 1 | 49 => 16 | 52 => 2
-  | 54 => addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.331" | 55 => e.pl | 56 => e.R + 1704#64 | 66 => 2 | 67 => obA | 82 => e.ma + 48#64 | 88 => obA
-  | 94 => BitVec.ofNat 64 (wordOf e.m0.dmem (e.pl + 40#64) 8) | 95 => BitVec.ofNat 64 (wordOf e.m0.dmem (e.pl + 16#64) 8) | 96 => BitVec.ofNat 64 (1 + F 5 * 2 ^ 32) | 97 => 2 | 98 => pcA | 99 => 2
+  | 0 => BitVec.ofNat 64 (2 ^ 56) | 1 => e.ma | 2 => fin n 2 | 3 => fin n obA | 8 => itOf e | 9 => 2 | 10 => 3 | 13 => fin n (obA + 1168#64) | 14 => bpA | 15 => e.ra | 24 => fin n 2 | 28 => fin n 1 | 32 => fin n dsA | 34 => e.la | 39 => fin n 8 | 40 => e.res
+  | 41 => 1 | 42 => cuA | 43 => 1 | 44 => BitVec.ofNat 64 (F 2 + N0 * 2 ^ 32) | 45 => 1 | 46 => dsA | 47 => 1 | 49 => 16 | 52 => 2 | 53 => fin n 2
+  | 54 => addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.331" | 55 => e.pl | 56 => e.R + 1704#64 | 60 => fin n cuA | 66 => 2 | 67 => obA | 82 => e.ma + 48#64 | 87 => fin n (BitVec.ofNat 64 (N0 + 2 * 2 ^ 32)) | 88 => obA
+  | 94 => BitVec.ofNat 64 (wordOf e.m0.dmem (e.pl + 40#64) 8) | 95 => BitVec.ofNat 64 (wordOf e.m0.dmem (e.pl + 16#64) 8) | 96 => BitVec.ofNat 64 (1 + F 5 * 2 ^ 32) | 97 => 2 | 98 => pcA | 99 => 2 | 112 => fin n (BitVec.ofNat 64 (F 2))
   | 121 => e.ma + 728#64 | 122 => e.ma + 696#64 | 123 => 36028797018963966 | 124 => e.ra + 48#64 | 125 => e.ra + 24#64
   | 126 => BitVec.ofNat 64 (wordOf e.m0.dmem (e.pl + 32#64) 8) | 127 => BitVec.ofNat 64 (wordOf e.m0.dmem (e.pl + 8#64) 8)
   | 128 => bpA | 129 => 3 | 130 => e.R + 328#64 | 131 => e.R + 776#64 | 132 => e.R + 768#64 | 133 => e.R + 1744#64 | 134 => e.ra | 135 => e.ra + 24#64 | 136 => e.pl
@@ -105,20 +108,20 @@ noncomputable def fW (e : SegRun.Top.Ctx) (j : Nat) : BitVec 64 :=
 
 /-! ## The bytes -/
 
-/-- The bytes of the objects' blocks, the pages with the cells of `St k`. -/
-noncomputable def blP (k : Nat) : List Put :=
-  pPuts ptA pgA (cellsK k) ++ gPuts gN (GPow.new 0) ++ [(stA, 40, wf (stW (pl + 288#64) 5))] ++ [(cnA, 4, wf fun _ ↦ BitVec.ofNat 64 5)] ++ [(roA, 24, wf (ckW ckA 5)), (ckA, 393216, wf (rowW 0))]
+/-- The bytes of the objects' blocks, the pages with the cells of `St k`, the run at iteration `n`. -/
+noncomputable def blP (k n : Nat) : List Put :=
+  pPuts ptA pgA (cellsK k) ++ gPuts gN (GPow.new 0) ++ [(stA, 40, wf (stW (pl + 288#64) n))] ++ [(cnA, 4, wf fun _ ↦ BitVec.ofNat 64 5)] ++ [(roA, 24, wf (ckW ckA 5)), (ckA, 393216, wf (rowW 0))]
 
 /-- The bytes of the function's own; `f`: those of the outputs. -/
 noncomputable def ownP (f : Nat → UInt8) : List Put :=
   [(obA, 1168, f), (pcA, 16, wf pgA), (bpA, 24, wf fun j ↦ BitVec.ofNat 64 (5 + 8 * j)), (cuA, 8, wf fun _ ↦ 2), (dsA, 8, wf fun _ ↦ 1)] ++ gPuts gH T0
 
-/-- The bytes of the objects. -/
-noncomputable def objP (c : SegRun.Top.Ctx) : List Put :=
-  [(c.ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) (pl + 80#64) gN (GPow.new 0) N0 2)), (c.ra, 288, wf (raW stA cnA roA 1 1 5 5 5)), (c.la, 24, wf fun j ↦ if j = 1 then 8 else 0)]
+/-- The bytes of the objects, the run at iteration `n`. -/
+noncomputable def objP (c : SegRun.Top.Ctx) (n : Nat) : List Put :=
+  [(c.ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) (pl + 80#64) gN (GPow.new 0) N0 2)), (c.ra, 288, wf (raW stA cnA roA 1 1 5 n n)), (c.la, 24, wf fun j ↦ if j = 1 then 8 else 0)]
 
 omit [Host] in
-theorem blP_reg (k : Nat) : (blP k).map reg = blV := by
+theorem blP_reg (k n : Nat) : (blP k n).map reg = blV := by
   have h : (gPuts gN (GPow.new 0)).map reg = gNB := (gPuts_blocks _ _).trans gN_blocks
   unfold blP blV
   simp only [List.map_append, h]
@@ -140,13 +143,13 @@ theorem sofar_perm (so : Sofar c σ lv tb d) (hp : lv.Perm lv') : Sofar c σ lv'
     fresh := fun b hb ↦ so.fresh b ((hm b).1 hb)
     wOk := fun p hw ↦ so.wOk p (hw.imp_right fun ⟨r, hr, h⟩ ↦ ⟨r, (List.mem_append.1 hr).elim (List.mem_append_left _) fun h ↦ List.mem_append_right _ ((hm r).1 h), h⟩) }
 
-/-- **The state of the pass** in the call `e`: the blocks `ex` with the bytes `exP` beside the pass's own, the pages with the cells of `St k`, the outputs with the bytes `f`. -/
-structure PassOf (e : SegRun.Top.Ctx) (ex : List Region) (exP : List Put) (k : Nat) (f : Nat → UInt8) (σ : RtState) (d : DataMem) : Prop where
+/-- **The state of the pass** in the call `e`: the blocks `ex` with the bytes `exP` beside the pass's own, the pages with the cells of `St k`, the run at iteration `n`, the outputs with the bytes `f`. -/
+structure PassOf (e : SegRun.Top.Ctx) (ex : List Region) (exP : List Put) (k n : Nat) (f : Nat → UInt8) (σ : RtState) (d : DataMem) : Prop where
   so : Sofar e σ (blV ++ (ownV ++ ex)) e.tb0 d
   nodup : (blV ++ (ownV ++ ex)).Nodup
-  bytes : ∀ x ∈ blP k ++ (ownP f ++ exP) ++ objP e, Has d x
+  bytes : ∀ x ∈ blP k n ++ (ownP f ++ exP) ++ objP e n, Has d x
   plan : Has d (pl, 2128, wf pW)
-  frame : Has d (e.R, 2440, wf (fW e))
+  frame : Has d (e.R, 2440, wf (fW e n))
   ret : ∀ i < 8, d.get? (e.R + 2440#64 + BitVec.ofNat 64 i) = e.m0.dmem.get? (e.R + 2440#64 + BitVec.ofNat 64 i)
   env : RunEnv e σ e.tb0 d ∧ ArgsEnv e σ d
 
@@ -196,8 +199,8 @@ theorem EntryOf.lib (R : Real c tls off Sw) (E : EntryOf c σ xb d) : Leave.Star
   exact ⟨hS, Serial.lib_of_entry R.lib.code hS (fun _ h ↦ h) (by show NoWrap pl 48; unfold NoWrap; decide) R.topo R.aligned R.runtime.1 (by show c.rt.budget ≤ c.S; rw [R.stack]; omega)⟩
 
 /-- **The state of the pass.** `exS`: the sizes of the other blocks; `Q`: a fact on the pool; `full`: the rest of the heap is given out too; without it the heap from there on is the library's. -/
-theorem pass_of (R : Real c tls off Sw) (E : EntryOf c σ xb d) {Q : RtState → List Region → DataMem → Prop} (K : Carried (call2 c σ d) Q) (q0 : Q σ objB d) (full : Bool) (h1 : full = true → σ.tls 1 = 0) (k : Nat) (f : Nat → UInt8) (exS : List Nat) (exP : List Put) (h0 : ∀ n ∈ exS, 0 < n) (hn : nexts 0x12060800 exS ≤ 0x1fffff00)
-    (hx : exP.map reg = blocksAt 0x12060800 exS) : ∃ σ' d', PassOf (call2 c σ d) (blocksAt 0x12060800 exS) exP k f σ' d' ∧ Q σ' (blV ++ (ownV ++ blocksAt 0x12060800 exS)) d' ∧ (full = true → ProverAsm.Witness.StopRun.Full d') ∧
+theorem pass_of (R : Real c tls off Sw) (E : EntryOf c σ xb d) {Q : RtState → List Region → DataMem → Prop} (K : Carried (call2 c σ d) Q) (q0 : Q σ objB d) (full : Bool) (h1 : full = true → σ.tls 1 = 0) (k n : Nat) (f : Nat → UInt8) (exS : List Nat) (exP : List Put) (h0 : ∀ n ∈ exS, 0 < n) (hn : nexts 0x12060800 exS ≤ 0x1fffff00)
+    (hx : exP.map reg = blocksAt 0x12060800 exS) : ∃ σ' d', PassOf (call2 c σ d) (blocksAt 0x12060800 exS) exP k n f σ' d' ∧ Q σ' (blV ++ (ownV ++ blocksAt 0x12060800 exS)) d' ∧ (full = true → ProverAsm.Witness.StopRun.Full d') ∧
       (full = false → HeapInv σ' d' (nexts 0x12060800 exS)) ∧ ∀ p, (d'.get? p).isSome → (d.get? p).isSome := by
   obtain ⟨hS, L⟩ := E.lib R
   have hL := L.layout
@@ -242,10 +245,10 @@ theorem pass_of (R : Real c tls off Sw) (E : EntryOf c σ xb d) {Q : RtState →
   have so1' := sofar_perm so1 hp
   have s1' := K.perm s1 so1 so1' fun b hb ↦ hp.symm.mem_iff.1 hb
   generalize hex : blocksAt 0x12060800 exS = ex at *
-  have hreg : (blP k ++ (ownP f ++ exP)).map reg = blV ++ (ownV ++ ex) := by rw [List.map_append, List.map_append, blP_reg, ownP_reg, hx]
-  obtain ⟨so2, hbt, hso, hk⟩ := puts (lb := blP k ++ (ownP f ++ exP)) (lo := objP (call2 c σ d)) so1' hL hdisj (fun x hx ↦ hreg ▸ List.mem_map_of_mem hx) (hreg ▸ nd2) rfl
+  have hreg : (blP k n ++ (ownP f ++ exP)).map reg = blV ++ (ownV ++ ex) := by rw [List.map_append, List.map_append, blP_reg, ownP_reg, hx]
+  obtain ⟨so2, hbt, hso, hk⟩ := puts (lb := blP k n ++ (ownP f ++ exP)) (lo := objP (call2 c σ d) n) so1' hL hdisj (fun x hx ↦ hreg ▸ List.mem_map_of_mem hx) (hreg ▸ nd2) rfl
   have s2 := K.write s1' so1' so2 (fun _ h ↦ .inr h) hso hk
-  have hun : ∀ p, ((putAll d1 (blP k ++ (ownP f ++ exP) ++ objP (call2 c σ d))).get? p).isSome → (d.get? p).isSome := fun p hp ↦ by
+  have hun : ∀ p, ((putAll d1 (blP k n ++ (ownP f ++ exP) ++ objP (call2 c σ d) n)).get? p).isSome → (d.get? p).isSome := fun p hp ↦ by
     have h1 : (d1.get? p).isSome := by
       by_cases hw : InRegions (objRegions (call2 c σ d) ++ (blV ++ (ownV ++ ex))) p
       · exact (so1'.wOk p (.inr hw)).2.2.2.2
@@ -255,9 +258,9 @@ theorem pass_of (R : Real c tls off Sw) (E : EntryOf c σ xb d) {Q : RtState →
     | none =>
       rw [G.unm p (by rw [h]; rfl), h] at h1
       cases h1
-  generalize putAll d1 (blP k ++ (ownP f ++ exP) ++ objP (call2 c σ d)) = d2 at so2 hbt hso hk s2 hun
+  generalize putAll d1 (blP k n ++ (ownP f ++ exP) ++ objP (call2 c σ d) n) = d2 at so2 hbt hso hk s2 hun
   have hrsp : (call2 c σ d).S + segRunFrame ≤ (rspOf (call2 c σ d).m0).toNat := so2.rtPre.1.1
-  obtain ⟨d3, so3, hfr, hW, hso3, hk3, hcarry⟩ := frame_write so2 hL (wf (fW (call2 c σ d)))
+  obtain ⟨d3, so3, hfr, hW, hso3, hk3, hcarry⟩ := frame_write so2 hL (wf (fW (call2 c σ d) n))
   have s3 := K.write s2 so2 so3 hW hso3 hk3
   have inv3 : HeapInv σ' d3 he := (G.inv.frame fun p hp ↦ hso p fun hw ↦ (so1'.wOk p (.inr hw)).1 hp).frame fun p hp ↦ hso3 p fun hw ↦ (so2.wOk p (hW p hw)).1 hp
   -- a byte that no write touches
@@ -267,7 +270,7 @@ theorem pass_of (R : Real c tls off Sw) (E : EntryOf c σ xb d) {Q : RtState →
   have tabq : ∀ q, TableMem c.tb0 q → d3.get? q = d.get? q := fun q hq ↦
     have w : ¬ Wable (call2 c σ d) (blV ++ (ownV ++ ex)) q := fun hw ↦ (so3.wOk q hw).2.1 hq
     out q (table_good htab so0.apart hq).1 (fun h ↦ w (.inr h)) fun h ↦ w (hW q h)
-  have hbt3 : ∀ x ∈ blP k ++ (ownP f ++ exP) ++ objP (call2 c σ d), Has d3 x := fun x hx ↦ hcarry x ((List.mem_append.1 hx).elim (fun hx ↦ .inl (hreg ▸ List.mem_map_of_mem hx))
+  have hbt3 : ∀ x ∈ blP k n ++ (ownP f ++ exP) ++ objP (call2 c σ d) n, Has d3 x := fun x hx ↦ hcarry x ((List.mem_append.1 hx).elim (fun hx ↦ .inl (hreg ▸ List.mem_map_of_mem hx))
     fun hx ↦ .inr (List.mem_of_mem_tail (show reg x ∈ (objRegions (call2 c σ d)).tail from List.mem_map_of_mem (f := reg) hx))) (hbt x hx)
   have wk : ∀ i < 8, ∀ w : Nat → BitVec 64, wf w (728 + i) = UInt8.ofNat ((w 91).toNat / 256 ^ i) := fun i hi w ↦ by
     show UInt8.ofNat ((w ((728 + i) / 8)).toNat / 256 ^ ((728 + i) % 8)) = _

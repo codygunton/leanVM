@@ -141,12 +141,12 @@ public section
 variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {startStack libcStack workerStack off : Nat} {tls cell : BitVec 64}
 
 /-- The bodies are placed. -/
-private theorem SeedLinked.placed (h : SeedLinked fns) : ∀ b ∈ (startCode ++ seedCode) ++ seedExtraCode, ∃ k, Placed b k := fun b hb ↦ by
+theorem SeedLinked.placed (h : SeedLinked fns) : ∀ b ∈ (startCode ++ seedCode) ++ seedExtraCode, ∃ k, Placed b k := fun b hb ↦ by
   obtain ⟨f, hf, rfl⟩ := List.mem_map.1 (h.code.1 (List.mem_append_left _ hb))
   exact h.code.2 f hf
 
 /-- The code of the random keys. -/
-private theorem SeedLinked.random (h : SeedLinked fns) : ProverX64V3Clmul.Shim.StartK.RandomPlaced := by
+theorem SeedLinked.random (h : SeedLinked fns) : ProverX64V3Clmul.Shim.StartK.RandomPlaced := by
   have P : ∀ b ∈ ((startCode ++ seedCode) ++ seedExtraCode) ++ randomCode, ∃ k, Placed b k := fun b hb ↦ by
     obtain ⟨f, hf, rfl⟩ := List.mem_map.1 (h.code.1 hb)
     exact h.code.2 f hf
@@ -163,30 +163,43 @@ private theorem setupStop_down {Et Ep : MachineState → Prop} {s0 st : MachineS
 /-! ## The text holds -/
 
 open ProverX64V3Clmul.Shim.StartK in
+/-- **`start` in one execution**, from the place `i`: it returns, an allocation fails, or the run of the request for random bytes is at an end `G` (`hleaf`). `S0`: the stack of the library's functions. -/
+theorem start_from {S0 k i : Nat} (hP : StartPlaced) (hR : RandomPlaced) (hM : MemLibc rt S0) (htls : TlsGetAddrSpec rt S0 tls) (hplt : PltJmp "__tls_get_addr") (hT0 : addrOf gPowTablesLabel ≠ 0) (hS : S0 + 10608 + Shim.Start.fsz ≤ startStack)
+    {r : Nat → MachineState} {buf : BitVec 64} {cap : Nat} {σ : RtState} {x : Input} {R SM : BitVec 64 → Prop} {m : MachineData} (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp)
+    (hi : r i = ⟨m, Host.addrOf k⟩) (hpre : StartPreK rt startStack SM tls σ x R buf cap m) (hmask : PathMaskAt m.dmem) {G : Nat → Prop}
+    (hleaf : LeafLater r i (fun j ↦ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ StartPostK shimRepr rt startStack SM tls σ x m (r j).data) ∨ ProverX64V3Clmul.Runtime.AllocAbort (r j) ∨ G j) rt S0) :
+    ∃ j, i ≤ j ∧ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ StartPostK shimRepr rt startStack SM tls σ x m (r j).data ∨ ProverX64V3Clmul.Runtime.AllocAbort (r j) ∨ G j) := by
+  obtain ⟨S, rfl⟩ : ∃ S, startStack = S + Shim.Start.fsz := ⟨startStack - Shim.Start.fsz, by omega⟩
+  have hl : Kraken.label! Shim.startLabel = Host.addrOf k := hk.label (j := 0) rfl
+  let P (st : MachineState) : Prop := st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ StartPostK shimRepr rt (S + Shim.Start.fsz) SM tls σ x m st.data
+  let E (j : Nat) : Prop := P (r j) ∨ ProverX64V3Clmul.Runtime.AllocAbort (r j) ∨ G j
+  have hend : ∀ st, (P st ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ Later r i E st) → Later r i E st := fun st h ↦ by
+    rcases h with h | h | h
+    · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inl (hs ▸ h)⟩
+    · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inr (.inl (hs ▸ h))⟩
+    · exact h
+  have h := start_callOr_cont_of_contracts (E := Later r i E) (SM := SM) (S := S) (x := x) (R := R) hk hl hP hM hT0 (by omega)
+    (fun σ m1 h1 h2 kR ↦ (randomState_later (p := i) (G := E) hR hleaf htls hplt (by omega) (by omega) hmask σ m1 h1 h2 fun r h3 h4 h5 ↦ (kR r h3 h4 h5).mono fun st h ↦ hend st h).mono
+      fun _ h ↦ .inr (.inr h)) hpre
+  rw [← hl] at hi
+  exact later_of_eventually hr hbase (h.mono hend) i (Nat.le_refl _) hi
+
+open ProverX64V3Clmul.Shim.StartK in
+/-- **The ends of the request for random bytes** in an execution of which each of the library's calls that returns has its contract. -/
+theorem random_ends {S0 i : Nat} {r : Nat → MachineState} {V : Seen} {e : BitVec 64} {P : Nat → Prop} (hR : RandomPlaced) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hL : HrkCallsOn r rt S0 e V) :
+    LeafLater r i (fun j ↦ P j ∨ ProverX64V3Clmul.Runtime.AllocAbort (r j) ∨ RandomBytesEnd r V e i j) rt S0 :=
+  leafLater_on hR hL hr hbase (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
+    fun h j _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2))
+
 /-- **The first clause.** -/
 private theorem start_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : SeedLinked fns) (hS : libcStack + 10608 + Shim.Start.fsz ≤ startStack) {k i : Nat} {r : Nat → MachineState} {V : Seen}
     {e buf : BitVec 64} {cap : Nat} {σ : RtState} {x : Input} {R : BitVec 64 → Prop} {m : MachineData} (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hL : HrkCallsOn r rt libcStack e V)
     (hi : r i = ⟨m, Host.addrOf k⟩) (ht : σ.tls 0 = tls) (hpre : StartPreK rt startStack (StartWrites tls) tls σ x R buf cap m) (hmask : PathMaskAt m.dmem) :
     ∃ j, i ≤ j ∧ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ StartPostTables rt startStack σ x m (r j).data ∨ AllocationAbort (r j) ∨ RandomBytesEnd r V e i j) := by
-  obtain ⟨S, rfl⟩ : ∃ S, startStack = S + Shim.Start.fsz := ⟨startStack - Shim.Start.fsz, by omega⟩
-  have hl : Kraken.label! Shim.startLabel = Host.addrOf k := hk.label (j := 0) rfl
   obtain ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, htls, hplt, _⟩, _⟩ := id hRC
-  let P (st : MachineState) : Prop := st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ StartPostK shimRepr rt (S + Shim.Start.fsz) (StartWrites tls) tls σ x m st.data
-  let G (j : Nat) : Prop := P (r j) ∨ AllocationAbort (r j) ∨ RandomBytesEnd r V e i j
-  have hend : ∀ st, (P st ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ Later r i G st) → Later r i G st := fun st h ↦ by
-    rcases h with h | h | h
-    · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inl (hs ▸ h)⟩
-    · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inr (.inl (hs ▸ ⟨h.1, h.2.1⟩))⟩
-    · exact h
-  have hleaf : LeafLater r i G rt libcStack := leafLater_on hF.random hL hr hbase (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
-    fun h j _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2))
-  have h := start_callOr_cont_of_contracts (E := Later r i G) (SM := StartWrites tls) (S := S) (x := x) (R := R) hk hl (startPlaced_of hF.placed) (.of_contracts hRC) hF.tables (by omega)
-    (fun σ m1 h1 h2 kR ↦ (randomState_later (p := i) (G := G) hF.random hleaf htls hplt (by omega) (by omega) hmask σ m1 h1 h2 fun r h3 h4 h5 ↦ (kR r h3 h4 h5).mono fun st h ↦ hend st h).mono
-      fun _ h ↦ .inr (.inr h)) hpre
-  rw [← hl] at hi
   subst ht
-  obtain ⟨j, h1, h2⟩ := later_of_eventually hr hbase (h.mono hend) i (Nat.le_refl _) hi
-  exact ⟨j, h1, h2.imp_left fun ⟨a, b, c⟩ ↦ ⟨a, b, startPostTables_of c⟩⟩
+  obtain ⟨j, h1, h2⟩ := start_from (startPlaced_of hF.placed) hF.random (.of_contracts hRC) htls hplt hF.tables hS hk hr hbase hi hpre hmask (random_ends hF.random hr hbase hL)
+  exact ⟨j, h1, h2.imp (fun ⟨a, b, c⟩ ↦ ⟨a, b, startPostTables_of c⟩) (.imp_left fun h ↦ ⟨h.1, h.2.1⟩)⟩
 
 open ProverAsm.Contract.Prove.EntryImage ProverX64V3Clmul.Execute.ExecOnce in
 /-- **`P06SeedFixed` holds**, with no premise. -/

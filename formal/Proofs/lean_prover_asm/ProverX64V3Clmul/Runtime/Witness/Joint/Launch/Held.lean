@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 
 From the state of `Pass.lean`, for the call `ec` of the loop:
 
-- `memHeld_of`, **`objs_held`**: the objects hold `St 5` with each cells that the pages hold;
+- `memHeld_of`, **`objs_held`**: the objects hold the run at the iteration `u` with each cells that the pages hold;
 - `saved_of`, `slots_of`: the frame's words of each cut;
 - **`keep_of`**: what the merge needs (`MergeKeep`); `own_of`: the function's own blocks by name;
 - `site_of`: the pool.
@@ -116,7 +116,7 @@ end
 /-! ## The call of the loop -/
 
 section
-variable [Host] {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat} {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {σ0 σ : RtState} {xb ex : List Region} {exP : List Put} {k : Nat} {f : Nat → UInt8} {d0 d : DataMem}
+variable [Host] {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat} {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {σ0 σ : RtState} {xb ex : List Region} {exP : List Put} {k u : Nat} {f : Nat → UInt8} {d0 d : DataMem}
 
 local notation "ec" => call2 c σ0 d0
 
@@ -138,14 +138,14 @@ end
 
 
 /-- A word of the frame. -/
-theorem fr (H : PassOf ec ex exP k f σ d) (o v : Nat) (h8 : o % 8 = 0) (hn : o + 8 ≤ 2440) (hv : (fW ec (o / 8)).toNat = v) : WordAt d ((ec).R + BitVec.ofNat 64 o) 8 v := has_word H.frame o v h8 hn hv
+theorem fr (H : PassOf ec ex exP k u f σ d) (o v : Nat) (h8 : o % 8 = 0) (hn : o + 8 ≤ 2440) (hv : (fW ec u (o / 8)).toNat = v) : WordAt d ((ec).R + BitVec.ofNat 64 o) 8 v := has_word H.frame o v h8 hn hv
 
-theorem frp (H : PassOf ec ex exP k f σ d) (o n v : Nat) (h8 : o % 8 + n ≤ 8) (hn : o / 8 * 8 + 8 ≤ 2440) (hv : (fW ec (o / 8)).toNat / 256 ^ (o % 8) % 256 ^ n = v) : WordAt d ((ec).R + BitVec.ofNat 64 o) n v := by
+theorem frp (H : PassOf ec ex exP k u f σ d) (o n v : Nat) (h8 : o % 8 + n ≤ 8) (hn : o / 8 * 8 + 8 ≤ 2440) (hv : (fW ec u (o / 8)).toNat / 256 ^ (o % 8) % 256 ^ n = v) : WordAt d ((ec).R + BitVec.ofNat 64 o) n v := by
   have := has_part (v := v) H.frame (o / 8) (o % 8) n h8 (show 8 * (o / 8) + 8 ≤ 2440 by omega) hv
   rwa [Nat.div_add_mod] at this
 
 /-- **The frame's saved words.** -/
-theorem saved_of (H : PassOf ec ex exP k f σ d) : Saved ec d := by
+theorem saved_of (H : PassOf ec ex exP k u f σ d) : Saved ec d := by
   refine ⟨fun i hi ↦ ?_, ?_⟩
   · have hi : i < 6 := hi
     rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5) with rfl | rfl | rfl | rfl | rfl | rfl
@@ -167,7 +167,7 @@ theorem saved_of (H : PassOf ec ex exP k f σ d) : Saved ec d := by
     exact h0.of_agree fun i hi ↦ H.ret i hi
 
 /-- **The words that the loop's head reads.** -/
-theorem slots_of (H : PassOf ec ex exP k f σ d) : HeadSlots ec (itOf ec) d := by
+theorem slots_of (H : PassOf ec ex exP k u f σ d) : HeadSlots ec (itOf ec) d := by
   have w : ∀ a, (BitVec.ofNat 64 (wordOf (ec).m0.dmem a 8)).toNat = wordOf (ec).m0.dmem a 8 := fun a ↦ by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ProverAsm.Commit.X64.LeafHash.wordOf_lt _ _ (Nat.le_refl 8))]
   exact {
@@ -190,17 +190,17 @@ theorem slots_of (H : PassOf ec ex exP k f σ d) : HeadSlots ec (itOf ec) d := b
     mask := fr H 984 _ rfl (by decide) rfl
     anon := fr H 432 _ rfl (by decide) rfl }
 
-/-- **The objects hold `St 5`** with the cells `g`, where the pages hold them. -/
-theorem objs_held (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec ex exP k f σ d) {g : Nat → Cell} (hC : ∀ i < 131072, CellAt d (cellAddr pgA i) (g i))
-    (hf : ∀ i, 131072 ≤ i → g i = Cell.unwritten) : ObjsHeld ec σ (ec).tb0 d (withCells (St 5) g) ((ec).es0 ++ ems 5) blV := by
+/-- **The objects hold iteration `u` of the run** with the steps of five iterations and the cells `g`, where the pages hold them. For `u = 5` this is `St 5`. -/
+theorem objs_held (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec ex exP k u f σ d) {g : Nat → Cell} (hC : ∀ i < 131072, CellAt d (cellAddr pgA i) (g i))
+    (hf : ∀ i, 131072 ≤ i → g i = Cell.unwritten) (hu : u < 30) : ObjsHeld ec σ (ec).tb0 d (M g 2, runK u u 5, #[]) ((ec).es0 ++ ems 5) blV := by
   obtain ⟨hS, L⟩ := E.lib R
   have nd : blV.Nodup := (List.nodup_append.1 H.nodup).1
-  have bt : ∀ x ∈ blP k, Has d x := fun x hx ↦ H.bytes x (List.mem_append_left _ (List.mem_append_left _ hx))
-  have ot : ∀ x ∈ objP ec, Has d x := fun x hx ↦ H.bytes x (List.mem_append_right _ hx)
+  have bt : ∀ x ∈ blP k u, Has d x := fun x hx ↦ H.bytes x (List.mem_append_left _ (List.mem_append_left _ hx))
+  have ot : ∀ x ∈ objP ec u, Has d x := fun x hx ↦ H.bytes x (List.mem_append_right _ hx)
   have hm : Has d ((ec).ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) (pl + 80#64) gN (GPow.new 0) N0 2)) := ot _ (by simp [objP])
-  have hr : Has d ((ec).ra, 288, wf (raW stA cnA roA 1 1 5 5 5)) := ot _ (by simp [objP])
+  have hr : Has d ((ec).ra, 288, wf (raW stA cnA roA 1 1 5 u u)) := ot _ (by simp [objP])
   have hv : Has d ((ec).la, 24, wf fun j ↦ if j = 1 then 8 else 0) := ot _ (by simp [objP])
-  have hst : Has d (stA, 40, wf (stW (pl + 288#64) 5)) := bt _ (by simp [blP])
+  have hst : Has d (stA, 40, wf (stW (pl + 288#64) u)) := bt _ (by simp [blP])
   have hcn : Has d (cnA, 4, wf fun _ ↦ BitVec.ofNat 64 5) := bt _ (by simp [blP])
   have hro : Has d (roA, 24, wf (ckW ckA 5)) := bt _ (by simp [blP])
   have hck : Has d (ckA, 393216, wf (rowW 0)) := bt _ (by simp [blP])
@@ -216,20 +216,20 @@ theorem objs_held (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf 
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hla
   have inv : (GPow.new 0).Inv := (ProverAsm.Model.Hints.GPow.Inv.new (by decide)).1
   have hsz := new0_sizes.2.2
-  have M := mem_of_cells (pg := pgA) (cells := g) hm hpt hC hgp inv (short_new (by decide)) (by decide) (by rw [hsz]; decide) (by decide) hf (by decide) (by decide) ⟨by decide, by decide⟩ g2.1 g2.2
+  have hM := mem_of_cells (pg := pgA) (cells := g) hm hpt hC hgp inv (short_new (by decide)) (by decide) (by rw [hsz]; decide) (by decide) hf (by decide) (by decide) ⟨by decide, by decide⟩ g2.1 g2.2
   have hbl : (mHdr ptA (addrOf SegRun.Args.emptyGroupLabel) pgA gN).blocks ⟨g, 2, N0, 2, fun _ ↦ [], #[], GPow.new 0⟩ = [(ptA, 16), (pgA 0, 2097152), (pgA 1, 2097152)] ++ gNB := by rw [mHdr_blocks, gN_blocks]
   have sub : ([(ptA, 16), (pgA 0, 2097152), (pgA 1, 2097152)] ++ gNB).Sublist blV := by
     unfold blV
     simp only [List.append_assoc]
     exact (List.Sublist.refl _).append (List.sublist_append_left _ _)
-  have MH := memHeld_of H.so H.env.1 L.layout M (fun b hb ↦ List.mem_append_left _ (sub.subset (hbl ▸ hb))) (hbl ▸ nd.sublist sub) hg (hS.empty.2 _ w1 w2)
+  have MH := memHeld_of H.so H.env.1 L.layout hM (fun b hb ↦ List.mem_append_left _ (sub.subset (hbl ▸ hb))) (hbl ▸ nd.sublist sub) hg (hS.empty.2 _ w1 w2)
   obtain ⟨T1, T2⟩ := rows1_of hr hro (by decide) (by decide)
   have hth : ∀ j (hj : j < (rh1 roA ckA).length), tableHdr (rh1 roA ckA) j = (rh1 roA ckA)[j] := fun j hj ↦ List.getD_eq_getElem _ _ hj
   have RH := held_of hr hro hck (by decide) (by decide) hla
-  refine ⟨mHdr ptA (addrOf SegRun.Args.emptyGroupLabel) pgA gN, ⟨1, stA⟩, fun _ ↦ (pl + 288#64, 22), ⟨1, cnA⟩, 1, rh1 roA ckA, ⟨0, 8⟩, MH, run_of hr hst hcn (by decide) (by decide) (by decide) (by decide),
+  refine ⟨mHdr ptA (addrOf SegRun.Args.emptyGroupLabel) pgA gN, ⟨1, stA⟩, fun _ ↦ (pl + 288#64, 22), ⟨1, cnA⟩, 1, rh1 roA ckA, ⟨0, 8⟩, MH, run_of hr hst hcn (by decide) hu (by omega) (by decide),
     fun i hi ↦ ?_, has_word hr 240 (2 ^ 64 - 1) rfl (by decide) rfl, ⟨T1, fun j hj ↦ ⟨_, hth j hj ▸ T2 j hj⟩⟩, hla, RH, ?_, hg, fun r hr ↦ ?_, ⟨by decide, by decide⟩, by decide, by decide⟩
   · obtain rfl : i = 0 := Nat.lt_one_iff.1 hi
-    refine ⟨entries_of H.plan 5, ?_⟩
+    refine ⟨entries_of H.plan u, ?_⟩
     rw [show BitVec.ofNat 64 (40 * 0) = 0#64 from rfl, BitVec.add_zero]
     exact name_of hst
   · show blV = (mHdr ptA (addrOf SegRun.Args.emptyGroupLabel) pgA gN).blocks ⟨g, 2, N0, 2, fun _ ↦ [], #[], GPow.new 0⟩ ++ [(stA, 40)] ++ [(cnA, 4)] ++ rowSetBlocks (rh1 roA ckA) ++ []
@@ -247,12 +247,12 @@ theorem objs_held (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf 
 
 
 /-- The prediction's words. -/
-theorem pred_of (H : PassOf ec ex exP k f σ d) : SegRun.PredAt d ((ec).R + 328#64) ⟨1, cuA⟩ ⟨1, dsA⟩ pred ∧ SegRun.ArgsAt d ((ec).R + 384#64) ⟨0, 16⟩ pred.args := by
+theorem pred_of (H : PassOf ec ex exP k u f σ d) : SegRun.PredAt d ((ec).R + 328#64) ⟨1, cuA⟩ ⟨1, dsA⟩ pred ∧ SegRun.ArgsAt d ((ec).R + 384#64) ⟨0, 16⟩ pred.args := by
   have ot : ∀ x ∈ ownP f, Has d x := fun x hx ↦ H.bytes x (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ hx)))
   have hcu : Has d (cuA, 8, wf fun _ ↦ 2) := ot _ (by simp [ownP])
   have hds : Has d (dsA, 8, wf fun _ ↦ 1) := ot _ (by simp [ownP])
   have a : ∀ x y : Nat, (ec).R + BitVec.ofNat 64 x + BitVec.ofNat 64 y = (ec).R + BitVec.ofNat 64 (x + y) := fun x y ↦ by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  have w : ∀ y n v : Nat, (328 + y) % 8 + n ≤ 8 → (328 + y) / 8 * 8 + 8 ≤ 2440 → (fW ec ((328 + y) / 8)).toNat / 256 ^ ((328 + y) % 8) % 256 ^ n = v → WordAt d ((ec).R + 328#64 + BitVec.ofNat 64 y) n v := fun y n v h1 h2 h3 ↦ by
+  have w : ∀ y n v : Nat, (328 + y) % 8 + n ≤ 8 → (328 + y) / 8 * 8 + 8 ≤ 2440 → (fW ec u ((328 + y) / 8)).toNat / 256 ^ ((328 + y) % 8) % 256 ^ n = v → WordAt d ((ec).R + 328#64 + BitVec.ofNat 64 y) n v := fun y n v h1 h2 h3 ↦ by
     rw [show (328#64 : BitVec 64) = BitVec.ofNat 64 328 from rfl, a]
     exact frp H _ n v h1 h2 h3
   refine ⟨{
@@ -276,7 +276,7 @@ theorem pred_of (H : PassOf ec ex exP k f σ d) : SegRun.PredAt d ((ec).R + 328#
     exact has_word hds 0 1 rfl (by decide) rfl
 
 /-- The table that the call took into its frame. -/
-theorem table_of (H : PassOf ec ex exP k f σ d) : GPowAt d ((ec).R + 1744#64) gH T0 := by
+theorem table_of (H : PassOf ec ex exP k u f σ d) : GPowAt d ((ec).R + 1744#64) gH T0 := by
   have hstr : T0.strides.size ≤ 1026 := by
     have := T0_inv.2.2.2
     unfold N0 at this
@@ -285,7 +285,7 @@ theorem table_of (H : PassOf ec ex exP k f σ d) : GPowAt d ((ec).R + 1744#64) g
     (fun e he ↦ H.bytes e (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ he))))) T0_inv.1 T0_short (by decide) hstr (by decide)
 
 /-- **The function's own blocks by name.** `outs`: those of the outputs. -/
-theorem own_of (H : PassOf ec ex exP k f σ d) (hr : Has d ((ec).ra, 288, wf (raW stA cnA roA 1 1 5 5 5))) : OwnHeld ec (St 5) (ownV ++ ex) (fun b ↦ b ∈ ex) hdV [] d := by
+theorem own_of (H : PassOf ec ex exP k u f σ d) (hr : Has d ((ec).ra, 288, wf (raW stA cnA roA 1 1 5 u u))) : OwnHeld ec (St 5) (ownV ++ ex) (fun b ↦ b ∈ ex) hdV [] d := by
   have nd := (List.nodup_append.1 H.nodup).2.1
   refine ⟨table_of H, ⟨2, has_vec H.frame 776 ⟨2, pcA⟩ 2 rfl (by decide) rfl rfl rfl (Nat.le_refl _)⟩, ⟨1, (pred_of H).1.cursors⟩, ⟨1, has_vec H.frame 360 ⟨1, dsA⟩ 1 rfl (by decide) rfl rfl rfl (Nat.le_refl _)⟩,
     ⟨0, (pred_of H).2.hdr⟩, fr H 112 _ rfl (by decide) rfl, ⟨1, frp H 7 1 1 (by decide) (by decide) (by show (BitVec.ofNat 64 (2 ^ 56)).toNat / 256 ^ 7 % 256 ^ 1 = 1; decide), .inl ⟨by decide, rfl⟩⟩, has_word hr 40 1 rfl (by decide) rfl, fun b ↦ ?_, ?_, fun b hb h ↦ ?_⟩
@@ -299,7 +299,7 @@ theorem own_of (H : PassOf ec ex exP k f σ d) (hr : Has d ((ec).ra, 288, wf (ra
     exact (List.nodup_append.1 nd).2.2 b h b hb rfl
 
 /-- **What the merge needs.** -/
-theorem keep_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec ex exP k f σ d) : MergeKeep ec (St 5) pred 22 obA blV (ownV ++ ex) σ (ec).tb0 d := by
+theorem keep_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec ex exP k u f σ d) : MergeKeep ec (St 5) pred 22 obA blV (ownV ++ ex) σ (ec).tb0 d := by
   have hsg : segmentCount 22 (SegRun.Top.Ctx.threads ec) = 2 := ec_seg R
   have hbs : Pass.bs 22 (SegRun.Top.Ctx.threads ec) = [5, 13, 21] := ec_bs R
   have L := (E.lib R).2
@@ -365,7 +365,7 @@ theorem keep_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec
   · exact (H.so.wOk _ (.inr ⟨((ec).ra, SegRun.runBytes), List.mem_append_left _ (by simp [objRegions]), ProverAsm.Runtime.inRange_add hi⟩)).2.2.2.2
 
 /-- **The pool.** -/
-theorem site_of (H : PassOf ec ex exP k f σ d) (S : Warm ec P l (InRange pl 2128) σ (blV ++ (ownV ++ ex)) d) : AtSite ec P σ l (ec).tb0 (blV ++ (ownV ++ ex)) d ∧ PoolHeld ec P σ l d := by
+theorem site_of (H : PassOf ec ex exP k u f σ d) (S : Warm ec P l (InRange pl 2128) σ (blV ++ (ownV ++ ex)) d) : AtSite ec P σ l (ec).tb0 (blV ++ (ownV ++ ex)) d ∧ PoolHeld ec P σ l d := by
   obtain ⟨⟨S, h0, hh⟩, hcl, -⟩ := S
   have e : itOf ec = (site ec P σ l d).it := by
     show (ec).σ0.tls 0 + _ = P.tbs 0 + _
