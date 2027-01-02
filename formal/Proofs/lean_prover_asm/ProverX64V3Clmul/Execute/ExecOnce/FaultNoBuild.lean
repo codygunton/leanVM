@@ -456,7 +456,7 @@ private theorem known_mask {σ : RtState} {program : ProverAsm.Model.Shim.Progra
   obtain ⟨⟨a1, a2, a3, a4⟩, h2, -, h4, σ', m1, m, L, d, Z, z1, z2, z3, z4⟩ := K
   refine ⟨@AtProve.mk ProverAsm.Model.End.Repr.shimShape (H.mask N) _ _ _ _ _ _ _ _ _ _ a1 ?_ ?_ ?_, ?_, ?_, ?_, σ', m1, m, L, d, (by rw [mask_inst]; exact restarted_mask Z), ?_, ?_, z3, frame_mask z4⟩
   · rw [mask_inst]; exact a2
-  · exact sharedCall_mask a3
+  · rw [mask_inst]; exact sharedCall_mask a3
   all_goals rwa [mask_inst]
 
 end

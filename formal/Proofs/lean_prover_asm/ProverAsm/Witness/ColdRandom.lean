@@ -96,7 +96,7 @@ example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fu
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
   publication_ends (Block := Block) (Et := TopoOwn T b.rt tb) (Ep := PoolOwn T b.rt tb off) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid
-    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.base h.entry (startOnTrace_calls h.list h.library h.tables h.trace h.base h.random h.legal.image h.mask) fun _ ↦ setupsEnd_run h.trace h.library
+    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.base h.entry (startOnTrace_calls h.list h.library h.tables h.trace h.base h.random h.legal.image h.mask) fun _ ↦ setupsEnd_run h.trace h.base h.library
 
 /-- The walk's code is one of the ingested functions. -/
 theorem walk_of_list (hl : ListPlaced) : ∃ i, Placed ExecuteMem.code i :=

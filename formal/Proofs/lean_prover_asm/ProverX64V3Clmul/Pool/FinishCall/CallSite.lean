@@ -34,9 +34,16 @@ structure Here [Kraken.Labels] (F : FinG) (rt : Runtime) (σ2 : RtState) (l2 : N
   z1 : WordAt d1 F.it 1 0
   cm : CallMem rt (F.C σ2 m2) F.rows pp d1 σ' hh dS m1
 
+<<<<<<< HEAD
 variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}
   {hh : VecHdr} {pp : BitVec 64} {m1 : MachineData}
 
+||||||| 5dc10a5e47
+=======
+variable [Host] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}
+  {hh : VecHdr} {pp : BitVec 64} {m1 : MachineData}
+
+>>>>>>> cody/prover-fv/worker/a/rebuild2
 /-- A byte of `L567`'s memory that neither the runtime nor `steps`' block has. -/
 @[expose] def Old (F : FinG) (q : BitVec 64) : Prop :=
   ¬ RtMem F.σ F.T F.lines F.d q ∧ ¬ InRegions (F.h0.block 200) q

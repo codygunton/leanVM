@@ -262,28 +262,30 @@ private theorem mask_none [H : Host] {M : Nat → Prop} [DecidablePred M] (h : �
     | none => rfl
     | some d => exact congrArg some (ite_eq_right fun hx ↦ h i hx.1)
   have he := lay hp (maskLayout M) H.layout rfl rfl rfl
-  obtain ⟨prog, layout, ad⟩ := H
-  have key : ∀ (p' : Program) (l' : Kraken.Layout p') ad', p' = prog → HEq l' layout → Host.mk p' l' ad' = Host.mk prog layout ad := by
-    rintro _ _ _ rfl hl
+  have key : ∀ (p' : Program) (l' : Kraken.Layout p') ad' (L' : HostLib p' l') sl', p' = H.prog → HEq l' H.layout → L'.entry = H.library.entry → L'.ans = H.library.ans → Host.mk p' l' ad' L' H.refuses H.tp H.secs sl' = H := by
+    obtain ⟨prog, layout, ad, ⟨_, _, _, _⟩, _, _, _, _⟩ := H
+    rintro _ _ _ ⟨_, _, _, _⟩ _ rfl hl h1 h2
     cases hl
+    cases h1
+    cases h2
     rfl
-  exact key _ _ _ hp he
+  exact key _ _ _ _ _ hp he rfl rfl
 
 /-- No directive is at the call's return address, so the host with data there is the same one. -/
 theorem exit_same : Frozen.P08.exitHost [noCode] = host2 := mask_none fun k hk ↦ noCode_ne k (List.mem_singleton.1 hk).symm
 
 /-- A call that returns on each run does so without passing the return address of Execute's call. -/
-private theorem call_off {T : Nat → MachineState} {st : MachineState} {P : MachineState → Prop} (hT : Trace T) (h : Eventually (step1 Host.exe) P st) (hP : ∀ r, P r → BackFrom st.data r) : CallOff (· ∈ [noCode]) T st P := by
+private theorem call_off {T : Nat → MachineState} {st : MachineState} {P : MachineState → Prop} (hT : Trace T) (hb : (T 0).data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) P st) (hP : ∀ r, P r → BackFrom st.data r) : CallOff (· ∈ [noCode]) T st P := by
   have h' : ∀ H : Host, H = host2 → Eventually (step1 (@Host.exe H)) P st := by
     rintro _ rfl
     exact h
-  exact NativeRustcX64.Eventually.callOff (Bad := (· ∈ [noCode])) (h' _ exit_same) hT hP
+  exact fun i hi ↦ NativeRustcX64.Eventually.callOff (Bad := (· ∈ [noCode])) (fun _ _ h ↦ h) (by rw [← hi]; exact (hT.base i).trans hb) (h' _ exit_same) hT hP i hi
 
 /-- **The model's library keeps off the return address.** -/
-private theorem keeps_off {p : Thread} {B : Nat} (hp : p.rt = wrt B) (hL : Library p) {T : Nat → MachineState} (hT : Trace T) : ∃ e, KeepsOff p noCode T e := by
+private theorem keeps_off {p : Thread} {B : Nat} (hp : p.rt = wrt B) (hL : Library p) {T : Nat → MachineState} (hT : Trace T) (hb : (T 0).data.fsBase = Host.tp) : ∃ e, KeepsOff p noCode T e := by
   have h := hrkCalls_of_lib dfKept2 entropy2 libc_in B B
   have weak : ∀ {l : Label} {P : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}, (∀ m m', Q m m' → Q' m m') → CallSpec ProverAsm.Runtime.Hrk.Comes l P Q → CallSpec (CallOff (· ∈ [noCode]) T) l P Q' := fun hQ h m hm ↦
-    call_off hT ((h m hm).mono fun _ h ↦ ⟨h.1, h.2.1, hQ _ _ h.2.2⟩) fun _ h ↦ ⟨h.1, h.2.1⟩
+    call_off hT hb ((h m hm).mono fun _ h ↦ ⟨h.1, h.2.1, hQ _ _ h.2.2⟩) fun _ h ↦ ⟨h.1, h.2.1⟩
   have hR : ProverAsm.Runtime.Hrk.HrkCallsWith (wrt B) (CallOff (· ∈ [noCode]) T) (fun _ _ _ _ ↦ True) B bumpW anyAnswer :=
     ⟨h.errno, fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.getrandom σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.syscall σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.read σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, trivial⟩) (h.open64 σ)⟩
   have key : ∀ H : Host, H = host2 → @Library H p ∧ @ProverAsm.Runtime.Hrk.HrkCallsWith H p.rt (CallOff (· ∈ [noCode]) T) (fun _ _ _ _ ↦ True) p.rt.budget bumpW anyAnswer := by
@@ -338,7 +340,7 @@ private theorem written_input (B n : Nat) (w : BitVec 64) :
 
 /-- **The premises of `ExecuteCorrect` hold together** at a first call of a process: the process starts at `m0`, the caller writes (`Between`), and its call from `m` is proper. RAX, RDX and RBP are any words, as they are at a call, and so is one word high in the caller's stack; the words that the result goes to hold `n` and `0`. -/
 theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args), CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧
-    retOf m = noCode ∧ (∀ r, Trace r → ∃ e, KeepsOff p noCode r e) ∧ PoolUninit m.dmem ∧ a.x = wInput ∧ a.R = argR ∧ a.buf = 0 ∧ a.cap = 0 ∧
+    retOf m = noCode ∧ (∀ r, Trace r → (r 0).data.fsBase = Host.tp → ∃ e, KeepsOff p noCode r e) ∧ PoolUninit m.dmem ∧ a.x = wInput ∧ a.R = argR ∧ a.buf = 0 ∧ a.cap = 0 ∧
     m = mW Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) s v b w n ∧
     p.rt = wrt (400 + 1312) ∧ p.tb = tbP ∧ p.off = PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel ∧ σ = σ0 ∧ a.n = Shim.frameSize + 130160 := by
   obtain ⟨_, _, B, Sw, -, hB, hSw, -, hR, -⟩ := cold_holds (Sl := 400) (lib := 0) (by omega) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
@@ -426,8 +428,8 @@ theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : Rt
               rw [ProverAsm.Runtime.BarFix.one hx] at *
               exact hq)
       heap := fun _ h ↦ nomatch h }
-  · intro T hT
-    exact keeps_off rfl ⟨hR, .of_contracts dfKept2 hR, getenv2 _ _⟩ hT
+  · intro T hT hb
+    exact keeps_off rfl ⟨hR, .of_contracts dfKept2 hR, getenv2 _ _⟩ hT hb
   · refine (I.first.once (poolLabel, 8) (by decide +kernel)).of_agree fun i hi ↦ wrote_same fun hw ↦ ?_
     have hm : poolLabel ∈ LaterCall.windowLabels := by decide +kernel
     have e := hX poolLabel hm
@@ -442,8 +444,8 @@ theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : Rt
 theorem proper_call : ∃ (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64), CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧
     Trace r ∧ r 0 = ⟨m, Kraken.label! executeLabel⟩ ∧ KeepsOff p (retOf m) r e ∧ PoolUninit m.dmem ∧ ∃ ex, a.x.execution = .ok ex := by
   obtain ⟨p, σ, m0, m, a, h1, h2, h3, h4, h5, h6, hR, h7, h8, hx, -⟩ := written_call 0 0 0 0 0
-  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Kraken.label! executeLabel⟩
-  obtain ⟨e, he⟩ := h7 T hT
+  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Kraken.label! executeLabel⟩
+  obtain ⟨e, he⟩ := h7 T hT (by rw [hT0]; exact h6.thread)
   exact ⟨p, σ, m0, m, a, T, e, h1, h2, h3, h4, h5, h6, hT, hT0, hR ▸ he, h8, hx ▸ CallInput.executes⟩
 
 /-- **There is a legal call.** -/

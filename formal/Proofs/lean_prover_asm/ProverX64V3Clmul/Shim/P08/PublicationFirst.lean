@@ -148,6 +148,26 @@ private theorem own_apart : (ownBodies.all fun F ↦ offOk F F.length Prove.Lean
 section
 variable [Host]
 
+/-- At a place of placed code there is an instruction, so no entry of the C library. -/
+private theorem siteOk_noLib {F : List Directive} {j k : Nat} (h : siteOk F j = true) (hp : Placed F k) : ¬ Host.library.entry (Host.addrOf (k + j)) := by
+  obtain ⟨f, hf, h⟩ := List.any_eq_true.1 h
+  obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.1 h
+  have hl : ∀ m ≤ f, Host.addrOf (k + (j + m)) = Host.addrOf (k + j) := by
+    intro m
+    induction m with
+    | zero => exact fun _ ↦ rfl
+    | succ m ih =>
+      intro hm
+      have h3 := List.all_eq_true.1 h1 m (List.mem_range.2 (by omega))
+      split at h3
+      · next l hl => exact (addrOf_label (hp.1.getElem?_of hl rfl)).trans (ih (by omega))
+      · cases h3
+  split at h2
+  · next i hi =>
+      rw [← hl f (Nat.le_refl _)]
+      exact fun he ↦ Host.library.off _ _ (hp.1.getElem?_of hi rfl) (Sym.instr_size_pos (hp.1.getElem?_of hi rfl)) he
+  · cases h2
+
 /-- **A call that returns to directive 75 of Prove has `ReturnOff`.** Prove calls `cpu::prove` with this return address (`Execute.ExecOnce.CallKnown.ret`). -/
 theorem returnOff_prove {k : Nat} {m : MachineData} (hp : Placed Prove.LeanvmProverProve.code k) (hr : retOf m = Host.addrOf (k + 75)) : ReturnOff m := by
   refine ⟨fun F hF _ hk a ha ↦ ?_, ?_⟩
@@ -188,25 +208,9 @@ private theorem _root_.Eventually.clean_unguard {E : List Int64} {P : MachineSta
     obtain ⟨h1, h2, h3, h4⟩ := h hb
     exact .step _ _ ⟨h1, h2, h3, fun _ ↦ stepOn_fs (h4 hb)⟩ fun t ht ↦ ih t ht.1 (ht.2.trans hb)
 
-/-- At a place of placed code there is an instruction, so no entry of the C library. -/
-private theorem siteOk_noLib {F : List Directive} {j k : Nat} (h : siteOk F j = true) (hp : Placed F k) : ¬ Host.library.entry (Host.addrOf (k + j)) := by
-  obtain ⟨f, hf, h⟩ := List.any_eq_true.1 h
-  obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.1 h
-  have hl : ∀ m ≤ f, Host.addrOf (k + (j + m)) = Host.addrOf (k + j) := by
-    intro m
-    induction m with
-    | zero => exact fun _ ↦ rfl
-    | succ m ih =>
-      intro hm
-      have h3 := List.all_eq_true.1 h1 m (List.mem_range.2 (by omega))
-      split at h3
-      · next l hl => exact (addrOf_label (hp.1.getElem?_of hl rfl)).trans (ih (by omega))
-      · cases h3
-  split at h2
-  · next i hi =>
-      rw [← hl f (Nat.le_refl _)]
-      exact instr_off (hp.1.getElem?_of hi rfl)
-  · cases h2
+omit [Host] in
+private theorem first_sites : (siteOk Prove.CpuProve.code 23 && siteOk Prove.CpuProve.code 67 && siteOk Prove.CpuProveExecution.code 69 && siteOk Prove.CpuProveExecution.code 112 && siteOk Prove.CpuProveExecution.code 118 && noStops Prove.CpuProve.code &&
+    apart Prove.CpuProve.code Prove.CpuProveExecution.code) = true := by heavy_decide
 
 /-- The exits but the stop entries are no entries of the C library. -/
 private theorem quiet_exits {kp ke : Nat} {m : MachineData} (hq : QuietAt (stopLabels.map fun l ↦ Kraken.label! l)) (hp : Placed Prove.CpuProve.code kp) (he : Placed Prove.CpuProveExecution.code ke) (hr : ReturnOff m) : QuietAt (exitAddrs kp ke (retOf m)) := by
@@ -226,10 +230,6 @@ private theorem clean_of_exits {kp ke : Nat} {r : Int64} {E : List Int64} (hE : 
   replace h := h hb
   have hs : ∀ l ∈ stopLabels, s.pc ≠ Kraken.label! l := fun l hl e ↦ h.1 (List.mem_append_right _ (List.mem_map.2 ⟨l, hl, e.symm⟩))
   exact ⟨fun ha ↦ h.1 (hE _ ha), fun ⟨l, hl, e⟩ ↦ hs l (List.mem_append_left _ hl) e, fun ⟨l, hl, e⟩ ↦ hs l (List.mem_append_right _ hl) e, fun _ ↦ h.2⟩
-
-omit [Host] in
-private theorem first_sites : (siteOk Prove.CpuProve.code 23 && siteOk Prove.CpuProve.code 67 && siteOk Prove.CpuProveExecution.code 69 && siteOk Prove.CpuProveExecution.code 112 && siteOk Prove.CpuProveExecution.code 118 && noStops Prove.CpuProve.code &&
-    apart Prove.CpuProve.code Prove.CpuProveExecution.code) = true := by heavy_decide
 
 /-- `cpu::prove`'s own steps to 23 are at none of the masked places. -/
 private theorem own23_off {kp ke : Nat} {r : Int64} (hs : LabelsAlone stopLabels) (hp : Placed Prove.CpuProve.code kp) (he : Placed Prove.CpuProveExecution.code ke) (hr : RetOutside kp ke r) {s : MachineState} {P : MachineState → Prop} (h : DispKit.stepOn (OnTo23 kp) s P) :
@@ -300,7 +300,7 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
   have K := Execute.ExecOnce.legSteps_of (tc := OffStep (exitAddrs kp ke (retOf m))) (tr := OffStep (exitAddrs kp ke (retOf m))) (tr' := CleanG [Host.addrOf (ke + 69), retOf m, Host.addrOf (kp + 67)])
     (tr₃ := CleanG [Host.addrOf (ke + 118), Host.addrOf (ke + 112), retOf m, Host.addrOf (kp + 67)]) (Stp := fun st ↦ (AllocAbort st ∨ @DispKit.SetupStopOf (exitHost (exitAddrs kp ke (retOf m))) (@OrUnmet (exitHost (exitAddrs kp ke (retOf m))) (@TopologyInitEnd (exitHost (exitAddrs kp ke (retOf m))) (@TopoEnd (exitHost (exitAddrs kp ke (retOf m))))) ⟨m, Host.addrOf kp⟩)
       (@OrUnmet (exitHost (exitAddrs kp ke (retOf m))) (@DispKit.PoolSetupEnd (exitHost (exitAddrs kp ke (retOf m))) kl W ⟨m, Host.addrOf kp⟩) ⟨m, Host.addrOf kp⟩) rt tb off ⟨m, Host.addrOf kp⟩ st) ∨
-      ¬ DispKit.Runs (@Host.exe (exitHost (exitAddrs kp ke (retOf m)))) ⟨m, Host.addrOf kp⟩ st) (Ly := fun _ ↦ AllocAbort) (m := m) hkp hke (by
+      ¬ @DispKit.Runs (exitHost (exitAddrs kp ke (retOf m))) (@Host.exe (exitHost (exitAddrs kp ke (retOf m)))) ⟨m, Host.addrOf kp⟩ st) (Ly := fun _ ↦ AllocAbort) (m := m) hkp hke (by
       rw [show (reg m .r9).toNat = x.rho from A.pre.2.2.2.2.2.2.2.2.2.1]
       exact hρ)
     (fun _ _ h ↦ own23_off hs hkp hke hout h) (fun _ _ h _ ↦ own69 hs hkp hke hout h) (fun _ _ h _ ↦ own118 hs hkp hke hout h)
@@ -311,8 +311,10 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
     hcopy hlay K
   rw [show execStack (progCtx kp rt T σ m) = T - 3968 from rfl, show Kraken.label! Shim.cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl] at h
   -- the first stretch is a run of the masked host, so a stop is at a state that it reaches
-  have h1 : Eventually (OffStep (exitAddrs kp ke (retOf m))) _ _ := run_of_exitHost hq (eventually_tied (mask_of_run (Eventually.monoR h fun _ h ↦ h.symm)))
-  have h2 := (Eventually.of_imp (clean_of_exits fun a ha ↦ ex a (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢; tauto)) h1).clean_unguard hbase
+  have h0 := mask_of_run (Eventually.monoR h fun _ h ↦ h.symm)
+  have h0' := letI := exitHost (exitAddrs kp ke (retOf m)); eventually_tied h0
+  have h1 : Eventually (OffStep (exitAddrs kp ke (retOf m))) _ _ := run_of_exitHost hq h0'
+  have h2 := (Eventually.of_imp (clean_of_exits (E := [retOf m, Host.addrOf (kp + 23)]) fun a ha ↦ ex a (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢; tauto)) h1).clean_unguard hbase
   refine before_iff.2 (Eventually.monoR h2 fun _ ⟨h, hb1⟩ ↦ h.symm.imp (Or.imp (fun h ↦ h.1) (@namedSetupStop_of (exitHost (exitAddrs kp ke (retOf m))) _ _ _ _ _ _ _)) fun ⟨P, ebl, kbl, hP, w, h⟩ ↦ ?_)
   exact ⟨P, ebl, kbl, hP, w, fun hu ↦ before_iff.2 (Eventually.monoR ((h hu).clean_unguard hb1) fun _ ⟨⟨σL, w, h⟩, hb2⟩ ↦
     ⟨σL, w, before_iff.2 (Eventually.monoR (h.clean_unguard hb2) fun _ h ↦ h.1.imp_right (·.imp_right fun h ↦ h.1))⟩)⟩

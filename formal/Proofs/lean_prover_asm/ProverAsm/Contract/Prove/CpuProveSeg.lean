@@ -45,7 +45,7 @@ def SegCall (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (S : Nat
 /-- **The objects `L` that a call in the run from `m0` only reads** are of bytes that this run may write, or in the GOT
 slots of the runtime. So they are none of the read-only data. The GOT case is there because `ProveExecutionPre` says
 nothing of the GOT slots for these objects. A proof of `prove_execution` may not assume that they are off the slots. -/
-def SegReads [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (L : List (BitVec 64 × Nat)) :
+def SegReads [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (L : List (BitVec 64 × Nat)) :
     Prop :=
   ∀ q, (∃ o ∈ L, InRange o.1 o.2 q) → HeapByte Z σ0 m0 q ∨ GotByte q
 
