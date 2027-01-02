@@ -41,7 +41,8 @@ theorem ipnsort_closed (hp : SortPlaced) (hcpy : MemcpySpec rt Sc) (hS : Sc + 50
   obtain ⟨_, hq⟩ := hp.quick
   obtain ⟨_, hh⟩ := hp.heap
   obtain ⟨_, hm⟩ := hp.median
-  exact ipnsort_nostop hi (QsU.quicksort_nostop hq hh hm hcpy 127 S (show Sc + 1408 + 384 * (127 + 1) ≤ S by omega))
+  exact ipnsort_nostop hi (QsU.quicksort_nostop hq hh hm hcpy 127 S
+    ((Nat.add_assoc Sc 1408 (384 * (127 + 1))).trans_le (Nat.le_trans (Nat.add_le_add_left (by decide) Sc) hS)))
 
 /-- **`ipnsort<usize>` returns, the slice sorted and the hole left alone.** -/
 theorem ipnsort_hole (hp : SortPlaced) (hcpy : MemcpySpec rt Sc) (hS : Sc + 50560 ≤ S) :
