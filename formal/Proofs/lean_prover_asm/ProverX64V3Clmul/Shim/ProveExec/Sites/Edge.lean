@@ -60,11 +60,11 @@ section
 variable [Host] {code : List Directive} {k i S : Nat} {l g : Label} {rt : Runtime} {σ : RtState}
   {m : MachineData} {st c : MachineState}
 
-theorem callOk_step (hp : Placed code k) {S0 : SState} (hok : callOk code i S0 l = true)
+theorem callOk_step {R : MachineState → (MachineState → Prop) → Prop} [NativeRustcX64.Sym.StepRel Host.exe R] (hp : Placed code k) {S0 : SState} (hok : callOk code i S0 l = true)
     {rs : List (BitVec 64 × Nat)}
     (hwf : (Env.ofMachine m ((rspOf m - 8#64, 8) :: rs) (fun _ => 0) (Host.addrOf (k + i + 1)).toBitVec).WF)
     (hm : Match (Env.ofMachine m ((rspOf m - 8#64, 8) :: rs) (fun _ => 0) (Host.addrOf (k + i + 1)).toBitVec) S0 m) :
-    _root_.step1 Host.exe ⟨m, Host.addrOf (k + i)⟩ (Edge k i l m) := by
+    R ⟨m, Host.addrOf (k + i)⟩ (Edge k i l m) := by
   unfold callOk at hok
   split at hok
   · rename_i w op hi
@@ -130,9 +130,9 @@ theorem slot_rsp : m.regs.get64 .rsp = rspOf m - 8#64 + BitVec.ofInt 64 8 :=
 /-! ## The two forms of a call -/
 
 /-- **A call through a GOT slot.** -/
-theorem got_edge (hp : Placed code k) (hl : l ∈ runtimeSyms) (hg : gotLabel l = g)
+theorem got_edge {R : MachineState → (MachineState → Prop) → Prop} [NativeRustcX64.Sym.StepRel Host.exe R] (hp : Placed code k) (hl : l ∈ runtimeSyms) (hg : gotLabel l = g)
     (hok : callOk code i (gotS g l) l = true) (h : RtPre rt (S + 8) σ st.data) (hpc : st.pc = Host.addrOf (k + i)) :
-    _root_.step1 Host.exe st (Edge k i l st.data) := by
+    R st (Edge k i l st.data) := by
   obtain ⟨m, pc⟩ := st
   subst hpc
   subst hg
@@ -152,9 +152,9 @@ theorem got_edge (hp : Placed code k) (hl : l ∈ runtimeSyms) (hg : gotLabel l 
       rw [Nat.zero_add]; exact bytes_of_wordAt hw j hj
 
 /-- **A call through a register.** -/
-theorem reg_edge (hp : Placed code k) {r : Reg64} (hok : callOk code i (regS r l) l = true)
+theorem reg_edge {R : MachineState → (MachineState → Prop) → Prop} [NativeRustcX64.Sym.StepRel Host.exe R] (hp : Placed code k) {r : Reg64} (hok : callOk code i (regS r l) l = true)
     (hs : StackOk st.data (S + 8)) (hr : st.data.regs.get64 r = (Kraken.label! l).toBitVec)
-    (hpc : st.pc = Host.addrOf (k + i)) : _root_.step1 Host.exe st (Edge k i l st.data) := by
+    (hpc : st.pc = Host.addrOf (k + i)) : R st (Edge k i l st.data) := by
   obtain ⟨m, pc⟩ := st
   subst hpc
   refine callOk_step hp hok (rs := []) (wf_of_list (fun x hx => ?_) (List.pairwise_singleton _ _)) ?_

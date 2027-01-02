@@ -10,7 +10,8 @@ The one-thread contracts of the runtime (`MallocSpec` and the others, `Bridge/Pr
 are `Spec`s of `step1 Host.exe`: they ask that the library's code is host code that returns. The thread model's library
 (`LibModel`, the one `Start.libModel_exists` gives) asks the opposite of the same host: `TextOk lib` puts `malloc` among
 the library's places and lets the host have no code there (`TextOk.off`: a directive with bytes at a place of `lib`
-is data). The two meet only on the rebuild's host (`Instance.lean`, "The two on one host").
+is data). So they clash on a host where `malloc` is no entry of the library beside the program (`hnl`). Where it is one, the call is a
+step of `Host.library`, and the two meet (`Instance.lean`, "The two on one host").
 
 - `Start.step_lib_stays` (`Start/TextOff.lean`): at a place of `lib` a step of the host changes nothing (labels only)
   or has no next state (data);
@@ -29,15 +30,15 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 Pr
 section
 variable [Host]
 
-/-- **`malloc`'s one-thread contract holds only vacuously** on such a host: no run from `malloc` returns, so no state
+/-- **`malloc`'s one-thread contract holds only vacuously** on such a host, if `malloc` is no entry of `Host.library`: no run from `malloc` returns, so no state
 meets its precondition. -/
 theorem mallocSpec_empty {lib : Int64 → Prop} (hT : TextOk lib) {rt : Runtime} {Sr : Nat} (hmal : MallocSpec rt Sr)
-    (σ : RtState) (m : MachineData) (hpre : RtPre rt Sr σ m) (hdi : 0 < (reg m .rdi).toNat) (hc : CallRule m) :
+    (hnl : ¬ Host.library.entry (Kraken.label! "malloc")) (σ : RtState) (m : MachineData) (hb : m.fsBase = Host.tp) (hpre : RtPre rt Sr σ m) (hdi : 0 < (reg m .rdi).toNat) (hc : CallRule m) :
     False := by
   have hl : lib (Kraken.label! "malloc") := hT.entries _ (by simp [libEntries, glibcAlloc])
-  refine LibcWitness.never (J := fun s ↦ s = ⟨m, Kraken.label! "malloc"⟩) ?_ ?_ rfl (hmal σ m ⟨hpre, hdi, hc⟩)
+  refine LibcWitness.never (J := fun s ↦ s = ⟨m, Kraken.label! "malloc"⟩) ?_ ?_ hb rfl (hmal σ m ⟨hpre, hdi, hc⟩)
   · rintro s rfl P hs
-    exact ⟨_, rfl, Start.step_lib_stays hT hl hs⟩
+    exact ⟨_, rfl, Start.step_lib_stays hT hl (hs.resolve_left fun h ↦ hnl h.1).2⟩
   · rintro s rfl ⟨-, hr, -⟩
     exact absurd hr (by bv_omega)
 
@@ -68,20 +69,20 @@ theorem call_of_frame [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ : RtState}
     rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 8 - Sr + i) by rw [hr]; bv_omega]
   exact this
 
-/-- **The clash**: on a host whose library places `lib` are its text (`TextOk`), `StartPre` at `S`, `Sr + 96 ≤ S` and
+/-- **The clash**: on a host whose library places `lib` are its text (`TextOk`) and where `malloc` is no entry of `Host.library`, `StartPre` at `S`, `Sr + 96 ≤ S` and
 `malloc`'s one-thread contract at `Sr` do not hold together. -/
 theorem clash [Host] {lib : Int64 → Prop} (hT : TextOk lib) {rt : Runtime} {S Sr : Nat} {σ : RtState}
     {iv pi : LeanVM.Protocol.Digest256} {m : MachineData} (h : StartPre rt S σ iv pi m) (hS : Sr + 96 ≤ S)
-    (hmal : MallocSpec rt Sr) : False := by
+    (hnl : ¬ Host.library.entry (Kraken.label! "malloc")) (hb : m.fsBase = Host.tp) (hmal : MallocSpec rt Sr) : False := by
   obtain ⟨hpre, hd, hc⟩ := call_of_frame (Sr := Sr) h.base.rtPre h.base.align h.init.df (by omega)
-  exact mallocSpec_empty hT hmal σ _ hpre hd hc
+  exact mallocSpec_empty hT hmal hnl σ _ hb hpre hd hc
 
 /-- **The same with the thread model's library** (`LibModel`, as `Start.libModel_exists` gives it): its `TextOk`. -/
 theorem clash_libModel [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {lib : Int64 → Prop} {off : BitVec 64}
     (hL : LibModel rt C lib off) {S Sr : Nat} {σ : RtState} {iv pi : LeanVM.Protocol.Digest256} {m : MachineData}
-    (h : StartPre rt S σ iv pi m) (hS : Sr + 96 ≤ S) (hmal : MallocSpec rt Sr) : False :=
+    (h : StartPre rt S σ iv pi m) (hS : Sr + 96 ≤ S) (hnl : ¬ Host.library.entry (Kraken.label! "malloc")) (hb : m.fsBase = Host.tp) (hmal : MallocSpec rt Sr) : False :=
   let ⟨_, _, hc⟩ := hL
-  clash hc.text h hS hmal
+  clash hc.text h hS hnl hb hmal
 
 #guard_axioms clash
 #guard_axioms clash_libModel

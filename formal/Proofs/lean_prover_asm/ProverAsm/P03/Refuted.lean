@@ -27,9 +27,9 @@ theorem slot_refuted (hs : Shows r f run) {l : Label} (hl : l ∈ loaderNames) {
     (hm : (loadPh f.phdrs).any (inSeg a (a + 8)) = true) (hg : r.words.get a = some w) (hw : w < 2 ^ 64)
     (ha : layoutAddr (specOf fs ts) (layOf fs ts) X (gotLabel l) = some a) (hne : w ≠ (run.bound l).getD 0) :
     ¬ P03C e f fs ts X lib hX run site k size top := fun h ↦ by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX (.none _ _) True 0
   have h1 := word_at hs rfl hk hm hg hw
-  have h2 := (h.slots.1 l (List.mem_append_left _ hl)).2.1
+  have h2 := ((h.slots (.none _ _) True 0).1 l (List.mem_append_left _ hl)).2.1
   have e : gotAddr l = BitVec.ofNat 64 a := addr_ofNat (own_host hX) ha
   rw [e, hs.place.1] at h2
   exact hne (h1.2.symm.trans h2.2)
@@ -74,7 +74,7 @@ theorem return_refuted (hs : Shows r f run) (hr : r.ret < 2 ^ 64) (hne : r.ret �
     ¬ P03C e f fs ts X lib hX run site k size top := fun h ↦ by
   have h1 : ProverAsm.Runtime.WordAt run.initial.state.data.dmem (BitVec.ofNat 64 r.rsp) 8 r.ret :=
     wordAt_of hr fun i hi ↦ by rw [addr_add]; exact (hs.stack i hi).2
-  have h2 := h.call.2.1
+  have h2 := (h.call (.none _ _) True 0).2.1
   rw [hs.regs.2.1, hs.place.1] at h2
   exact hne (h1.2.symm.trans h2.2)
 

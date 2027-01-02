@@ -333,7 +333,7 @@ theorem walkAt {tr : MachineState → (MachineState → Prop) → Prop} (hl : �
     (cont : ∀ lf st', ok lf = true → Match (A.envAt k g st.data) lf.S st'.data → CondsOk (A.envAt k g st.data) lf.conds →
       lf.stop.Ok (A.envAt k g st.data) k st' → Eventually tr R st') : Eventually tr R st := by
   obtain ⟨lv, hr, hlv⟩ := leafAt_spec hrun
-  exact At2.walkR hl hp hA ((regs_of hC hA.p.con hx hw).cutIn h hA.fixed hsA) hr (allOf_of fun lf hlf ↦ hret lf (hlv lf hlf))
+  exact At2.walkR (fun s P h ↦ .single (hl s P h)) hp hA ((regs_of hC hA.p.con hx hw).cutIn h hA.fixed hsA) hr (allOf_of fun lf hlf ↦ hret lf (hlv lf hlf))
     (allOf_of fun lf hlf st' ⟨hm, hc, hpc⟩ ↦ cont lf st' (hlv lf hlf) hm hc hpc)
 
 /-- **The facts of a cut replaced** by what follows from them. -/

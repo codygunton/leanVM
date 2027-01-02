@@ -27,7 +27,7 @@ theorem sites_exit {k : Nat} {calls : List (Nat × Label)} {s : LibSite} (h : s 
   rfl
 
 /-- **A refused allocation of `prove_execution`, of what it calls or of a job, is at a handler for it.** -/
-theorem stageStop_abort {F : List Directive} {k lo hi : Nat} {a : Int64} {calls : List LibSite} {s0 st : MachineState} (hc : ∀ s ∈ calls, s.exit st → AllocAbort st) (h : StageStop { stageOf F k lo hi with disps := [⟨a, calls⟩] } s0 st) : AllocAbort st := by
+theorem stageStop_abort {F : List Directive} {k lo hi : Nat} {a : Int64} {calls : List LibSite} {s0 st : MachineState} (hc : ∀ s ∈ calls, s.exit st → Host.refuses → AllocAbort st) (h : StageStop { stageOf F k lo hi with disps := [⟨a, calls⟩] } s0 st) : AllocAbort st := by
   cases h with
   | lib mem at_ _ => exact refusedExit_abort (sites_exit mem ▸ at_)
   | sub mem _ _ ends =>
@@ -36,7 +36,7 @@ theorem stageStop_abort {F : List Directive} {k lo hi : Nat} {a : Int64} {calls 
   | claim mem _ _ _ at_ =>
     obtain rfl := List.mem_singleton.1 mem
     obtain ⟨s, hs, _, -, -, -, he⟩ := at_
-    exact hc s hs he
+    exact hc s hs he.1 he.2
 
 /-- The same for a stage with no dispatch. -/
 theorem stage_abort {F : List Directive} {k lo hi : Nat} {s0 st : MachineState} (h : StageStop (stageOf F k lo hi) s0 st) : AllocAbort st := by
@@ -49,10 +49,10 @@ theorem stage_abort {F : List Directive} {k lo hi : Nat} {s0 st : MachineState} 
 
 /-! ## The exits of the jobs' allocations -/
 
-/-- Each of these calls, if refused, ends at a handler for it. -/
-def Aborts (calls : List LibSite) : Prop := ∀ s ∈ calls, ∀ st, s.exit st → AllocAbort st
+/-- Each of these calls, if refused for a cause, ends at a handler for it. -/
+def Aborts (calls : List LibSite) : Prop := ∀ s ∈ calls, ∀ st, s.exit st → Host.refuses → AllocAbort st
 
-theorem aborts_sites {k : Nat} {calls : List (Nat × Label)} : Aborts (sitesOf k calls) := fun _ hs _ h ↦ refusedExit_abort (sites_exit hs ▸ h)
+theorem aborts_sites {k : Nat} {calls : List (Nat × Label)} : Aborts (sitesOf k calls) := fun _ hs _ h _ ↦ refusedExit_abort (sites_exit hs ▸ h)
 
 theorem aborts_allocs {F : List Directive} {k lo hi : Nat} : Aborts (allocsOf F k lo hi) := aborts_sites
 
@@ -67,7 +67,7 @@ theorem aborts_codes {Fs : List (List Directive)} {ks : List Nat} {f : List Dire
 theorem execJobs0_abort {calls : List LibSite} (h : execJobAllocs calls) : Aborts calls := by
   obtain ⟨_, kg, kc, _, _, _, h⟩ := h
   rw [h]
-  exact aborts_regs.append fun s hs st hx ↦ ProverX64V3Clmul.Runtime.AllocAbort.of_stop (ProverAsm.Commit.X64.Keep.transformCalls_exits s hs st hx)
+  exact aborts_regs.append fun s hs st hx hr ↦ ProverX64V3Clmul.Runtime.AllocAbort.of_stop (ProverAsm.Commit.X64.Keep.transformCalls_exits s hs st hx hr)
 
 theorem leafJobs_abort {calls : List LibSite} (h : leafJobAllocs calls) : Aborts calls := by
   obtain ⟨_, _, h⟩ := h
