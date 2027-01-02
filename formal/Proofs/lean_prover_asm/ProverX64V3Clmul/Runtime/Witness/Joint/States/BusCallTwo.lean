@@ -218,6 +218,11 @@ theorem ro_read (hF : HostFacts G C) : ∀ r ∈ roB, Read r := fun r hr ↦ by
     · exact read_jump hF jumpsB.1
     · exact read_jump hF jumpsB.2
 
+omit [End] in
+/-- Two objects of the image under different labels are apart. -/
+theorem objects_apart (hF : HostFacts G C) {x y : Label × Nat} (hx : x.1 ∈ proveLabels ∧ x.2 ≤ 0x4000) (hy : y.1 ∈ proveLabels ∧ y.2 ≤ 0x4000) (hne : x.1 ≠ y.1) : Apart (addrOf x.1) x.2 (addrOf y.1) y.2 :=
+  inside_apart (r := (addrOf x.1, x.2)) (r' := (addrOf y.1, y.2)) (windows hF) hx.1 hy.1 hne ⟨_, hF.data _ hx.1, Nat.le_refl _, Nat.add_le_add_left hx.2 _⟩ ⟨_, hF.data _ hy.1, Nat.le_refl _, Nat.add_le_add_left hy.2 _⟩
+
 /-- **What the state is**: the two-thread state with the call's data, for a runtime whose invariant holds. -/
 structure At (G C : Label → Nat) (rt : Runtime) (σ : RtState) (d : DataMem) (W : Witness) : Prop where
   facts : HostFacts G C
@@ -473,7 +478,8 @@ theorem balance_call_two (hS : S ≤ 0x100000) : BalanceCall rt S σ 2 pE wE tbP
     hole := fun q hq ↦ by
       have hq : 2 ^ 62 ≤ q.toNat := hq.1
       rw [show (mB d W).dmem.get? q = none from A.grown.none (by omega)]
-      rfl }
+      rfl
+    rcOff := objects_apart (x := (inTaskTlsIndexLabel, 16)) (y := (_, ProverAsm.Statement.TranscriptTier.rcSize)) hF ⟨tls_label oodIndex_mem.1, by decide⟩ ⟨table_label rc_table, by decide⟩ (by decide +kernel) }
 
 /-! ## The second worker -/
 

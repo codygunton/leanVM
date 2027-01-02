@@ -77,7 +77,8 @@ def balanceCallK : List Premise := [
   atHost "entry" "BalanceCall.bytecodeRo" (fun h s ↦ letI : Host := h; sepB [(argP s 4, 8 * argW s 5)]
       (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++ threadRoRanges))
     (fun _ s ↦ s!"the bytecode's slice: {argW s 5} words at {argW s 4}") "a.L.bytecode.length := stackArg 5",
-  .notChecked "BalanceCall.hole" "no check yet"]
+  .notChecked "BalanceCall.hole" "no check yet",
+  .notChecked "BalanceCall.rcOff" "no check yet"]
 
 /-- The `ProverState` at `prove_balance`'s entry: the eighth stack word. -/
 def balancePs (s : Stop) : BitVec 64 := BitVec.ofNat 64 (wordVal s (s.reg .rsp + BitVec.ofNat 64 64) 8)
