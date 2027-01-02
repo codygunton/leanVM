@@ -33,7 +33,7 @@ variable [Host] {cd : Nat} {x : ProverAsm.Statement.Input} {rt : Runtime} {S : N
 /-- **The bus has returned**: the cut, the transcript, and what the code holds. -/
 theorem entry {stc st : MachineState} (A : BusCall cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx W z ps σ' T' pool' wp' sc' own a q stack bufs zb stc)
     (B : BalanceBack rt (S - 2944) σ' T' pool' wp' tb cell sc' a stc.data st) (hI : ∃ unit R buf cap, CallImage proveImageAll σ tb offS S unit R buf cap mx) (hS : 3056 ≤ S) :
-    ∃ σ'' lines ownB s sp bytes pv b, Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' pool' wp' { sc' with lines := lines } (own.filter (· ∉ a.ps.proofBlock) ++ ownB) 0 st.data ∧ st.pc = Host.addrOf (cd + (balanceCall + 1)) ∧
+    ∃ σ'' lines ownB s sp bytes pv b, Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' pool' wp' { sc' with lines := lines } (own.filter (· ∉ a.ps.proofBlock) ++ ownB) 0 st.data ∧ HoleUnmapped st.data.dmem ∧ st.pc = Host.addrOf (cd + (balanceCall + 1)) ∧
       reg st.data .rbx = b.spans ∧ transcriptRun (busAt a.L a.colsA 3) a.ps.sponge = some (s, sp, bytes) ∧ sp.ground = none ∧
       TranscriptTier.ProverStateAt σ'' st.data.dmem (xf mx 960) sp (a.ps.proof ++ bytes) a.ps.openings { a.ps.heap with proof := pv } ∧ (∀ c ∈ pv.block 1, c ∈ ownB) ∧ (∀ c ∈ ownB, ¬ (c.1 = q ∨ c.1 = zb)) ∧ (∀ c ∈ a.ps.heap.blocks, c ∉ a.ps.proofBlock → c ∈ own.filter (· ∉ a.ps.proofBlock)) ∧
       BusNow (own.filter (· ∉ a.ps.proofBlock) ++ ownB) ownB { a.ps.heap with proof := pv } b T' x W z mx a s q stack bufs zb st.data := by
@@ -145,7 +145,7 @@ theorem entry {stc st : MachineState} (A : BusCall cd x rt S σ cold T pool wp t
       (by rw [e]; exact ProverAsm.Runtime.inRange_self (a := c.1) (L c (subB c hc)).2.2.2.2.1)
     subst this
     exact notB c' h1 (fun h ↦ later c' h1 (.inr h2) (hpb c' h)) hc
-  refine ⟨σ'', lines, ownB, s, sp, bytes, pv, b, C1, back.pc.trans A.ret, (back.saved .rbx rfl).trans hrbx, run, hg, hps, hpv, none_B, fun c hc hn ↦ List.mem_filter.mpr ⟨t5 c hc, by simpa using hn⟩,
+  refine ⟨σ'', lines, ownB, s, sp, bytes, pv, b, C1, fun q hq ↦ back.hole q hq (A.call.hole q hq), back.pc.trans A.ret, (back.saved .rbx rfl).trans hrbx, run, hg, hps, hpv, none_B, fun c hc hn ↦ List.mem_filter.mpr ⟨t5 c hc, by simpa using hn⟩,
     ⟨⟨A.data, views1, fun i hi ↦ ?_, cm, claimsHeld_keep hcl (r0 _) subB fun _ _ ↦ rfl, vecHeld_keep hpt (r0 _) subB fun _ _ ↦ rfl⟩, ?_, ⟨hcl, hpt, fun l hl ↦ ?_, hdr, hco⟩, fun c hc ↦ ⟨subB c hc, fun h ↦ notB c (ha c h) (fun h' ↦ all_keep c h (hpb c h')) hc, fun h ↦ ?_⟩⟩⟩
   · rw [List.getD_eq_getElem?_getD (l := a.cols), List.getElem?_eq_getElem hi, Option.getD_some]
     exact cols1 i hi
