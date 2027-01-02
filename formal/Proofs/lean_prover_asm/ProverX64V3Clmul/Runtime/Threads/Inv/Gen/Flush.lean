@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 /-- **A flush's data**: the bytes `N` the landed entry names (none if an empty group went). -/
 theorem flush_data (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (h : Flush A i S S')
@@ -61,7 +61,9 @@ theorem td_sub {X : BitVec 64 → Prop} {g g' : List B} (h : TD R X g) (hs : g'.
 /-- **After the publication, a flush keeps `Pub`.** -/
 theorem pub_flush (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) {S S' : Sys L M B G}
     {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat}
-    (hi : i < P.T) (h : Flush A i S S') : Pub A R C P V Prog Post S' ps ls jc := by
+    (hi : i < P.T) (h : Flush A i S S')
+    (hpv : ∀ k < P.T, tbOf S' k = tbOf S k ∧ Agree R (C.pv (tbOf S k)) (S'.view A k) (S.view A k)) :
+    Pub A R C P V Prog Post S' ps ls jc := by
   obtain ⟨N, hN, hm, hv, hE, hg, -⟩ := flush_data hL h (hP.td i hi)
   -- the landed entry names tracked bytes of claims' outputs only, and of claims whose buffer is `i`'s
   have hNt : ∀ x, N x → P.Trk x → (∃ c, P.Cl c ∧ P.wr c x) := fun x hx ht ↦ by
@@ -101,7 +103,9 @@ theorem pub_flush (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok)
       · exact .inr (.inl ⟨k, hk, h1, fun x hx ↦ (hmw c hc (h3 i hi) x hx).trans (h2 x hx),
           fun j hj ↦ hNoW c j (h3 j hj)⟩)
       · have ho := hown c k hc (Classical.byCases (p := k = i) .inl fun h ↦ .inr (h3 i hi (Ne.symm h)))
-        exact .inr (.inr (.inl ⟨k, hk, h1, hC.frame c _ _ _ h2 fun x hx ↦ (ho x hx).symm,
+        exact .inr (.inr (.inl ⟨k, hk, h1, by
+          rw [(hpv k hk).1]
+          exact hC.frame c _ _ _ _ h2 (fun x hx ↦ (ho x hx).symm) fun x hx ↦ ((hpv k hk).2 x hx).symm,
           fun j hj hjk ↦ hNoW c j (h3 j hj hjk)⟩))
       · have ho := hown c k hc (Classical.byCases (p := k = i) .inl fun h ↦ .inr (h3 i hi (Ne.symm h)))
         exact .inr (.inr (.inr ⟨by rw [hct]; exact h0, h1, k, hk, hC.postFrame c _ _ h2 fun x hx ↦ (ho x hx).symm,
@@ -114,7 +118,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 theorem flat_sub_group {g1 g2 : List B} {e : B} (b a : List (List B)) :
     ∀ x ∈ (b ++ (g1 ++ g2) :: a).flatten, x ∈ (b ++ (g1 ++ e :: g2) :: a).flatten := by

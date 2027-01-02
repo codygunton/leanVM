@@ -154,7 +154,7 @@ theorem modes_flush {S S' : Sys L M B G} {i : Nat} (hm : Modes C S) (h : Flush A
 /-! ## After the publication the counter does not fall -/
 
 section
-variable {V : M} {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+variable {V : M} {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 /-- A step whose entries name no byte of `X` keeps memory on `X`. -/
 theorem sd_off (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {es : List B} {X : BitVec 64 → Prop}

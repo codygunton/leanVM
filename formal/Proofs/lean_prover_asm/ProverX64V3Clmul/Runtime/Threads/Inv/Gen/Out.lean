@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 theorem sumTo_eq_zero {f : Nat → Nat} : ∀ {T : Nat}, sumTo f T = 0 → ∀ i < T, f i = 0
   | 0, _, _, hi => absurd hi (Nat.not_lt_zero _)
@@ -129,7 +129,7 @@ theorem inv_out (hC : Claims A R C P V Prog Post) (hL : Laws A R) {S : Sys L M B
       (∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0)) ∧ ps 0 = .out ∧
       Legal R C P S ps ls ∧ Off R P.Trk (S.buf 0).flatten ∧ W R S P.ent = W R S P.exi + closedBit ∧
       ∀ c, P.Cl c → Post c (S.view A 0) := by
-  obtain ⟨ls, ps, jc, hthr, -, hph, hb, hown⟩ := hI
+  obtain ⟨ls, ps, jc, hthr, -, hph, hb, hown, -⟩ := hI
   have h0 := hthr 0
   rw [ht] at h0
   have hT : 0 < P.T := Classical.byContradiction fun h ↦ by simp [h] at h0
@@ -149,16 +149,16 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
-/-- **The invariant at a site's state**: the pool legal, thread 0 before the opening's first store, its buffer
+/-- **The invariant at a site's state**: the pool legal, the private bytes kept, thread 0 before the opening's first store, its buffer
 fenced and off the entry word and the generation, `V` its view, `G0` the generation. -/
 theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0))
     (hlg : Legal R C P S ps ls) (h0 : ps 0 = .st 0) (hg : W R S P.gen = P.G0) (hF : Fenced R (S.buf 0))
     (hoe : Off R (In8 P.ent) (S.buf 0).flatten) (hog : Off R (In8 P.gen) (S.buf 0).flatten)
-    (htd : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g) : Inv A R C P (S.view A 0) Prog Post S :=
+    (htd : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g) (hpr : Priv R C P S) : Inv A R C P (S.view A 0) Prog Post S :=
   ⟨ls, ps, fun _ ↦ 0, hthr, hbT, hph, .inl ⟨{
     p0 := .inl ⟨0, by omega, h0⟩
     pw := hlg.free
@@ -172,7 +172,7 @@ theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     ng := hog
     b0 := fun _ ↦ ⟨hF, hoe⟩
     b1 := fun h ↦ by rw [h0] at h; cases h
-    td := htd }, fun _ ↦ rfl⟩, hlg.ownBuf⟩
+    td := htd }, fun _ ↦ rfl⟩, hlg.ownBuf, hpr⟩
 
 end ProverAsm.Threads.Inv.Gen
 

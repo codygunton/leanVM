@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 /-- Every move of a thread at a phase but `out` keeps its kind. -/
 theorem ev_wk {p : Ph} {s : L} {m : M} {l : L} {es : List B} (h : Ev A R C P p s m l es) (hp : p ≠ .out) :
@@ -31,15 +31,24 @@ theorem step_thr {S S' : Sys L M B G} {i : Nat} (h : Step A i S S') : ∃ t, S.t
 
 /-- `Pre` and `Pub` read memory and the buffers only (and the threads through `ls`). -/
 theorem body_same {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hm : S'.mem = S.mem)
-    (hb : S'.buf = S.buf) (h : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc) :
+    (hb : S'.buf = S.buf) (ht : ∀ j, tbOf S' j = tbOf S j)
+    (h : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc) :
     (Pre A R C P V S' ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S' ps ls jc := by
+  have hcl := fun c (h : ClaimSt A R P V Prog Post S ps ls c) ↦ claimSt_congr hm hb ht h
   obtain ⟨m, t, b, g⟩ := S
   obtain ⟨m', t', b', g'⟩ := S'
   simp only at hm hb
   subst hm hb
   rcases h with ⟨hp, hz⟩ | hp
   · exact .inl ⟨{ hp with }, hz⟩
-  · exact .inr { hp with }
+  · exact .inr { hp with claims := fun c hc ↦ hcl c (hp.claims c hc) }
+
+/-- `Priv` reads the buffers and the threads' pointers only. -/
+theorem priv_same {S S' : Sys L M B G} (hb : S'.buf = S.buf) (ht : ∀ j, tbOf S' j = tbOf S j)
+    (h : Priv R C P S) : Priv R C P S' :=
+  ⟨fun a b ha hb' hab ↦ by rw [ht, ht]; exact h.dtb a b ha hb' hab,
+    fun k hk e he x hn j hj hjk ↦ by rw [ht]; rw [hb] at he; exact h.buf k hk e he x hn j hj hjk,
+    fun k hk g hg ↦ by rw [ht]; rw [hb] at hg; exact h.td k hk g hg⟩
 
 /-- **A step keeps every thread that was there, with its thread pointer.** -/
 theorem step_tb {S S' : Sys L M B G} {i : Nat} (h : Step A i S S') {j : Nat} {t : Thr L}
@@ -149,20 +158,101 @@ theorem own_sd (hcls : Classified A R C P) {S S' : Sys L M B G} {ls : Nat → L}
     rw [hsd.1 j hji] at he
     exact hown j tj h1 hj htj hf e he x hn
 
+/-! ## The private bytes -/
+
+theorem tbOf_eq {S S' : Sys L M B G} (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb)
+    {j : Nat} {t : Thr L} (ht : S.thr j = some t) : tbOf S' j = tbOf S j := by
+  obtain ⟨t', ht', he⟩ := htb j t ht
+  simp [tbOf, ht, ht', he]
+
+theorem tbOf_some {S : Sys L M B G} {j : Nat} {t : Thr L} (ht : S.thr j = some t) : tbOf S j = t.tb := by
+  simp [tbOf, ht]
+
+/-- **A flush keeps the private bytes**, and every thread's view of its own. -/
+theorem priv_flush (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (hpr : Priv R C P S) (hi : i < P.T)
+    (hf : Flush A i S S') :
+    Priv R C P S' ∧ ∀ k < P.T, tbOf S' k = tbOf S k ∧ Agree R (C.pv (tbOf S k)) (S'.view A k) (S.view A k) := by
+  obtain ⟨hthr, -, hbj, -⟩ := flush_shape hf
+  have htb : ∀ k, tbOf S' k = tbOf S k := fun k ↦ by simp [tbOf, hthr]
+  obtain ⟨hsub, hc | ⟨Pe, e, Qe, hb, hb', hm, hd⟩⟩ := flush_flat hL hf (hpr.td i hi)
+  all_goals refine ⟨⟨fun a b ha hb hab ↦ by rw [htb, htb]; exact hpr.dtb a b ha hb hab,
+    fun k hk e' he' x hn j hj hjk ↦ by rw [htb]; exact hpr.buf k hk e' (flush_sub hf k e' he') x hn j hj hjk,
+    fun k hk g' hg' ↦ ?_⟩, fun k hk ↦ ⟨htb k, fun x hx ↦ ?_⟩⟩
+  rotate_left
+  all_goals first
+    | (rw [htb]
+       by_cases hki : k = i
+       · subst hki; obtain ⟨g, hg, hs⟩ := hsub g' hg'; exact td_sub (hpr.td k hk g hg) hs
+       · rw [hbj k hki] at hg'; exact hpr.td k hk g' hg')
+    | skip
+  · obtain ⟨hfl, hm, -⟩ := hc
+    rw [byte_sview hL, byte_sview hL, hm]
+    by_cases hki : k = i
+    · subst hki; rw [hfl]
+    · rw [hbj k hki]
+  · rw [byte_sview hL, byte_sview hL]
+    by_cases hki : k = i
+    · subst hki; rw [hb, hb', hm, hL.apply]; exact lv_flush hd hx _
+    · have he : e ∈ (S.buf i).flatten := by rw [hb]; simp
+      rw [hbj k hki, hm, hL.apply, lastV_nn fun hn ↦ hpr.buf i hi e he x hn k hk hki hx]
+
+/-- **A moving step of thread `i` keeps the private bytes**: every other thread's pointer and view of its own, and
+thread `i`'s view of its own is the step's entries applied to the view it read. -/
+theorem priv_sd (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {es : List B}
+    (hpr : Priv R C P S) (hi : i < P.T) (hex : ∀ j < P.T, ∃ tj, S.thr j = some tj)
+    (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb) (hsd : SD A S S' i s g es)
+    (hwr : ∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ tbOf S i → ¬ C.pv tb' x) (htd : TD R (C.pv (tbOf S i)) es)
+    (hnow : ∀ e ∈ es, A.now s g e = true → ∀ x, R.Names e x → ¬ C.pv (tbOf S i) x) :
+    Priv R C P S' ∧ PvK A R C P S S' i ∧ tbOf S' i = tbOf S i ∧
+      Agree R (C.pv (tbOf S i)) (S'.view A i) (A.view (S.view A i) es) := by
+  have hT : ∀ j < P.T, tbOf S' j = tbOf S j := fun j hj ↦ let ⟨_, h⟩ := hex j hj; tbOf_eq htb h
+  have hbi : ∀ e ∈ (S'.buf i).flatten, e ∈ (S.buf i).flatten ∨ e ∈ es := fun e he ↦ by
+    rcases hsd.2 with ⟨-, -, hb⟩ | ⟨-, -, hb'⟩
+    · rw [(held_flat hb).1] at he
+      exact (List.mem_append.mp he).imp id held_mem
+    · rw [hb'] at he; cases he
+  refine ⟨⟨fun a b ha hb hab ↦ by rw [hT a ha, hT b hb]; exact hpr.dtb a b ha hb hab,
+    fun k hk e he x hn j hj hjk ↦ ?_, fun k hk g' hg' ↦ ?_⟩,
+    fun j hj hji ↦ ⟨hT j hj, fun x hx ↦ sd_other hL (fun e he hn ↦ hwr e he x hn _
+      (hpr.dtb j i hj hi hji) hx) hsd hji⟩, hT i hi, fun x hx ↦ ?_⟩
+  · rw [hT j hj]
+    by_cases hki : k = i
+    · subst hki
+      rcases hbi e he with he | he
+      · exact hpr.buf k hk e he x hn j hj hjk
+      · exact hwr e he x hn _ (hpr.dtb j k hj hk hjk)
+    · rw [hsd.1 k hki] at he; exact hpr.buf k hk e he x hn j hj hjk
+  · rw [hT k hk]
+    by_cases hki : k = i
+    · subst hki
+      rcases hsd.2 with ⟨-, -, hb⟩ | ⟨-, -, hb'⟩
+      · rcases (held_flat hb).2 g' hg' with h | rfl
+        · exact hpr.td k hk g' h
+        · exact htd.sublist List.filter_sublist
+      · rw [hb'] at hg'; cases hg'
+    · rw [hsd.1 k hki] at hg'; exact hpr.td k hk g' hg'
+  · rw [sd_viewX hL (fun e he hn hne ↦ hnow e he hn x hne hx) hsd, byte_view hL]
+
 /-- A moving step of thread `i`, at a phase but thread 0's `out`, keeps the invariant. -/
 theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (hcls : Classified A R C P)
     {S S' : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0))
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc)
-    (hown : OwnBuf R C P S ps) {i : Nat} (hi : i < P.T) (hno : ps i ≠ .out) {t : Thr L} (ht : S.thr i = some t)
-    {g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
+    (hown : OwnBuf R C P S ps) (hpr : Priv R C P S) {i : Nat} (hi : i < P.T) (hno : ps i ≠ .out) {t : Thr L}
+    (ht : S.thr i = some t) {g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
     (hmv : Moves A t.tb S.lib (ls i, S.view A i) g (l, es))
     (hli : (S'.thr i).map Thr.st = some l) (hlj : ∀ j, j ≠ i → (S'.thr j).map Thr.st = (S.thr j).map Thr.st)
     (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb) :
     Inv A R C P V Prog Post S' := by
   have hwk : C.wk l = decide (i ≠ 0) := by
     rw [ev_wk (hcls.ev _ _ _ _ _ _ _ _ (hph i hi).1 hmv) hno]; exact (hph i hi).2
+  have hex : ∀ j < P.T, ∃ tj, S.thr j = some tj := fun j hj ↦ thr_some (s := ls j) (by rw [hthr j]; simp [hj])
+  have htS : tbOf S i = t.tb := tbOf_some ht
+  obtain ⟨hpr', hpv, hti, hag⟩ := priv_sd (s := ls i) hL hpr hi hex htb hsd
+    (fun e he x hn tb' hne ↦ hcls.wr _ _ _ _ _ _ _ _ (hph i hi).1 hmv e he x hn tb' (htS ▸ hne))
+    (htS ▸ hcls.td _ _ _ _ _ _ _ _ (hph i hi).1 hmv)
+    (fun e _ hn x hne ↦ hcls.nowPv (ls i) g e x _ (by rw [(hph i hi).1]; simp) hn hne)
   have hfin : ∀ p' jc', C.ph l = some p' →
       ((Pre A R C P V S' (upd ps i p') (upd ls i l) ∧ ∀ i, jc' i = 0) ∨
         Pub A R C P V Prog Post S' (upd ps i p') (upd ls i l) jc') → Inv A R C P V Prog Post S' :=
@@ -175,12 +265,13 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (h
         · subst hji; simp [hl, hwk]
         · rw [upd_ne ls l hji, upd_ne ps p' hji]; exact hph j hj, hb,
       own_sd hcls (fun j _ hj ↦ thr_some (s := ls j) (by rw [hthr j]; simp [hj])) (hph i hi).1 hown hno ht hsd hmv
-        htb hl⟩
+        htb hl, hpr'⟩
   rcases hbody with ⟨hpre, hz⟩ | hP
   · obtain ⟨p', hl, h | h⟩ := pre_move (Prog := Prog) (Post := Post) hL hok hcls hpre hi (hph i hi).1 hsd hmv
     · exact hfin p' jc hl (.inl ⟨h, hz⟩)
     · exact hfin p' _ hl (.inr h)
-  · obtain ⟨p', jc', hl, h⟩ := pub_move hL hC hok hcls hP hi (hph i hi).1 (hph i hi).2 hsd hmv hno
+  · obtain ⟨p', jc', hl, h⟩ := pub_move hL hC hok hcls hP hi (hph i hi).1 (hph i hi).2 hsd hmv hno hpv
+      ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩
     exact hfin p' jc' hl (.inr h)
 
 /-- **Every flush, and every step but thread 0's from `out`, keeps the pool's invariant.** -/
@@ -188,7 +279,7 @@ theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) 
     {S S' : Sys L M B G} {i : Nat} (hI : Inv A R C P V Prog Post S)
     (h : Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
     Inv A R C P V Prog Post S' := by
-  obtain ⟨ls, ps, jc, hthr, hbT, hph, hbody, hown⟩ := hI
+  obtain ⟨ls, ps, jc, hthr, hbT, hph, hbody, hown, hpr⟩ := hI
   rcases h with hf | ⟨hs, hno⟩
   · obtain ⟨hthr', -, hbj, -⟩ := flush_shape hf
     have hi : i < P.T := Classical.byContradiction fun h ↦ by
@@ -196,13 +287,15 @@ theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) 
       cases hf with
       | head hne => exact hne hb
       | pass k _ hk => rw [hb] at hk; cases hk
+    obtain ⟨hpr', hpvf⟩ := priv_flush hL hpr hi hf
     refine ⟨ls, ps, jc, fun j ↦ by rw [hthr']; exact hthr j, fun j hj ↦ by rw [hbj j (by omega)]; exact hbT j hj,
-      hph, ?_, fun j t h1 hj ht hfr e he ↦ hown j t h1 hj (by rw [← hthr']; exact ht) hfr e (flush_sub hf j e he)⟩
+      hph, ?_, fun j t h1 hj ht hfr e he ↦ hown j t h1 hj (by rw [← hthr']; exact ht) hfr e (flush_sub hf j e he),
+      hpr'⟩
     rcases hbody with ⟨hpre, hz⟩ | hP
     · rcases pre_flush (Prog := Prog) (Post := Post) hL hok hpre hi hf with h | h
       · exact .inl ⟨h, hz⟩
       · exact .inr (by rw [show jc = fun _ ↦ 0 from funext hz]; exact h)
-    · exact .inr (pub_flush hL hC hok hP hi hf)
+    · exact .inr (pub_flush hL hC hok hP hi hf hpvf)
   · obtain ⟨t, ht⟩ := step_thr hs
     have hti := hthr i
     rw [ht] at hti
@@ -212,8 +305,17 @@ theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) 
     rw [← hti] at hph'
     rcases step_shape hs ht with ⟨hm, hb, hth⟩ | ⟨g, l, es, hd, hmv, hm, hb, hbj, hli, hlj⟩ |
         ⟨g, l, es, hb0, hmv, hm, hb, hbj, hli, hlj⟩ | ⟨g, l, m, o, hsp⟩
-    · refine ⟨ls, ps, jc, fun j ↦ by rw [hth]; exact hthr j, fun j hj ↦ by rw [hb]; exact hbT j hj, hph,
-        body_same hm hb hbody, fun j t' h1 hj ht' hfr e he ↦ ?_⟩
+    · have htj : ∀ j, tbOf S' j = tbOf S j := fun j ↦ by
+        cases hj : S.thr j with
+        | some tj => exact tbOf_eq (fun _ _ ↦ step_tb hs) hj
+        | none =>
+          have := hth j
+          rw [hj] at this
+          cases hj' : S'.thr j with
+          | some _ => rw [hj'] at this; cases this
+          | none => simp [tbOf, hj, hj']
+      refine ⟨ls, ps, jc, fun j ↦ by rw [hth]; exact hthr j, fun j hj ↦ by rw [hb]; exact hbT j hj, hph,
+        body_same hm hb htj hbody, ⟨fun j t' h1 hj ht' hfr e he ↦ ?_, priv_same hb htj hpr⟩⟩
       obtain ⟨t0, ht0⟩ := thr_some (by rw [← hth j, ht']; rfl)
       rw [tb_eq (fun _ _ ↦ step_tb hs) ht0 ht']
       rw [hb] at he
@@ -223,11 +325,11 @@ theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) 
       | skip
     all_goals have hno' : ps i ≠ .out := fun h ↦ hno t ht (by rw [hph', h])
     · rw [hti] at hd hmv hm hb
-      exact inv_sd hL hC hok hcls hthr hbT hph hbody hown hi hno' ht ⟨hbj, .inl ⟨hd, hm, hb⟩⟩ hmv hli hlj
+      exact inv_sd hL hC hok hcls hthr hbT hph hbody hown hpr hi hno' ht ⟨hbj, .inl ⟨hd, hm, hb⟩⟩ hmv hli hlj
         fun _ _ ↦ step_tb hs
     · have hv : S.view A i = S.mem := by simp [Sys.view, hb0, Arch.view]
       rw [hti, ← hv] at hmv
-      exact inv_sd hL hC hok hcls hthr hbT hph hbody hown hi hno' ht ⟨hbj, .inr ⟨hb0, hm, hb⟩⟩ hmv hli hlj
+      exact inv_sd hL hC hok hcls hthr hbT hph hbody hown hpr hi hno' ht ⟨hbj, .inr ⟨hb0, hm, hb⟩⟩ hmv hli hlj
         fun _ _ ↦ step_tb hs
 
 end ProverAsm.Threads.Inv.Gen

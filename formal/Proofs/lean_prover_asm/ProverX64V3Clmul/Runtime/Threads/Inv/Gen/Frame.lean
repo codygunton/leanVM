@@ -1,0 +1,182 @@
+import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.LiveOut
+
+/-!
+# The invariant's frame: what another thread's move leaves of a thread's view
+
+At a state of the invariant, a move of another thread (a step, but thread 0's from `out`), or any flush, leaves a
+thread's view of its private bytes (`Cls.pv` of its pointer, by `Priv`) and, when it runs claim `c`, of the claim's
+bytes (`Site.Xc c`: the input no buffer holds, the output only its claimer's). These are the facts a step that reads
+in several pieces needs of the moves between it and the thread's previous step (`Atomic`):
+
+- `Touch`, `ev_trk`: the tracked bytes a classified move may change, the words and its own claim's output;
+- `step_keep`, `flush_keep`: the frame, of a step of another thread and of a flush.
+-/
+
+namespace ProverAsm.Threads.Inv.Gen
+
+open ProverAsm.Threads
+
+variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+
+/-- **The tracked bytes a move at phase `p` may change**: the words, and the output of the claim it runs. -/
+def Touch (P : Site) (p : Ph) (x : BitVec 64) : Prop := P.Wd x ∨ ∃ c, p = .claim c ∧ P.wr c x
+
+/-- **A classified move changes no tracked byte off `Touch`**, applied to the view it read. -/
+theorem ev_trk (hL : Laws A R) {p : Ph} {s l : L} {m : M} {es : List B} (h : Ev A R C P p s m l es)
+    (hp : p ≠ .out) {x : BitVec 64} (hx : P.Trk x) (hn : ¬ Touch P p x) : R.byte (A.view m es) x = R.byte m x := by
+  have hw : ¬ P.Wd x := fun h ↦ hn (.inl h)
+  have hoff : ∀ {es : List B}, Off R P.Trk es → R.byte (A.view m es) x = R.byte m x := fun ho ↦ by
+    rw [byte_view hL, lv_off fun e he hne ↦ ho e he x hne hx]
+  cases p with
+  | start => exact hoff h.2.1
+  | idle => exact hoff h.2.1
+  | gated =>
+    rcases h.2 with ⟨-, hq⟩ | ⟨-, -, -, hs⟩
+    · exact q_view hL hq x hx
+    · exact hs.1 x hx fun h ↦ hw (Site.wd_ent h)
+  | take =>
+    rcases h.2 with ⟨-, hq⟩ | ⟨-, -, hs⟩
+    · exact q_view hL hq x hx
+    · exact hs.1 x hx fun h ↦ hw (Site.wd_ctr h)
+  | got c => exact q_view hL h.2.1 x hx
+  | claim c =>
+    rcases h.2 with ⟨-, -, hwr⟩ | ⟨-, ho⟩
+    · rw [byte_view hL, lv_off fun e he hne ↦ hn (.inr ⟨c, rfl, hwr e he x hne hx⟩)]
+    · exact hoff ho
+  | exit =>
+    rcases h.2 with ⟨-, hq⟩ | ⟨-, -, hs⟩
+    · exact q_view hL hq x hx
+    · exact hs.1 x hx fun h ↦ hw (Site.wd_exi h)
+  | st k =>
+    rcases h.2 with ⟨-, rfl⟩ | ⟨-, -, e, rfl, hz⟩
+    · rfl
+    · rw [byte_view hL, lv_off fun e' he' hne ↦ by
+        rw [List.mem_singleton] at he'; subst he'; exact hw (Site.stw_wd (hz.2.1 x hne))]
+  | bump =>
+    rcases h.2 with ⟨-, rfl⟩ | ⟨-, -, hs⟩
+    · rfl
+    · exact hs.1 x hx fun h ↦ hw (Site.wd_gen h)
+  | wake => exact q_view hL h.2.1 x hx
+  | close =>
+    rcases h.2 with ⟨-, hq⟩ | ⟨-, -, hs⟩
+    · exact q_view hL hq x hx
+    · exact hs.1 x hx fun h ↦ hw (Site.wd_ent h)
+  | wait j => exact q_view hL h.2.1 x hx
+  | out => exact absurd rfl hp
+
+/-- A step that changes only modes keeps every thread's pointer. -/
+theorem tbOf_modes {S S' : Sys L M B G} {i : Nat} (hs : Step A i S S')
+    (hth : ∀ j, (S'.thr j).map Thr.st = (S.thr j).map Thr.st) (j : Nat) : tbOf S' j = tbOf S j := by
+  cases hj : S.thr j with
+  | some tj => exact tbOf_eq (fun _ _ ↦ step_tb hs) hj
+  | none =>
+    have := hth j
+    rw [hj] at this
+    cases hj' : S'.thr j with
+    | some _ => rw [hj'] at this; cases this
+    | none => simp [tbOf, hj, hj']
+
+/-- Thread `j` at claim `c` at a state of the invariant: it is after the publication, `c` is a claim, no other
+thread at claim `c`, and no other buffer holds its output. -/
+theorem inv_claim {S : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
+    (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none)
+    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc) {j c : Nat}
+    {t : Thr L} (ht : S.thr j = some t) (hc : C.ph t.st = some (.claim c)) :
+    j < P.T ∧ ps j = .claim c ∧ Pub A R C P V Prog Post S ps ls jc ∧ P.Cl c := by
+  obtain ⟨hj, hst⟩ := thr_ls hthr ht
+  have hp : ps j = .claim c := by
+    have := (hph j hj).1; rw [← hst, hc, Option.some.injEq] at this; exact this.symm
+  rcases hbody with ⟨hpre, -⟩ | hP
+  · by_cases h0 : j = 0
+    · subst h0; rcases hpre.p0 with ⟨k, -, h⟩ | h <;> rw [hp] at h <;> cases h
+    · have := hpre.pw j (by omega) hj; rw [hp] at this; cases this
+  · exact ⟨hj, hp, hP, hP.tcl j c hj hp, (hP.tick j c hj (by rw [hp]; rfl)).1⟩
+
+/-- **Another thread's step leaves thread `j`'s view of its private bytes, and of its claim's bytes when it runs
+one**, at a state of the invariant (thread 0 not stepping from `out`). -/
+theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {S S' : Sys L M B G} {i j : Nat}
+    (hI : Inv A R C P V Prog Post S) (hs : Step A i S S') (hno : ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)
+    (hj : j < P.T) (hji : j ≠ i) :
+    tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j) ∧
+      ∀ c t, S.thr j = some t → C.ph t.st = some (.claim c) → Agree R (P.Xc c) (S'.view A j) (S.view A j) := by
+  obtain ⟨ls, ps, jc, hthr, -, hph, hbody, -, hpr⟩ := hI
+  obtain ⟨t, ht⟩ := step_thr hs
+  obtain ⟨hi, hti⟩ := thr_ls hthr ht
+  have hex : ∀ k < P.T, ∃ tk, S.thr k = some tk := fun k hk ↦ thr_some (s := ls k) (by rw [hthr k]; simp [hk])
+  have htS : tbOf S i = t.tb := tbOf_some ht
+  have hph' : C.ph t.st = some (ps i) := by rw [hti]; exact (hph i hi).1
+  -- a memory that keeps the claim's bytes keeps thread `j`'s view of them
+  have hxc : ∀ c t', S.thr j = some t' → C.ph t'.st = some (.claim c) →
+      (∀ x, P.Xc c x → R.byte S'.mem x = R.byte S.mem x) → S'.buf j = S.buf j →
+      Agree R (P.Xc c) (S'.view A j) (S.view A j) := fun c t' _ _ hm hb x hx ↦ by
+    rw [byte_sview hL, byte_sview hL, hb, hm x hx]
+  -- the claim's bytes are off what thread `i` may change
+  have hnt : ∀ c t', S.thr j = some t' → C.ph t'.st = some (.claim c) → ∀ x, P.Xc c x →
+      P.Trk x ∧ ¬ Touch P (ps i) x := fun c t' htj hcj x hx ↦ by
+    obtain ⟨-, hpj, hP, hc⟩ := inv_claim hthr hph hbody htj hcj
+    refine ⟨Site.trk_xc hc hx, fun h ↦ ?_⟩
+    rcases h with hw | ⟨c', hpi, hw'⟩
+    · exact hok.wX x hw (hx.elim .inl fun h ↦ .inr ⟨c, hc, h⟩)
+    · have hc' : P.Cl c' := ⟨hP.tcl i c' hi hpi, (hP.tick i c' hi (by rw [hpi]; rfl)).1⟩
+      rcases hx with hr | hw
+      · exact hok.rw c' x hc' hw' hr
+      · obtain rfl := hok.ww c c' x hc hc' hw hw'
+        exact hji (hP.uniq j i c hj hi (by rw [hpj]; rfl) (by rw [hpi]; rfl))
+  rcases step_shape hs ht with ⟨hm, hb, hth⟩ | ⟨g, l, es, hd, hmv, hm, hb, hbj, hli, hlj⟩ |
+      ⟨g, l, es, hb0, hmv, hm, hb, hbj, hli, hlj⟩ | ⟨g, l, m, o, hsp⟩
+  · have hv : ∀ k, S'.view A k = S.view A k := fun k ↦ by simp only [Sys.view, hm, hb]
+    exact ⟨tbOf_modes hs hth j, fun x _ ↦ by rw [hv], fun _ _ _ _ x _ ↦ by rw [hv]⟩
+  all_goals first
+    | exact absurd (hcls.spawn _ _ _ _ _ _ _ _ hsp) (by rw [hph']; simp)
+    | skip
+  all_goals have hno' : ps i ≠ .out := fun h ↦ hno t ht (by rw [hph', h])
+  · have hsd : SD A S S' i t.st g es := ⟨hbj, .inl ⟨hd, hm, hb⟩⟩
+    obtain ⟨-, hpv, -, -⟩ := priv_sd hL hpr hi hex (fun _ _ ↦ step_tb hs) hsd
+      (fun e he x hn tb' hne ↦ hcls.wr _ _ _ _ _ _ _ _ hph' hmv e he x hn tb' (htS ▸ hne))
+      (htS ▸ hcls.td _ _ _ _ _ _ _ _ hph' hmv)
+      (fun e _ hn x hne ↦ hcls.nowPv t.st g e x _ (by rw [hph']; simp) hn hne)
+    refine ⟨(hpv j hj hji).1, (hpv j hj hji).2, fun c t' htj hcj ↦ hxc c t' htj hcj (fun x hx ↦ ?_) (hbj j hji)⟩
+    rw [hm, byte_view hL, landed_lv fun e he hn hne ↦
+      hcls.now t.st g e x (by rw [hph']; simp) hn hne (hnt c t' htj hcj x hx).1]
+  · have hsd : SD A S S' i t.st g es := ⟨hbj, .inr ⟨hb0, hm, hb⟩⟩
+    have hv : S.view A i = S.mem := by simp [Sys.view, hb0, Arch.view]
+    have hmv' : Moves A t.tb S.lib (t.st, S.view A i) g (l, es) := by rw [hv]; exact hmv
+    obtain ⟨-, hpv, -, -⟩ := priv_sd hL hpr hi hex (fun _ _ ↦ step_tb hs) hsd
+      (fun e he x hn tb' hne ↦ hcls.wr _ _ _ _ _ _ _ _ hph' hmv e he x hn tb' (htS ▸ hne))
+      (htS ▸ hcls.td _ _ _ _ _ _ _ _ hph' hmv)
+      (fun e _ hn x hne ↦ hcls.nowPv t.st g e x _ (by rw [hph']; simp) hn hne)
+    refine ⟨(hpv j hj hji).1, (hpv j hj hji).2, fun c t' htj hcj ↦ hxc c t' htj hcj (fun x hx ↦ ?_) (hbj j hji)⟩
+    obtain ⟨htk, hnt'⟩ := hnt c t' htj hcj x hx
+    have := ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ hph' hmv') hno' htk hnt'
+    rw [hv] at this
+    rw [hm, this]
+
+/-- **A flush leaves every thread's view of its private bytes, and a claimer's of its claim's bytes**, at a state
+of the invariant. -/
+theorem flush_keep (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {i j : Nat}
+    (hI : Inv A R C P V Prog Post S) (hf : Flush A i S S') (hj : j < P.T) :
+    tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j) ∧
+      ∀ c t, S.thr j = some t → C.ph t.st = some (.claim c) → Agree R (P.Xc c) (S'.view A j) (S.view A j) := by
+  obtain ⟨ls, ps, jc, hthr, hbT, hph, hbody, -, hpr⟩ := hI
+  have hi : i < P.T := Classical.byContradiction fun h ↦ by
+    have hb := hbT i (by omega)
+    cases hf with
+    | head hne => exact hne hb
+    | pass k _ hk => rw [hb] at hk; cases hk
+  obtain ⟨-, hpv⟩ := priv_flush hL hpr hi hf
+  refine ⟨(hpv j hj).1, (hpv j hj).2, fun c t htj hcj x hx ↦ ?_⟩
+  obtain ⟨-, hpj, hP, hc⟩ := inv_claim hthr hph hbody htj hcj
+  obtain ⟨N, hN, -, hv, -⟩ := flush_data hL hf (hP.td i hi)
+  refine hv j x (Site.trk_xc hc hx) ?_
+  by_cases hji : j = i
+  · exact .inl hji
+  · refine .inr fun hx' ↦ ?_
+    obtain ⟨e, he, hn⟩ := hN x hx'
+    obtain ⟨⟨c', hc', hw'⟩, -⟩ := hP.bufT i hi e he x hn (Site.trk_xc hc hx)
+    rcases hx with hr | hw
+    · exact hok.rw c' x hc' hw' hr
+    · exact (pub_claimR hP hj hpj hc).2 i hi (Ne.symm hji) e he x hn hw
+
+end ProverAsm.Threads.Inv.Gen

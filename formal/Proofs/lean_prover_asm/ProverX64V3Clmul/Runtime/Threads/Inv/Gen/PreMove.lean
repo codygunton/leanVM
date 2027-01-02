@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 theorem wd_zero {f : BitVec 64 → Option UInt8} {a : BitVec 64} (h : ∀ x, In8 a x → f x = some 0) : wd f a = 0 := by
   have : ∀ k, k ≤ 8 → wdN f a k = 0 := by
@@ -82,7 +82,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 /-- `Pre` reads memory and the buffers only, and the workers' states. -/
 theorem pre_same {S S' : Sys L M B G} {ps : Nat → Ph} {ls ls' : Nat → L} (hm : S'.mem = S.mem)
@@ -141,7 +141,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 /-- **One of the opening's plain stores** (`0` to the counter, `exited` or the entry word): buffered, thread 0's
 view has the word `0` and its buffer stays fenced, the entry word's store last; on memory (its buffer empty), the
@@ -286,7 +286,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 theorem sd_nil {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} (h : SD A S S' i s g []) :
     S'.mem = S.mem ∧ S'.buf = S.buf := by

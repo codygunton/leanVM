@@ -17,7 +17,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 /-! ## A step's data -/
 
@@ -120,13 +120,54 @@ theorem sd_word (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {
     refine ⟨hb, hbuf, hmem, fun j x hx ha ↦ ?_, by unfold W; rw [hm]; exact hs.2⟩
     rw [byte_sview hL, byte_sview hL, hbuf j, hmem x hx ha]
 
+/-! ## The private bytes -/
+
+/-- **A move of thread `i` keeps every other thread's pointer and its view of its private bytes.** -/
+def PvK (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (S S' : Sys L M B G) (i : Nat) : Prop :=
+  ∀ j < P.T, j ≠ i → tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j)
+
+/-- **Thread `i`'s new view of a byte no entry landing at once names**: its old view with the step's entries
+applied. -/
+theorem sd_viewX (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {es : List B} {x : BitVec 64}
+    (hn : ∀ e ∈ es, A.now s g e = true → ¬ R.Names e x) (hsd : SD A S S' i s g es) :
+    R.byte (S'.view A i) x = R.lv es x (R.byte (S.view A i) x) := by
+  rw [byte_sview hL, byte_sview hL]
+  rcases hsd.2 with ⟨-, hm, hb⟩ | ⟨hb, hm, hb'⟩
+  · rw [(held_flat hb).1, lv_append, hm, byte_view hL, landed_lv hn, held_lv hn]
+  · rw [hb, hb', hm, byte_view hL]; rfl
+
+/-- **Another thread's view of a byte no entry of the step names** is as it was. -/
+theorem sd_other (hL : Laws A R) {S S' : Sys L M B G} {i j : Nat} {s : L} {g : G} {es : List B} {x : BitVec 64}
+    (hn : ∀ e ∈ es, ¬ R.Names e x) (hsd : SD A S S' i s g es) (hji : j ≠ i) :
+    R.byte (S'.view A j) x = R.byte (S.view A j) x := by
+  rw [byte_sview hL, byte_sview hL, hsd.1 j hji]
+  congr 1
+  rcases hsd.2 with ⟨-, hm, -⟩ | ⟨-, hm, -⟩
+  · rw [hm, byte_view hL]; exact lv_off (fun e he ↦ hn e (List.mem_filter.mp he).1) _
+  · rw [hm, byte_view hL, lv_off hn]
+
+/-- A step whose entries leave the tracked bytes keeps them, applied to the view it read. -/
+theorem q_view (hL : Laws A R) {s : L} {m : M} {es : List B} (hq : Q A R P s m es) : Agree R P.Trk (A.view m es) m :=
+  fun x hx ↦ by
+    rcases hq with hq | ⟨-, hq⟩
+    · rw [byte_view hL, lv_off fun e he hn ↦ hq e he x hn hx]
+    · exact hq x hx
+
 /-! ## The claim map -/
+
+/-- The claim map reads memory, the buffers and the threads' pointers only. -/
+theorem claimSt_congr {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {c : Nat} (hm : S'.mem = S.mem)
+    (hb : S'.buf = S.buf) (ht : ∀ j, tbOf S' j = tbOf S j) (h : ClaimSt A R P V Prog Post S ps ls c) :
+    ClaimSt A R P V Prog Post S' ps ls c := by
+  unfold ClaimSt NoW W at *
+  simp only [Sys.view, hm, hb, ht]
+  exact h
 
 /-- **A move that is not claim `c`'s keeps its place in the ghost claim map**: thread `i` holds `c` neither
 before nor after (or stays at the same phase, outside a claim), claim `c`'s output keeps its memory, every view its
 claim's bytes, no buffer gains an entry on its output, and the counter does not pass it by. -/
 theorem claimSt_next (hcl : Claims A R C P V Prog Post) {S S' : Sys L M B G} {ps ps' : Nat → Ph} {ls ls' : Nat → L}
-    {i c : Nat} (h : ClaimSt A R P V Prog Post S ps ls c) (hps : ∀ j, j ≠ i → ps' j = ps j)
+    {i c : Nat} (h : ClaimSt A R P V Prog Post S ps ls c) (hpv : PvK A R C P S S' i) (hps : ∀ j, j ≠ i → ps' j = ps j)
     (hls : ∀ j, j ≠ i → ls' j = ls j)
     (hno : (ps i).holds c ∨ (ps' i).holds c → ps' i = ps i ∧ ∀ c', ps i ≠ .claim c')
     (hm : Agree R (P.wr c) S'.mem S.mem) (hv : ∀ j < P.T, Agree R (P.Xc c) (S'.view A j) (S.view A j))
@@ -149,8 +190,8 @@ theorem claimSt_next (hcl : Claims A R C P V Prog Post) {S S' : Sys L M B G} {ps
   · have hji : j ≠ i := fun hji ↦ by
       subst hji; exact (hno (.inl (by rw [h1]; rfl))).2 c h1
     refine .inr (.inr (.inl ⟨j, hj, by rw [hps j hji]; exact h1, ?_, fun k hk hkj ↦ hw k hk (h3 k hk hkj)⟩))
-    rw [hls j hji]
-    exact hcl.frame c _ _ _ h2 fun x hx ↦ (hv j hj x hx).symm
+    rw [hls j hji, (hpv j hj hji).1]
+    exact hcl.frame c _ _ _ _ h2 (fun x hx ↦ (hv j hj x hx).symm) fun x hx ↦ ((hpv j hj hji).2 x hx).symm
   · refine .inr (.inr (.inr ⟨hd h0, fun k hk hkc ↦ ?_, j, hj, hcl.postFrame c _ _ h2 fun x hx ↦ (hv j hj x hx).symm,
       fun k hk hkj ↦ hw k hk (h3 k hk hkj)⟩))
     rcases hsame k with hk' | ⟨rfl, -, hn⟩

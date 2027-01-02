@@ -13,7 +13,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 theorem upd_self {α : Type} (f : Nat → α) (i : Nat) : upd f i (f i) = f := by
   funext j; by_cases h : j = i
@@ -23,7 +23,7 @@ theorem upd_self {α : Type} (f : Nat → α) (i : Nat) : upd f i (f i) = f := b
 /-- The claim under way is thread `i`'s, in the ghost map. -/
 theorem pub_claimR {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat}
     (hP : Pub A R C P V Prog Post S ps ls jc) {i c : Nat} (hi : i < P.T) (hp : ps i = .claim c) (hc : P.Cl c) :
-    Prog c (ls i) (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c := by
+    Prog c (tbOf S i) (ls i) (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c := by
   have hh : (ps i).holds c := by rw [hp]; rfl
   rcases hP.claims c hc with ⟨h1, -⟩ | ⟨j, hj, h1, -⟩ | ⟨j, hj, h1, h2, h3⟩ | ⟨-, h1, -⟩
   · exact absurd h1 (Nat.not_le.mpr (hP.tick i c hi hh).2)
@@ -35,6 +35,8 @@ theorem pub_claimR {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Na
 theorem pub_claim (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) {S S' : Sys L M B G}
     {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i c : Nat}
     (hi : i < P.T) {tb : BitVec 64} {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
+    (hpv : PvK A R C P S S' i)
+    (hown : tbOf S i = tb ∧ tbOf S' i = tb ∧ Agree R (C.pv tb) (S'.view A i) (A.view (S.view A i) es))
     (hnow : ∀ e ∈ es, A.now (ls i) g e = true → ∀ x, P.Trk x → ¬ R.Names e x)
     (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es)) (hp : ps i = .claim c)
     (hph : C.ph (ls i) = some (.claim c)) (hphl : C.ph l = some (.claim c)) (hk : Keep C (ls i) l)
@@ -106,11 +108,14 @@ theorem pub_claim (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok)
   · subst hcc
     refine .inr (.inr (.inl ⟨i, hi, hp, ?_, fun j hj hji e he ↦ by
       rw [hsd.1 j hji] at he; exact hR.2 j hj hji e he⟩))
-    rw [upd_same]
-    refine hC.frame c' l _ _ (hC.step c' tb g0 (ls i) (S.view A i) g l es hR.1 hph hmv hphl) fun x hx ↦ ?_
+    rw [upd_same, hown.2.1]
+    have hR1 := hR.1
+    rw [hown.1] at hR1
+    refine hC.frame c' tb l _ _ (hC.step c' tb g0 (ls i) (S.view A i) g l es hR1 hph hmv hphl) (fun x hx ↦ ?_)
+      fun x hx ↦ (hown.2.2 x hx).symm
     rw [byte_view hL, sd_view hL hnow hsd (Site.trk_xc hc' hx)]
   · have hd : ∀ x, P.wr c' x → ¬ P.wr c x := fun x h1 h2 ↦ hcc (hok.ww c' c x hc' hc h1 h2)
-    exact claimSt_next hC (hP.claims c' hc') (fun _ _ ↦ rfl) (fun j hj ↦ upd_ne ls l hj)
+    exact claimSt_next hC (hP.claims c' hc') hpv (fun _ _ ↦ rfl) (fun j hj ↦ upd_ne ls l hj)
       (fun h ↦ by rw [hp] at h; rcases h with h | h <;> exact absurd h (Ne.symm hcc))
       (fun x hx ↦ hm x (Site.trk_wr hc' hx) (hd x hx))
       (fun j _ x hx ↦ hv j x (Site.trk_xc hc' hx)

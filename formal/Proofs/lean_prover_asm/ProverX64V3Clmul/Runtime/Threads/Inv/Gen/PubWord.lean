@@ -14,7 +14,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
 
 /-- Two multiples of `b`, the one below the other, are `b` apart at least. -/
 theorem mul_step {b c c' : Nat} (h : c % b = 0) (h' : c' % b = 0) (hlt : c < c') : c + b ≤ c' := by
@@ -26,8 +26,9 @@ theorem mul_step {b c c' : Nat} (h : c % b = 0) (h' : c' % b = 0) (hlt : c < c')
 section
 variable (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat → Ph}
   {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat} (hi : i < P.T)
-  {l : L} {g : G} {es : List B} (hsd : SD A S S' i (ls i) g es) (hd : A.direct (ls i))
-include hL hC hok hP hi hsd hd
+  {l : L} {g : G} {es : List B} (hsd : SD A S S' i (ls i) g es) (hpv : PvK A R C P S S' i)
+  (hd : A.direct (ls i))
+include hL hC hok hP hi hsd hpv hd
 
 omit hi in
 /-- The common part of a locked step on the word at `a`: thread `i`'s view was memory, every buffer stays, every
@@ -44,7 +45,7 @@ private theorem word_common {a : BitVec 64} (ha : ∀ x, In8 a x → P.Wd x) {v 
   refine ⟨by simp [Sys.view, hb, Arch.view], hbuf, fun b hb' ↦ W_congr fun x hx ↦ hmem x (hb' x hx).1 (hb' x hx).2,
     hW, fun x hx ↦ (hmem x (Site.trk_rd hx) (hxa x (.inl hx))).trans (hP.rd x hx),
     fun x hx ↦ hmem x (.inl hx) (hxa x hx),
-    fun p' c hp' hpi hc hu hd' ↦ claimSt_next hC (hP.claims c hc) (fun j hj ↦ upd_ne ps p' hj)
+    fun p' c hp' hpi hc hu hd' ↦ claimSt_next hC (hP.claims c hc) hpv (fun j hj ↦ upd_ne ps p' hj)
       (fun j hj ↦ upd_ne ls l hj) (fun h ↦ absurd h (by rw [upd_same]; exact fun h ↦ h.elim hpi hp'))
       (fun x hx ↦ hmem x (Site.trk_wr hc hx) (hxa x (.inr ⟨c, hc, hx⟩)))
       (fun j _ x hx ↦ hview j x (Site.trk_xc hc hx) (hxa x (hx.elim .inl fun h ↦ .inr ⟨c, hc, h⟩)))
@@ -54,7 +55,7 @@ private theorem word_common {a : BitVec 64} (ha : ∀ x, In8 a x → P.Wd x) {v 
 theorem pub_join (hp : ps i = .gated) (hk : Keep C (ls i) l) (hnc : ¬ Closed (wd (R.byte (S.view A i)) P.ent))
     (hs : Sets A R P (S.view A i) es P.ent (wd (R.byte (S.view A i)) P.ent + 1)) :
     Pub A R C P V Prog Post S' (upd ps i .take) (upd ls i l) (upd jc i (jc i + 1)) := by
-  obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hd (fun x ↦ Site.wd_ent) hs
+  obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hpv hd (fun x ↦ Site.wd_ent) hs
   rw [hv] at hnc hW
   change ¬ Closed (W R S P.ent) at hnc
   change W R S' P.ent = W R S P.ent + 1 at hW
@@ -98,7 +99,7 @@ theorem pub_join (hp : ps i = .gated) (hk : Keep C (ls i) l) (hnc : ¬ Closed (w
 theorem pub_xadd (hp : ps i = .take) (hk : Keep C (ls i) l)
     (hs : Sets A R P (S.view A i) es P.ctr ((wd (R.byte (S.view A i)) P.ctr + P.b) % 2 ^ 64)) :
     Pub A R C P V Prog Post S' (upd ps i (.got (W R S P.ctr))) (upd ls i l) jc := by
-  obtain ⟨hv, hbuf, hw, hW, hrd, hX, hcl⟩ := word_common (l := l) hL hC hok hP hsd hd (fun x ↦ Site.wd_ctr) hs
+  obtain ⟨hv, hbuf, hw, hW, hrd, hX, hcl⟩ := word_common (l := l) hL hC hok hP hsd hpv hd (fun x ↦ Site.wd_ctr) hs
   rw [hv] at hW
   change W R S' P.ctr = (W R S P.ctr + P.b) % 2 ^ 64 at hW
   have hroom := pub_room hP
@@ -175,7 +176,7 @@ theorem pub_xadd (hp : ps i = .take) (hk : Keep C (ls i) l)
 theorem pub_exit (hp : ps i = .exit) (hk : Keep C (ls i) l)
     (hs : Sets A R P (S.view A i) es P.exi ((wd (R.byte (S.view A i)) P.exi + 1) % 2 ^ 64)) :
     Pub A R C P V Prog Post S' (upd ps i .idle) (upd ls i l) jc := by
-  obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hd (fun x ↦ Site.wd_exi) hs
+  obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hpv hd (fun x ↦ Site.wd_exi) hs
   rw [hv] at hW
   change W R S' P.exi = (W R S P.exi + 1) % 2 ^ 64 at hW
   have h0 : i ≠ 0 := fun h ↦ by have := hP.p0; rw [← h, hp] at this; cases this
@@ -214,7 +215,7 @@ theorem pub_exit (hp : ps i = .exit) (hk : Keep C (ls i) l)
 theorem pub_bump (hp : ps i = .bump) (hk : Keep C (ls i) l)
     (hs : Sets A R P (S.view A i) es P.gen ((wd (R.byte (S.view A i)) P.gen + 1) % 2 ^ 64)) :
     Pub A R C P V Prog Post S' (upd ps i .wake) (upd ls i l) jc := by
-  obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hd (fun x ↦ Site.wd_gen) hs
+  obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hpv hd (fun x ↦ Site.wd_gen) hs
   rw [hv] at hW
   change W R S' P.gen = (W R S P.gen + 1) % 2 ^ 64 at hW
   have h0 : i = 0 := Classical.byContradiction fun h ↦ by
@@ -248,7 +249,7 @@ theorem pub_bump (hp : ps i = .bump) (hk : Keep C (ls i) l)
 theorem pub_close (hp : ps i = .close) (hk : Keep C (ls i) l)
     (hs : Sets A R P (S.view A i) es P.ent (wd (R.byte (S.view A i)) P.ent ||| closedBit)) :
     Pub A R C P V Prog Post S' (upd ps i (.wait (W R S P.ent))) (upd ls i l) jc := by
-  obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hd (fun x ↦ Site.wd_ent) hs
+  obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hpv hd (fun x ↦ Site.wd_ent) hs
   rw [hv] at hW
   change W R S' P.ent = W R S P.ent ||| closedBit at hW
   have h0 : i = 0 := Classical.byContradiction fun h ↦ by

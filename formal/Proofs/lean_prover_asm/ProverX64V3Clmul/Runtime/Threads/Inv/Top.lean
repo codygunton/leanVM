@@ -1,5 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.WindowThm
-import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.LiveOut
+import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.Frame
 
 /-!
 # The pool's global argument by one invariant: the top (threads, the invariant route)
@@ -123,6 +123,13 @@ def x64Own (L : PoolLayout) (tb q : BitVec 64) : Prop :=
     InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange (L.stack i).1 (L.stack i).2 q)) ∨
     InRange L.wp (workerBytes * L.T) q ∨ L.statics q
 
+/-- **A thread's private bytes**, its thread pointer `tb`: the program's thread-locals, the `errno` word and the stack
+of the thread of `L` whose block pointer is `tb` (`ThreadsOwn`'s regions of one thread; `LayoutApart` keeps two
+threads' apart). -/
+def x64Pv (L : PoolLayout) (tb q : BitVec 64) : Prop :=
+  ∃ i < L.T, L.tb i = tb ∧ (InRange (L.tls i).1 (L.tls i).2 q ∨ InRange ((L.tb i) + L.errnoOff) 4 q ∨
+    InRange (L.stack i).1 (L.stack i).2 q)
+
 /-- **No byte a free worker may write is thread 0's** (`Mine` leaves out the idle pool's bytes and the statics). -/
 theorem x64Own_mine {L : PoolLayout} {H : List (BitVec 64 × Nat)} {tb q : BitVec 64} (h : x64Own L tb q) :
     ¬ X64.Mine L H q := fun ⟨_, _, hI, hs⟩ ↦ by
@@ -134,12 +141,14 @@ theorem x64Own_mine {L : PoolLayout} {H : List (BitVec 64 × Nat)} {tb q : BitVe
 /-- **The site's steps as the invariant reads them** (the x86 instance of `Inv/Gen`, the classification `C` and the
 site `P` of a site at the layout `L`): `x64Rd` reads the machine faithfully; a free worker may write `x64Own`; the
 site's threads and the pool's words are `L`'s; the site's static premises; every step of a thread at a phase is
-classified; a thread stands at `out` only at the site's `out`; a free worker, running with an empty buffer, steps or
+classified; a thread's private bytes are its regions of `L` (`x64Pv`); a thread stands at `out` only at the
+site's `out`; a free worker, running with an empty buffer, steps or
 stands at a stop; a measure falls at each move that stays at a phase (`Gen.Dec`: the claims' termination, the loops'
 bounds), and only a free worker's state waits on a futex (what `Gen.live_out` asks). -/
 structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (out : Int64) : Prop where
   laws : Gen.Laws (arch lib Call Spawn) x64Rd
   own : C.own = x64Own L
+  pv : C.pv = x64Pv L
   T : P.T = L.T
   words : P.gen = L.p ∧ P.ctr = L.p + 128#64 ∧ P.ent = L.p + BitVec.ofNat 64 poolEntry ∧ P.exi = L.p + 384#64
   ok : P.Ok

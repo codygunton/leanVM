@@ -133,11 +133,14 @@ end
 variable {L M B G : Type}
 
 section
-variable (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (V : M) (Prog : Nat → L → M → Prop)
+variable (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (V : M) (Prog : Nat → BitVec 64 → L → M → Prop)
   (Post : Nat → M → Prop)
 
 /-- The word at `a` in memory. -/
 abbrev W (S : Sys L M B G) (a : BitVec 64) : Nat := wd (R.byte S.mem) a
+
+/-- Thread `i`'s thread pointer (`0` when there is no thread `i`). -/
+def tbOf (S : Sys L M B G) (i : Nat) : BitVec 64 := ((S.thr i).map Thr.tb).getD 0
 
 /-- No entry of thread `j`'s buffer names a byte of claim `c`'s output. -/
 def NoW (S : Sys L M B G) (j c : Nat) : Prop := ∀ e ∈ (S.buf j).flatten, ∀ x, R.Names e x → ¬ P.wr c x
@@ -146,7 +149,7 @@ def NoW (S : Sys L M B G) (j c : Nat) : Prop := ∀ e ∈ (S.buf j).flatten, ∀
 def ClaimSt (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (c : Nat) : Prop :=
   (W R S P.ctr ≤ c ∧ Agree R (P.wr c) S.mem V ∧ ∀ j < P.T, NoW R P S j c) ∨
   (∃ i < P.T, ps i = .got c ∧ Agree R (P.wr c) S.mem V ∧ ∀ j < P.T, NoW R P S j c) ∨
-  (∃ i < P.T, ps i = .claim c ∧ Prog c (ls i) (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c) ∨
+  (∃ i < P.T, ps i = .claim c ∧ Prog c (tbOf S i) (ls i) (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c) ∨
   (c < W R S P.ctr ∧ (∀ i < P.T, ¬ (ps i).holds c) ∧
     ∃ i < P.T, Post c (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c)
 
@@ -195,14 +198,22 @@ structure Pub (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (jc : Nat →
 def OwnBuf (S : Sys L M B G) (ps : Nat → Ph) : Prop :=
   ∀ i t, 1 ≤ i → i < P.T → S.thr i = some t → (ps i).free → ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → C.own t.tb x
 
+/-- **The threads' private bytes stay theirs**: the threads' pointers are distinct, no buffer holds an entry on
+another thread's private byte, and no group of a buffer two entries on the same private byte of its thread. -/
+structure Priv (S : Sys L M B G) : Prop where
+  dtb : ∀ i j, i < P.T → j < P.T → i ≠ j → tbOf S i ≠ tbOf S j
+  buf : ∀ i < P.T, ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → ∀ j < P.T, j ≠ i → ¬ C.pv (tbOf S j) x
+  td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (C.pv (tbOf S i)) g
+
 /-- **The site's invariant**: the threads `0 .. T-1` and no other, each at a phase, thread 0 the dispatcher, and
 `Pre` (no join yet) or `Pub`, with the ghost counts of joins; no buffer of a thread that is not there; each free
-worker's buffer on its own bytes. -/
+worker's buffer on its own bytes; the private bytes kept (`Priv`). -/
 def Inv (S : Sys L M B G) : Prop :=
   ∃ (ls : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat),
     (∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) ∧ (∀ j, P.T ≤ j → S.buf j = []) ∧
     (∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
-    ((Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc) ∧ OwnBuf R C P S ps
+    ((Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc) ∧ OwnBuf R C P S ps ∧
+    Priv R C P S
 
 end
 

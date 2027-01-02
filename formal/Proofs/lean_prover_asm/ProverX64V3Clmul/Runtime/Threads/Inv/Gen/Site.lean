@@ -163,12 +163,13 @@ end Site
 /-- **How the invariant reads a thread's state**: its phase (`none`: no place of the pool's protocol), the
 generation it remembers, whether it is a worker; and `own tb`, the bytes a free worker whose thread pointer is `tb`
 may write: its own (its stack, its thread-locals) and those of the pool's that an idle worker writes, the same for
-every site. -/
+every site; and `pv tb`, the thread's private bytes (its stack, its thread-locals), which no other thread writes. -/
 structure Cls (L : Type) where
   ph : L → Option Ph
   rem : L → Nat
   wk : L → Bool
   own : BitVec 64 → BitVec 64 → Prop
+  pv : BitVec 64 → BitVec 64 → Prop
 
 variable {L M B G : Type}
 
@@ -232,25 +233,32 @@ def Ev : Ph → L → M → L → List B → Prop
 
 /-- **The machine's steps are classified**: every move of a thread at a phase is that phase's `Ev`; a free
 worker's buffered step adds entries on its own bytes only (`Cls.own`), not merely on no tracked byte; an entry that
-lands at once (the library's own bytes) names no tracked byte; no thread at a phase spawns. -/
+lands at once (the library's own bytes) names no tracked byte and no thread's private byte; no thread at a phase
+spawns; every move's entries name no other thread's private byte (`wr`), and no two of them the same private byte of
+its own (`td`). -/
 structure Classified : Prop where
   ev : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Ev A R C P p s m l es
   own : ∀ tb g s m g' l es p, C.ph s = some p → p.free → ¬ A.direct s → Moves A tb g (s, m) g' (l, es) →
     ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x
   now : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ P.Trk x
   spawn : ∀ tb g s m g' l m' o, A.spawn tb g (s, m) g' (l, m') o → C.ph s = none
+  wr : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) →
+    ∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ tb → ¬ C.pv tb' x
+  nowPv : ∀ s g e x tb, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.pv tb x
+  td : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → TD R (C.pv tb) es
 
-/-- **The claims' sequential facts**, for the state `V` thread 0 published: `Prog c` is stable off the claim's
-bytes, started at the claim's entry from a view agreeing with `V`, kept by the claim's steps, and at its end gives
-`Post c`, itself stable off the claim's bytes. -/
-structure Claims (V : M) (Prog : Nat → L → M → Prop) (Post : Nat → M → Prop) : Prop where
-  frame : ∀ c l m m', Prog c l m → Agree R (P.Xc c) m m' → Prog c l m'
+/-- **The claims' sequential facts**, for the state `V` thread 0 published: `Prog c tb` (the claimer's thread
+pointer `tb`) is stable off the claim's bytes and the claimer's private bytes, started by the claim's first step
+from a view agreeing with `V`, kept by the claim's steps, and at its end gives `Post c`, itself stable off the
+claim's bytes. -/
+structure Claims (V : M) (Prog : Nat → BitVec 64 → L → M → Prop) (Post : Nat → M → Prop) : Prop where
+  frame : ∀ c tb l m m', Prog c tb l m → Agree R (P.Xc c) m m' → Agree R (C.pv tb) m m' → Prog c tb l m'
   postFrame : ∀ c m m', Post c m → Agree R (P.Xc c) m m' → Post c m'
   start : ∀ c tb g s m g' l es, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l = some (.claim c) → Agree R (P.Xc c) m V → Prog c l m
-  step : ∀ c tb g s m g' l es, Prog c s m → C.ph s = some (.claim c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l = some (.claim c) → Prog c l (A.view m es)
-  done : ∀ c tb g s m g' l es, Prog c s m → C.ph s = some (.claim c) → Moves A tb g (s, m) g' (l, es) →
+    C.ph l = some (.claim c) → Agree R (P.Xc c) m V → Prog c tb l (A.view m es)
+  step : ∀ c tb g s m g' l es, Prog c tb s m → C.ph s = some (.claim c) → Moves A tb g (s, m) g' (l, es) →
+    C.ph l = some (.claim c) → Prog c tb l (A.view m es)
+  done : ∀ c tb g s m g' l es, Prog c tb s m → C.ph s = some (.claim c) → Moves A tb g (s, m) g' (l, es) →
     C.ph l ≠ some (.claim c) → Post c (A.view m es)
 
 end
