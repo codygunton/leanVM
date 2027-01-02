@@ -299,5 +299,5 @@ ProverAsm.Runtime.X64.LinkedChecks`); `objdump`, `readelf` and Lean's parser onl
 from the file and from one record of a process, and builds the theorem `Deployment.P03.Target.p03_holds`; with `--generate-only` it only writes. It refuses another file or record by the sha256 and never starts the prover. `scripts/p03record/record.py` made the record;
 that the process was as the record says is the premise `ProverAsm.P03.Shows`, which nothing proves. `scripts/p03record/test.py` tries the recorder on a small program.
 
-`ProverAsm.P03.Recorded.lib_addrs` (`Library.lean`) proves the premise `LibAddrs` for the recorded addresses of the 62 imports. So `p08_file_recorded` and `p03_recorded` speak of one host, the file with the library at these addresses, and `lib_apart`
+`ProverAsm.P03.Recorded.lib_addrs` (`Library.lean`) proves the premise `LibAddrs` for the recorded addresses of the 62 imports. So `p08_file_recorded` (if the library does not come back from a stop entry that is its own) and `p03_recorded` speak of one host, the file with the library at these addresses, and `lib_apart`
 shows `LibApart` there. In this process `memmove` is `memcpy` (`memmove_memcpy`). The library's code is not in that host: one byte stands for each function, so no contract of a library function can be proved there.

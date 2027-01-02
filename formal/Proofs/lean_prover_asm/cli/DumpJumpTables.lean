@@ -119,11 +119,12 @@ partial def listE (e : Expr) : MetaM (List Expr) := do
   | some e' => listE e'
   | none => throwError "not a list: {e}"
 
-/-- A numeral: one `nat` reads, or one a step makes so. -/
+/-- A numeral: one `nat` reads, the length of a list `listE` reads, or one a step makes so. -/
 partial def natW (e : Expr) : MetaM Nat := do
   let e := e.headBeta
   let r ← try (some <$> nat e) catch _ => pure none
   if let some n := r then return n
+  if e.isAppOfArity ``List.length 2 then return (← listE e.appArg!).length
   match ← step? e with
   | some e' => natW e'
   | none => throwError "not a number: {e}"
