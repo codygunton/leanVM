@@ -230,7 +230,7 @@ open ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
 variable [K : Host] {lib : Int64 → Prop} {G : Type} {Calls : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
-  {r : Run (arch lib Calls Spawn)} {tb : BitVec 64} {L : PoolLayout} {E : BitVec 64 → Prop}
+  {r : Run (arch lib Calls Spawn)} {tb : BitVec 64} {L : PoolLayout} {E Z : BitVec 64 → Prop}
   {H : List (BitVec 64 × Nat)} {F₁ F₂ : BitVec 64 → Prop}
 
 /-- **A stretch at the moments of the run, from two moved hosts**: the landed run `h₁` at the host with `x` at `f₁`
@@ -240,7 +240,7 @@ pc where `Moved` holds. -/
 theorem moved_run (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hT : TextOk lib)
     (hlow : ∀ k q, F₁ q ∨ F₂ q → ((r.s k).view (arch lib Calls Spawn) 0).get? q = none)
-    (hM₁ : ∀ q, F₁ q → ¬ MineE L E H q) (hM₂ : ∀ q, F₂ q → ¬ MineE L E H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
+    (hM₁ : ∀ q, F₁ q → ¬ MineZ L E Z H q) (hM₂ : ∀ q, F₂ q → ¬ MineZ L E Z H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
     (hFI : ∀ q, F₁ q → ¬ IdleW L q) (hEI : ∀ q, E q → ¬ IdleW L q)
     {x : Label} {f₁ f₂ : Int64} {n₁ n₂ : Nat} {hs₁ : f₁ + Int64.ofNat n₁ = K.layout.start}
     {hs₂ : f₂ + Int64.ofNat n₂ = K.layout.start} {hf₁ : ∀ k, (@Host.exe K).addrOf k ≠ f₁}
@@ -250,16 +250,16 @@ theorem moved_run (hsys : lib (Kraken.label! "syscall"))
     (h₂ : Eventually (@step1 (moveHost K x f₂ n₂ hs₂ hf₂ hE₂) (@Host.exe (moveHost K x f₂ n₂ hs₂ hf₂ hE₂))) Q₂
       ⟨m₂, s.pc⟩)
     (hb₁ : s.data.fsBase = Host.tp) (hb₂ : m₂.fsBase = Host.tp)
-    (hs : Shape F₁ (MineE L E H) s.data) (h2 : Second F₂ (MineE L E H) s.data m₂) :
-    RunsRun lib Calls Spawn r tb L E
-      (EndTwo F₂ (MineE L E H) H
+    (hs : Shape F₁ (MineZ L E Z H) s.data) (h2 : Second F₂ (MineZ L E Z H) s.data m₂) :
+    RunsRun lib Calls Spawn r tb L E Z
+      (EndTwo F₂ (MineZ L E Z H) H
         (fun t ↦ ((Q₁ t ∧ t.data.fsBase = Host.tp) ∨ Host.library.entry t.pc) ∨ Moved K x f₁ t.pc)
         (fun t ↦ ((Q₂ t ∧ t.data.fsBase = Host.tp) ∨ Host.library.entry t.pc) ∨ Moved K x f₂ t.pc)) s H := by
   have r₁ := moveBackAcc (Eventually.offEntry (H := moveHost K x f₁ n₁ hs₁ hf₁ hE₁) h₁ hb₁)
   have r₂ := (moveBackAcc (Eventually.offEntry (H := moveHost K x f₂ n₂ hs₂ hf₂ hE₂) h₂ hb₂)).ofAcc
   refine runsRun_two hsys hsp hT hlow hM₁ hM₂ hF (fun q _ h ↦ ?_) s r₁ m₂ hs h2
     (r₂.of_imp fun st _ h (_ : ¬ lib st.pc) ↦ h)
-  rcases h with h | h | h
+  rcases h with h | ⟨h | h, -⟩
   · exact hFI q h
   · exact fun hi ↦ hi.elim h.2.2.1 h.2.2.2
   · exact hEI q h

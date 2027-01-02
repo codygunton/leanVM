@@ -135,7 +135,7 @@ def EndTwo (F₂ M : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (Q₁ Q�
     (H' : List (BitVec 64 × Nat)) : Prop :=
   H' = H ∧ (Q₁ s ∨ ∃ m₂, Second F₂ M s.data m₂ ∧ Q₂ ⟨m₂, s.pc⟩)
 
-variable {r : Run (arch lib Call Spawn)} {tb : BitVec 64} {L : PoolLayout} {E : BitVec 64 → Prop}
+variable {r : Run (arch lib Call Spawn)} {tb : BitVec 64} {L : PoolLayout} {E Z : BitVec 64 → Prop}
   {H : List (BitVec 64 × Nat)} {Rd Wr : BitVec 64 → Prop}
 
 /-- **An instruction of the stretch at the moments of the run** (`StepRun`), from the two placements: at each moment
@@ -144,15 +144,15 @@ writes no idle byte and ends at an end `P₁` of placement 1 followed by both pl
 theorem stepRun_two (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlow : ∀ k q, F₁ q ∨ F₂ q → ((r.s k).view (arch lib Call Spawn) 0).get? q = none)
-    (hM₁ : ∀ q, F₁ q → ¬ MineE L E H q) (hM₂ : ∀ q, F₂ q → ¬ MineE L E H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
-    (hWI : ∀ q, Wr q → F₁ q ∨ MineE L E H q → ¬ IdleW L q) {s : MachineState} {m₂ : MachineData} {P₁ P₂ : MachineState → Prop}
-    (hl : ¬ lib s.pc) (hs : Shape F₁ (MineE L E H) s.data) (h2 : Second F₂ (MineE L E H) s.data m₂)
+    (hM₁ : ∀ q, F₁ q → ¬ MineZ L E Z H q) (hM₂ : ∀ q, F₂ q → ¬ MineZ L E Z H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
+    (hWI : ∀ q, Wr q → F₁ q ∨ MineZ L E Z H q → ¬ IdleW L q) {s : MachineState} {m₂ : MachineData} {P₁ P₂ : MachineState → Prop}
+    (hl : ¬ lib s.pc) (hs : Shape F₁ (MineZ L E Z H) s.data) (h2 : Second F₂ (MineZ L E Z H) s.data m₂)
     (hs₁ : Sym.step1Acc Rd Wr Host.exe s P₁) (hs₂ : _root_.step1 Host.exe ⟨m₂, s.pc⟩ P₂) :
-    StepRun lib Call Spawn r tb L E H s fun s' H' ↦ H' = H ∧ Next F₁ F₂ (MineE L E H) P₁ P₂ s' := by
+    StepRun lib Call Spawn r tb L E Z H s fun s' H' ↦ H' = H ∧ Next F₁ F₂ (MineZ L E Z H) P₁ P₂ s' := by
   intro k t ht htb hr hat hg
   have hA := stepAt_two (lib := lib) (Call := Call) (Spawn := Spawn) (tb := tb) (I := IdleW L)
     (Lg := NoOwn Call (MineE L E H)) hl hM₁ hM₂ hF hWI hs h2 hs₁ hs₂
-  have hat' : At (Rel (MineE L E H) F₁ F₂) t ((r.s k).view (arch lib Call Spawn) 0) s := ⟨hat.1, hat.2, hlow k⟩
+  have hat' : At (Rel (MineZ L E Z H) F₁ F₂) t ((r.s k).view (arch lib Call Spawn) 0) s := ⟨hat.1, hat.2, hlow k⟩
   have hc := Lift.can_step_buf2 (Lg₂ := NoOwn Call (MineE L E H)) hsys hsp ht htb hr hat' hg hA (fun _ _ h ↦ h)
     (fun h ↦ absurd h hl)
   have hpc : t.st.pc = s.pc := congrArg (·.pc) hat.1
@@ -172,12 +172,12 @@ leaves the state (`Start.step_lib_stays`, `TextOk lib`): the induction goes on a
 theorem runsRun_two (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hT : TextOk lib)
     (hlow : ∀ k q, F₁ q ∨ F₂ q → ((r.s k).view (arch lib Call Spawn) 0).get? q = none)
-    (hM₁ : ∀ q, F₁ q → ¬ MineE L E H q) (hM₂ : ∀ q, F₂ q → ¬ MineE L E H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
-    (hWI : ∀ q, Wr q → F₁ q ∨ MineE L E H q → ¬ IdleW L q) {Q₁ Q₂ : MachineState → Prop} (s : MachineState)
+    (hM₁ : ∀ q, F₁ q → ¬ MineZ L E Z H q) (hM₂ : ∀ q, F₂ q → ¬ MineZ L E Z H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
+    (hWI : ∀ q, Wr q → F₁ q ∨ MineZ L E Z H q → ¬ IdleW L q) {Q₁ Q₂ : MachineState → Prop} (s : MachineState)
     (h₁ : Eventually (Sym.step1Acc Rd Wr Host.exe) Q₁ s) :
-    ∀ m₂, Shape F₁ (MineE L E H) s.data → Second F₂ (MineE L E H) s.data m₂ →
+    ∀ m₂, Shape F₁ (MineZ L E Z H) s.data → Second F₂ (MineZ L E Z H) s.data m₂ →
       Eventually (fun s P ↦ ¬ lib s.pc → _root_.step1 Host.exe s P) Q₂ ⟨m₂, s.pc⟩ →
-      RunsRun lib Call Spawn r tb L E (EndTwo F₂ (MineE L E H) H Q₁ Q₂) s H := by
+      RunsRun lib Call Spawn r tb L E Z (EndTwo F₂ (MineZ L E Z H) H Q₁ Q₂) s H := by
   induction h₁ with
   | done s hQ => exact fun _ _ _ _ ↦ .done ⟨rfl, .inl hQ⟩
   | step s P hst _ ih =>
@@ -205,7 +205,7 @@ open ProverX64V3Clmul.Ntt.SourceReplicate (code)
 
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
-  {r : Run (arch lib Call Spawn)} {tb : BitVec 64} {L : PoolLayout} {E : BitVec 64 → Prop}
+  {r : Run (arch lib Call Spawn)} {tb : BitVec 64} {L : PoolLayout} {E Z : BitVec 64 → Prop}
   {H : List (BitVec 64 × Nat)} {F₁ F₂ : BitVec 64 → Prop}
 
 /-- **Replicate's stretch from the end of its wait (127) to its return, at the moments of the run**: thread 0,
@@ -220,16 +220,16 @@ theorem repl_stretch_run (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hT : TextOk lib) (hlibE : ∀ pc, Host.library.entry pc → lib pc)
     (hlow : ∀ k q, F₁ q ∨ F₂ q → ((r.s k).view (arch lib Call Spawn) 0).get? q = none)
-    (hM₁ : ∀ q, F₁ q → ¬ MineE L E H q) (hM₂ : ∀ q, F₂ q → ¬ MineE L E H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
+    (hM₁ : ∀ q, F₁ q → ¬ MineZ L E Z H q) (hM₂ : ∀ q, F₂ q → ¬ MineZ L E Z H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
     {k : Nat} (hp : Placed code k) {rt₁ rt₂ : Runtime} {X₁ X₂ : RX} {σ₁ σ₂ : RtState}
     {lc₁ lc₂ : Nat → BitVec 64 × Nat} {s : MachineState} {m₂ : MachineData} (firstRow : Nat)
     (hWI : ∀ q, releaseWr X₁ q ∨ doneRW X₁ q → ¬ IdleW L q)
     (h₁ : X₁.Pre rt₁) (hS₁ : 176 ≤ X₁.S) (hT₁ : 2 ≤ X₁.T) (hA₁ : AtWait k rt₁ X₁ σ₁ lc₁ s)
     (h₂ : X₂.Pre rt₂) (hS₂ : 176 ≤ X₂.S) (hT₂ : 2 ≤ X₂.T) (hA₂ : AtWait k rt₂ X₂ σ₂ lc₂ ⟨m₂, s.pc⟩)
     (hbase : m₂.fsBase = Host.tp)
-    (hs : Shape F₁ (MineE L E H) s.data) (h2 : Second F₂ (MineE L E H) s.data m₂) :
-    RunsRun lib Call Spawn r tb L E
-      (EndTwo F₂ (MineE L E H) H (Goal rt₁ X₁ firstRow) fun st ↦ Goal rt₂ X₂ firstRow st ∧
+    (hs : Shape F₁ (MineZ L E Z H) s.data) (h2 : Second F₂ (MineZ L E Z H) s.data m₂) :
+    RunsRun lib Call Spawn r tb L E Z
+      (EndTwo F₂ (MineZ L E Z H) H (Goal rt₁ X₁ firstRow) fun st ↦ Goal rt₂ X₂ firstRow st ∧
         st.data.fsBase = Host.tp) s H := by
   -- placement 1: the release, then the end, within the union of their accesses
   have hrun₁ : Eventually (Sym.step1Acc (fun q ↦ releaseRd X₁ q ∨ doneRW X₁ q)
