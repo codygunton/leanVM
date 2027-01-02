@@ -229,11 +229,11 @@ theorem open_later (hp : Placed recCode k) (hopen : LigeroOpenSpec rt Sr cell tb
   have hnb : (pb.blocks.map (·.1)).Nodup := (List.nodup_append.mp hnames).2.1
   have hvb : vecBlock pb ∈ pb.blocks := List.mem_filter.mpr ⟨List.mem_cons_of_mem _ List.mem_cons_self, decide_eq_true (by show 0 < 24 * pb.openings.2; omega)⟩
   refine call_step (hadd σ2 sp s.ps.proof s.ps.openings pb opening capO bytes) hl3.2.2.1
-    (add_pre H hAr hk3 hSr hdi3 ((leaf_reg hl3 p4).trans (ptr_slot oneR hg2 1168)) hps3 hopV3 hown2 (fun x hx ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hpb x hx)))
-      (fun hx ↦ hon (hpb _ hx)) hnb (by omega) (by omega)) hr3 (fun st4 hpc4 hsp4 hq4 hr4 ↦ ?_)
+    (add_pre (by decide) H hAr hk3 hSr hdi3 ((leaf_reg hl3 p4).trans (ptr_slot oneR hg2 1168)) hps3 hopV3 hown2 (fun x hx ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hpb x hx)))
+      (fun hx ↦ hon (hpb _ hx)) hnb (by omega)) hr3 (fun st4 hpc4 hsp4 hq4 hr4 ↦ ?_)
     fun st' h1 h2 ↦ .inr (rec_sub callees_mem.2 hr3 hl3.2.2.1 h1 h2)
   -- `add_merkle_opening` returned.
-  obtain ⟨σ4, v, hk4, hf4, hs4, hps4, hvn, hsv4⟩ := add_back H hAr hk3 hSr hdi3 hsp4 (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hpb _ hvb))) hq4
+  obtain ⟨σ4, v, hk4, hf4, hs4, hps4, hvn, hsv4⟩ := add_back H hAr hk3 hSr hdi3 hsp4 (.inl (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hpb _ hvb)))) hq4
   rw [hl3.2.2.2] at hpc4
   have hg4 : ghosts (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [] 17 = rspOf m0 - BitVec.ofNat 64 (recFrame + 8) := rfl
   refine frame_walk H hAr hk4 hS8 hp wA oneA hg4 hpc4 (fun p hp' ↦ ?_) (fun w hw ↦ absurd hw List.not_mem_nil) ⟨trivial, trivial⟩ hr4 ⟨fun st5 hl5 hr5 ↦ ?_, trivial⟩
