@@ -281,7 +281,10 @@ theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.b
     rw [ofInt0, hb3]
   refine walk_exp hE hp alloc_walk hwf3 hin3 ⟨rfl, trivial, trivial⟩ hpc2 hm3
     ⟨fun S3 hS3 st3 _ hc3 _ ↦ absurd (hp3.symm.trans (by
-        simpa [zTest, SBool.eval, CmpOp.apply, BinOp.apply, Sym.low, Sym.ext] using hc3.1)) hp0, fun S3 hS3 st3 hm3' _ hpc3 ↦ ?_,
+        have h := hc3.1
+        simp only [zTest, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, Sym.low, Width.bits,
+          BitVec.setWidth_eq, BitVec.and_self, beq_iff_eq] at h
+        exact h)) hp0, fun S3 hS3 st3 hm3' _ hpc3 ↦ ?_,
       trivial⟩
   have O3 := OkAt.of hm3' hS3
   have I3 : SInv c x2 (th.block 4) st3.data := by

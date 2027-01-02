@@ -69,7 +69,7 @@ theorem contracts_hold {B S : Nat} (hB : B ≤ S) :
     calloc_spec hp host_dfKept hmemset (hR := host_refuses), realloc_spec hp host_dfKept hmemcpy (hR := host_refuses),
     posixMemalign_spec hp host_dfKept (hR := host_refuses), free_spec hp host_dfKept, futexWake_spec hp host_dfKept,
     tlsGetAddr_spec hp host_dfKept (wrt B), tlsGetAddr_plt hp, log10_spec hp (wrt B), (cxaThreadAtexit_spec hp host_dfKept).spec,
-    topologyInit_spec hp, poolInit_spec hp,
+    topologyInit_spec hp, poolInit_spec hp (hR := host_refuses),
     drain_spec hp libc_flags hL, onceCall_spec hp host_dfKept⟩
 
 /-- **What the end statements take holds on the witness host**, for every stack `Sw` of the workers. -/
