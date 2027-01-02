@@ -124,6 +124,15 @@ x86 side:
    - Not done: `Gen.others_keep_live` (a move of another thread keeps thread 0's live blocks live with their sizes:
      needs `HStep`/`HeldCls` to speak of blocks, not bytes; AltLib2 carries it as its premise).
    - `inv_start` asks two S0 facts more: `TD` on the library's bytes in each group, and `run`.
+4b. **Next (step 2, not started):** `claims_of` over `ClaimGo` (`Prog c tb k l m H := ∃ bs n on s, At .. ∧ ClaimGo-rest
+   n bs on s ∧ H = bytes of bs`); `StepAt` for the tls, allocator and dtor calls (as `stepAt_mem`); the SitePrem field
+   tying `End` to `eff`/`Post` (`hpost`). NewBlock's `size < 2^61`: its source is Handed's `n < 2^56` (AltLib2's
+   447dc73fba on rebuild2-secs), to be used in the allocator's `StepAt`.
+   Lane B (DRAIN-CAUSE, `DrainStop`): the run-specific `short` ("a claim's request for memory got none in this
+   dispatch, or the library's own request inside `__cxa_thread_atexit_impl`"). Today `ClaimGo`'s stop carries no cause
+   and `AllocCall`'s null branches record nothing. Plan: a ghost flag in `InvW` set by a null answer (or the dtor's
+   abort) inside a claim, carried by `HStep`, with `ClaimGo`'s stop `stop short` and the null branches receiving
+   `short`; the run-defined alternative needs `WinInst.claims` to depend on the run, which it does not.
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
