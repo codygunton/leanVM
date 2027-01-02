@@ -33,12 +33,13 @@ open ProverX64V3Clmul.Trace.Append.Body (XVals)
 @[expose] public section
 
 /-- Where a register at the site's end comes from: kept, the frame's word that the wait reads into it (`j`-th of `slots`), the one that the release
-reads, or kept in the frame's word at `o`: the publication writes it there, the release reads it back. -/
+reads, or kept in the frame's word at `o`, which the release reads back: the publication writes it there (`sav`), or the window after it (`win`). -/
 inductive RV where
   | kept
   | wait (j : Nat)
   | rel (o : Nat)
   | sav (o : Nat)
+  | win (o : Nat)
 deriving DecidableEq
 
 /-- The frame's word that the release reads. -/
@@ -51,13 +52,19 @@ def RV.savs : RV → List Nat
   | .sav o => [o]
   | _ => []
 
+/-- The frame's word that keeps the register, written in the window. -/
+def RV.wins : RV → List Nat
+  | .win o => [o]
+  | _ => []
+
 /-- The index of the frame's word that the wait reads. -/
 def RV.waits : RV → List Nat
   | .wait j => [j]
   | _ => []
 
 /-- **A site's code.** `pR` holds the pool; `lk` holds the dispatch lock's address in the release, or `lslot` is the frame's slot of it, or neither;
-`frW` are the frame's slots (offset, size) that the publication writes; the job's environment is at `env(%rsp)`. -/
+`frW` are the frame's slots (offset, size) that the publication writes; the job's environment is at `env(%rsp)`.
+`lits` are the registers that the window sets to a literal, `wrs` the frame's words that it writes, each with the register that it stores there. These words are among `frW`. -/
 structure SiteC where
   code : List Directive
   jt : List (Nat × Nat)
@@ -82,6 +89,8 @@ structure SiteC where
   cert : Open.Cert
   pubX : List Nat
   relX : List Nat
+  lits : List (Reg64 × Nat) := []
+  wrs : List (Nat × Reg64) := []
 
 namespace SiteC
 
@@ -93,13 +102,19 @@ def keptE : List Reg64 := C.regs.filterMap fun p ↦ if p.2 = .kept then some p.
 /-- The registers that hold their value from the publication's start to `drain`'s call: those kept to the site's end, those of a known value. -/
 def keptR : List Reg64 := C.keptE ++ C.kn.map (·.1)
 
+/-- The registers of a known value at `drain`'s call. -/
+def known : List (Reg64 × Nat) := C.kn ++ C.lits
+
 /-- The registers, besides the pool's, that the site keeps from the publication's end to `drain`'s call. -/
 def keep : List Reg64 := C.lk.toList ++ C.keptR
 
+/-- The register `r`'s variable at the opening. -/
+def regVar (r : Reg64) : Nat := 20 + allRegs.idxOf r
+
 def hd : Open.St := Open.cutOf C.cert C.code 60 C.openI (Open.openSt C.pR [] C.cert)
-def fins : Open.Vals := Open.finalsOf C.cert C.code 60 [] C.hd
+def fins : Open.Vals := Open.finalsOf C.cert C.code 60 (C.wrs.map fun p ↦ (p.1, .var (regVar p.2))) C.hd
 def wcode : List Directive := (C.code.drop C.ret).take (C.out + 1)
-def table : List (Nat × Quiet.AS) := Quiet.table C.pR C.slots C.wcode C.out (Quiet.start C.kn)
+def table : List (Nat × Quiet.AS) := Quiet.table C.pR C.slots C.wcode C.out (Quiet.start C.known)
 
 /-! ## The publication -/
 
@@ -129,7 +144,8 @@ def inW (l : List (Nat × Nat)) (w : Write) : Bool := l.any fun s ↦ decide (s.
 /-- **A leaf of the publication's walk**: the opening with its writes, or an exit whose test is one of `pubBad`. -/
 def pubLeaf (lf : Leaf) : Bool :=
   isAt lf.stop && ((decide (lf.stop = .at C.openI) && lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg C.pR == some (.load 2 0 8) &&
-    C.keptR.all (fun r ↦ lf.S.reg r == some (.reg r)) && C.lk.toList.all (fun r ↦ lf.S.reg r == some lockU) &&
+    C.keptR.all (fun r ↦ lf.S.reg r == some (.reg r)) && C.wrs.all (fun p ↦ lf.S.reg p.2 == some (.reg p.2)) &&
+    C.lk.toList.all (fun r ↦ lf.S.reg r == some lockU) &&
     lf.S.mem.all (fun w ↦ (w.r == 1 && inW pubW w) || (w.r == 0 && inW C.frW w)) && writesIn [0, 1] lf.S &&
     wroteAt 1 128 8 (.lit 0) lf.S.mem && wroteAt 1 384 8 (.lit 0) lf.S.mem && wroteAt 1 512 8 (.ptr 0 C.env) lf.S.mem &&
     wroteAt 1 520 8 (.label C.vt) lf.S.mem && wroteAt 1 528 8 (.reg C.tk) lf.S.mem && wroteAt 1 536 4 (.lit 1) lf.S.mem &&
@@ -144,15 +160,13 @@ def pubOk : Bool :=
 
 /-! ## The window and the wait -/
 
-/-- The register `r`'s variable at the opening. -/
-def regVar (r : Reg64) : Nat := 20 + allRegs.idxOf r
-
 /-- The certificate knows the register at `drain`'s call. -/
 def isCallee (r : Reg64) : Bool := Open.callee.any fun x ↦ decide (x = r)
 
 def finOk : Bool :=
   isCallee C.pR && C.fins.regs.lookup C.pR == some (.var 1) &&
-    C.keep.all fun r ↦ isCallee r && C.fins.regs.lookup r == some (.var (regVar r))
+    C.keep.all (fun r ↦ isCallee r && C.fins.regs.lookup r == some (.var (regVar r))) &&
+    C.lits.all (fun x ↦ isCallee x.1 && C.fins.regs.lookup x.1 == some (.lit x.2)) && C.wrs.all fun p ↦ C.fins.slots.lookup p.1 == some (.var (regVar p.2))
 
 /-- What the code after the wait uses, as at the call. -/
 def waitRegs : List (Reg64 × Quiet.AV) :=
@@ -182,7 +196,7 @@ abbrev relBad : List (SBool × Bool) := [(gpcU, true), (ppU, true), (plU, false)
 def relLeaf (lf : Leaf) : Bool :=
   isAt lf.stop && ((decide (lf.stop = .at C.fin) && lf.S.reg .rsp == some (.ptr 0 0) &&
     C.regs.all (fun p ↦ match p.2 with
-      | .rel o | .sav o => lf.S.reg p.1 == some (.load 0 o 8) && decide (o + 8 ≤ C.N)
+      | .rel o | .sav o | .win o => lf.S.reg p.1 == some (.load 0 o 8) && decide (o + 8 ≤ C.N)
       | _ => lf.S.reg p.1 == some (.reg p.1)) &&
     lf.S.mem.all (fun w ↦ w.r == 1 && inW [(536, 4), (544, 4), (552, 8)] w) && writesIn [1] lf.S &&
     wroteAt 1 536 4 (.lit 0) lf.S.mem && wroteAt 1 544 4 (.lit 0) lf.S.mem && wroteAt 1 552 8 (.lit 0) lf.S.mem) ||
@@ -199,11 +213,13 @@ structure Ok : Prop where
   opn : Open.check C.cert C.fins C.code C.hd 60 C.openI (Open.openSt C.pR [] C.cert) = true
   fixed : C.fins.fixed C.cert = true
   fin : C.finOk = true
-  chk : Quiet.check C.pR C.slots C.wcode C.out (Quiet.start C.kn) = true
+  chk : Quiet.check C.pR C.slots C.wcode C.out (Quiet.start C.known) = true
   wait : C.waitOk = true
   last : Quiet.isInstr C.wcode[C.out - 1]? = true
   rel : C.relOk = true
-  cert : C.cert.wr = [] ∧ C.cert.call + 1 = C.ret ∧ C.pR ≠ .rsp
+  cert : C.cert.wr = C.wrs.map (·.1) ∧ C.cert.call + 1 = C.ret ∧ C.pR ≠ .rsp ∧ (∀ x ∈ C.wrs, (x.1, 8) ∈ C.frW) ∧
+    (∀ x ∈ C.wrs, ∀ y ∈ C.wrs, x.1 ≠ y.1 → x.1 + 8 ≤ y.1 ∨ y.1 + 8 ≤ x.1) ∧ (∀ p ∈ C.regs, ∀ o ∈ p.2.wins, (C.wrs.any fun x ↦ decide (x.1 = o) && decide (x.2 = p.1)) = true) ∧
+    ∀ o ∈ C.lslot.toList ++ C.regs.flatMap (·.2.savs), ∀ x ∈ C.wrs, x.1 + 8 ≤ o ∨ o + 8 ≤ x.1
   rd : (∀ o ∈ C.cert.rd, o ∈ C.slots) ∧ ∀ o ∈ C.cert.rd, ∀ o' ∈ C.cert.rd, o ≠ o' → o + 8 ≤ o' ∨ o' + 8 ≤ o
   slots : ∀ o ∈ C.slots, o + 8 ≤ C.N
   frW : ∀ s ∈ C.frW, s.1 + s.2 ≤ C.N ∧ ∀ o ∈ C.slots, s.1 + s.2 ≤ o ∨ o + 8 ≤ s.1
@@ -251,6 +267,7 @@ structure PubEnd [Host] (C : SiteC) (k : Nat) (pool F : BitVec 64) (s0 : Machine
   pR : reg st.data C.pR = pool
   lk : ∀ r ∈ C.lk.toList, reg st.data r = pool + BitVec.ofNat 64 536
   kept' : ∀ r ∈ C.keptR, reg st.data r = reg s0 r
+  wrs : ∀ p ∈ C.wrs, reg st.data p.2 = reg s0 p.2
   df : st.data.df = false
   kept : Kept s0.dmem st.data.dmem
   off : ∀ q, ¬ InRange pool 640 q → (∀ s ∈ C.frW, ¬ InRange (F + BitVec.ofNat 64 s.1) s.2 q) → st.data.dmem.get? q = s0.dmem.get? q
@@ -346,7 +363,7 @@ theorem pub_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
   · obtain ⟨c, hc, hcin⟩ := List.any_eq_true.1 hx
     exact absurd (mem_of_allOf hcs6 (List.contains_iff_mem.1 hcin)) (bad c hc)
   simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hx
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hst6, hsp6⟩, hpR6⟩, hkp6⟩, hlk6⟩, hmem6⟩, hwi6⟩, w128⟩, w384⟩, w512⟩, w520⟩, w528⟩, w536⟩, wl⟩, ws⟩ := hx
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hst6, hsp6⟩, hpR6⟩, hkp6⟩, hwr6⟩, hlk6⟩, hmem6⟩, hwi6⟩, w128⟩, w384⟩, w512⟩, w520⟩, w528⟩, w536⟩, wl⟩, ws⟩ := hx
   rw [hst6] at hpc6
   have hb0 : env.regions[0]? = some (F, C.N) := rfl
   have hb1 : env.regions[1]? = some (pool, 640) := rfl
@@ -356,7 +373,8 @@ theorem pub_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
     subst hv
     exact wordAt_of_bytesAt_n (hm6.bytesAt_write hb ho (wroteAt_get hw)) hx
   have e8 : ∀ x : BitVec 64, x.toNat < 256 ^ 8 := fun x ↦ x.isLt
-  refine .done _ ⟨hpc6, ?_, (hm6.regs _ _ hpR6).trans hL20, fun r hr ↦ ?_, fun r hr ↦ ?_, hm6.df.trans hdf, hm6.kept_ro hwf, fun q hq hfr ↦ ?_,
+  refine .done _ ⟨hpc6, ?_, (hm6.regs _ _ hpR6).trans hL20, fun r hr ↦ ?_, fun r hr ↦ ?_,
+    fun p hp ↦ hm6.regs _ _ (beq_iff_eq.1 (List.all_eq_true.mp hwr6 p hp)), hm6.df.trans hdf, hm6.kept_ro hwf, fun q hq hfr ↦ ?_,
     fun i hi hn ↦ ?_, hw6 (x := 0#64) (v := .lit 0) hb1 (by decide) w128 rfl (by decide),
     hw6 (x := 0#64) (v := .lit 0) hb1 (by decide) w384 rfl (by decide),
     hw6 (v := .ptr 0 C.env) hb1 (by decide) w512 ?_ (e8 _),
@@ -406,7 +424,7 @@ structure RelEnd (C : SiteC) (k : Nat) (pool F : BitVec 64) (s0 : MachineData) (
   pc : st.pc = Host.addrOf (k + C.fin)
   rsp : rspOf st.data = F
   regs : ∀ p ∈ C.regs, reg st.data p.1 = match p.2 with
-    | .rel o | .sav o => BitVec.ofNat 64 (wordOf s0.dmem (F + BitVec.ofNat 64 o) 8)
+    | .rel o | .sav o | .win o => BitVec.ofNat 64 (wordOf s0.dmem (F + BitVec.ofNat 64 o) 8)
     | _ => reg s0 p.1
   df : st.data.df = false
   kept : Kept s0.dmem st.data.dmem
@@ -512,6 +530,9 @@ theorem rel_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
       simp only [hv, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hx
       exact (hm6.regs _ _ hx.1).trans (ProverX64V3Clmul.Trace.load_eq_wordOf' env 0 o 8)
     | sav o =>
+      simp only [hv, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hx
+      exact (hm6.regs _ _ hx.1).trans (ProverX64V3Clmul.Trace.load_eq_wordOf' env 0 o 8)
+    | win o =>
       simp only [hv, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hx
       exact (hm6.regs _ _ hx.1).trans (ProverX64V3Clmul.Trace.load_eq_wordOf' env 0 o 8)
     | kept =>

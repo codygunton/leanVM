@@ -62,9 +62,9 @@ theorem calleeStop_grind {kg kr kf : Nat} {rt : Runtime} {Sg : Nat} {tb cell : B
   intro σ T p wp sc sponge proof openings h htb hoff m hP
   rw [show Kraken.Labels.label! grindSym = Host.addrOf kg from hp.label (j := 0) rfl]
   refine (hS σ T p wp sc sponge proof openings h m htb hoff hP).mono fun s hs =>
-    hs.elim Or.inl fun hs => Or.inr (Or.inl ?_)
+    hs.elim (fun hs => Or.inl ⟨hs.1, hs.2.1, hs.2.2.1⟩) fun hs => Or.inr (Or.inl ?_)
   obtain ⟨σ1, h1, h2, h3, h4, h5, h6⟩ := hs
-  exact ⟨h1, h2, h3, _, h5.2.2.1, h6⟩
+  exact ⟨h1, h2, h3, _, h5.2.2.1, h6.bind fun _ hs => .done _ ⟨hs.1, hs.2.1, hs.2.2.1⟩⟩
 
 end
 

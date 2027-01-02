@@ -15,7 +15,7 @@ lanes the group's limbs (`Slots`, `slots_in`).
 namespace ProverAsm.Bus.X64.Products.VMessage
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees
 open ProverAsm.Bus.X64.ProductsInto (badd bsub)
@@ -62,6 +62,7 @@ theorem gv_load (values : Array E) (j v h i : Nat) (hv : v < 8) (hh : h < 2) (hi
 section
 variable [Host] {rt : Runtime} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- The local area's 16-alignment. -/
 theorem al16_ok {c : Cut2} (hc : c.rs.take 8 = baseRs) {g : Nat → BitVec 64} {d : MachineData}
@@ -84,7 +85,7 @@ theorem n_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) sn
       (fun g d => LP S values ones eq task m0 j j g d ∧
         Vertical.covered ones (16 * j) (16 * j + 16) = false) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       AtL k S values ones eq task m0 gi j j (fun g' => g' 45 = envW m0 4 + BitVec.ofNat 64 (1536 * j) ∧
         64 * j + 64 ≤ values.size ∧ Vertical.covered ones (16 * j) (16 * j + 16) = false) st ∨
       AtL k S values ones eq task m0 gp j j (fun g' => (g' 46).toNat = 64 * j ∧ values.size < 64 * j + 64 ∧
@@ -103,7 +104,7 @@ theorem n_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
       (BitVec.ofNat 64 63)) (g 26)) = decide (values.size ≤ 64 * j + 63) := by
     rw [e64, addn, h26, ProverAsm.Bus.X64.ProductsInto.bult, toNat_of (by omega), toNat_of (by omega)]
     by_cases h : values.size ≤ 64 * j + 63 <;> simp [h]; omega
-  refine At2.walk hp hA (cuts := gcuts) (jt := jt) wN ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wN ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have c := hc.1
     change (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (g 29) (BitVec.ofNat 64 6))
@@ -141,14 +142,14 @@ theorem i_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) gi
       (fun g d => LP S values ones eq task m0 j j g d ∧ (g 45 = envW m0 4 + BitVec.ofNat 64 (1536 * j) ∧
         64 * j + 64 ≤ values.size ∧ Vertical.covered ones (16 * j) (16 * j + 16) = false)) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       AtL k S values ones eq task m0 bt j j (fun g' => Slots (Vertical.load values j) g' ∧
         Vertical.covered ones (16 * j) (16 * j + 16) = false) st) st := by
   obtain ⟨⟨⟨hB, hQ⟩, -, -⟩, h45, hin, hnc⟩ := hA.p
   let env := gi.envAt k g st.data
   have hb8 : env.base 8 = envW m0 4 + BitVec.ofNat 64 (1536 * j) := by
     rw [Env.base_eq (show env.regions[8]? = some (g 45, 1536) from rfl), h45]
-  refine At2.walk hp hA (cuts := gcuts) (jt := jt) wI ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wI ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   refine .done _ ⟨_, lstep (B := bt) (al := eqAl) hpre hS hA rfl rfl rfl rfl hm hpc eI σSlots_keys ksS bt_kinds rfl ?_ ?_
     (fun q hq => by cases hq) rfl ⟨fun s hs i hi => ?_, hnc⟩⟩

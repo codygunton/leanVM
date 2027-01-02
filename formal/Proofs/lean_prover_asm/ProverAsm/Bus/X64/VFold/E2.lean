@@ -17,7 +17,7 @@ the identity (to `g2`), the others are copied (`memcpy`, to `g2`). The edges are
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -71,6 +71,7 @@ theorem σRw_ok : (∀ j < 37, σRw.lookup j = none) ∧ σRw.lookup 99 = none :
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- The groups' facts at a cut of the search: the input's group count fits. -/
 theorem groups_size (hpre : VFoldPre rt S inputs r eq dst i inp m0) {gs : Array (Option Vertical.Group)}
@@ -157,10 +158,10 @@ theorem f2_toEnd (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
 /-- **The first input group's last probe**: the index 0 (not covered: rows, groups past the end,
 or copied), else to the run's end. -/
 theorem f2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f2 (fun g d => Pf2 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X rw2 Prw2 st ∨
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X rw2 Prw2 st ∨
       AtCX k S inputs dst i m0 X g2 Pg2 st ∨ AtCX k S inputs dst i m0 X e2 Pe2 st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
@@ -168,7 +169,7 @@ theorem f2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   obtain ⟨hnone, hend⟩ := f2_search hpre hS (at2_fst hA)
   let env := f2.envAt k g st.data
   have h47 : (Sym.var 47).eval env = BitVec.ofNat 64 (2 * (g 31).toNat) := hP.g47
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF2 ⟨trivial, trivial, rfl, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wF2 ⟨trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- not covered, rows
@@ -198,7 +199,7 @@ theorem f2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     obtain ⟨gs, hd⟩ := tag_groups _ c2
     obtain ⟨e, hs64⟩ := groups_size hpre hd
     rw [l16, e, hP.g47, ult2 (by omega) hs64, Bool.not_eq_false', decide_eq_true_eq] at c1
-    exact Eventually.mono (copy_g2 hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc rfl rfl rfl (y := .var 47) rfl
+    exact Eventually.monoR (copy_g2 hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc rfl rfl rfl (y := .var 47) rfl
       h47 (σ := []) (fun _ _ _ _ _ => rfl) h47 hP.pb hP.rc f2_cpy.1 f2_cpy.2 hd (hnone hc.2.2.1) c1 hX hx) fun _ h => .inr (.inl h)
   · -- the run's end
     exact .done _ (.inr (.inr (f2_toEnd hpre hS hX hA hm hpc (hend hc.1))))
@@ -228,10 +229,10 @@ theorem e2_cpy : callOk2 [] [] (resS 5632 400) e2 g2 15 wE2.S3 dirtyC [(8, 5632,
 /-- **The first input group's run's end**: covered, the identity (to `g2`); not covered, rows,
 groups past the end, or copied. -/
 theorem e2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) e2 (fun g d => Pe2 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X rw2 Prw2 st ∨
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X rw2 Prw2 st ∨
       AtCX k S inputs dst i m0 X g2 Pg2 st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
@@ -245,7 +246,7 @@ theorem e2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have hcov := end_test (A := e2) (k := k) (d := st.data) hP.toEnd (by omega) (rng_obj hrs hw hj).2.2.1
     ((rng_load hpre (by omega) hP.mem rfl hrs hw hj).2 hb15)
   have h47 : (Sym.var 47).eval env = BitVec.ofNat 64 (2 * (g 31).toNat) := hP.g47
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wE2 ⟨trivial, trivial, trivial, rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wE2 ⟨trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- covered: the identity
@@ -290,7 +291,7 @@ theorem e2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     obtain ⟨gs, hd⟩ := tag_groups _ c2
     obtain ⟨e, hs64⟩ := groups_size hpre hd
     rw [l16, e, hP.g47, ult2 (by omega) hs64, Bool.not_eq_false', decide_eq_true_eq] at c1
-    exact Eventually.mono (copy_g2 hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc rfl rfl rfl (y := .var 47) rfl
+    exact Eventually.monoR (copy_g2 hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc rfl rfl rfl (y := .var 47) rfl
       h47 (σ := []) (fun _ _ _ _ _ => rfl) h47 hP.pb hP.rc e2_cpy.1 e2_cpy.2 hd c3 c1 hX hx) fun _ h => .inr h
 
 end
