@@ -110,9 +110,9 @@ private theorem runs_of {b b0 : ProverX64V3Clmul.Shim.Ctx} {R R0 M M0 : BitVec 6
 /-- **There is a legal first call of C5.08 with an execution of it**: no pool is there yet. -/
 theorem packetCall_runs : ∃ c : PacketCall, c.Legal ∧ PoolUninit c.b.m0.dmem ∧ ∃ e r, c.Runs e r := by
   obtain ⟨b, R, M, Sw, S, Sc, ke, kp, k, ks, kw, T, h, -, -, k0, rfl⟩ := cold_entry (Sl := 400) (by decide)
-  obtain ⟨⟨_, _, _, _⟩, σ, m0, m, ⟨_, _, _, _, _⟩, -, w2, -, w4, w5, w6, hret, w7, w8, ax, aR, ab, ac, -, e1, e2, e3, e4, e5⟩ := written_call 0 0 0 0 0
-  dsimp only at ax aR ab ac e1 e2 e3 e4 e5
-  subst ax aR ab ac e1 e2 e3 e4 e5
+  obtain ⟨σ, m0, m, ⟨_, _, _, _, _⟩, w2, w4, w5, w6, hret, w8, ax, aR, ab, ac, -, e4, e5⟩ := written_state 0 0 0 0 0
+  dsimp only at ax aR ab ac e4 e5
+  subst ax aR ab ac e4 e5
   obtain ⟨hr, M', t', hk, hK⟩ := inv_step (inv_start w2 w4) w5
   let b' : ProverX64V3Clmul.Shim.Ctx := { bF k0 (400 + 1312) Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) with m0 := m }
   have got : ∀ {q}, CallByte (ProverX64V3Clmul.Shim.frameSize + 130160) 8 argR 0#64 0 m q → GotApart q 1 := fun hq ↦ Classical.not_not.1 fun hn ↦ (w6.own _ hq).2 (.inr hn)
@@ -132,16 +132,13 @@ theorem packetCall_runs : ∃ c : PacketCall, c.Legal ∧ PoolUninit c.b.m0.dmem
     live := fun _ h ↦ nomatch h }
   obtain ⟨t'', hI, hO, hM⟩ := hk.laterCalls h.legal h.objects hr.2.1 hr.2.2 b' wInput argR rfl ⟨⟨⟨rfl, rfl⟩, hr.2.1, fun _ _ ↦ rfl, fun q hq ↦ w5.quiet.own q (hK q (hq.imp_right .inl)), fun _ h _ ↦ h, fun _ h ↦ .inl h⟩, hk.hole, hr⟩ h.prove C
     fun q hq ↦ ⟨fun hx ↦ (w6.own q hq).2 (hK q (.inl hx)), fun hx ↦ (w6.own q hq).2 (hK q (.inr (.inl hx)))⟩
-  obtain ⟨c, h1, e, h2⟩ := runs_of h rfl rfl h.prove hI hO hM (b := b') hret w6.thread fun r hr hr0 ↦ (w7 r hr hr0).imp fun _ h ↦ h.2
+  obtain ⟨c, h1, e, h2⟩ := runs_of h rfl rfl h.prove hI hO hM (b := b') hret w6.thread fun r hr hr0 ↦ ⟨_, random_off hr hr0⟩
   exact ⟨c, h1, e ▸ w8, h2⟩
 
 /-- **There is a legal later call of C5.08 with an execution of it**: the process has a pool of two threads. -/
 theorem packetCall_runs_warm : ∃ c : PacketCall, c.Legal ∧ ¬ PoolUninit c.b.m0.dmem ∧ TopologyAt 2 c.b.m0.dmem ∧ ∃ e r, c.Runs e r := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨b0, _, _, Sw, S, Sc, ke, kp, k, ks, kw, T, h, -, -, k0, rfl⟩ := cold_entry (Sl := 400) (by decide)
-  obtain ⟨⟨_, _, _, _⟩, _, _, _, _, -, -, -, -, -, -, -, w7, -, -, -, -, -, -, e1, e2, e3, -, -⟩ := written_call 0 0 0 0 0
-  dsimp only at e1 e2 e3
-  subst e1 e2 e3
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨K, hTop, hU, -, -, -, hIn, -, hI, hO, -, -⟩ := LaterCall.premisesL hostFacts2 threads2 hX h.prove
   obtain ⟨hret, -, -, t', hI2, hO2, hM2⟩ := later_ret (b := warmB k0) K { hIn with rt := hIn.rt }
@@ -156,7 +153,7 @@ theorem packetCall_runs_warm : ∃ c : PacketCall, c.Legal ∧ ¬ PoolUninit c.b
     unfold ImageWindows.idxAddr at e
     rw [e, h3] at hw
     bv_omega)
-  obtain ⟨c, h1, e, h2⟩ := runs_of (b := retB (warmB k0)) h rfl rfl h.prove hI2 hO2 hM2 hret rfl fun r hr hr0 ↦ (w7 r hr hr0).imp fun _ h ↦ h.2
+  obtain ⟨c, h1, e, h2⟩ := runs_of (b := retB (warmB k0)) h rfl rfl h.prove hI2 hO2 hM2 hret rfl fun r hr hr0 ↦ ⟨_, random_off hr hr0⟩
   refine ⟨c, h1, e ▸ fun hu ↦ hU (hu.of_agree fun i hi ↦ ?_), e ▸ ProverX64V3Clmul.Runtime.TopologyAt.of_agree hTop fun i hi ↦ far topologyLabel (by decide +kernel) i (Nat.lt_of_lt_of_le hi (by decide)), h2⟩
   have hf := far poolLabel (by decide +kernel) (8 + i) (by omega)
   rw [← ProverAsm.Runtime.add_ofNat_add] at hf

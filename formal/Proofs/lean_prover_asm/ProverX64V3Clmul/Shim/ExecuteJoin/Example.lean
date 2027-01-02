@@ -1,13 +1,15 @@
 import ProverX64V3Clmul.Shim.ExecuteJoin.Closed
 import ProverAsm.Witness.ColdRandom
+import ProverX64V3Clmul.Runtime.HostSame
 import ProverAsm.Witness.FaultInput
+import ProverAsm.Witness.ModelLibrary
 import ProverAsm.Runtime.LibcWitness.Steps
 import ProverAsm.Heavy
 
 /-!
 # A proper call of `leanvm_prover_execute`, on one host (x86-64)
 
-**`proper_call`**: the premises of `ExecuteCorrect` hold together, with no premise, on `ColdLib.host2` at the first call of a process, for an input on which the executor halts. **`legal_call`**: so there is a legal call (`Call.Legal`), and the theorems
+**`proper_call`**: the premises of `ExecuteCorrect` hold together, with no premise, on `hostE`, a host with a C library beside the program (`Witness/ModelLibrary.lean`), at the first call of a process, for an input on which the executor halts. **`legal_call`**: so there is a legal call (`Call.Legal`), and the theorems
 of the join are not empty.
 
 **`proper_again`**: if a proper call returns, the same call is proper again in the memory that it left, and `between_refl` the caller may do nothing between the two. So what the text says of a later call is not empty either.
@@ -281,18 +283,74 @@ private theorem call_off {T : Nat → MachineState} {st : MachineState} {P : Mac
     exact h
   exact fun i hi ↦ NativeRustcX64.Eventually.callOff (Bad := (· ∈ [noCode])) (fun _ _ h ↦ h) (by rw [← hi]; exact (hT.base i).trans hb) (h' _ exit_same) hT hP i hi
 
-/-- **The model's library keeps off the return address.** -/
-private theorem keeps_off {p : Thread} {B : Nat} (hp : p.rt = wrt B) (hL : Library p) {T : Nat → MachineState} (hT : Trace T) (hb : (T 0).data.fsBase = Host.tp) : ∃ e, KeepsOff p noCode T e := by
+/-- **The model's library that is code keeps off the return address** in the calls for random bytes of an execution of `host2`. -/
+theorem random_off {B : Nat} {T : Nat → MachineState} (hT : Trace T) (hb : (T 0).data.fsBase = Host.tp) : @ProverAsm.Runtime.Hrk.HrkCallsWith (Frozen.P08.exitHost [noCode]) (wrt B) (CallOff (· ∈ [noCode]) T) (fun _ _ _ _ ↦ True) B bumpW anyAnswer := by
   have h := hrkCalls_of_lib dfKept2 entropy2 libc_in B B
   have weak : ∀ {l : Label} {P : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}, (∀ m m', Q m m' → Q' m m') → CallSpec ProverAsm.Runtime.Hrk.Comes l P Q → CallSpec (CallOff (· ∈ [noCode]) T) l P Q' := fun hQ h m hm ↦
     call_off hT hb ((h m hm).mono fun _ h ↦ ⟨h.1, h.2.1, hQ _ _ h.2.2⟩) fun _ h ↦ ⟨h.1, h.2.1⟩
-  have hR : ProverAsm.Runtime.Hrk.HrkCallsWith (wrt B) (CallOff (· ∈ [noCode]) T) (fun _ _ _ _ ↦ True) B bumpW anyAnswer :=
-    ⟨h.errno, fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.getrandom σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.syscall σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.read σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, trivial⟩) (h.open64 σ)⟩
-  have key : ∀ H : Host, H = host2 → @Library H p ∧ @ProverAsm.Runtime.Hrk.HrkCallsWith H p.rt (CallOff (· ∈ [noCode]) T) (fun _ _ _ _ ↦ True) p.rt.budget bumpW anyAnswer := by
+  have key : ∀ H : Host, H = host2 → @ProverAsm.Runtime.Hrk.HrkCallsWith H (wrt B) (CallOff (· ∈ [noCode]) T) (fun _ _ _ _ ↦ True) B bumpW anyAnswer := by
     rintro _ rfl
-    rw [hp]
-    exact ⟨hL, hR⟩
-  exact ⟨bumpW, (key _ exit_same).1, (key _ exit_same).2⟩
+    exact ⟨h.errno, fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.getrandom σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.syscall σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.read σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, trivial⟩) (h.open64 σ)⟩
+  exact key _ exit_same
+
+/-! ## The host with a library beside the program -/
+
+/-- **The host of the examples**: `host2`'s program beside the C library of `Witness/ModelLibrary.lean`, which grants each `malloc` that has room. -/
+@[reducible] noncomputable def hostE : Host := hostM (wrt (400 + 1312)) tbP (GrantsM (400 + 1312))
+
+section
+variable {rt : Runtime} {tb : BitVec 64} {more : MachineState → MachineState → Prop}
+
+/-- It has `host2`'s labels, addresses and thread. -/
+theorem sameM : HostSame (hostM rt tb more) host2 := ⟨labelsM, funext addrM, rfl, rfl⟩
+
+/-- A return address above `2 ^ 31` is at no directive, so the host with data there is the same one. -/
+theorem exit_sameM {a : Int64} (ha : 2 ^ 31 ≤ a.toBitVec.toNat) : @Frozen.P08.exitHost (hostM rt tb more) [a] = hostM rt tb more := by
+  let _ := hostM rt tb more
+  refine mask_none fun k hk ↦ ?_
+  have h := (addr_low k).2
+  rw [← addrM (rt := rt) (tb := tb) (gives := more), show @Host.addrOf (hostM rt tb more) k = a from List.mem_singleton.1 hk] at h
+  omega
+
+/-- No pinned function of the lists is missing there. -/
+theorem loadedM : @CodeLoaded (hostM rt tb more) := fun f hf ↦ (List.mem_append.1 hf).elim (@listM rt tb more f) (@moreM rt tb more f)
+
+theorem back_M {a : Int64} (ha : 2 ^ 31 ≤ a.toBitVec.toNat) : ¬ (@Host.library (hostM rt tb more)).entry a := fun h ↦ absurd (lowM h) (Nat.not_lt.2 ha)
+
+/-- **What `KeepsOff` asks**, on each execution: the library answers in one step, so it is at no return address on its way. -/
+theorem keepsOffM {p : Thread} (hL : @Library (hostM p.rt p.tb more) p) {a : Int64} (ha : 2 ^ 31 ≤ a.toBitVec.toNat) {r : Nat → MachineState} (hr : @Trace (hostM p.rt p.tb more) r) : @KeepsOff (hostM p.rt p.tb more) p a r bumpW := by
+  obtain ⟨e0, e1, e2, e3, e4⟩ := @Meets.calls (hostM p.rt p.tb more) p.rt p.tb bumpW p.rt.budget meetsM r hr (· ∈ [a]) fun _ hb ↦ List.mem_singleton.1 hb ▸ back_M ha
+  refine @KeepsOff.mk (hostM p.rt p.tb more) p a r bumpW (by rw [exit_sameM ha]; exact hL) ?_
+  have weak : ∀ {l : Label} {P : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}, (∀ m m', Q m m' → Q' m m') → @ProverAsm.Runtime.Hrk.CallSpec (@Frozen.P08.exitHost (hostM p.rt p.tb more) [a]) (CallOff (· ∈ [a]) r) l P Q →
+      @ProverAsm.Runtime.Hrk.CallSpec (@Frozen.P08.exitHost (hostM p.rt p.tb more) [a]) (CallOff (· ∈ [a]) r) l P Q' := fun hQ h m hm i hi ↦ (h m hm i hi).imp (fun ⟨b, h1, h2, h3⟩ ↦ ⟨b, h1, ⟨h2.1, h2.2.1, hQ _ _ h2.2.2⟩, h3⟩) id
+  exact @ProverAsm.Runtime.Hrk.HrkCallsWith.mk (@Frozen.P08.exitHost (hostM p.rt p.tb more) [a]) _ _ _ _ _ _ e0 (fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (e1 σ)) (fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (e2 σ))
+    (fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (e3 σ)) fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, trivial⟩) (e4 σ)
+
+/-- **A call that is proper at `host2` is proper there.** -/
+theorem proper_M {p : Thread} {K : BitVec 64 → Prop} {σ : RtState} {a : Args} {m : MachineData} (h : @Proper host2 p K σ a m) (ha : 2 ^ 31 ≤ (retOf m).toBitVec.toNat) : @Proper (hostM rt tb more) p K σ a m := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -, h10, -, h12, h13, h14, h15, h16⟩ := h
+  refine @Proper.mk (hostM rt tb more) p K σ a m h1 h2 h3 h4 h5 h6 h7 h8 (fun f _ k _ i _ e ↦ ?_) (h10.trans sameM.tp.symm) (back_M ha) h12 h13 h14 h15 h16
+  have h := (addr_low (k + i)).2
+  rw [← addrM (rt := rt) (tb := tb) (gives := more), ← e] at h
+  omega
+
+end
+
+theorem noCode_high : 2 ^ 31 ≤ noCode.toBitVec.toNat := by decide
+
+/-- **The thread of the examples**: the witness's runtime with 1712 bytes of stack for the library. -/
+abbrev thrE : Thread := ⟨wrt (400 + 1312), tbP, PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel, 0x20000⟩
+
+host_same Closed.Thread.file Closed.Placement Closed.Started Closed.Between Closed.Inv
+
+/-- The kept bytes of the process are the same there. -/
+theorem file_M {rt : Runtime} {tb : BitVec 64} {more : MachineState → MachineState → Prop} {p : Thread} : @Thread.file (hostM rt tb more) p = @Thread.file host2 p := by rw [Closed.Thread.file.hostSame _ _ sameM]
+
+/-- **The library and the runtime's code there**, for the thread of the examples. -/
+theorem library_E : @Library hostE thrE :=
+  @Library.mk hostE _ (answersM _) (codeM (rt := wrt (400 + 1312)) (current2 _) (fun _ ↦ trivial) (DrainWalk.ownFixed_witness _) (Sl := 400) (lib := 0) (Sc := 400 + 416) (by omega) (by omega) (Nat.le_refl _) (by
+    unfold ProverAsm.Runtime.Spawn.StackLeft ProverAsm.Runtime.Spawn.threadStack
+    decide) _) (getenvM _ _)
 
 private theorem slot_low {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : (gotAddr l + BitVec.ofNat 64 i).toNat < 0x2000 := by
   obtain ⟨e, h1, h2⟩ := hostFacts2.slot l (List.mem_append_right _ hl)
@@ -338,12 +396,11 @@ private theorem written_input (B n : Nat) (w : BitVec 64) :
       unfold Written at hw
       omega) rfl slots
 
-/-- **The premises of `ExecuteCorrect` hold together** at a first call of a process: the process starts at `m0`, the caller writes (`Between`), and its call from `m` is proper. RAX, RDX and RBP are any words, as they are at a call, and so is one word high in the caller's stack; the words that the result goes to hold `n` and `0`. -/
-theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args), CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧
-    retOf m = noCode ∧ (∀ r, Trace r → (r 0).data.fsBase = Host.tp → ∃ e, KeepsOff p noCode r e) ∧ PoolUninit m.dmem ∧ a.x = wInput ∧ a.R = argR ∧ a.buf = 0 ∧ a.cap = 0 ∧
-    m = mW Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) s v b w n ∧
-    p.rt = wrt (400 + 1312) ∧ p.tb = tbP ∧ p.off = PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel ∧ σ = σ0 ∧ a.n = Shim.frameSize + 130160 := by
-  obtain ⟨_, _, B, Sw, -, hB, hSw, -, hR, -⟩ := cold_holds (Sl := 400) (lib := 0) (by omega) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
+/-- **The process and the caller at a first call**, as far as they speak of the data only: the process starts at `m0`, the caller writes (`Between`), and its call from `m` is proper. RAX, RDX and RBP are any words, as they are at a call, and so is one word high in the caller's stack; the words that the
+result goes to hold `n` and `0`. -/
+theorem written_state (s v b w : BitVec 64) (n : Nat) : ∃ (σ : RtState) (m0 m : MachineData) (a : Args), Placement thrE ∧ Started thrE σ m0 ∧ Between thrE thrE.file σ m0 σ m ∧ Proper thrE thrE.file σ a m ∧
+    retOf m = noCode ∧ PoolUninit m.dmem ∧ a.x = wInput ∧ a.R = argR ∧ a.buf = 0 ∧ a.cap = 0 ∧ m = mW Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) s v b w n ∧ σ = σ0 ∧ a.n = Shim.frameSize + 130160 := by
+  let B : Nat := 400 + 1312
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   have I := loadedF hostFacts2 hX
   rw [← stack_eqF (k := 0) (B := B)] at I
@@ -357,15 +414,13 @@ theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : Rt
     rw [ProverAsm.Runtime.BarFix.one hx] at h
     unfold Written at hq
     omega
-  refine ⟨⟨wrt B, tbP, PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel, Sw⟩, σ0, FirstCall.mX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, ⟨wInput, argR, 0#64, 0, Shim.frameSize + (bF 0 B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).S⟩,
-    ?_, ?_, ?_, ?_, ?_, ?_, hret, ?_, ?_, rfl, rfl, rfl, rfl, rfl, congrArg wrt hB, rfl, rfl, rfl, rfl⟩
-  · exact fun f hf ↦ (List.mem_append.1 hf).elim (list2 f) (more2 f)
+  refine ⟨σ0, FirstCall.mX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, ⟨wInput, argR, 0#64, 0, Shim.frameSize + (bF 0 B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).S⟩,
+    ?_, ?_, ?_, ?_, hret, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · exact ⟨⟨I.link, I.held.cellsNoWrap, I.held.cellsGot, I.held.cellsOff, I.held.cellsApart, hx.path⟩, fun l hl ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
       rcases hl with rfl | rfl
       · exact fun h ↦ Nat.ne_of_gt hx.tablePos (congrArg BitVec.toNat h)
       · exact tables_pos windows2, hx.tableAt⟩
-  · exact ⟨hR, .of_contracts dfKept2 hR, getenv2 _ _⟩
   · exact {
       file := I.file
       loader := I.loader
@@ -399,9 +454,9 @@ theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : Rt
       room := by
         refine ⟨?_, ?_⟩
         · refine Nat.le_trans ?_ (Nat.le_add_left _ _)
-          show B + 32768 ≤ 130160
+          show 400 + 1312 + 32768 ≤ 130160
           omega
-        · show B + 8224 ≤ Sw
+        · show 400 + 1312 + 8224 ≤ 0x20000
           omega
       apart := ⟨fun q hq ↦ ⟨(V.areas q hq).1, (V.areas q hq).2.1, (V.areas q hq).2.2.1⟩, fun q hq ↦ ⟨(V.out q hq).1, (V.out q hq).2.1⟩, fun q hq ↦ (V.buf q hq).1⟩
       own := fun q hq ↦ by
@@ -428,8 +483,6 @@ theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : Rt
               rw [ProverAsm.Runtime.BarFix.one hx] at *
               exact hq)
       heap := fun _ h ↦ nomatch h }
-  · intro T hT hb
-    exact keeps_off rfl ⟨hR, .of_contracts dfKept2 hR, getenv2 _ _⟩ hT hb
   · refine (I.first.once (poolLabel, 8) (by decide +kernel)).of_agree fun i hi ↦ wrote_same fun hw ↦ ?_
     have hm : poolLabel ∈ LaterCall.windowLabels := by decide +kernel
     have e := hX poolLabel hm
@@ -440,19 +493,29 @@ theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (p : Thread) (σ : Rt
     rw [e] at hw
     bv_omega
 
+/-- **The premises of `ExecuteCorrect` hold together** at a first call of a process, beside the library: those on the data as in `written_state`, and on each execution what the library does. -/
+theorem written_call (s v b w : BitVec 64) (n : Nat) : ∃ (σ : RtState) (m0 m : MachineData) (a : Args), (letI : Host := hostE; CodeLoaded ∧ Placement thrE ∧ Library thrE ∧ Started thrE σ m0 ∧ Between thrE thrE.file σ m0 σ m ∧ Proper thrE thrE.file σ a m ∧
+      (∀ r, Trace r → KeepsOff thrE noCode r bumpW) ∧ PoolUninit m.dmem) ∧ retOf m = noCode ∧ a.x = wInput ∧ a.R = argR ∧ a.buf = 0 ∧ a.cap = 0 ∧ m = mW Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) s v b w n ∧ σ = σ0 ∧ a.n = Shim.frameSize + 130160 := by
+  obtain ⟨σ, m0, m, a, h1, h2, h3, h4, hr, h5, h6⟩ := written_state s v b w n
+  refine ⟨σ, m0, m, a, ⟨loadedM, ?_, library_E, ?_, ?_, ?_, fun r hr ↦ keepsOffM library_E noCode_high hr, ?_⟩, hr, h6⟩
+  · rw [Closed.Placement.hostSame _ _ sameM]; exact h1
+  · rw [Closed.Started.hostSame _ _ sameM]; exact h2
+  · rw [Closed.Between.hostSame _ _ sameM, file_M]; exact h3
+  · rw [file_M]; exact proper_M h4 (hr ▸ noCode_high)
+  · rw [labelsM]; exact h5
+
 /-- **The premises of `ExecuteCorrect` hold together** at a first call of a process, on one execution. -/
-theorem proper_call : ∃ (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64), CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧
+theorem proper_call : ∃ (_ : Host) (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64), CodeLoaded ∧ Placement p ∧ Library p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ Proper p p.file σ a m ∧
     Trace r ∧ r 0 = ⟨m, Kraken.label! executeLabel⟩ ∧ KeepsOff p (retOf m) r e ∧ PoolUninit m.dmem ∧ ∃ ex, a.x.execution = .ok ex := by
-  obtain ⟨p, σ, m0, m, a, h1, h2, h3, h4, h5, h6, hR, h7, h8, hx, -⟩ := written_call 0 0 0 0 0
-  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Kraken.label! executeLabel⟩
-  obtain ⟨e, he⟩ := h7 T hT (by rw [hT0]; exact h6.thread)
-  exact ⟨p, σ, m0, m, a, T, e, h1, h2, h3, h4, h5, h6, hT, hT0, hR ▸ he, h8, hx ▸ CallInput.executes⟩
+  obtain ⟨σ, m0, m, a, ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, hR, hx, -⟩ := written_call 0 0 0 0 0
+  obtain ⟨T, hT, hT0⟩ := traceG (tb := tbP) (B := 400 + 1312) ⟨m, @Kraken.Labels.label! (@instLabelsOfHost hostE) executeLabel⟩
+  exact ⟨hostE, thrE, σ, m0, m, a, T, _, h1, h2, h3, h4, h5, h6, hT, hT0, hR ▸ h7 T hT, h8, hx ▸ CallInput.executes⟩
 
 /-- **There is a legal call.** -/
-theorem legal_call : ∃ c : Call, AllPlaced ∧ c.Legal := by
-  obtain ⟨p, σ, m0, m, a, -, -, hl, hL, hB, hS, hQ, hC, -⟩ := proper_call
+theorem legal_call : ∃ (_ : Host) (c : Call), AllPlaced ∧ c.Legal := by
+  obtain ⟨_, p, σ, m0, m, a, -, -, hl, hL, hB, hS, hQ, hC, -⟩ := proper_call
   obtain ⟨c, hc, -⟩ := legal_of hL hB (inv_step (inv_start hL hS) hQ) hC
-  exact ⟨c, ⟨fun f hf ↦ hl f (List.mem_append_left _ hf), fun f hf ↦ hl f (List.mem_append_right _ hf)⟩, hc⟩
+  exact ⟨_, c, ⟨fun f hf ↦ hl f (List.mem_append_left _ hf), fun f hf ↦ hl f (List.mem_append_right _ hf)⟩, hc⟩
 
 end ProverX64V3Clmul.Shim.ExecuteJoin
 

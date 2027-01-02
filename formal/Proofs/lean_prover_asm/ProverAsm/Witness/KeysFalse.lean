@@ -1,9 +1,10 @@
 module
 
-public import ProverAsm.Witness.ColdLibPanic
+public import ProverAsm.Witness.ColdLibFacts
 public import ProverAsm.Witness.FirstEntry
 public import ProverX64V3Clmul.Shim.StartK.RandomStateFalse
 import ProverAsm.Contract.Prove.KeysPreChanged
+import ProverAsm.Runtime.LibcWitness.AnyHost
 import ProverAsm.Runtime.LibcWitness.Steps
 import ProverAsm.Heavy
 public meta import ProverAsm.Witness.CallLabels
@@ -12,7 +13,7 @@ public meta import ProverAsm.Witness.EntryProve
 /-!
 # `RandomStateSpec` is false on a closed host (x86-64)
 
-**`randomStateSpec_false`**: on `host3` (`Witness/ColdLibPanic.lean`: the pinned functions of the package, a model library that answers each request, `panic_fmt` as `ud2`) no `RandomStateSpec` holds for
+**`randomStateSpec_false`**: on `host2` (`Witness/ColdLib.lean`: the pinned functions of the package, a model library that answers each request, `panic_fmt` as `ud2`) no `RandomStateSpec` holds for
 the stack sizes from 848 to 130160 bytes, among them the size at `start`'s call. There is no premise.
 
 The state (`mK`) is the memory of the first call of `Witness/FirstEntry.lean` with three changes: the 16 bytes at `.LCPI1124_0` are `8`, `DEVICE` is not opened (`3`), and the return address is outside the program.
@@ -94,7 +95,7 @@ end
 
 /-! ## The closed host -/
 
-attribute [local instance high] host3
+attribute [local instance high] host2
 attribute [local instance high] instLabelsOfHost
 
 private theorem rg {A n : Nat} {q : BitVec 64} (h : InRange (BitVec.ofNat 64 A) n q) (h1 : A + n < 2 ^ 64) : A ≤ q.toNat ∧ q.toNat < A + n := by
@@ -108,7 +109,7 @@ private theorem win {l : Label} (hl : l ∈ callLabels) {o n : Nat} (hn : o + n 
     idxAddr callLabels l ≤ q.toNat ∧ q.toNat < idxAddr callLabels l + 0x4000 ∧ 0x1000000 ≤ q.toNat := by
   have hx : callLabels.idxOf l < callLabels.length := List.idxOf_lt_length_of_mem hl
   have hf := call_few
-  rw [windows3 l hl, ← BitVec.ofNat_add] at h
+  rw [windows2 l hl, ← BitVec.ofNat_add] at h
   have e : idxAddr callLabels l = 0x1000000 + 0x4000 * callLabels.idxOf l := rfl
   have := rg h (by omega)
   omega
@@ -166,14 +167,14 @@ private theorem mK_rsp : rspOf mK = rspOf m3 := by
   rw [mK_regs]
 
 theorem prove3 : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code k :=
-  placed3 (f := Place.Prove2.fLeanvmProverProve) (by unfold functions; simp [Place.Prove2.fns])
+  placed2 (f := Place.Prove2.fLeanvmProverProve) (by unfold functions; simp [Place.Prove2.fns])
 
 /-- **The state meets the precondition of `RandomState::new`'s contract**, for each stack size up to the call's. -/
 theorem state_pre {B S : Nat} (hS : S ≤ 130160) : CallRule mK ∧ RtPre (wrt B) S σ0 mK ∧ KeysPre (InRegions (startWrites tbP)) tbP σ0 mK S ∧ ¬ KeysDrawn tbP mK.dmem ∧ BadCall mK.dmem := by
   obtain ⟨k, hk⟩ := prove3
-  have hX : LaterCall.InWindows := fun l hl ↦ windows3 l hl
-  obtain ⟨L, -, -⟩ := premisesF (B := B) hostFacts3 hX hk
-  have hI := inputF (k := k) (B := B) hostFacts3
+  have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
+  obtain ⟨L, -, -⟩ := premisesF (B := B) hostFacts2 hX hk
+  have hI := inputF (k := k) (B := B) hostFacts2
   have himg := L.image
   obtain ⟨t1, t2, t3⟩ := two_in
   obtain ⟨o1, o2, o3⟩ := objs_in
@@ -185,16 +186,16 @@ theorem state_pre {B S : Nat} (hS : S ≤ 130160) : CallRule mK ∧ RtPre (wrt B
     have h : Mapped m3.dmem r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → OffRun σ0 (frameSize + 130160) 1 _ _ _ m3 q := (List.mem_append.mp hr).elim (himg.held.held r) (himg.held.cells r)
     exact ⟨h.1, fun q hq ↦ ⟨(h.2 q hq).1, (h.2 q hq).2.1, fun hx ↦ (h.2 q hq).2.2 (.inr (.inr (.inr hx)))⟩⟩
   have h0 : ImageHere proveImageAll S σ0 tbP (startOf cellsAt scratchDtpoffLabel) m3 :=
-    ⟨setup_sub_all, himg.imageLink (ne_zero windows3 path_mem), himg.file, himg.loader, fun r hr ↦ ⟨(off r hr).1, fun q hq ↦ ⟨((off r hr).2 q hq).1, ((off r hr).2 q hq).2.1⟩⟩, L.hole,
+    ⟨setup_sub_all, himg.imageLink (ne_zero windows2 path_mem), himg.file, himg.loader, fun r hr ↦ ⟨(off r hr).1, fun q hq ↦ ⟨((off r hr).2 q hq).1, ((off r hr).2 q hq).2.1⟩⟩, L.hole,
       fun q hq ⟨r, hr, hx⟩ ↦ ((off r hr).2 q hx).2.2 (hmono q hq)⟩
   have hst0 : ProverX64V3Clmul.Shim.StartK.StartStatics σ0 m3.dmem (stackRegion m3 S) [] := by
     obtain ⟨⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12⟩, -⟩ := L.hyp.statics
     exact startStatics_here h0 ⟨c1, c2, c3, c4, c5, c6, c7, h0.file.relJt h0.link.link compiled_in, c8, c9, c10, c11, c12⟩ hrt.2.2.1 hrt.2.2.2.2.1.2.1
       (fun b hb ↦ by
-        have h3 := ((firstF (G := slotOf) (C := startOf cellsAt) hostFacts3 hX).once _ (List.mem_append_left _ proveImageAll_statics.tables)).2
+        have h3 := ((firstF (G := slotOf) (C := startOf cellsAt) hostFacts2 hX).once _ (List.mem_append_left _ proveImageAll_statics.tables)).2
         rw [gPowBlocks_none (d := m3.dmem) (fun h ↦ absurd (h3.symm.trans h) (by decide))] at hb
         cases hb) (fun _ h ↦ nomatch h)
-  have hst := (firstF (G := slotOf) (C := startOf cellsAt) hostFacts3 hX).random
+  have hst := (firstF (G := slotOf) (C := startOf cellsAt) hostFacts2 hX).random
   have ha : (rspOf m3).toNat % 16 = 8 := hI.align
   have hk0 := keysPre_here h0 hst0 hst ha
   -- the changed bytes
@@ -241,7 +242,7 @@ theorem state_pre {B S : Nat} (hS : S ≤ 130160) : CallRule mK ∧ RtPre (wrt B
       ∀ {n : Nat}, n ≤ 0x4000 → ∀ q, InRange (addrOf l) n q → mK.dmem.get? q = m3.dmem.get? q := fun l hl n hn q hq ↦
     hwin l hl (o := 0) (n := n) (by omega) q (by rw [show addrOf l + BitVec.ofNat 64 0 = addrOf l from BitVec.add_zero _]; exact hq)
   have hgot : ∀ l ∈ slotLabels, ∀ q, InRange (gotAddr l) 8 q → mK.dmem.get? q = m3.dmem.get? q := fun l hl q hq ↦ same fun hc ↦ by
-    obtain ⟨e, -, h2⟩ := hostFacts3.slot l hl
+    obtain ⟨e, -, h2⟩ := hostFacts2.slot l hl
     rw [e] at hq
     have h3 := rg hq (by omega)
     rcases hc with hc | hc | hc
@@ -289,7 +290,7 @@ theorem state_pre {B S : Nat} (hS : S ≤ 130160) : CallRule mK ∧ RtPre (wrt B
     · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
       exact hgot l (got_in l hl)
   · -- the thread's keys are not drawn
-    have hz := FirstCall.cell_word (k := 16) (n := 1) hostFacts3 o3 (by decide) (cell_zero hostFacts3 o3 keys_ne (o := 16) (n := 1) (by decide))
+    have hz := FirstCall.cell_word (k := 16) (n := 1) hostFacts2 o3 (by decide) (cell_zero hostFacts2 o3 keys_ne (o := 16) (n := 1) (by decide))
     have hcell : (tbP + addrOf keysDtpoffLabel, 24) ∈ proveImageAll.cells tbP := List.mem_map.2 ⟨(keysDtpoffLabel, 24), o3, rfl⟩
     have hc : (tbP + addrOf keysDtpoffLabel, 24) ∈ imageRegions proveImageAll tbP := List.mem_append_right _ hcell
     have hz' : ProverAsm.Runtime.WordAt mK.dmem (tbP + addrOf keysDtpoffLabel + BitVec.ofNat 64 16) 1 0 := hz.of_agree fun i hi ↦ same fun hx ↦ by
@@ -306,11 +307,11 @@ theorem state_pre {B S : Nat} (hS : S ≤ 130160) : CallRule mK ∧ RtPre (wrt B
 
 /-- Each directive of the host is below `2 ^ 31`. -/
 private theorem addr_low (j : Nat) : (Host.addrOf j).toBitVec.toNat < 2 ^ 31 := by
-  have e : Host.addrOf j = Int64.ofNat (bytes ((placeProg codes callLabels ++ lib3).take j)) := seq_addr (hb := lib_lt (Nat.le_trans (joined_bytes codes) Place.All.size_ok) Place.All.few_ok lib3_size) j
-  have h1 := bytes_take (placeProg codes callLabels ++ lib3) j
+  have e : Host.addrOf j = Int64.ofNat (bytes ((placeProg codes callLabels ++ lib2).take j)) := seq_addr (hb := lib_lt (Nat.le_trans (joined_bytes codes) Place.All.size_ok) Place.All.few_ok lib2_size) j
+  have h1 := bytes_take (placeProg codes callLabels ++ lib2) j
   rw [bytes_append, place_bytes (Nat.le_trans (joined_bytes codes) Place.All.size_ok)] at h1
   have h0 : PlaceHost.dataAt = 0x1000000 := rfl
-  have h2 := lib3_size
+  have h2 := lib2_size
   have h3 := call_few
   rw [e, Int64.toBitVec_ofNat', BitVec.toNat_ofNat]
   omega
@@ -345,14 +346,19 @@ theorem state_ret : retOf mK = Int64.ofBitVec (BitVec.allOnes 64) := by
 
 /-- **`RandomStateSpec` is false on this host**, with no premise. -/
 theorem randomStateSpec_false {B S : Nat} (h : 848 ≤ S) (h' : S ≤ 130160) : ¬ RandomStateSpec (wrt B) S (InRegions (startWrites tbP)) tbP := by
-  obtain ⟨_, hp⟩ := placed3 (f := Place.Isa1.fRandomRandomState) (by unfold functions; simp [Place.Isa1.fns])
-  obtain ⟨_, hl⟩ := placed3 (f := Place.Isa1.fLinuxHashmapRandomKeys) (by unfold functions; simp [Place.Isa1.fns])
-  obtain ⟨_, hn⟩ := placed3 (f := Place.Isa1.fErrorError) (by unfold functions; simp [Place.Isa1.fns])
-  obtain ⟨_, hd⟩ := placed3 (f := Place.Runtime1.fDeviceInit) (by unfold functions; simp [Place.Runtime1.fns])
-  obtain ⟨_, ho⟩ := placed3 (f := Place.Isa1.fOnceCall) (by unfold functions; simp [Place.Isa1.fns])
-  obtain ⟨_, hu⟩ := placed3 (f := Place.Isa1.fResultUnwrapFailed) (by unfold functions; simp [Place.Isa1.fns])
-  obtain ⟨_, hq⟩ := panic3
-  obtain ⟨t1, t2⟩ := tls3 B 0
+  obtain ⟨_, hp⟩ := placed2 (f := Place.Isa1.fRandomRandomState) (by unfold functions; simp [Place.Isa1.fns])
+  obtain ⟨_, hl⟩ := placed2 (f := Place.Isa1.fLinuxHashmapRandomKeys) (by unfold functions; simp [Place.Isa1.fns])
+  obtain ⟨_, hn⟩ := placed2 (f := Place.Isa1.fErrorError) (by unfold functions; simp [Place.Isa1.fns])
+  obtain ⟨_, hd⟩ := placed2 (f := Place.Runtime1.fDeviceInit) (by unfold functions; simp [Place.Runtime1.fns])
+  obtain ⟨_, ho⟩ := placed2 (f := Place.Isa1.fOnceCall) (by unfold functions; simp [Place.Isa1.fns])
+  obtain ⟨_, hu⟩ := placed2 (f := Place.Isa1.fResultUnwrapFailed) (by unfold functions; simp [Place.Isa1.fns])
+  obtain ⟨_, hq⟩ := panic_in
+  obtain ⟨_, l1⟩ := libc_in
+  obtain ⟨_, l2⟩ := memcpy_in
+  obtain ⟨_, l3⟩ := memset_in
+  have C := cContracts (B := B) (S := 0) l1 Place.All.lib_flags l2 l3
+  have t1 := C.tls
+  have t2 := C.plt
   obtain ⟨h1, h2, h3, h4, h5⟩ := state_pre (B := B) h'
   refine ProverX64V3Clmul.Shim.StartK.not_randomStateSpec (fun _ h ↦ False.elim h) hp hl hn hd ho t1 t2 (by omega) h h1 h2 h3 h4 h5 rfl ?_ ?_ <;> rw [state_ret]
   · exact fun st hb hs ↦ unwrap_never hu hq (fun i _ ↦ out_ne _) (out_ne _) (fun h ↦ False.elim h) hb hs

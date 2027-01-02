@@ -30,9 +30,8 @@ def lastOk (p : Program) : Bool := match p.getLast? with | some d => decide (0 <
 /-- The text begins with the label `l` and a directive that has a byte. -/
 def headOk (l : Label) (p : Program) : Bool := match p with | .label l' :: d :: _ => l' == l && decide (0 < unit d) | _ => false
 
-/-- The text has the label `l` between two directives that have bytes. -/
-def midOk (l : Label) (p : Program) : Bool :=
-  let i := p.findIdx (·.isLabel l)
+/-- The text has the label `l` at its place `i`, between two directives that have bytes. -/
+def midOk (l : Label) (p : Program) (i : Nat) : Bool :=
   decide (0 < i) && (match p[i - 1]? with | some d => decide (0 < unit d) | none => false) && (match p[i]? with | some (.label l') => l' == l | _ => false) && match p[i + 1]? with | some d => decide (0 < unit d) | none => false
 
 end
@@ -112,9 +111,11 @@ theorem alone_of {p : Program} {hb : bytes p < 2 ^ 64} (hn : (progLabels p).Nodu
     have hj : (a ++ .label l :: d :: c)[a.length]? = some (.label l) := by simp
     exact .inl ⟨a.length, hj, (seq_addr (hb := hb) _).trans (seq_label (hb := hb) hn hj).symm⟩
 
-/-- **The first label of a function** is at such a place, where each function's last directive has a byte. -/
-theorem atLabel_code {fs : List Fn} {L : List Label} {lib : Program} {l : Label} (ht : ∀ f ∈ fs, lastOk f.code = true) {f : Fn} (hf : f ∈ fs) (h : headOk l f.code = true) : AtLabel l (placeProg fs L ++ lib) := by
+/-- **The first label of a function of `gs`** is at such a place, where the last directive of each function of `gs` has a byte. `hs`: the functions after them. -/
+theorem atLabel_code {gs hs : List Fn} {L : List Label} {lib : Program} {l : Label} (ht : ∀ f ∈ gs, lastOk f.code = true) {f : Fn} (hf : f ∈ gs) (h : headOk l f.code = true) : AtLabel l (placeProg (gs ++ hs) L ++ lib) := by
   obtain ⟨as, bs, rfl⟩ := List.append_of_mem hf
+  rw [show as ++ f :: bs ++ hs = as ++ f :: (bs ++ hs) by simp]
+  generalize bs ++ hs = bs at ht ⊢
   unfold headOk at h
   split at h
   · next l' d c e =>
@@ -128,9 +129,8 @@ theorem atLabel_code {fs : List Fn} {L : List Label} {lib : Program} {l : Label}
   · cases h
 
 /-- **A label of the library's text** is at such a place. -/
-theorem atLabel_lib {p lib : Program} {l : Label} (h : midOk l lib = true) : AtLabel l (p ++ lib) := by
+theorem atLabel_lib {p lib : Program} {l : Label} {i : Nat} (h : midOk l lib i = true) : AtLabel l (p ++ lib) := by
   unfold midOk at h
-  generalize lib.findIdx (·.isLabel l) = i at h
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ : (((decide (0 < i) = true ∧ _) ∧ _) ∧ _) := by simpa only [Bool.and_eq_true] using h
   obtain ⟨i, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (of_decide_eq_true h1))
   rw [Nat.succ_sub_one] at h2

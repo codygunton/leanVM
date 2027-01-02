@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # One process with two threads, before a call of the prover (x86-64)
 
-The process is one on the model host of all pinned functions (`ColdLib.host2`) with one model library, which is code there. Its model `rtN` is the witness's runtime that also owns the bytes that no process maps, the hole and the lowest page.
+The process is one on the model host of all pinned functions, with one model library beside them (`hostU`). The states are those of `ColdLib.host2`, which has the same labels and addresses and a library that is code. Its model `rtN` is the witness's runtime that also owns the bytes that no process maps, the hole and the lowest page.
 
 - **`warm`**: between two calls, with a ready pool of two threads, the second one in the library's state;
 - **`started`**, **`fresh`**: the process before its first call: nothing of the pool or of the count of threads is set;
@@ -50,19 +50,17 @@ def rtN : ProverAsm.Runtime.Runtime := (wrt (400 + 1312)).unmapped NoByte
 /-- **The calling thread.** -/
 def thr : Thread := ⟨rtN, tbP, C2 scratchDtpoffLabel, 0x20000⟩
 
-/-- **The library meets its contracts.** -/
-theorem library : Library thr := by
-  obtain ⟨k, hp⟩ := cold_placed
-  obtain ⟨Sc, B, Sw, h1, h2, h3, -, h5, h6, hstk⟩ := ProverAsm.Runtime.X64.PoolInit.budgets_fit (Sl := 400) (lib := 0) (by decide)
-  subst h6
-  obtain ⟨-, hR, -⟩ := Threads.cold_contracts_unmapped (fun _ h ↦ False.elim h) (by show True; trivial) NoByte hp current2 topology_wrap2 pool_ne2 h1 h2 h3 h5 rfl hstk (C2 scratchDtpoffLabel)
-  obtain ⟨_, hon⟩ := hp.setup.once
-  obtain ⟨_, hdr⟩ := hp.drain
-  obtain ⟨N, _, hlib, hno⟩ := hp.libc
-  obtain ⟨_, hmc⟩ := hp.memcpy
-  obtain ⟨_, hms⟩ := hp.memset
-  have hR' : RuntimeContracts rtN (400 + 1312) 0x20000 tbP (tbP + addrOf workerIdDtpoffLabel) (C2 scratchDtpoffLabel) := ⟨hR.1, fun _ _ _ ↦ drain_unmapped (fun _ h ↦ False.elim h) (by show True; trivial) hlib hno hmc hms hon hdr topology_wrap2, hR.2.2⟩
-  exact ⟨hR', .of_contracts dfKept2 hR', getenv2 _ _⟩
+/-- **The host of the calls**: the program of `host2` beside the library of `Witness/ModelLibrary.lean`, which does what its contracts allow for this runtime. -/
+@[reducible] noncomputable def hostU : Host := hostM rtN tbP fun _ _ ↦ True
+
+/-- **The library answers as its contracts say, and the runtime's code is there.** -/
+theorem library : @Library hostU thr :=
+  @Library.mk hostU thr (answersM _) (codeM (rt := rtN) (current2 _) (fun _ ↦ trivial) (ownFixed_unmapped (DrainWalk.ownFixed_witness _)) (Sl := 400) (lib := 0) (Sc := 400 + 416) (by decide) (by decide) (Nat.le_refl _) (by
+    unfold ProverAsm.Runtime.Spawn.StackLeft ProverAsm.Runtime.Spawn.threadStack
+    decide) _) (getenvM _ _)
+
+/-- **There is an execution from each state.** -/
+theorem trace_U (s : MachineState) : ∃ r, @ProverX64V3Clmul.DispKit.Trace hostU r ∧ r 0 = s := traceM (erase_unmapped wrt_erase) (errno_unmapped wrt_errno) (fun _ ⟨t, h⟩ ↦ ⟨t, h, trivial⟩) (fun _ _ _ ↦ trivial) s
 
 /-- **No process maps those bytes**, in each state of the model. -/
 theorem noProcessBytes : NoProcessBytes thr := fun _ h ↦ fixes_unmapped h
@@ -125,10 +123,9 @@ theorem file_at {q : BitVec 64} (h : thr.file q) : 4096 ≤ q.toNat ∧ q.toNat 
 /-- **The linker's placement.** -/
 theorem placement : ProvePlacement thr := by
   obtain ⟨b, _, _, _, _, _, _, _, _, _, _, _, h, -⟩ := cold_entry (Sl := 400) (by decide)
-  obtain ⟨p, _, _, _, _, -, hP, -, -, -, -, -, -, -, -, -, -, -, -, -, e1, e2, -, -⟩ := written_call 0 0 0 0 0
+  obtain ⟨_, _, _, _, hP, -⟩ := written_state 0 0 0 0 0
   refine ⟨⟨?_, hP.positive, hP.aligned⟩, { h.link with claim := claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2 }, h.secs⟩
-  have := hP.link
-  rwa [e1] at this
+  exact hP.link
 
 theorem loaded : CodeLoaded := fun f hf ↦ (List.mem_append.1 hf).elim (list2 f) (more2 f)
 

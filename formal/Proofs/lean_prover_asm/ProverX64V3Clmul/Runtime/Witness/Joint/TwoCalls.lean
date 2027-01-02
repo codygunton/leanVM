@@ -1,5 +1,6 @@
 import ProverAsm.Witness.ColdRandom
 import ProverAsm.Witness.LaterCall
+import ProverAsm.Witness.ModelLibrary
 import ProverX64V3Clmul.Execute.ExecOnce.LaterCalls
 import ProverX64V3Clmul.Execute.Frozen.P06.SeedAtProve
 import ProverX64V3Clmul.Runtime.Witness.Joint.Detected
@@ -11,7 +12,7 @@ import ProverAsm.Heavy
 /-!
 # Two calls of the prover on the model host with two threads (x86-64)
 
-Each theorem has no premise. The host is `ColdLib.host2`, where the C library is the model's code, with the contracts of `cold_holds`. The input is one on which the executor halts.
+Each theorem has no premise. The host is `ColdLib.host2`, where the C library is the model's code, with the contracts of `cold_holds`; for C11.11 it is `hostE`, the same program with a C library beside it (`Witness/ModelLibrary.lean`). The input is one on which the executor halts.
 
 - **`warm_entry`**: the premises of Prove's entry (`EntryPremises`) hold together at a call that finds a ready pool of two threads, whose second worker is there;
 - **`detected_entry`**: the same at a call that finds no pool, where `TOPOLOGY` says two threads. So the setup of the pool that this call makes is one for two;
@@ -29,7 +30,7 @@ open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Runtime.L
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Witness ProverAsm.Witness.ColdLib ProverAsm.Witness.ColdCall ProverAsm.Witness.EntryProve
 open ProverAsm.Witness.EntryLoaded (argR wInput)
-open ProverX64V3Clmul.DispKit (Trace trace_exists LibDf)
+open ProverX64V3Clmul.DispKit (LibDf Trace stopLabels trace_exists)
 open ProverX64V3Clmul.Execute.ExecOnce ProverX64V3Clmul.Shim.ExecuteJoin
 open ProverAsm.Statement.Closed (Args Bytes CodeLoaded Inv KeepsOff Library Placement Proper Started inv_step inv_start pinnedImage)
 open Frozen.P06 (SeedLinked SeedStacks StartMeets pinnedFns seedLinked_of seedStacks_of_library start_at_prove)
@@ -127,8 +128,8 @@ noncomputable def warmB [ProverAsm.Runtime.LibcWitness.Two.End] (k : Nat) : Prov
 
 /-- **The linker's placement** of the pinned data on the host. -/
 theorem link_two : ImageLink proveImageAll tbP := by
-  obtain ⟨_, _, _, _, _, -, w2, -, -, -, -, -, -, -, -, -, -, -, -, -, e, -⟩ := written_call 0 0 0 0 0
-  exact e ▸ w2.link.of_sub (Image.sub_add_left proveImageAll execOnly)
+  obtain ⟨_, _, _, _, w2, -⟩ := written_state 0 0 0 0 0
+  exact w2.link.of_sub (Image.sub_add_left proveImageAll execOnly)
 
 /-- **A call from the state between two calls**, with its return address at no code: what the premises of the rows at an entry take from the state. -/
 structure TwoCall (b : ProverX64V3Clmul.Shim.Ctx) (R M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) : Prop where
@@ -217,9 +218,9 @@ theorem detected_call : ∃ b R M t, TwoCall b R M t ∧ PoolUninit b.m0.dmem �
   obtain ⟨_, _, B, Sw, -, hB, hSw, -, hR, -⟩ := cold_holds (Sl := 400) (lib := 0) (by omega) offT
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨hI0, hO0, hM0⟩ := premisesF (B := B) hostFacts2 hX hk
-  obtain ⟨⟨_, _, _, _⟩, σ, m0, m, ⟨_, _, _, _, _⟩, -, w2, -, w4, w5, w6, hret, -, w8, ax, aR, ab, ac, hm, e1, e2, e3, e4, e5⟩ := written_call 0 0 0 0 0
-  dsimp only at ax aR ab ac e1 e2 e3 e4 e5
-  subst ax aR ab ac e1 e2 e3 e4 e5
+  obtain ⟨σ, m0, m, ⟨_, _, _, _, _⟩, w2, w4, w5, w6, hret, w8, ax, aR, ab, ac, hm, e4, e5⟩ := written_state 0 0 0 0 0
+  dsimp only at ax aR ab ac e4 e5
+  subst ax aR ab ac e4 e5
   obtain ⟨hr, M', t', hk', hK⟩ := inv_step (inv_start w2 w4) w5
   have topo_reg : (addrOf topologyLabel, 24) ∈ imageRegions pinnedImage tbP := List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨(topologyLabel, 24), by decide +kernel, rfl⟩))
   have hc : ProverAsm.Runtime.WordAt m.dmem (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3 :=
@@ -326,20 +327,17 @@ private theorem TwoCall.objs (h : TwoCall b R M t) {q : BitVec 64} (hq : CallByt
     exact absurd hq (Nat.not_lt_zero _)
   · exact .inr (.inr (.inr hq))
 
-/-- **C11.11: the premises of `ExecuteCorrect`** at a call of `leanvm_prover_execute` from the same state, which has the invariant `Inv`. That invariant is the `Ready` with which the text is proved (`executeCorrect_of`): the state at a process's start has it, and the
+/-- **C11.11: the premises of `ExecuteCorrect` on the data** at a call of `leanvm_prover_execute` from the same state, which has the invariant `Inv`. That invariant is the `Ready` with which the text is proved (`executeCorrect_of`): the state at a process's start has it, and the
 caller's own steps keep it. -/
-theorem TwoCall.execute (h : TwoCall b R M t) : ∃ (p : ProverAsm.Statement.Closed.Thread) (K : BitVec 64 → Prop) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
-    CodeLoaded ∧ Placement p ∧ Library p ∧ Inv p b.σ₀ K b.m0 ∧ Proper p K b.σ₀ a b.m0 ∧ Trace r ∧ r 0 = ⟨b.m0, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff p (retOf b.m0) r e ∧ (∃ ex, a.x.execution = .ok ex) ∧ p.rt = b.rt := by
-  obtain ⟨p, σ, m0, m, a, c1, c2, c3, -, -, c4, -, c5, -, ex, -, -, -, -, e1, e2, e3, -, en⟩ := written_call 0 0 0 0 0
-  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨b.m0, Kraken.label! ProverAsm.Statement.executeLabel⟩
-  obtain ⟨e, he⟩ := c5 T hT (by rw [hT0]; exact h.base)
+theorem TwoCall.executeAt (h : TwoCall b R M t) : ∃ (K : BitVec 64 → Prop) (a : Args), Placement thrE ∧ Inv thrE b.σ₀ K b.m0 ∧ Proper thrE K b.σ₀ a b.m0 ∧ ∃ ex, a.x.execution = .ok ex := by
+  obtain ⟨σ, m0, m, a, c2, -, -, c4, -, -, ex, -, -, -, -, -, en⟩ := written_state 0 0 0 0 0
   have J := h.input
   have hr := J.rt
   have rng : ∀ q, ¬ InRange b.buf (8 * b.cap) q := fun q hq ↦ by
     rw [h.out.2] at hq
     exact absurd hq (Nat.not_lt_zero _)
   have room := c4.room
-  rw [en, e1] at room
+  rw [en] at room
   have got : ∀ {q}, CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 8 R b.buf b.cap b.m0 q → GotApart q 1 := fun hq ↦ by
     rcases hq with hq | hq | hq | hq
     · exact J.got _ (.inl hq)
@@ -348,7 +346,7 @@ theorem TwoCall.execute (h : TwoCall b R M t) : ∃ (p : ProverAsm.Statement.Clo
     · exact fun l hl i hi hx ↦ hr.2.2.2.2.2 l hl i hi (by
         rw [ProverAsm.Runtime.BarFix.one hx] at *
         exact hq)
-  refine ⟨p, Bytes tbP b.σ₀ M t, ⟨wInput, R, b.buf, b.cap, ProverX64V3Clmul.Shim.frameSize + b.S⟩, T, e, c1, c2, c3, ⟨?_, M, t, ?_, ?_⟩, {
+  refine ⟨Bytes tbP b.σ₀ M t, ⟨wInput, R, b.buf, b.cap, ProverX64V3Clmul.Shim.frameSize + b.S⟩, c2, ⟨?_, M, t, ?_, ?_⟩, {
     valid := CallInput.valid_input
     hints := (by decide +kernel : ProverAsm.Model.Segments.eventsFit wInput.adv = true)
     input := J.input
@@ -367,7 +365,7 @@ theorem TwoCall.execute (h : TwoCall b R M t) : ∃ (p : ProverAsm.Statement.Clo
       exact noCode_ne _
     stack := hr.1
     room := by
-      rw [e1, h.stack]
+      rw [h.stack]
       exact room
     apart := ⟨fun q hq ↦ ⟨(J.areas q hq).1, rng q, (J.areas q hq).2.2.1⟩, fun q hq ↦ ⟨rng q, (J.out q hq).2.1⟩, fun q hq ↦ absurd hq (rng q)⟩
     own := fun q hq ↦ by
@@ -381,13 +379,12 @@ theorem TwoCall.execute (h : TwoCall b R M t) : ∃ (p : ProverAsm.Statement.Clo
         · exact kept_off h.legal (h.objs hq) hK
         · exact ((h.objects.held r hr').2 q hx).2.2 (h.objs hq)
         · exact hK (got hq)
-    heap := fun c hc ↦ ?_ }, hT, hT0, h.ret ▸ he, CallInput.executes, e1.trans h.rt.symm⟩
-  · rw [e1, ← h.rt]
+    heap := fun c hc ↦ ?_ }, CallInput.executes⟩
+  · show RtAt (wrt (400 + 1312)) _ _
+    rw [← h.rt]
     exact ⟨hr.2.1, hr.2.2.1, hr.2.2.2.2.1⟩
-  · rw [e2, e3]
-    exact h.state
-  · rw [e2]
-    exact fun _ h ↦ h
+  · exact h.state
+  · exact fun _ h ↦ h
   · have hl := J.live c hc
     have e : b.base - BitVec.ofNat 64 b.S = rspOf b.m0 - BitVec.ofNat 64 (ProverX64V3Clmul.Shim.frameSize + b.S) := by
       rw [h.stack]
@@ -396,6 +393,16 @@ theorem TwoCall.execute (h : TwoCall b R M t) : ∃ (p : ProverAsm.Statement.Clo
       bv_omega
     rw [e, show b.S + ProverX64V3Clmul.Shim.frameSize + 8 = ProverX64V3Clmul.Shim.frameSize + b.S + 8 by omega] at hl
     exact hl
+
+/-- **The same call beside the library**: on the host with a C library beside the program all premises of `ExecuteCorrect` hold together at this call, on one execution; and no other label of the program is at a stop entry. -/
+theorem TwoCall.execute (h : TwoCall b R M t) : ∃ (K : BitVec 64 → Prop) (a : Args) (r : Nat → MachineState), (letI : Host := hostE; LabelsAlone stopLabels ∧ CodeLoaded ∧ Placement thrE ∧ Library thrE ∧ Inv thrE b.σ₀ K b.m0 ∧ Proper thrE K b.σ₀ a b.m0 ∧
+    Trace r ∧ r 0 = ⟨b.m0, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff thrE (retOf b.m0) r bumpW) ∧ ∃ ex, a.x.execution = .ok ex := by
+  obtain ⟨K, a, h1, h2, h3, h4⟩ := h.executeAt
+  have hr : 2 ^ 31 ≤ (retOf b.m0).toBitVec.toNat := by rw [h.ret]; exact noCode_high
+  obtain ⟨r, hT, hT0⟩ := traceG (tb := tbP) (B := 400 + 1312) ⟨b.m0, @Kraken.Labels.label! (@instLabelsOfHost hostE) ProverAsm.Statement.executeLabel⟩
+  refine ⟨K, a, r, ⟨aloneM, loadedM, ?_, library_E, ?_, proper_M h3 hr, hT, hT0, keepsOffM library_E hr hT⟩, h4⟩
+  · rw [ProverAsm.Statement.Closed.Placement.hostSame _ _ sameM]; exact h1
+  · rw [ProverAsm.Statement.Closed.Inv.hostSame _ _ sameM]; exact h2
 
 end
 
@@ -450,28 +457,21 @@ theorem next_call_two : ∃ (b : ProverX64V3Clmul.Shim.Ctx) (R M : BitVec 64 →
   obtain rfl := table_none K.table (id h.state.table).2.2.2.2
   exact ⟨kept_off h.legal (mem hq), fun ⟨r, hr', hx⟩ ↦ ((h.objects.held r hr').2 q hx).2.2 (mem hq)⟩
 
-/-- **C11.11 at a call with a ready pool of two threads.** -/
-theorem execute_warm : ∃ (p : ProverAsm.Statement.Closed.Thread) (σ : RtState) (K : BitVec 64 → Prop) (m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
-    CodeLoaded ∧ Placement p ∧ Library p ∧ Inv p σ K m ∧ Proper p K σ a m ∧ Trace r ∧ r 0 = ⟨m, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff p (retOf m) r e ∧ (∃ ex, a.x.execution = .ok ex) ∧
-      ¬ PoolUninit m.dmem ∧ TopologyAt 2 m.dmem ∧ σ.tls 1 ≠ 0 := by
+/-- **C11.11 at a call with a ready pool of two threads**, on the host with a C library beside the program: all premises of `ExecuteCorrect` hold together, and `LabelsAlone stopLabels` beside them. -/
+theorem execute_warm : ∃ (σ : RtState) (K : BitVec 64 → Prop) (m : MachineData) (a : Args) (r : Nat → MachineState), (letI : Host := hostE; LabelsAlone stopLabels ∧ CodeLoaded ∧ Placement thrE ∧ Library thrE ∧ Inv thrE σ K m ∧ Proper thrE K σ a m ∧ Trace r ∧
+      r 0 = ⟨m, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff thrE (retOf m) r bumpW ∧ ¬ PoolUninit m.dmem ∧ TopologyAt 2 m.dmem) ∧ (∃ ex, a.x.execution = .ok ex) ∧ σ.tls 1 ≠ 0 := by
   obtain ⟨b, R, M, h, h1, h2, h3⟩ := warm_call
-  obtain ⟨p, K, a, r, e, g1, g2, g3, g4, g5, g6, g7, g8, g9, -⟩ := h.execute
-  exact ⟨p, b.σ₀, K, b.m0, a, r, e, g1, g2, g3, g4, g5, g6, g7, g8, g9, h1, h2, h3⟩
+  obtain ⟨K, a, r, ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9⟩, g⟩ := h.execute
+  refine ⟨b.σ₀, K, b.m0, a, r, ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, ?_, ?_⟩, g, h3⟩ <;> rw [labelsM]
+  exacts [h1, h2]
 
-/-- **The same, with the library's runtime**: the one of the witness. -/
-theorem execute_warm_rt : ∃ (p : ProverAsm.Statement.Closed.Thread) (σ : RtState) (K : BitVec 64 → Prop) (m : MachineData) (a : Args) (r : Nat → MachineState),
-    CodeLoaded ∧ Placement p ∧ Library p ∧ Inv p σ K m ∧ Proper p K σ a m ∧ Trace r ∧ r 0 = ⟨m, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ p.rt = wrt (400 + 1312) ∧ ¬ PoolUninit m.dmem ∧ TopologyAt 2 m.dmem ∧ σ.tls 1 ≠ 0 := by
-  obtain ⟨b, R, M, h, h1, h2, h3⟩ := warm_call
-  obtain ⟨p, K, a, r, -, g1, g2, g3, g4, g5, g6, g7, -, -, g10⟩ := h.execute
-  exact ⟨p, b.σ₀, K, b.m0, a, r, g1, g2, g3, g4, g5, g6, g7, g10.trans h.rt, h1, h2, h3⟩
-
-/-- **C11.11 at a call that finds no pool and two processors counted.** -/
-theorem execute_detected : ∃ (p : ProverAsm.Statement.Closed.Thread) (σ : RtState) (K : BitVec 64 → Prop) (m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
-    CodeLoaded ∧ Placement p ∧ Library p ∧ Inv p σ K m ∧ Proper p K σ a m ∧ Trace r ∧ r 0 = ⟨m, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff p (retOf m) r e ∧ (∃ ex, a.x.execution = .ok ex) ∧
-      PoolUninit m.dmem ∧ TopologyAt 2 m.dmem := by
+/-- **C11.11 at a call that finds no pool and two processors counted**, on the same host. -/
+theorem execute_detected : ∃ (σ : RtState) (K : BitVec 64 → Prop) (m : MachineData) (a : Args) (r : Nat → MachineState), (letI : Host := hostE; LabelsAlone stopLabels ∧ CodeLoaded ∧ Placement thrE ∧ Library thrE ∧ Inv thrE σ K m ∧ Proper thrE K σ a m ∧ Trace r ∧
+      r 0 = ⟨m, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff thrE (retOf m) r bumpW ∧ PoolUninit m.dmem ∧ TopologyAt 2 m.dmem) ∧ ∃ ex, a.x.execution = .ok ex := by
   obtain ⟨b, R, M, t, h, h1, h2⟩ := detected_call
-  obtain ⟨p, K, a, r, e, g1, g2, g3, g4, g5, g6, g7, g8, g9, -⟩ := h.execute
-  exact ⟨p, b.σ₀, K, b.m0, a, r, e, g1, g2, g3, g4, g5, g6, g7, g8, g9, h1, h2⟩
+  obtain ⟨K, a, r, ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9⟩, g⟩ := h.execute
+  refine ⟨b.σ₀, K, b.m0, a, r, ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, ?_, ?_⟩, g⟩ <;> rw [labelsM]
+  exacts [h1, h2]
 
 end
 
@@ -481,7 +481,6 @@ end
 #guard_axioms seed_start_detected
 #guard_axioms next_call_two
 #guard_axioms execute_warm
-#guard_axioms execute_warm_rt
 #guard_axioms execute_detected
 
 end ProverX64V3Clmul.Runtime.Witness.Joint

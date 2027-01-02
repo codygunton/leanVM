@@ -121,6 +121,29 @@ theorem entries_off (hG : NativeRustcX64.Placed G b) (h : spotsOk G = true) {F :
   obtain ⟨h1, z, e1⟩ := spot_at hG (List.all_eq_true.1 (Bool.and_eq_true_iff.1 h).1 f mem)
   exact off_of_apart hF hG ha h1 i hi (addr_unique hz z (e.trans e1))
 
+omit [Host] in
+/-- The text has each function's label. -/
+theorem spot_label (h : spotsOk G = true) (f : Fn) : ∃ i : Nat, G[i]? = some (.label f.label) := by
+  have h := List.all_eq_true.1 (Bool.and_eq_true_iff.1 h).1 f (by cases f <;> simp [Fn.all])
+  unfold spotOk at h
+  obtain ⟨⟨⟨-, h⟩, -⟩, -⟩ : (((_ = true ∧ _) ∧ _) ∧ _) := by simpa only [Bool.and_eq_true] using h
+  split at h
+  · next l' e => exact ⟨_, e.trans (by rw [beq_iff_eq.1 h])⟩
+  · cases h
+
+/-- No function of the library is at a place of `G` from `j` to `j + n`. -/
+@[expose] def spotsOff (G : List Directive) (j n : Nat) : Bool := Fn.all.all fun f ↦ decide ((spot G f.label).2 < j ∨ j + n ≤ (spot G f.label).2)
+
+/-- **A part of this text with no function of the library holds no entry.** -/
+theorem entries_off_part (hG : NativeRustcX64.Placed G b) (h : spotsOk G = true) {F : List Directive} {j : Nat} (ho : spotsOff G j F.length = true) {i : Nat} (hi : i < F.length) (hz : 0 < Host.layout.size (b + j + i)) :
+    ¬ LibEntry (Host.addrOf (b + j + i)) := by
+  rintro ⟨f, e⟩
+  have mem : f ∈ Fn.all := by cases f <;> simp [Fn.all]
+  obtain ⟨-, z, e1⟩ := spot_at hG (List.all_eq_true.1 (Bool.and_eq_true_iff.1 h).1 f mem)
+  have h1 := addr_unique hz z (e.trans e1)
+  have h2 := of_decide_eq_true (List.all_eq_true.1 ho f mem)
+  omega
+
 end
 
 section

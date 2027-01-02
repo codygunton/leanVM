@@ -127,7 +127,7 @@ theorem mB_topo : WordAt (mB ρ ra s v).dmem (addrOf topologyLabel + BitVec.ofNa
   rw [add_ofNat_add]
   exact same_static (x := xR ρ) (A := aI) (ra := ra) fresh topo_static (show 16 + i < 24 by omega)
 
-theorem no_count {d : DataMem} (h : WordAt d (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3) (T : Nat) : ¬ TopologyAt T d := fun ⟨_, _, _, _, h', _⟩ ↦ absurd (h'.2.symm.trans h.2) (by decide)
+theorem no_count [Kraken.Labels] {d : DataMem} (h : WordAt d (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3) (T : Nat) : ¬ TopologyAt T d := fun ⟨_, _, _, _, h', _⟩ ↦ absurd (h'.2.symm.trans h.2) (by decide)
 
 /-- The byte at `p` of the caller's memory. -/
 theorem mB_some {p : BitVec 64} (h1 : 4096 ≤ p.toNat) (h2 : p.toNat < 0x40001000) : ((mB ρ ra s v).dmem.get? p).isSome := callMem_some (Nat.le_refl _) h1 h2
@@ -171,7 +171,24 @@ theorem zero_out {d : DataMem} (h : ∀ p : BitVec 64, 0x3F000010 ≤ p.toNat �
     exact h _ (by rcases ho with rfl | rfl <;> bv_omega) (by rcases ho with rfl | rfl <;> bv_omega)
   exact ⟨⟨by decide, key 16 (.inl rfl), fun _ _ ↦ trivial⟩, ⟨by decide, key 24 (.inr rfl), fun _ _ ↦ trivial⟩⟩
 
-/-! ## The steps -/
+end
+
+/-! ## The steps, beside the library -/
+
+section
+attribute [local instance high] instLabelsOfHost
+attribute [local instance high] hostU
+
+theorem addr_U {l : Label} : addrOf l = @addrOf (@instLabelsOfHost host2) l := by rw [labelsM]
+
+theorem off_codeU {ra : BitVec 64} (h : 2 ^ 31 ≤ ra.toNat) (j : Nat) : Int64.ofBitVec ra ≠ Host.addrOf j := fun e ↦ off_code h j (e.trans (addrM j))
+
+theorem started_U : Started thr σN mN := by rw [Closed.Started.hostSame _ _ sameM]; exact started
+
+theorem mB_topoU {ρ : Nat} {ra s v : BitVec 64} : WordAt (mB ρ ra s v).dmem (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3 := by rw [addr_U]; exact mB_topo
+
+theorem mB_properU {ρ : Nat} {ra s v : BitVec 64} (h : ρ < 2 ^ 32) (h1 : 2 ^ 31 ≤ ra.toNat) (h2 : ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ @Kraken.Labels.label! (@instLabelsOfHost host2) l) : ProperProve thr (@Thread.file host2 thr) σN (args (xR ρ) aI) (mB ρ ra s v) :=
+  prove_U (mB_proper h h1 h2) (by rw [mB_ret h]; exact high h1)
 
 /-- The state after the return from `m`. -/
 private def after (m : MachineData) : MachineState := ⟨{ m with regs := m.regs.set64 .rsp (rspOf m + 8) }, retOf m⟩
@@ -179,9 +196,7 @@ private def after (m : MachineData) : MachineState := ⟨{ m with regs := m.regs
 private theorem ret_step {m : MachineData} {k : Nat} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 .ret))) (hm : Mapped m.dmem (rspOf m) 8) (hw : NoWrap (rspOf m) 8) : _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (· = after m) :=
   step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = after m)) (retq_step hd hm hw (fun _ _ ↦ trivial) rfl)) fun _ h ↦ h.1
 
-private theorem ret_off {ra : BitVec 64} (h1 : 2 ^ 31 ≤ ra.toNat) : ∀ f ∈ offCalls, Int64.ofBitVec ra ≠ Kraken.label! f := fun f hf ↦ by
-  obtain ⟨k, _, -, -, e⟩ := calls_in f hf
-  exact e ▸ off_code h1 k
+private theorem ret_off {ra : BitVec 64} (h1 : 2 ^ 31 ≤ ra.toNat) : ∀ f ∈ offCalls, Int64.ofBitVec ra ≠ Kraken.label! f := high_off (high h1)
 
 private theorem ret_mapped {ρ : Nat} {ra s v : BitVec 64} : Mapped (mB ρ ra s v).dmem 0x40000008#64 8 := callMem_mapped (a := 0x40000008) (Nat.le_refl _) (by decide) (by decide)
 
@@ -196,10 +211,10 @@ private theorem ret_returns {s : BitVec 64} (hs : s ≠ 0#64) : ∃ (entry : Int
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
   have hret : retOf (mB 1 ra s 0) = Int64.ofBitVec ra := mB_ret (by decide)
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨mB 1 ra s 0, Host.addrOf (k + 8)⟩
-  have he : KeepsOff thr (retOf (mB 1 ra s 0)) r bumpW := hret ▸ keeps_off h1 hr (by rw [h0]; rfl)
-  have hP := mB_proper (ρ := 1) (ra := ra) (s := s) (v := 0) (by decide) h1 h2
-  have e1 : r 1 = after (mB 1 ra s 0) := trace_step hr (fun h ↦ False.elim h) h0 (ret_step d8 ret_mapped (by show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide))
+  obtain ⟨r, hr, h0⟩ := trace_U ⟨mB 1 ra s 0, Host.addrOf (k + 8)⟩
+  have he : KeepsOff thr (retOf (mB 1 ra s 0)) r bumpW := hret ▸ keeps_off h1 hr
+  have hP := mB_properU (ρ := 1) (ra := ra) (s := s) (v := 0) (by decide) h1 h2
+  have e1 : r 1 = after (mB 1 ra s 0) := trace_instr hr d8 h0 (ret_step d8 ret_mapped (by show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide))
   have back : BackFrom (mB 1 ra s 0) (r 1) := by rw [e1]; exact ⟨rfl, rfl⟩
   have cases1 : ∀ {P : Nat → Prop}, P 0 → P 1 → ∀ i ≤ 1, P i := fun h0 h1 i hi ↦ by
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
@@ -210,11 +225,11 @@ private theorem ret_returns {s : BitVec 64} (hs : s ≠ 0#64) : ∃ (entry : Int
     rw [hret]
     exact ret_off h1)
   have rax : ∀ i ≤ 1, reg (r i).data .rax ≠ 0#64 := cases1 (P := fun i ↦ reg (r i).data .rax ≠ 0#64) (by rw [h0]; exact hs) (by rw [e1]; exact hs)
-  refine ⟨_, _, _, r, _, mB_between, hP, hr, h0, he, back, by rw [e1]; rfl, no_refusal off rax (Nat.le_refl _), fun h ↦ ?_⟩
-  refine must_return h started mB_between hP hr h0 he (J := 1) back.1 (fun i hi ↦ ?_) off rax (cases1 (P := fun i ↦ ∀ T, ¬ TopologyAt T (r i).data.dmem) (by rw [h0]; exact no_count (mB_topo (ρ := 1) (ra := ra) (s := s) (v := 0))) (by rw [e1]; exact no_count (mB_topo (ρ := 1) (ra := ra) (s := s) (v := 0))))
+  refine ⟨_, _, _, r, _, between_U mB_between, hP, hr, h0, he, back, by rw [e1]; rfl, no_refusal off rax (Nat.le_refl _), fun h ↦ ?_⟩
+  refine must_return h started_U (between_U mB_between) hP hr h0 he (J := 1) back.1 (fun i hi ↦ ?_) off rax (cases1 (P := fun i ↦ ∀ T, ¬ TopologyAt T (r i).data.dmem) (by rw [h0]; exact no_count (mB_topoU (ρ := 1) (ra := ra) (s := s) (v := 0))) (by rw [e1]; exact no_count (mB_topoU (ρ := 1) (ra := ra) (s := s) (v := 0))))
   obtain rfl : i = 0 := by omega
   rw [h0, hret]
-  exact (off_code h1 _).symm
+  exact (off_codeU h1 _).symm
 
 end
 
@@ -222,10 +237,10 @@ end
 theorem wrong_status_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
     CodeLoaded ∧ ProvePlacement p ∧ Library p ∧ NoProcessBytes p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ ProperProve p p.file σ a m ∧ Trace r ∧ r 0 = ⟨m, entry⟩ ∧ KeepsOff p (retOf m) r e ∧
     BackFrom m (r 1) ∧ status (r 1).data = 1 ∧ ¬ ProveCallsCorrect p entry := by
-  let _ : Host := host2
+  let _ : Host := hostU
   obtain ⟨entry, m, a, r, e, hB, hP, hr, h0, he, back, st, -, h⟩ := ret_returns (s := 1#64) (by decide)
   have st : status (r 1).data = 1 := st
-  refine ⟨host2, thr, entry, σN, mN, m, a, r, e, loaded, placement, library, noProcessBytes, started, hB, hP, hr, h0, he, back, st, fun h' ↦ ?_⟩
+  refine ⟨hostU, thr, entry, σN, mN, m, a, r, e, loadedM, placement_U, library, noProcessBytes, started_U, hB, hP, hr, h0, he, back, st, fun h' ↦ ?_⟩
   obtain ⟨_, _, R⟩ := h h'
   have O := R.outcome
   rw [st] at O
@@ -235,15 +250,15 @@ theorem wrong_status_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ :
 theorem no_request_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
     CodeLoaded ∧ ProvePlacement p ∧ Library p ∧ NoProcessBytes p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ ProperProve p p.file σ a m ∧ Trace r ∧ r 0 = ⟨m, entry⟩ ∧ KeepsOff p (retOf m) r e ∧
     BackFrom m (r 1) ∧ status (r 1).data = 4 ∧ ProveOutcome a.x (reg m .rsi) a.buf a.cap (r 1).data.dmem 4 ∧ ¬ NoMemory r 0 1 ∧ ¬ ProveCallsCorrect p entry := by
-  let _ : Host := host2
+  let _ : Host := hostU
   obtain ⟨entry, m, a, r, e, hB, hP, hr, h0, he, back, st, hn, h⟩ := ret_returns (s := 4#64) (by decide)
-  exact ⟨host2, thr, entry, σN, mN, m, a, r, e, loaded, placement, library, noProcessBytes, started, hB, hP, hr, h0, he, back, st, .inr (.inr (.inl rfl)), hn, fun h' ↦ let ⟨_, _, R⟩ := h h'; hn (R.refused st)⟩
+  exact ⟨hostU, thr, entry, σN, mN, m, a, r, e, loadedM, placement_U, library, noProcessBytes, started_U, hB, hP, hr, h0, he, back, st, .inr (.inr (.inl rfl)), hn, fun h' ↦ let ⟨_, _, R⟩ := h h'; hn (R.refused st)⟩
 
 /-! ## A byte outside -/
 
 section
 attribute [local instance high] instLabelsOfHost
-attribute [local instance high] host2
+attribute [local instance high] hostU
 
 /-- **The store and the `ret` after it**, from a proper call at the rate 5 whose state is `m`: with 16 in RAX, and in RDX a word whose first byte is not the input's byte at `0x31000020`. -/
 private theorem store_refused {m : MachineData} {ra v : BitVec 64} {k : Nat} (h1 : 2 ^ 31 ≤ ra.toNat) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.CgroupMount0.code k)
@@ -255,8 +270,8 @@ private theorem store_refused {m : MachineData} {ra v : BitVec 64} {k : Nat} (h1
   have d6 := placed_get hk (j := 6) rfl
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
-  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 7)⟩
-  have he : KeepsOff thr (retOf m) r bumpW := hret ▸ keeps_off h1 hr (by rw [h0]; exact hP.thread)
+  obtain ⟨r, hr, h0⟩ := trace_U ⟨m, Host.addrOf (k + 7)⟩
+  have he : KeepsOff thr (retOf m) r bumpW := hret ▸ keeps_off h1 hr
   have hq : (args (xR 5) aI).R 0x31000020#64 := in_byte
   have hmap : Mapped m.dmem 0x31000020#64 8 := fun i hi ↦ hsome _ (by bv_omega) (by bv_omega)
   -- the store, and the return after it
@@ -273,10 +288,10 @@ private theorem store_refused {m : MachineData} {ra v : BitVec 64} {k : Nat} (h1
     have hs : rspOf m1 = 0x40000008#64 := hrsp
     rw [hs, far _ (by unfold InRange; bv_omega)]
     exact hretw i hi
-  have e1 : r 1 = ⟨m1, Host.addrOf (k + 7 + 1)⟩ := trace_step hr (fun h ↦ False.elim h) h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 7 + 1)⟩))
+  have e1 : r 1 = ⟨m1, Host.addrOf (k + 7 + 1)⟩ := trace_instr hr d7 h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 7 + 1)⟩))
     (store_step d7 (a := 0x31000020#64) (fun _ ↦ by rw [base_addr, show m.regs.get64 .rdi = 0x31000000#64 from hrdi]; rfl) hmap (by unfold NoWrap; decide) (fun _ _ ↦ trivial) (by
       rw [show m.regs.get64 .rdx = v from hrdx]))) fun _ h ↦ h.1)
-  have e2 : r 2 = after m1 := trace_step hr (fun h ↦ False.elim h) e1 (ret_step d8 map1 (by show (rspOf m).toNat + 8 ≤ 2 ^ 64; rw [hrsp]; decide))
+  have e2 : r 2 = after m1 := trace_instr hr d8 e1 (ret_step d8 map1 (by show (rspOf m).toNat + 8 ≤ 2 ^ 64; rw [hrsp]; decide))
   have back : BackFrom m (r 2) := by rw [e2]; exact ⟨hret1, rfl⟩
   have st : status (r 2).data = 16 := by
     rw [e2]
@@ -302,13 +317,14 @@ private theorem store_refused {m : MachineData} {ra v : BitVec 64} {k : Nat} (h1
   have hax : reg m .rax ≠ 0#64 := by rw [hrax]; decide
   have topo1 : WordAt m1.dmem (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3 := htopo.of_agree fun i hi ↦ far _ fun hx ↦ by
     have h3 := static_low topo_static (show 16 + i < 24 by omega)
+    rw [← addr_U] at h3
     rw [add_ofNat_add] at hx
     unfold InRange at hx
     dsimp only at h3
     generalize addrOf topologyLabel + BitVec.ofNat 64 (16 + i) = q at hx h3
     bv_omega
   have R : ∃ K' σ', ReturnedProve thr thr.file σN (args (xR 5) aI) m K' σ' r 2 := by
-    refine must_return h started hB hP hr h0 he (J := 2) back.1 (fun i hi ↦ ?_)
+    refine must_return h started_U hB hP hr h0 he (J := 2) back.1 (fun i hi ↦ ?_)
       (cases2 (P := fun i ↦ ∀ f ∈ offCalls, (r i).pc ≠ Kraken.label! f) (by rw [h0]; exact instr_off d7 d6 instr_ne) (by rw [e1]; exact instr_off d8 d7 instr_ne) (by
         rw [e2]
         show ∀ f ∈ offCalls, retOf m1 ≠ Kraken.label! f
@@ -318,8 +334,8 @@ private theorem store_refused {m : MachineData} {ra v : BitVec 64} {k : Nat} (h1
       (cases2 (P := fun i ↦ ∀ T, ¬ TopologyAt T (r i).data.dmem) (by rw [h0]; exact no_count htopo) (by rw [e1]; exact no_count topo1) (by rw [e2]; exact no_count topo1))
     rw [hret]
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
-    · rw [h0]; exact (off_code h1 _).symm
-    · rw [e1]; exact (off_code h1 _).symm
+    · rw [h0]; exact (off_codeU h1 _).symm
+    · rw [e1]; exact (off_codeU h1 _).symm
   obtain ⟨_, _, R⟩ := R
   refine changed (R.memory _ fun hx ↦ ?_)
   have hc := hP.own _ (.inl hq)
@@ -338,7 +354,7 @@ end
 theorem wrong_write_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
     CodeLoaded ∧ ProvePlacement p ∧ Library p ∧ NoProcessBytes p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ ProperProve p p.file σ a m ∧ Trace r ∧ r 0 = ⟨m, entry⟩ ∧ KeepsOff p (retOf m) r e ∧
     BackFrom m (r 2) ∧ status (r 2).data = 16 ∧ ProveOutcome a.x (reg m .rsi) a.buf a.cap (r 2).data.dmem 16 ∧ (∃ q, a.R q ∧ (r 2).data.dmem.get? q ≠ m.dmem.get? q) ∧ ¬ ProveCallsCorrect p entry := by
-  let _ : Host := host2
+  let _ : Host := hostU
   obtain ⟨ra, h1, h2⟩ := ret_free
   obtain ⟨k, hk⟩ := mount_in
   have h5 : 5 < 2 ^ 32 := by decide
@@ -348,15 +364,15 @@ theorem wrong_write_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : 
     · exact ⟨0, h⟩
   have hv : some (UInt8.ofNat (v.toNat / 256 ^ 0)) ≠ (mB 5 ra 16#64 v).dmem.get? 0x31000020#64 := by rw [mB_dmem]; exact hv
   have hret : retOf (mB 5 ra 16#64 v) = Int64.ofBitVec ra := mB_ret h5
-  have hP := mB_proper (ρ := 5) (ra := ra) (s := 16#64) (v := v) h5 h1 h2
+  have hP := mB_properU (ρ := 5) (ra := ra) (s := 16#64) (v := v) h5 h1 h2
   have hout := fun p ↦ mB_out (ρ := 5) (ra := ra) (s := 16#64) (v := v) h5 (p := p)
-  have htopo := mB_topo (ρ := 5) (ra := ra) (s := 16#64) (v := v)
+  have htopo := mB_topoU (ρ := 5) (ra := ra) (s := 16#64) (v := v)
   have hsome := fun p ↦ mB_some (ρ := 5) (ra := ra) (s := 16#64) (v := v) (p := p)
-  have hB := mB_between (ρ := 5) (ra := ra) (s := 16#64) (v := v)
+  have hB := between_U (mB_between (ρ := 5) (ra := ra) (s := 16#64) (v := v))
   obtain ⟨hrax, hrdx, hrdi, hrsi, hrsp⟩ := mB_regs (ρ := 5) (ra := ra) (s := 16#64) (v := v)
   have hretw : Mapped (mB 5 ra 16#64 v).dmem 0x40000008#64 8 := ret_mapped
   obtain ⟨r, hr, h0, he, h⟩ := store_refused h1 hk hv hret hP hB hout htopo hsome hrax hrdx hrdi hrsi hrsp hretw
-  exact ⟨host2, thr, _, σN, mN, _, _, r, _, loaded, placement, library, noProcessBytes, started, hB, hP, hr, h0, he, h⟩
+  exact ⟨hostU, thr, _, σN, mN, _, _, r, _, loadedM, placement_U, library, noProcessBytes, started_U, hB, hP, hr, h0, he, h⟩
 
 end ProverEnd.EntryTwo.Wrong
 
