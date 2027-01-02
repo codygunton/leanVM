@@ -73,7 +73,7 @@ private theorem walkMeets_built (P : CallPremises shimShape (wrt 1312) S0 Sw kp 
     (f1 : program.decoded.prog.length = 1) (f2 : program.decoded.hints = []) (f3 : program.decoded.witness = []) (f4 : program.decoded.mainFrame = 0) :
     ∃ (t : Nat → MachineState) (j : Nat) (c : SegRun.Top.Ctx), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ WalkMeets ((wrt 1312).withBudget 1312) 1312 c c.x0 .never (t j) := by
   obtain ⟨t0, j0, -, -, -, hpre, hheap, hrsp, hT'⟩ := ready_of P E hmc hsp hi hT
-  obtain ⟨wb, t, j, r, tab, ht, h0, h⟩ := seg_call_built E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT' f1 f2 f3 f4 false
+  obtain ⟨wb, t, j, r, tab, ht, h0, h⟩ := seg_call_built E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT' f1 f2 f3 f4 false
   obtain ⟨-, -, pb, bl1, -, hpc, -, -, hP⟩ := h
   obtain ⟨R, hP⟩ : ∃ R, WalkMem.WalkMemPre (fixedKit R rowsHeld) _ _ _ _ _ _ _ _ _ _ _ := ⟨_, hP⟩
   let c : SegRun.Top.Ctx :=

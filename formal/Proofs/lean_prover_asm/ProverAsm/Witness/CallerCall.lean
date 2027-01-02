@@ -608,6 +608,8 @@ structure CallPremises (L : CallShape) [Host] (rt : Runtime) (T Sw k cd : Nat) (
   preOwned : ProverX64V3Clmul.Shim.CpuProvePreGot (@owned L Lw) rt T σ x program bl x.rho m
   inputsOwned : InputsOff (@owned L Lw) H (fun _ ↦ False) T σ program bl m
   blocksLive : ∀ c ∈ Lw, c ∈ σ.live
+  noLib : ∀ a, ¬ Host.library.entry a
+  thread : Host.tp = ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **For a Rust caller.** -/
 abbrev CallerPremises [Host] (rt : Runtime) (T Sw k cd : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
@@ -663,7 +665,9 @@ theorem call_premises [End] {L : CallShape} {ws : List Nat} {bl : List HeapBlock
       warm := p2
       preOwned := preOwnedQ hP hostFacts2 1312
       inputsOwned := inputsOwnedQ hP hostFacts2 hT hX
-      blocksLive := fun _ h ↦ absurd h List.not_mem_nil }, p1⟩
+      blocksLive := fun _ h ↦ absurd h List.not_mem_nil
+      noLib := fun _ h ↦ h
+      thread := rfl }, p1⟩
 
 /-- **All premises of the theorem on a Rust caller's call hold together**, with no premise: for a program with a function range and a source line, that is the input's; the pool set up
 with two threads; the statement's executor halts on the input. What this does not show is in the module's text. -/
