@@ -64,6 +64,12 @@ theorem layout_callee : ProverAsm.Contract.Bus.LeafLayout.leafLayoutLabel ∈ ba
 omit [Host] in
 theorem reserve_callee : ProverAsm.Statement.RawVec.coreReserveSym ∈ balanceCallees := by decide +kernel
 
+omit [Host] in
+theorem term_grow_callee : ProverAsm.Contract.Bus.BalanceCallees.termGrowOneLabel ∈ balanceCallees := by decide +kernel
+
+omit [Host] in
+theorem block_grow_callee : ProverAsm.Contract.Bus.BalanceCallees.leafBlockGrowOneLabel ∈ balanceCallees := by decide +kernel
+
 /-- **A refused allocation inside a function that the code `F` calls** is a named end of its stage. -/
 theorem stageOf_refused {F : List Directive} {lo hi : Nat} {d : List ClaimSite} {l : Label} (hl : l ∈ (((callsIn F lo hi).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup)
     (hr : Reaches s0 st) (hpc : st.pc = Kraken.label! l) (hr' : Reaches st st') (h : AllocAbort st') : StageStop { stageOf F k lo hi with disps := d } s0 st' :=

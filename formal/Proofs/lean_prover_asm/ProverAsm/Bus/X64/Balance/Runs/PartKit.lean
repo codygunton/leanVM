@@ -284,6 +284,8 @@ theorem Walk.ptr (W : Walk k c own σ' lines rs A g st) {d : MachineData} {i o :
   show (A.envAt k g d).base (i + 1) + BitVec.ofInt 64 (o : Int) = _
   rw [BitVec.ofInt_natCast, W.base]
 
+theorem Walk.ptr0 (W : Walk k c own σ' lines rs A g st) {d : MachineData} {i : Nat} : (Sym.ptr (i + 1) 0).eval (A.envAt k g d) = (rs.getD i (0, 0)).1 := (W.ptr (i := i) (o := 0)).trans (BitVec.add_zero _)
+
 /-- **The walk**, each leaf as its check says. -/
 theorem Walk.go (W : Walk k c own σ' lines rs A g st) {cs : List Nat} {p : Leaf → Bool} (hok : walkOk cs A p = true) (hs : Reaches s0 st) {R : MachineState → Prop}
     (cont : ∀ lf st2, p lf = true → lf.Holds (A.envAt k g st.data) k st2 → Reaches s0 st2 → Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st := by

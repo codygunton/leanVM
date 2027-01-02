@@ -132,8 +132,8 @@ theorem fresh5 (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuild
   have hgl := (C.bufs.byte hgbE (b25 0 (by decide))).1
   have hgm := hla.2.2 _ hgl
   have hsm := C.small
-  have n24 : NoWrap (g' 288) 4 := noWrap_in hxm.2.1 (Nat.le_of_lt hxm.2.2.2.1) (by decide) (by decide) b24
-  have n25 : NoWrap (g' 289) 8 := noWrap_in hgm.2.1 (Nat.le_of_lt hgm.2.2.2.1) (by decide) (by decide) b25
+  have n24 : NoWrap (g' 288) 4 := noWrap_in hxm.2.1 (Nat.le_of_lt (Nat.lt_trans hxm.2.2.2.1 (by decide))) (by decide) (by decide) b24
+  have n25 : NoWrap (g' 289) 8 := noWrap_in hgm.2.1 (Nat.le_of_lt (Nat.lt_trans hgm.2.2.2.1 (by decide))) (by decide) (by decide) b25
   have n26 : NoWrap (g' 290) 8 := noWrap_in (x := (colOf ba wins 4, 8 * lenOf wins 4)) (C.col.1 (by omega)).2.2.1
     (by show 8 * lenOf wins 4 ≤ 2 ^ 63; omega)
     (by decide) (by decide) b26

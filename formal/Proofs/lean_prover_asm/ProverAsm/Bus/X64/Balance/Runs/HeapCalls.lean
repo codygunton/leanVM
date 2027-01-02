@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # The calls of `leaf::prove_balance`'s groups: `malloc`, `__rust_alloc`, a sort
 
-Each from a state in the body whose RSP is 8 lower (`Body … 8`), by what the registers hold, to the state after the return. `SortReturns`: what the two sorts of the shapes give: they return, and map no byte of the hole.
+Each from a state in the body whose RSP is 8 lower (`Body … 8`), by what the registers hold, to the state after the return. `SortReturns`: what a sort gives: it returns, and maps no byte of the hole.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.CutState
@@ -18,9 +18,9 @@ open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Rows ProverAsm.Contract
 open ProverAsm.Statement.TranscriptTier (VecHdr LiveSwap)
 open ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Open
 
-/-- **A sort at `l` returns**, its slice sorted, and maps no byte of the hole. -/
-@[expose] public def SortReturns [Host] {α : Type} (l : Label) (rt : Runtime) (S : Nat) (At : DataMem → BitVec 64 → α → Prop) (sz n0 : Nat) (Sorted : List α → Prop) : Prop :=
-  ∀ σ xs, Spec (Kraken.label! l) (SortPre rt S σ At sz n0 xs) fun m m' ↦ SortPost rt S σ At sz Sorted xs m m' ∧ HoleKept m m'
+/-- **A sort at `l` of the slice `xs` returns**, the slice sorted, and maps no byte of the hole. `X` is what it asks beside `SortPre`. -/
+@[expose] public def SortReturns [Host] {α : Type} (l : Label) (rt : Runtime) (S : Nat) (At : DataMem → BitVec 64 → α → Prop) (sz n0 : Nat) (X : RtState → MachineData → Prop) (Sorted : List α → Prop) (xs : List α) : Prop :=
+  ∀ σ, Spec (Kraken.label! l) (fun m ↦ SortPre rt S σ At sz n0 xs m ∧ X σ m) fun m m' ↦ SortPost rt S σ At sz Sorted xs m m' ∧ HoleKept m m'
 
 /-- A leaf of the test of an allocation's answer, which is the ghost 18: a call of `handle_error` that returns to `ret`, or `i2` with the answer in RAX and the registers `ks` as they were. -/
 @[expose] public def testLf (ret i2 : Nat) (ks : List Reg64) (lf : Leaf) : Bool :=
@@ -98,7 +98,7 @@ theorem alloc_test {cs : List Nat} {i ret i2 : Nat} {ks : List Reg64} {σ2 : RtS
       exact cont st2 (at_pc hl (beq_iff_eq.mp m1)) g1 g2 b1 t1 r1 ((regIs_eval hl m4).trans e18) hs2
 
 /-- **A call of a sort** on the first elements of the held block `b`: the other blocks stay, and the slice is a sorted permutation. -/
-theorem Body.sorts {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz n0 : Nat} {Sorted : List α → Prop} {l : Label} {xs : List α} {b : BitVec 64 × Nat} (hsort : SortReturns l c.rt Sr At sz n0 Sorted) (hE : AtEntry c)
+theorem Body.sorts {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz n0 : Nat} {Sorted : List α → Prop} {l : Label} {X : RtState → MachineData → Prop} {xs : List α} {b : BitVec 64 × Nat} (hsort : SortReturns l c.rt Sr At sz n0 X Sorted xs) (hX : X σ' st.data) (hE : AtEntry c)
     (hb : Body c σ' lines own 8 st.data) (hS : Sr + 2464 ≤ c.S) (hpc : st.pc = Kraken.label! l) (hm : b ∈ own) (hdi : reg st.data .rdi = b.1) (hsi : (reg st.data .rsi).toNat = xs.length) (hx : ElemsAt At sz st.data.dmem b.1 xs)
     (h0 : n0 ≤ xs.length) (hpos : 0 < sz * xs.length) (hle : sz * xs.length ≤ b.2) (hs : Reaches s0 st)
     (cont : ∀ σ'' st2 ys, st2.pc = retOf st.data → Body c σ'' lines own 0 st2.data → (∀ keep : List (BitVec 64 × Nat), (∀ b' ∈ keep, b' ∈ own ∧ b' ≠ b) → Stay c [] ((balancePs c.m0, 288) :: keep) st.data st2.data) →
@@ -109,7 +109,7 @@ theorem Body.sorts {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz 
   have hl := own_live hk hm
   have hsub : ∀ q, InRange b.1 (sz * xs.length) q → InRange b.1 b.2 q := fun q hq ↦ Nat.lt_of_lt_of_le hq hle
   have hrule := hk.rule H (by decide) (by omega)
-  refine lib_step (hsort σ' xs) hpc ⟨hk.rtPre H (by decide) hS, by rw [hdi]; exact hx, hsi, h0, by rw [hdi]; have := hl.2.2.2.2.2; omega, by have := hl.2.2.2.1; omega, ?_, hrule.2, hrule.1⟩ hs fun st2 p1 p2 p3 p4 p5 ↦ ?_
+  refine lib_step (hsort σ') hpc ⟨⟨hk.rtPre H (by decide) hS, by rw [hdi]; exact hx, hsi, h0, by rw [hdi]; have := hl.2.2.2.2.2; omega, by have := hl.2.2.2.1; omega, ?_, hrule.2, hrule.1⟩, hX⟩ hs fun st2 p1 p2 p3 p4 p5 ↦ ?_
   · rw [hdi]
     refine ⟨fun x hx ↦ ?_, List.pairwise_singleton _ _⟩
     obtain rfl := List.mem_singleton.mp hx
@@ -124,6 +124,38 @@ theorem Body.sorts {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz 
     exact ((hk.own_src hm (hsub _ hq)).elim hst.1 fun ⟨r, hr, hin⟩ ↦ hst.2.2 ⟨r, List.mem_cons_of_mem _ hr, hin⟩).elim
   · exact ownSame_cons (ps_same_rt H hk (by decide) (by omega) hrt fun q hq hx ↦ hk.own_ps H hm (hsub q hx) hq) (ownSame_rt H hk (by decide) (by omega) hrt (fun x hx ↦ (hkeep x hx).1) fun x hx q hq hx' ↦
       (hkeep x hx).2 (own_eq hk (hkeep x hx).1 hm hq (hsub q hx')))
+
+/-- **A full `Vec` at `272` grows** by a call of `do_reserve_and_handle` for one more: its elements are in the new buffer `ts'`. -/
+theorem Body.growFull {size : Nat} {ts : BitVec 64 × Nat} {R' : List (BitVec 64 × Nat)} (hj : ∃ calls, leafJobAllocs calls) (hp : ∃ k', Placed ProverX64V3Clmul.Runtime.ReserveCore.code k') (hpf : ∃ k', Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code k')
+    (hmal : MallocSpec c.rt Sr) (hre : ReallocSpec c.rt Sr) (hE : AtEntry c) (hb : Body c σ' lines (vb size ts ++ R') 8 st.data) (hS : Sr + 2592 ≤ c.S) (hpc : st.pc = Kraken.label! RawVec.coreReserveSym)
+    (hdi : reg st.data .rdi = bf c.m0 272) (hsi : (reg st.data .rsi).toNat = ts.2) (hdx : (reg st.data .rdx).toNat = 1) (hcx : (reg st.data .rcx).toNat = 8) (hr8 : (reg st.data .r8).toNat = size) (hsz : 1 < size)
+    (h1 : FW c st.data 272 ts.2) (h2 : FW c st.data 280 ts.1.toNat) (hpos : 0 < ts.2) (hfit : size * (2 * ts.2 + 5) + 8 ≤ 2 ^ 63) (hs : Reaches s0 st) (hR : ∀ st', BalanceRefused k s0 st' → R st')
+    (cont : ∀ σ'' (ts' : BitVec 64 × Nat) st2, st2.pc = retOf st.data → Body c σ'' lines (vb size ts' ++ R') 0 st2.data → Stay c [(272, 288)] ((balancePs c.m0, 288) :: R') st.data st2.data → (∀ r, calleeSaved r = true → reg st2.data r = reg st.data r) →
+      FW c st2.data 272 ts'.2 → FW c st2.data 280 ts'.1.toNat → ts.2 < ts'.2 → size * ts'.2 < 2 ^ 63 → ts'.1 ≠ 0 → ts'.1.toNat % 8 = 0 → Moved st.data.dmem st2.data.dmem ts.1 ts'.1 (size * ts.2) → Reaches s0 st2 → Eventually (step1 Host.exe) R st2) :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨kr, hp⟩ := hp
+  obtain ⟨kf, hpf⟩ := hpf
+  let H : VecHdr := ⟨BitVec.ofNat 64 ts.2, ts.1⟩
+  have hcap : H.cap.toNat = ts.2 := word_nat h1
+  have hvb : vb size ts = H.block size := by
+    have := vb_hdr size H
+    rw [hcap] at this
+    exact this
+  have hm : (ts.1, size * ts.2) ∈ vb size ts ++ R' := by rw [vb, ite_eq_right (by omega)]; exact List.mem_append_left _ (List.mem_singleton_self _)
+  have hmap := (own_live hb.call hm).1
+  rw [hvb] at hb
+  have hv : RawVec.RawVecAt st.data.dmem (bf c.m0 272) H := by
+    refine ⟨by rw [hcap]; exact h1, ?_⟩
+    rw [show bf c.m0 272 + 8#64 = bf c.m0 280 from bf_off c.m0 272 8]
+    exact h2
+  refine hb.reserve (h := H) (k := k) (n := 1) hj hp hpf hmal hre hE hS hpc (by decide) hdi (BitVec.eq_of_toNat_eq (by rw [hsi, hcap])) hdx hcx hr8 hv hsz (by rw [hcap]; exact hfit) hs hR fun σ2 h' st2 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 ↦ ?_
+  rw [hcap] at u6 u9
+  have hvb' : vb size (h'.ptr, h'.cap.toNat) = h'.block size := vb_hdr size h'
+  rw [← hvb'] at u2
+  have hm' : (h'.ptr, size * h'.cap.toNat) ∈ vb size (h'.ptr, h'.cap.toNat) ++ R' := by rw [vb, ite_eq_right (by simp only; omega)]; exact List.mem_append_left _ (List.mem_singleton_self _)
+  have w2 := u5.2
+  rw [show bf c.m0 272 + 8#64 = bf c.m0 280 from bf_off c.m0 272 8] at w2
+  exact cont σ2 (h'.ptr, h'.cap.toNat) st2 u1 u2 u3 u4 u5.1 w2 (by simp only; omega) u7 (own_live u2.call hm').2.2.1 u8 (moved_bytesOf u9 hmap) u10
 
 end
 

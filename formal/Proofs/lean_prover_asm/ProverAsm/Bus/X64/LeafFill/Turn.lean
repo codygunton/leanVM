@@ -70,7 +70,7 @@ theorem to_lt (hx : Ok x) (hA : At k x bf A Q g st) {S : SState} {st' : MachineS
       exact ⟨by show InK x .rd (gOf σ (A.envAt k g st.data) 84) 48; rw [h84]; exact inK_tm hx (by omega) (by decide), fun h ↦ by cases h⟩
     · cases hq
       exact ⟨by show InK x .heap (gOf σ (A.envAt k g st.data) 85) 96; rw [h85]; exact hh1,
-        fun _ ↦ by show Mapped _ (gOf σ (A.envAt k g st.data) 85) 96; rw [h85]; exact hh2⟩
+        fun _ ↦ by show HeapIn x _ _ (gOf σ (A.envAt k g st.data) 85) 96; rw [h85]; exact hh2⟩
     · cases hq
   · have hq' : q = alT ∨ q = alC := by simpa using (show q ∈ [alT, alC] from hq)
     rcases hq' with rfl | rfl
@@ -87,8 +87,8 @@ theorem to_lt (hx : Ok x) (hA : At k x bf A Q g st) {S : SState} {st' : MachineS
     exact heap_align hb.2.2 hb.2.1.2.1 (by omega)
 
 /-- **The accumulation**, then the next term or the reduction. -/
-theorem lk_step (hp : Placed code k) (hx : Ok x) {s j : Nat} (hA : At k x bf lk (LkQ x bf s j) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf le (LeQ x bf s) g' st' ∨ At k x bf lt (LtQ x bf s (j + 1)) g' st') st := by
+theorem lk_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {s j : Nat} (hA : At k x bf lk (LkQ x bf s j) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf le (LeQ x bf s) g' st' ∨ At k x bf lt (LtQ x bf s (j + 1)) g' st') st := by
   obtain ⟨-, hL, hS, hT, hC, hV⟩ := hA.p
   have hj := hT.lt
   have hfew := hx.few
@@ -105,7 +105,7 @@ theorem lk_step (hp : Placed code k) (hx : Ok x) {s j : Nat} (hA : At k x bf lk 
   have hc : (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 83) (.lit 1)) (.lit 0)).eval (lk.envAt k g st.data) = decide (x.T - (j + 1) = 0) := by
     show CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (g 83) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = _
     rw [hsub, eq64, nat64 (by omega)]; rfl
-  refine At2.walk hp hA wLk ⟨trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wLk ⟨trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have h0 := hc.symm.trans (holds_cond h (b := true) (by decide +kernel))
     rw [decide_eq_true_eq] at h0
     have hg := gOf_ge (n := 80) (σ := sAcc wLk.S0) (by simp [sAcc, List.range_succ, acL]) (env := lk.envAt k g st.data)
@@ -133,20 +133,20 @@ theorem lk_step (hp : Placed code k) (hx : Ok x) {s j : Nat} (hA : At k x bf lk 
       congr 2; omega
 
 /-- **All the terms of a turn.** -/
-theorem lt_loop (hp : Placed code k) (hx : Ok x) {s n : Nat} : ∀ {j : Nat} {g : Nat → BitVec 64} {st : MachineState}, x.T - j = n →
-    At k x bf lt (LtQ x bf s j) g st → Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf le (LeQ x bf s) g' st') st := by
+theorem lt_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {s n : Nat} : ∀ {j : Nat} {g : Nat → BitVec 64} {st : MachineState}, x.T - j = n →
+    At k x bf lt (LtQ x bf s j) g st → Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf le (LeQ x bf s) g' st') st := by
   induction n with
   | zero => intro j g st hn hA; have := hA.p.2.2.2.1.lt; omega
   | succ n ih =>
     intro j g st hn hA
-    refine (lt_step hp hx hA).bind fun st1 ⟨g1, h1⟩ ↦ (lk_step hp hx h1).bind fun st2 ⟨g2, h2⟩ ↦ ?_
+    refine (lt_step hr hp hx hA).bindR fun st1 ⟨g1, h1⟩ ↦ (lk_step hr hp hx h1).bindR fun st2 ⟨g2, h2⟩ ↦ ?_
     rcases h2 with h2 | h2
     · exact .done _ ⟨g2, h2⟩
     · exact ih (by omega) h2
 
 /-- **A turn's start**: the sums at zero, then the terms. -/
-theorem lq_step (hp : Placed code k) (hx : Ok x) {s : Nat} (hA : At k x bf lq (LG x bf s) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf le (LeQ x bf s) g' st') st := by
+theorem lq_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {s : Nat} (hA : At k x bf lq (LG x bf s) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf le (LeQ x bf s) g' st') st := by
   have hL := hA.p.2
   have hro := hL.rows hx
   have hfew := hx.few
@@ -163,7 +163,7 @@ theorem lq_step (hp : Placed code k) (hx : Ok x) {s : Nat} (hA : At k x bf lq (L
     unfold acL
     rw [h _ (by omega) (by omega), h _ (by omega) (by omega), psum_zero, lm_zero, red_def]
     simp
-  refine At2.walk hp hA wLq ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wLq ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have h0 := c36.symm.trans (holds_cond h (b := true) (by decide +kernel))
     rw [decide_eq_true_eq] at h0
     have hg := gOf_ge (n := 90) (σ := sZ) (by decide) (env := lq.envAt k g st.data)
@@ -176,7 +176,7 @@ theorem lq_step (hp : Placed code k) (hx : Ok x) {s : Nat} (hA : At k x bf lq (L
     rw [decide_eq_false_iff_not] at h0
     have hg := gOf_ge (n := 80) (σ := sLqT) (by decide) (env := lq.envAt k g st.data)
     have hSm := same_of hA h.1 (eOk_parts eLqT).1 (by decide)
-    refine lt_loop hp hx rfl (to_lt (s := s) (j := 0) hx hA h.1 h.2.2 eLqT ⟨hL.move hx hA (fun j hj ↦ hg j (by omega)) hSm,
+    refine lt_loop hr hp hx rfl (to_lt (s := s) (j := 0) hx hA h.1 h.2.2 eLqT ⟨hL.move hx hA (fun j hj ↦ hg j (by omega)) hSm,
       zero fun i h1 h2 ↦ by interval_cases i <;> rfl, ⟨by omega, hrow, ?_, rfl, hL.tm.2⟩, ?_, ?_⟩)
     · show BinOp.apply .add .W64 (BinOp.apply .add .W64 (g 4) (BinOp.apply .mul .W64 (g 47) (BitVec.ofNat 64 4))) (BitVec.ofNat 64 4) = _
       rw [hrow, add64, ← BitVec.ofNat_add]

@@ -12,7 +12,7 @@ public import ProverX64V3Clmul.Runtime.PoolSetupEnds
   `topoStop_off`: and at none of the other 36.
 - **`coldTopology_ends_named`**: the same, where the memory and the kernel's ranges of CPUs are not too large. Each end names the call that reached it (`TopoCall`), and `capacity_overflow` is no end (`topoEnd_off`).
 - **`coldPool_ends`**: `POOL`'s setup, called while `POOL` is not initialized, returns with the pool ready for the first dispatch (`PoolReady`) and with each worker's thread record in the runtime's memory (`ThreadRec`), or it is at a
-  failed allocation, at a refused thread, or at an end of a new thread's start (`PoolSetupEnd`).
+  failed allocation, at a refused thread, at an end of a new thread's start, or at `abort` for want of memory for a destructor's record (`PoolSetupEnd`).
 
 Both take the placed code and the contracts of the C library's functions. Neither says that a call returns: it says where each run of the call ends.
 

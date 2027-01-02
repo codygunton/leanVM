@@ -257,9 +257,9 @@ theorem seg3 (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.star
     · -- no block
       rcases Z.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
       · exact Eventually.monoR (ReservePcsSeg.null_new C.at_.reserve C.at_.grow hpc Z.rsp hM hax hR hAc) fun s hs =>
-          .inl ⟨C.at_.null s hs, Z.rsp, hax⟩
+          .inl ⟨C.at_.null s (.inl hs), Z.rsp, hax⟩
       · exact Eventually.monoR (ReservePcsSeg.null_old C.at_.reserve C.at_.grow hpc Z.rsp hM hcap hax hR hAc)
-          fun s hs => .inl ⟨C.at_.null s hs, Z.rsp, hax⟩
+          fun s hs => .inl ⟨C.at_.null s (.inl hs), Z.rsp, hax⟩
     · rcases Z.place with ⟨hz, hpc, hM⟩ | ⟨hz, hpc, hM, hcap⟩
       · -- a block, no old lines
         have ht1 : γ.tok c.worker = [(q, 64 * nc.toNat)] := by rw [ht, lineTok_zero hz]

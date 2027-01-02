@@ -116,7 +116,7 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
     {box tp dp p wp np : BitVec 64} {num nl : Nat}
     (hS : Start.StartSafe lib Call Spawn rt L S0 Lg (StartR (StartKept L i box tp dp p wp np nl num) tp) F)
     (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
-    (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
+    (hSO : SpawnOk Call Spawn rt L) (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
     (hown : ∀ g, Lg g → ∀ q, StartKept L i box tp dp p wp np nl num q ∨ DtorsB q ∨ InRange tp 8 q → ¬ Call.own g q)
     {t0 : Thr MachineState} {sp : BitVec 64} {x0 : Nat}
     (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 4 < 2 ^ 63)
@@ -127,16 +127,19 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
     (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
     (hmid : Start.StartMid rt sp t0.tb box tp dp p wp np num nl x0 (view t0.st (Vw r i 0)) (Vw r i 0))
     {k : Nat} {cura q56 : BitVec 64} (hcura : cura = Start.blockOf t0.tb (addrOf currentDtpoffLabel))
-    (hq56 : q56.toNat = 3 * num) (href : RefusedOff k r i F) (hboxL : ∀ M, Start.BoxNotLib r i sp box 0 M) :
+    (hq56 : q56.toNat = 3 * num) (href : RefusedOff k r i F) (hboxL : ∀ M, Start.BoxNotLib r i sp box 0 M)
+    (hstop : ∀ j, NoStop (EndStop lib) (r.s j)) :
     StartIn k r p (sp - 376#64) cura q56 tp i F
       fun m ↦ StartRl (StartKept L i box tp dp p wp np nl num) tp (BoxKb r i sp box m) :=
   ⟨sp, t0.tb, wp, x0, num, rfl, hcura, hq56, hx0, href, fun m hR ↦
     ⟨fun _ h ↦ absurd h (Nat.not_lt_zero _), fun M _ hM ↦
-      hS hTA hLM hOA r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl (fun _ ↦ x0) (Nat.zero_le _)
-        (startR_hyp hown) hF (by omega) hal ht0 hrun hstk htls hsa hca hba hwa hmid
+      Start.startSafeAt_upto (N := M) (fun M' hM' hs he ↦
+        hS hTA hLM hOA hSO r hr0 i M' t0 sp box tp dp p wp np x0 num nl (fun _ ↦ x0) (fun k _ ↦ hlg k)
+        (startR_hyp hown) hF (by omega) hal ht0 hrun hstk htls hsa hca hba hwa hmid hs he
         (fun k' _ hk hn _ ↦ (hR k' (by omega) hn).1) (Nat.le_refl _)
         (countOn_of_keeps fun k' hk hn q hq ↦ (hR k' (by omega) hn).2 q (.inl (.inr hq)))
-        (fun k' _ hk _ hn hlive q hq ↦ (hR k' (by omega) hn).2 q (.inr ⟨hlive, hq⟩)) (hboxL M)⟩⟩
+        (fun k' _ hk _ hn hlive q hq ↦ (hR k' (by omega) hn).2 q (.inr ⟨hlive, hq⟩)) (hboxL M'))
+        (fun j _ ↦ hstop j) M (Nat.le_refl _)⟩⟩
 
 /-- **A worker's footprint, over all its places**: its loop frame, `Bo` (its start's writes and its parking path's
 accesses, `PoolBo`), the entry word (the join), `exited` (the exit) and `Dw` (what `drain` writes at this move and

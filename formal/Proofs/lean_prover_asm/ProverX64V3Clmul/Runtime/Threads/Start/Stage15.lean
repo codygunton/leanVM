@@ -28,7 +28,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 (stage `17`, the shim placed at `ks`), or the start runs at `M`. -/
 theorem adv_at67 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -36,7 +36,7 @@ theorem adv_at67 (hsys : lib (Kraken.label! "syscall"))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {ks : Nat} (hshim : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 16 := by
@@ -71,7 +71,7 @@ theorem adv_at67 (hsys : lib (Kraken.label! "syscall"))
       (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
           (fun q h ↦ .inl (KeptIn.a.sub q (hK q h))) (fun _ h ↦ h))
         (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib
-          (fun _ h ↦ CodePc.prog h) hy (fun q hq ↦ hq.elim (hK q) (hKf q))
+          hy (fun q hq ↦ hq.elim (hK q) (hKf q))
           (fun q hq ↦ .inl (hstk q (hfr q hq)))
           (DtorsWhole.apart fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (fun q _ ↦ Site.mem_allAddrs q)
           (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (.inl (hstk q (hfr q hin))) hF) (· hin))

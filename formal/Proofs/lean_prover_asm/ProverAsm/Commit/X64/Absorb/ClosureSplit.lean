@@ -37,9 +37,9 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc n : Nat} {σ : RtState} {c nptr loc
 a count from `2 ^ 63` on, for which it panics, are left to the caller), within `Rd` and `Wr`. There the call ends the segment (`RtCallIn`), and each return of `calloc` leaves the closure at
 `AtBack`, with `n` in RBX and what `calloc`'s contract gives. -/
 theorem closure_toCalloc (hp : NativeRustcX64.Placed code k) (hpre : ClosurePre rt Sc σ c nptr lock n m)
-    (hb : rt.budget ≤ Sc) (hσ : rt.pre σ) (tb : BitVec 64) {Rd Wr : BitVec 64 → Prop}
+    (hb : rt.budget ≤ Sc) (hσ : rt.pre σ) (tb : BitVec 64) {stop : MachineState → Prop} {Rd Wr : BitVec 64 → Prop}
     (hRd : ∀ q, closureRd Sc c nptr lock m q → Rd q) (hWr : ∀ q, closureWr Sc c lock m q → Wr q) :
-    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s ↦ (AtCalloc k c lock n m s ∧ RtCallIn rt tb Rd Wr s fun s' ↦
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s ↦ (AtCalloc k c lock n m s ∧ RtCallIn rt tb Rd Wr stop s fun s' ↦
       AtBack k lock m s' ∧ reg s'.data .rbx = BitVec.ofNat 64 n ∧ s'.data.df = false ∧
         CallocPost rt Sc σ s.data s'.data) ∨ nptr = 0 ∨ 2 ^ 63 ≤ n) ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
   refine (closure_front (tr := RunStepIn Host.exe rt.loose Rd Wr) hp hpre fun s P h ↦ ?_).monoR

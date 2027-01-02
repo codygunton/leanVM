@@ -86,18 +86,23 @@ def TableClaimsHeld (own : List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64
   ∃ b, VecAt d p b 6 ∧ Held own b (claimsBytes * 6) ∧ ∀ i < 6, VecHeld own d (off b (claimsBytes * i)) (tableClaim chi (ts.getD i default)).1 ∧
     VecHeld own d (off b (claimsBytes * i + 24)) (tableClaim chi (ts.getD i default)).2
 
+/-- **`table_sumcheck::prove` has returned at `st`**, from its call at `m0`. `TableReturn` says what it gives. -/
+def TableBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : TableArgs) (m0 : MachineData) (st : MachineState) : Prop :=
+  ∃ σ' own chi sp bytes, Back rt S σ T pool wp tb cell sc a.ps.proofBlock (a.written m0) m0 σ' own st ∧
+    transcriptRun (tableSumcheckA a.zeta a.ts) a.ps.sponge = some ((chi, a.ts.flatMap fun t ↦ (tableClaim chi t).2), sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (reg m0 .r8) a.ps sp bytes ∧
+    TableClaimsHeld own st.data.dmem (reg m0 .rdi) chi a.ts ∧
+    (∀ i < 6, TableInputAt st.data.dmem (off (reg m0 .rsi) (tableInputBytes * i)) (a.bufs.getD i default) (a.ts.getD i default)) ∧
+    Named own (proofFree st.data.dmem (reg m0 .r8) ++ claimsFree st.data.dmem (reg m0 .rdi))
+
 /-- **C8.10, the tables' final values**: the whole run of `table_sumcheck::prove`.
 
 At the return the transcript is the specification's after the whole sumcheck (`tableSumcheckA`): the rounds, then each column's value, in the order of the tables and of their columns. The result has the same
-values, with each table's point. They are the values of the original columns, which are as they were.
+values, with each table's point, each in a block of its own, which the caller can free (`claimsFree`). They are the values of the original columns, which are as they were.
 
 The one other end is a refused allocation. The cut is the return, so the run comes to it once. -/
 def TableReturn [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (offS : Nat) : Prop :=
   FromTable rt S0 Sw tb cell offS (fun _ ↦ True) fun _ S σ T pool wp sc a m0 st ↦
-    ∃ σ' own chi sp bytes, Back rt S σ T pool wp tb cell sc a.ps.proofBlock (a.written m0) m0 σ' own st ∧
-      transcriptRun (tableSumcheckA a.zeta a.ts) a.ps.sponge = some ((chi, a.ts.flatMap fun t ↦ (tableClaim chi t).2), sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (reg m0 .r8) a.ps sp bytes ∧
-      TableClaimsHeld own st.data.dmem (reg m0 .rdi) chi a.ts ∧
-      ∀ i < 6, TableInputAt st.data.dmem (off (reg m0 .rsi) (tableInputBytes * i)) (a.bufs.getD i default) (a.ts.getD i default)
+    TableBack rt S σ T pool wp tb cell sc a m0 st
 
 end
 

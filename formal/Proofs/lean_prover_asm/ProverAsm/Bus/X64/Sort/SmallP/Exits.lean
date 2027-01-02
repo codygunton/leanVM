@@ -40,10 +40,6 @@ theorem el_el (b : BitVec 64) (o j : Nat) : el (el b o) j = el b (o + j) := el_a
 section
 variable [Kraken.Labels] {E : Env}
 
-theorem ev_sub (a b : Sym) : (Sym.bin .sub .W64 a b).eval E = a.eval E - b.eval E := by
-  show BinOp.apply .sub .W64 (a.eval E) (b.eval E) = _
-  simp only [BinOp.apply, low_W64, ext_W64]
-
 /-- `n - h`. -/
 theorem ev_nh {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (Sym.bin .sub .W64 (.var 4) hS).eval E = BitVec.ofNat 64 (n - n / 2) := by
@@ -52,11 +48,6 @@ theorem ev_nh {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn,
     Nat.mod_eq_of_lt (show n / 2 < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show n - n / 2 < 2 ^ 64 by omega)]
   omega
-
-/-- An unsigned comparison of small numbers. -/
-theorem ev_ultN {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
-    (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : (SBool.cmp .ult .W64 a b).eval E = decide (x < y) := by
-  rw [ev_ult, ha, hb, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
 
 /-- An equality of small numbers. -/
 theorem ev_eqN {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
@@ -86,12 +77,12 @@ structure LeftDone (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcL xs) L (i + 1)
+  ins : InsT (srcL xs) L (i + 1)
   sc : EAt d (el (sp m0) 0) (L.take (i + 1))
   hi : i < hl xs
   hp0 : P0 xs p0
   hp0i : p0 ≤ i + 1
-  insR : Ins (srcR xs) R p0
+  insR : InsT (srcR xs) R p0
   scR : EAt d (el (sp m0) (hl xs)) (R.take p0)
 
 /-- The left half's length. -/
@@ -201,18 +192,6 @@ theorem left_to_ra (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P :
       ((Env.base_eq r2).trans f24))
     ⟨hD.base, hD.v, ⟨p0, R, by omega, by rw [srcR_length]; omega, hD.insR, hD.scR, f22, f29, f23, f24⟩,
       ⟨L, hLp, hLs, hLsc, f27, f28⟩⟩⟩
-
-omit [Host] in
-/-- Elements at `a` and after them. -/
-theorem eat_append {d : MachineData} {a : BitVec 64} {L R : List T} (h1 : EAt d a L) (h2 : EAt d (el a L.length) R) :
-    EAt d a (L ++ R) := fun j hj => by
-  rcases Nat.lt_or_ge j L.length with h | h
-  · rw [List.getElem_append_left h]; exact h1 j h
-  · rw [List.getElem_append_right h]
-    have hjR : j - L.length < R.length := by simp only [List.length_append] at hj; omega
-    have : TripleAt d.dmem (el (el a L.length) (j - L.length)) R[j - L.length] := h2 (j - L.length) hjR
-    rw [el_el, Nat.add_sub_cancel' h] at this
-    exact this
 
 omit [Host] in
 /-- The element before `j`, from the one past it. -/
@@ -326,7 +305,7 @@ structure LeftHole (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcL xs) L i
+  ins : InsT (srcL xs) L i
   hi1 : 1 ≤ i
   hi : i < hl xs
   hp1 : 1 ≤ p
@@ -335,7 +314,7 @@ structure LeftHole (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData
   lt : ∀ r, p - 1 ≤ r → r < i → (L.getD i default).2.2 < (L.getD r default).2.2
   hp0 : P0 xs p0
   hp0i : p0 ≤ i
-  insR : Ins (srcR xs) R p0
+  insR : InsT (srcR xs) R p0
   scR : EAt d (el (sp m0) (hl xs)) (R.take p0)
 
 /-- **Into the left half's inner loop**, the hole at `p - 1 ≥ 1`. -/
@@ -422,7 +401,7 @@ structure RightDone (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineDat
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcR xs) L (i + 1)
+  ins : InsT (srcR xs) L (i + 1)
   sc : EAt d (el (sp m0) (hl xs)) (L.take (i + 1))
   hi : i < xs.length - hl xs
   slp : SL.Perm (srcL xs)
@@ -482,7 +461,7 @@ structure RightHole (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineDat
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcR xs) L i
+  ins : InsT (srcR xs) L i
   hi1 : 1 ≤ i
   hi : i < xs.length - hl xs
   hp1 : 1 ≤ p

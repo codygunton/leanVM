@@ -18,7 +18,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Spawn ProverAsm.Runtime.
 
 **C12.18: a turn of the loop that makes the threads ends with the thread made, or at an end that names its cause on the possible runs from `s0`.** At `.L…_130` (directive `675`) a run from `s0` has a call of `pthread_create` that returned an error. At `.L…_135`
 (directive `700`) it has the second call of `pthread_attr_setstacksize`, with the size rounded up to a page, that returned an error (`ThreadRefused`). The other ends are a failed allocation, a failed assertion on the thread's attributes with its refused call, used
-up thread ids, and an end of the new thread's start in `W` (`KnownEnd`). Or no run from `s0` comes to the end.
+up thread ids, an end of the new thread's start in `W`, and no memory for a destructor's record (`KnownEnd`). Or no run from `s0` comes to the end.
 
 **The cause is a call on a possible run from `s0` to the stop.** A trace of the program's own steps can not show it: the C library is outside the program, so such a trace stays at the entry of the call and never has its return (`not_observedGotReturn`).
 

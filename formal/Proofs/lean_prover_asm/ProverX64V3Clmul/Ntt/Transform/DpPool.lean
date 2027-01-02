@@ -219,7 +219,7 @@ theorem Call.DeepSet.tramp {s : MachineData} (h : c.DeepSet it ls σ s) (hp : Pr
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
-    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hnl : c.a.numNtts ≤ 4096)
+    (hnull : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hnl : c.a.numNtts ≤ 4096)
     (hL : ProverX64V3Clmul.Ntt.GatheredRun.RunLayersWide N0) (hS : S + drainFrame + 624 ≤ c.S) (h1 : Ss + 160 ≤ S)
     (h2 : c.rt.budget + 288 ≤ S) (h3 : c.rt.budget + N0 + 208 ≤ S) (hT : 2 ≤ c.T) :
     c.TrampAt Stp deepSite it k S Ss ls σ s.dmem Bad := by
