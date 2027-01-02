@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # A tree's levels: what the walks give
 
-For each template of `Build/Cuts.lean` the leaves that its proof reads, and the check that they are all leaves of its walk (`walkOk`), that they write the ranges `wrB` of the frame alone and that RBP stays (`staysB`).
+For each template of `Build/Cuts.lean` the leaves that its proof reads, and the check that they are all leaves of its walk (`walkOk`), that they write the ranges `wrB` of the frame alone and that RBP stays (`staysB`). The checks of `fill` are in `Build/Fill.lean`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.Build
@@ -19,17 +19,17 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The ranges of the frame that the code for a tree writes, but the tree's own place. -/
+/-- The ranges of the frame that the code for a tree writes before the tree comes to its place. -/
 def wrB : List (Nat × Nat) :=
-  [(40, 64), (80, 88), (96, 104), (128, 136), (160, 176), (216, 240), (296, 312), (336, 344), (352, 360), (384, 392), (464, 472), (512, 520), (992, 1000), (1440, 1448), (1472, 1496), (1728, 1744), (1808, 1832), (2336, 2352),
+  [(40, 64), (80, 88), (96, 104), (160, 176), (216, 240), (296, 312), (336, 344), (352, 360), (384, 392), (464, 472), (512, 520), (992, 1000), (1440, 1448), (1472, 1496), (1728, 1744), (1808, 1832), (2336, 2352),
     (2944, 2952)]
 
 /-- Those of them that it writes once the `Vec` of levels is there, up to its last level. -/
 def wrC : List (Nat × Nat) :=
   [(40, 64), (96, 104), (160, 176), (216, 240), (304, 312), (336, 344), (384, 392), (992, 1000), (1440, 1448), (1728, 1744), (1808, 1832), (2336, 2352), (2944, 2952)]
 
-/-- `wrB` and the place of the tree `t`. -/
-def wrT (t : Nat) : List (Nat × Nat) := (672 + 24 * t, 696 + 24 * t) :: wrB
+/-- `wrB`, the place of the tree `t` and the number of the trees that are built. -/
+def wrT (t : Nat) : List (Nat × Nat) := (672 + 24 * t, 696 + 24 * t) :: (128, 136) :: wrB
 
 /-- The function that stops at a refused allocation. -/
 abbrev errL : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
@@ -185,21 +185,6 @@ public section
 theorem head_ok : ∀ t < 3, walkOk code jumpTargets [] (head t) (wHead t) = true ∧ staysB wrB (wHead t) = true := by decide +kernel
 
 theorem got_ok : walkOk code jumpTargets [342] got wGot = true ∧ staysB wrB wGot = true := by decide +kernel
-
-theorem fill_ok1 : ∀ D < 20, 0 < D → walkOk code jumpTargets [510] (fill D) (wFill D) = true ∧ staysB wrB (wFill D) = true := by decide +kernel
-
-set_option maxHeartbeats 2000000 in
-theorem fill_ok2 : ∀ D < 40, 20 ≤ D → walkOk code jumpTargets [510] (fill D) (wFill D) = true ∧ staysB wrB (wFill D) = true := by decide +kernel
-
-set_option maxHeartbeats 2000000 in
-theorem fill_ok3 : ∀ D < 57, 40 ≤ D → walkOk code jumpTargets [510] (fill D) (wFill D) = true ∧ staysB wrB (wFill D) = true := by decide +kernel
-
-theorem fill_ok {D : Nat} (h0 : 0 < D) (h : D < 57) : walkOk code jumpTargets [510] (fill D) (wFill D) = true ∧ staysB wrB (wFill D) = true := by
-  by_cases h1 : D < 20
-  · exact fill_ok1 D h1 h0
-  by_cases h2 : D < 40
-  · exact fill_ok2 D h2 (by omega)
-  · exact fill_ok3 D h (by omega)
 
 theorem place_ok : ∀ D < 57, 0 < D → walkOk code jumpTargets [536, 566, 576] (place D) (wPlace D) = true ∧ staysB wrC (wPlace D) = true := by decide +kernel
 

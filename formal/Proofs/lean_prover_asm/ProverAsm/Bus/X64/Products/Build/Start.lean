@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Products.Build.State
 public import ProverAsm.Bus.X64.Products.Build.Hold
 public import ProverAsm.Bus.X64.Products.Build.Wants
+import ProverAsm.Bus.X64.Products.Build.Fill
 import ProverAsm.Bus.X64.Products.Kit.WalkRo
 import ProverAsm.Bus.X64.Products.Kit.Cmp
 import ProverAsm.Bus.X64.Products.Begin.Copy
@@ -61,6 +62,7 @@ structure Args (g : ProductsArgs) (m0 : MachineData) (u : Fin 3) (P : BitVec 64)
   w80 : FW m0 m 80 (g.bufs u).ones.1.toNat
   w464 : FW m0 m 464 P.toNat
   w352 : FW m0 m 352 (96 * (u.val + 1))
+  al : P.toNat % 8 = 0
 
 /-- The same once that `Vec` has its empty levels. -/
 structure Filled (g : ProductsArgs) (m0 : MachineData) (u : Fin 3) (P : BitVec 64) (m : MachineData) : Prop extends Args g m0 u P m where
@@ -163,7 +165,7 @@ theorem at_num {d : DataMem} {a : BitVec 64} {n : Nat} (h : Runtime.WordAt d a 8
   exact h
 
 /-- The function's constant `j`, with its bytes. -/
-def lcp (j : Nat) : Label × List UInt8 := productsRodata.getD j ("", [])
+@[expose] def lcp (j : Nat) : Label × List UInt8 := productsRodata.getD j ("", [])
 
 omit [Host] in
 /-- The words of the four constants. -/
@@ -241,7 +243,7 @@ theorem to_asked (X : Cx') (u : Fin 3) (h : BuildHead rt S σ T pool wp tb cell 
     fun i hi h2 h3 h4 ↦ f3.word h2 h3 (ha.frame.word rfl h3 (by rw [g12 i hi, nat64 (f12 i hi)] at h4; exact h4))
   refine cont st3 σ2 _ (G3.stop _ rfl) P3 ⟨r315.trans ((cs .r15 rfl).trans (r115.trans (g12 2 (by decide)))), r314.trans ((cs .r14 rfl).trans (r114.trans (g12 5 (by decide)))), r3b.trans ((cs .rbx rfl).trans r1b),
     g1 0 (by decide) rfl (by decide) w224, g1 1 (by decide) rfl (by decide) w96, g1 3 (by decide) rfl (by decide) w160, g1 4 (by decide) rfl (by decide) w40, g1 7 (by decide) rfl (by decide) w48, g1 8 (by decide) rfl (by decide) w56,
-    g1 9 (by decide) rfl (by decide) w512, g1 10 (by decide) rfl (by decide) w80, w3.1, ?_⟩ (r313.trans ((cs .r13 rfl).trans (r113.trans (g12 6 (by decide))))) (ha.reach.trans hs3)
+    g1 9 (by decide) rfl (by decide) w512, g1 10 (by decide) rfl (by decide) w80, w3.1, ?_, hal 3 (by decide) (by omega)⟩ (r313.trans ((cs .r13 rfl).trans (r113.trans (g12 6 (by decide))))) (ha.reach.trans hs3)
   have e : ((Sym.lit (96 * (u.val + 1))).eval ((head u.val).envAt k (ghosts m0 vs) st.data)).toNat = 96 * (u.val + 1) := nat64 (by omega)
   exact f3.word rfl (by decide) (ha.frame.word rfl (by decide) (e ▸ w352))
 
@@ -338,7 +340,7 @@ theorem to_empty (X : Cx') (u : Fin 3) {lines0 : Nat → BitVec 64 × Nat} {σ1 
   obtain ⟨w1, w2, w3', -⟩ := w4
   rw [ptr0 hrs3 rfl] at w2
   exact ⟨⟨r415.trans F.r15, r414.trans F.r14, r4b.trans F.rbx, keep rfl (by decide) F.w224, keep rfl (by decide) F.w96, keep rfl (by decide) F.w160, keep rfl (by decide) F.w40, keep rfl (by decide) F.w48, keep rfl (by decide) F.w56,
-    keep rfl (by decide) F.w512, keep rfl (by decide) F.w80, keep rfl (by decide) F.w464, keep rfl (by decide) F.w352⟩, e13, r412.trans h13, e1 ▸ w1, w2, e1 ▸ w3'⟩
+    keep rfl (by decide) F.w512, keep rfl (by decide) F.w80, keep rfl (by decide) F.w464, keep rfl (by decide) F.w352, F.al⟩, e13, r412.trans h13, e1 ▸ w1, w2, e1 ▸ w3'⟩
 
 end
 
