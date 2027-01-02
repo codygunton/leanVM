@@ -76,11 +76,11 @@ theorem apart_symm {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) : Apart b k
 
 section
 variable [Kraken.Labels] {σ : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {S size : Nat}
-  {rs : List (BitVec 64 × Nat)} {m : MachineData}
+  {rs ix : List (BitVec 64 × Nat)} {m : MachineData}
 
 /-- **A region off the stack and apart from the frame's bytes above RSP is apart from the frame with its return
 slot.** -/
-theorem frame_apart (hF : FragmentFrame σ pool wp cell T sc S size rs m []) (hstk : StackOk m S) (hS : 8 ≤ S)
+theorem frame_apart (hF : FragmentFrame σ pool wp cell T sc S size rs m ix) (hstk : StackOk m S) (hS : 8 ≤ S)
     {b : BitVec 64} {n : Nat} (hn : 0 < n) (hoff : OffStack m S b n)
     (hap : RegionsApart [(rspOf m, size)] [(b, n)]) : Apart (rspOf m - BitVec.ofNat 64 8) (size + 8) b n := by
   have hnw : (rspOf m).toNat + size ≤ 2 ^ 64 := hF.2.1

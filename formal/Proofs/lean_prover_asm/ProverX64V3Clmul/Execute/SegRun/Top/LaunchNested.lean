@@ -81,7 +81,7 @@ theorem warm_from {J : MachineState → Prop} {pg : Nat → BitVec 64} {r : Prep
     exact F.drain
   have ro : ∀ q, RoByte c q → QuietRo (site c { P with Sd := S + workerFrame, off := off } σ l st.data.dmem) q := fun q hq ↦ ro_quiet so A' hh' h0 L0.finish.ro hq
   refine ⟨⟨_, l, A', hh', h0, hcell, rfl, rfl⟩, fun h2 ↦ ready_not_uninit A'.ready h2, ?_⟩
-  refine (Prep.launch_joined_at hJ hcl L0.join.lib.placed L hs.counts AS hh'.wr (fun _ ↦ hh'.fit) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
+  refine (Prep.launch_joined_at hJ hcl L0.join.lib.placed L hs.counts AS hh'.wr (fun _ ↦ ⟨hh'.fit, hh'.named⟩) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
     (fun q hq ↦ A'.ctx.stat (.inl (.inl ?_))) hbx).mono fun st' h ↦ h.imp_right fun h ↦ h.events hls
   rw [hE] at hq
   exact hq

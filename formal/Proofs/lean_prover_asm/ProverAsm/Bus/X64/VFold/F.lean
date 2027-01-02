@@ -18,7 +18,7 @@ task reads, their bases the environment's words.
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
 open ProverX64V3Clmul.Bus.FoldClosure4
@@ -45,6 +45,7 @@ def OffS (S : Nat) (m0 : MachineData) (b : BitVec 64) (n : Nat) : Prop :=
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- The entry's read-only regions are apart from the stack. -/
 theorem ro_off (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 48 ≤ S) {b : BitVec 64} {n : Nat}
@@ -73,13 +74,19 @@ theorem env_off (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 48 ≤ S) 
 
 /-- **From the entry to the realignment.** -/
 theorem entry_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) :
-    Eventually (step1 Host.exe)
+    Eventually C.tr
       (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f (Penv S inputs dst i m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) (H := Hv inputs dst i m0) hpre (by omega)
   have hsf := stack_facts hpre
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wE ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wIn_of (l := [(17, 56), (5, 288)]) (by decide) fun p h => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with rfl | rfl
+    · exact wIn_frame (outs := outs inputs dst i m0) hA.fixed (show 48 ≤ S by omega)
+    · show ∀ j < 288, C.Wr (g0 m0 5 + BitVec.ofNat 64 j)
+      rw [show g0 m0 5 = reg m0 .rdi from hA.fixed.regs .rdi]
+      exact wIn_out (m0 := m0) (S := S) (outs := outs inputs dst i m0) List.mem_cons_self) (cuts := cuts) (jt := jumpTargets) wE ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entry.envAt k (g0 m0) m0
   have hr := entry_regions (k := k) (m0 := m0) (d := m0)

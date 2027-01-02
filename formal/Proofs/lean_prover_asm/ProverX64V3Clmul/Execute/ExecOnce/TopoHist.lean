@@ -209,11 +209,18 @@ theorem hist_detect (hI : ImageHere proveImage n σ tb off m) (h0 : HistPre ((re
     HistAt ((readyVocab tb cell off σs ms).tabled w0).whole σ H m F0 σ d (HeldMem σ H) := by
   have hat := (readyVocab_topo (X := fun _ ↦ False) (σs := σs) (ms := ms) ⟨h0.at'.1, fun _ _ _ ↦ rfl, fun _ h ↦ h.elim⟩ hI h0.apart hm hs hw hT ht).1
   have htab : TablesKept w0 σ d H := by
-    refine fun hb ↦ ⟨fun p hp ↦ ⟨((h0.at'.2 hb).1 p hp).1, (hs p fun hx ↦ ?_).trans ((h0.at'.2 hb).1 p hp).2⟩, (h0.at'.2 hb).2⟩
+    refine ⟨fun hb ↦ ⟨fun p hp ↦ ⟨((h0.at'.2.1 hb).1 p hp).1, (hs p fun hx ↦ ?_).trans ((h0.at'.2.1 hb).1 p hp).2⟩, (h0.at'.2.1 hb).2⟩, .of_state hat (h0.at'.2.2.words.trans fun T' ht' ↦ ?_)⟩
+    swap
+    · -- a `TOPOLOGY` that is detected at `m` is as it was, so the whole memory is
+      have e : ∀ q, d.get? q = m.dmem.get? q := fun q ↦ by
+        by_cases hq : InTopo q
+        · exact hw (not_topoCold ht') q hq
+        · exact hs q hq
+      exact ⟨topologyAt_same ht' fun q _ ↦ e q, fun _ _ _ hp ↦ hp.same fun q _ ↦ e q⟩
     rcases hp with hp | ⟨b, hb', hin⟩
     · exact obj_disjoint hI.link (a := .static (ProverAsm.Statement.Build.X64.gPowTablesLabel, 56)) (b := .static (topologyLabel, 24))
         (show _ ∈ proveImage.statics by decide +kernel) topoSt_mem (fun e ↦ absurd e (by decide +kernel)) hp hx
-    · exact ((hI.image _ (Obj.region (o := .static (topologyLabel, 24)) topoSt_mem)).2 p hx).2 b ((h0.at'.2 hb).2 b hb').1 hin
+    · exact ((hI.image _ (Obj.region (o := .static (topologyLabel, 24)) topoSt_mem)).2 p hx).2 b ((h0.at'.2.1 hb).2 b hb').1 hin
   have hla : LiveApart σ d := ⟨h0.apart.1, h0.apart.2.1, fun b hb ↦ ⟨fun i hi ↦ by rw [hm]; exact (h0.apart.2.2 b hb).1 i hi, (h0.apart.2.2 b hb).2⟩⟩
   obtain ⟨-, -, -, k3, -⟩ := hist_entry h0 hg
   exact ⟨H, ⟨hat, htab⟩, hla, fun p hp ↦ ⟨by rw [hm]; exact (k3 p hp).1, (k3 p hp).2⟩, {
@@ -238,10 +245,10 @@ theorem heldLink_topo (hI : ImageHere proveImage n σ tb off m) (h0 : HistPre ((
     unfold SegRun.Fr.Heapish NativeRustcX64.Sym.Cfg.Unm at hp
     rw [hf, hm] at hp
     exact src0_of_heap (d := e) h4 hp h0.apart hn
-  refine ⟨hXq, H1, h1.1, fun q hq ↦ h4.held_mono (d := e) hq, fun r' d' H' W hW hs ↦ ?_⟩
+  refine ⟨hXq, H1, h1.1, fun q hq ↦ h4.held_mono (d := e) hq, fun r' d' H' W hwp hW hs ↦ ?_⟩
   obtain ⟨Hq', g1, g2, g3, -⟩ := hist_step (hV := whole_stable _) (h0 := h0) h1 h2 h3 h4 (SharedStep.whole (V := (readyVocab tb cell off σs ms).tabled w0) h1 h2 (fun _ hb ↦ absurd hb List.not_mem_nil)
     (hs.tabled hI.link hI.sub hI.loader.scratch h1 (fun q hq ↦ (hXq q (hXS q hq)).2)
-    (fun _ _ hx ↦ absurd hx (Nat.not_lt_zero _)) (fun q hx hq ↦ hW q hx (h4.held_mono (d := e) (.inl hq))) fun _ hb ↦ absurd hb List.not_mem_nil))
+    (fun _ _ hx ↦ absurd hx (Nat.not_lt_zero _)) (fun q hx hq ↦ hW q hx (h4.held_mono (d := e) (.inl hq))) (fun _ hb ↦ absurd hb List.not_mem_nil) hwp))
     (fun p hp ↦ heap (hrt.own p (.inl hp)) fun hx ↦ (h3 p hx).2.1 hp) (fun p hp ↦ heap (SegRun.Fr.Keeps.heapish hk hp) fun hx ↦ isNone_absurd (h3 p hx).1 hp)
     (fun _ hb ↦ absurd hb List.not_mem_nil) hW fun _ _ hx ↦ absurd hx (Nat.not_lt_zero _)
   refine ⟨Hq', ⟨g1, fun hc q hq ↦ ?_, fun q hq ↦ hist_off h0 hX g1 hq⟩, fun q hq ↦ (g2 q).mpr (.inl hq), fun q hq ↦ ((g2 q).mp hq).imp_right fun hx ↦

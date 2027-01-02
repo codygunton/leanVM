@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.FoldWindow.Facts
+public import ProverAsm.Runtime.X64.WriteConf
 
 /-!
 # `fold_scalar`'s window: a leaf at the next cut
@@ -13,7 +14,7 @@ kept. What is left is the target's new regions, aliases, bounds and own facts.
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 
 public section
@@ -50,6 +51,22 @@ theorem cut_region0 [Kraken.Labels] {c : Cut2} (h0 : c.rs[0]? = some (17, 448)) 
 section
 variable [Host] {k S n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+
+/-- **What a walk of the window writes** at a cut that holds no output: the frame and the callees' return slot. -/
+theorem wr_at {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)] (_hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
+    {A : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 440 (Out S n m0) NoH A (fun g d => Bs S n m0 g d ∧ Q g d) g st)
+    (h : wrIn A.toCut [(17, 448), (27, 8)] = true := by decide) : A.toCut.WIn C.Wr g := by
+  refine wIn_of h fun p hp => ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl
+  · exact wIn_frame (outs := [(reg m0 .rdx, outN n)]) hA.fixed (show 440 ≤ S by omega)
+  · intro i hi
+    have e : g 27 = rspOf m0 - BitVec.ofNat 64 448 := by
+      rw [hA.p.1.ret, hA.fixed.base_eq, BitVec.sub_sub]; rfl
+    show C.Wr (g 27 + _)
+    rw [e]
+    exact wIn_stack (outs := [(reg m0 .rdx, outN n)]) hS i (by simp only at hi; omega)
 
 /-- A byte of the frame's first 440. -/
 theorem frame_lim (hI : Inp S identity values r base n m0) (hS : 440 ≤ S) {c : Cut2}

@@ -147,7 +147,7 @@ theorem tables_same {h0 : HistPre (onceVocab tb cell off σs ms m.dmem).whole σ
     GPowTablesAt r d ∧ WordAt d (addrOf gPowTablesLabel + 48#64) 4 0 ∧
       ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → d.get? q = m.dmem.get? q := by
   obtain ⟨⟨H1, ⟨hr, hk⟩, -, -, -⟩, -, -⟩ := h
-  obtain ⟨hs, -⟩ := hk ht.2
+  obtain ⟨hs, -⟩ := hk.1 ht.2
   obtain ⟨M, t, hv, -⟩ := vocab_iff.1 hr
   have same : ∀ q, TablesMem m.dmem q → d.get? q = m.dmem.get? q := fun q hq ↦ (hs q hq).2
   refine ⟨hv.ready.tables, ht.of_agree fun i hi ↦ same _ (.inl ?_), same⟩

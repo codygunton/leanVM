@@ -17,7 +17,7 @@ tag keeps `Mid`.
 namespace ProverAsm.Bus.X64.Products.Tramp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
-open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open LeanVM.Parameters
 
 @[expose] public section
@@ -88,11 +88,11 @@ theorem yAt_keep [Kraken.Labels] {env : Env} {S' : SState} {st st' : MachineData
 
 section
 variable [Kraken.Labels] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
 
 /-- A block of the head that writes only the frame below the saved registers and the slot's tag
 keeps the memory it starts from but there. -/
-theorem Ctx.mid_slot (hx : Ctx n S S' y cell tasks P inputs W σ c m) {env : Env} {S0 : SState}
+theorem Ctx.mid_slot (hx : Ctx n S S' y cell tasks P inputs W O c m) {env : Env} {S0 : SState}
     {st : MachineData} (hm : Match env S0 st) (hwf : env.WFRo)
     (hb0 : env.regions[0]? = some (fb n m, fr n + 8))
     (hb4 : env.regions[4]? = some (y.slot c.worker, 8 + 32 * n))
@@ -120,13 +120,14 @@ end
 
 section
 variable [Host] {tc : TrampCode} {k S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop} {dT : DataMem}
+variable {C : WConf} [FrW C S y c m]
 
 /-- The frame's environment and `yS` at a state of `FirstAt`. -/
-theorem FirstAt.match (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
-    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S σ m dT) {st : MachineState}
+theorem FirstAt.match (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
     (h : FirstAt tc S y val out c m dT st) :
     (Env.ofMachine st.data [(fb (3 * tc.m3) m, fr (3 * tc.m3) + 8)] (fun _ ↦ 0) 0).WF ∧
       Match (Env.ofMachine st.data [(fb (3 * tc.m3) m, fr (3 * tc.m3) + 8)] (fun _ ↦ 0) 0)
@@ -139,13 +140,13 @@ theorem FirstAt.match (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
       (fun _ ↦ rfl) h.ym⟩
 
 /-- **Into the loop**: `b9` from `FirstAt`, another task left. -/
-theorem first_b9 (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
-    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S σ m dT) {st : MachineState}
+theorem first_b9 (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
     (h : FirstAt tc S y val out c m dT st) (hpc : st.pc = Host.addrOf (k + tc.o 9))
     (hlt : c.start + 1 < c.stop) :
-    Eventually (step1 Host.exe) (LoopAt tc k S y val out c m dT (c.start + 1)) st := by
+    Eventually C.tr (LoopAt tc k S y val out c m dT (c.start + 1)) st := by
   obtain ⟨hwf, hm⟩ := h.match hx hok hT
-  refine exec_at (blk_at hp (i := 9) (by decide)) tc.r9 hwf (fun _ h ↦ by cases h) hpc hm
+  refine exec_atW (blk_at hp (i := 9) (by decide)) tc.r9 hwf.toWFRo (fun _ h ↦ by cases h) (hx.env_wIn (by env_wr)) hpc hm
     fun st1 hm1 hpc1 ↦ .done _ ?_
   obtain ⟨hrdx, hrsp, hr15, hkeep, hmem, hv⟩ := tc.f9
   have hreg : ∀ r v, (tc.s 9).reg r = some v → reg st1.data r = v.eval _ := fun r v hv ↦ hm1.regs r v hv
@@ -170,13 +171,13 @@ theorem FirstAt.epi {st : MachineState} (h : FirstAt tc S y val out c m dT st)
   exact ⟨hpc, h.sp, h.r12, h.r13, hym, hmid, h.df⟩
 
 /-- **To the epilogue**: `b6` from `FirstAt`, the claim's only task done. -/
-theorem first_b6 (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
-    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S σ m dT) {st : MachineState}
+theorem first_b6 (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
     (h : FirstAt tc S y val out c m dT st) (hpc : st.pc = Host.addrOf (k + tc.o 6))
     (heq : c.start + 1 = c.stop) :
-    Eventually (step1 Host.exe) (EpiAt tc k S y val out c m dT) st := by
+    Eventually C.tr (EpiAt tc k S y val out c m dT) st := by
   obtain ⟨hwf, hm⟩ := h.match hx hok hT
-  refine exec_at (blk_at hp (i := 6) (by decide)) tc.r6 hwf (fun _ h ↦ by cases h) hpc hm
+  refine exec_atW (blk_at hp (i := 6) (by decide)) tc.r6 hwf.toWFRo (fun _ h ↦ by cases h) (hx.env_wIn (by env_wr)) hpc hm
     fun st1 hm1 hpc1 ↦ .done _ ?_
   have hreg : ∀ r, r ≠ .rsp → reg st1.data r = reg st.data r := fun r hr ↦ hm1.regs r _ (yS_reg _ hr)
   have hv : ∀ r < 3 * tc.m3, (yS (3 * tc.m3)).vreg (ymm r) = some (mkLanes 4 (.vreg (ymm r))) :=

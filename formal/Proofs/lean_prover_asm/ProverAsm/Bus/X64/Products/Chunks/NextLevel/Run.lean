@@ -22,7 +22,7 @@ namespace ProverAsm.Bus.X64.Products.NextLevelTramp
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Bus.NextLevelClosure0Closure0
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Model.Gkr
 open ProverAsm.Witness.X64.Lanes (Tpl Tpl.match_of Tpl.wf_of)
 open ProverAsm.Bus.X64.Products.FoldScalarTramp (JF apart_of_bytes word_J scratchRet_iff scratch_iff
@@ -41,8 +41,7 @@ def vals (cur : List E) (y : ChunksView) (t : Nat) : List E :=
     (cur.toArray.extract (4 * (y.chunk t).1) (4 * ((y.chunk t).1 + (y.chunk t).2))))).toList
 
 /-- The claim's hypotheses at the trampoline's entry. -/
-structure Hyp [Kraken.Labels] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
-    (dtp : Nat) (lines : Nat → BitVec 64 × Nat) (S Spi Sm : Nat) (y : ChunksView)
+structure Hyp [Kraken.Labels] (rt : Runtime) (S Spi Sm : Nat) (y : ChunksView)
     (a h cp : BitVec 64) (cur : List E) (inputs : BitVec 64 → Prop) (cl : Claim) (m : MachineData) :
     Prop where
   st : StackOk m S
@@ -54,7 +53,7 @@ structure Hyp [Kraken.Labels] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat
   rdx : (reg m .rdx).toNat = cl.stop
   lt : cl.start < cl.stop
   le : cl.stop ≤ y.tasks
-  inv : y.Inv m.dmem
+  inv : y.InvAt cl m.dmem
   J : ∀ p, scratchRet m S p → ¬ JF y inputs p
   df : m.df = false
   chain : y.chain = [(y.w0, a.toNat), (a, h.toNat), (h, cp.toNat), (off h 8, cur.length)]
@@ -67,8 +66,10 @@ structure Hyp [Kraken.Labels] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat
   reads : Reads inputs (fun d ↦ EsAt d cp cur) m.dmem
   ap : ∀ q, inputs q ∨ RodataBytes q → ¬ y.Dst q
   inro : ∀ q, inputs q → ¬ RodataBytes q
-  rtat : RtAt rt σ m.dmem
-  offrt : ∀ q, JF y inputs q ∨ scratchRet m S q → OffRt σ T tbs dtp lines q
+  got : ∀ l ∈ ["memcpy", "memset"], WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8
+  gotSep : ["memcpy", "memset"].Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8
+  gotOff : ∀ q, scratchRet m S q ∨ JF y inputs q → GotApart q 1
+  data : rt.DataOk (fun q ↦ scratchRet m S q ∨ y.Dst q) m.dmem
 
 /-- The six saved registers in their frame words. -/
 def Saves (m : MachineData) (d : DataMem) : Prop :=
@@ -157,6 +158,20 @@ theorem frame_wf {fbv : BitVec 64} (hro : ∀ r, r ≠ 0 → r < rs.length + 1 �
     rw [List.getElem?_cons_succ] at hb'
     exact (hrest _ (List.mem_of_getElem? hb')).2.2
 
+/-- It writes only the frame. -/
+theorem frame_wIn {Wr : BitVec 64 → Prop} {fbv : BitVec 64} (hro : ∀ r, r ≠ 0 → r < rs.length + 1 → r ∈ t.ro)
+    (hW : ∀ i < 12376, Wr (fbv + BitVec.ofNat 64 i)) : (t.env d ((fbv, 12376) :: rs) vars ret).WIn Wr := by
+  intro r b n hb hn i hi
+  replace hb : ((fbv, 12376) :: rs)[r]? = some (b, n) := hb
+  have hlt : r < rs.length + 1 := by
+    have := (List.getElem?_eq_some_iff.mp hb).1
+    simpa using this
+  have h0 : r = 0 := Classical.byContradiction fun h ↦ hn (hro r h hlt)
+  subst h0
+  rw [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, rfl⟩ := hb
+  exact hW i hi
+
 end
 
 /-- `ofInt` of a small literal is `ofNat`. -/
@@ -166,23 +181,22 @@ theorem ofInt_lit (n : Nat) : BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n := b
 /-! ## The frame -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
-theorem Hyp.S12376 (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) : 12376 ≤ S := by
+theorem Hyp.S12376 (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) : 12376 ≤ S := by
   have := hx.hSm; omega
 
-theorem Hyp.fb_toNat (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
+theorem Hyp.fb_toNat (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) :
     (fb m).toNat = (rspOf m).toNat - 12368 := by
   have := hx.st.1; have := hx.S12376
   exact stackBelow_toNat (by omega)
 
-theorem Hyp.fb_nw (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
+theorem Hyp.fb_nw (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) :
     NoWrap (fb m) 12376 := by
   unfold NoWrap; rw [hx.fb_toNat]; have := hx.st.1; have := hx.st.2.1; have := hx.S12376; omega
 
-theorem Hyp.fb_mapped (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
+theorem Hyp.fb_mapped (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) :
     Mapped m.dmem (fb m) 12376 := fun i hi ↦ by
   have := hx.st.1; have := hx.S12376
   have hm := hx.st.2.2 (S - 12368 + i) (by omega)
@@ -190,18 +204,18 @@ theorem Hyp.fb_mapped (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inpu
     fb m + BitVec.ofNat 64 i by unfold fb stackBelow; bv_omega] at hm
 
 /-- The frame's bytes below the entry's RSP are the claim's stack. -/
-theorem Hyp.fr_scratch (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {q : BitVec 64}
+theorem Hyp.fr_scratch (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {q : BitVec 64}
     (h1 : (fb m).toNat ≤ q.toNat) (h2 : q.toNat < (fb m).toNat + 12368) : scratch m S q := by
   rw [scratch_iff hx.st]; rw [hx.fb_toNat] at h1 h2; have := hx.st.1; have := hx.S12376; omega
 
 /-- The frame's bytes and the return address are the claim's stack and return address. -/
-theorem Hyp.fr_scratchRet (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m)
+theorem Hyp.fr_scratchRet (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m)
     {q : BitVec 64} (h1 : (fb m).toNat ≤ q.toNat) (h2 : q.toNat < (fb m).toNat + 12376) :
     scratchRet m S q := by
   rw [scratchRet_iff hx.st]; rw [hx.fb_toNat] at h1 h2; have := hx.st.1; have := hx.S12376; omega
 
 /-- **The job's bytes are apart from the frame.** -/
-theorem Hyp.fr_apart (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {x : BitVec 64}
+theorem Hyp.fr_apart (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {x : BitVec 64}
     {n : Nat} (hnw : NoWrap x n) (hn : 0 < n) (hj : ∀ i < n, JF y inputs (x + BitVec.ofNat 64 i)) :
     Apart (fb m) 12376 x n := by
   refine Or.symm (apart_of_bytes hnw hx.fb_nw hn (by decide) fun i hi hin ↦ hx.J _ ?_ (hj i hi))
@@ -210,7 +224,7 @@ theorem Hyp.fr_apart (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur input
   rw [ProverX64V3Clmul.Runtime.inRange_iff hfn] at hin
   exact hx.fr_scratchRet hin.1 hin.2
 
-theorem Hyp.mem (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m)
+theorem Hyp.mem (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m)
     {w : BitVec 64 × Nat}
     (hw : w ∈ [(y.data, y.w0.toNat), (off y.w0 8, y.v.toNat), (y.v, y.dst.toNat), (off y.v 8, y.width),
       (off y.v 16, y.len), (y.w0, a.toNat), (a, h.toNat), (h, cp.toNat), (off h 8, cur.length)]) :
@@ -220,7 +234,7 @@ theorem Hyp.mem (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl 
   tauto
 
 /-- A word's bytes are off the claim's stack. -/
-theorem Hyp.word_off (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m)
+theorem Hyp.word_off (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m)
     {w : BitVec 64 × Nat} (hw : w ∈ y.words) {i : Nat} (hi : i < 8) :
     ¬ scratch m S (w.1 + BitVec.ofNat 64 i) := fun hs ↦
   hx.J _ (by unfold scratchRet; unfold scratch at hs; unfold InRange at hs ⊢; omega) (word_J hw hi)
@@ -229,18 +243,24 @@ end
 
 /-! ## The prologue, the epilogue, the panics -/
 
-variable [Host] {k : Nat}
+variable [Host] {C : WConf} {k : Nat}
 
 section
-variable {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
-  {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
+variable {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+  {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData} [ChW C S y cl m]
+
+/-- The run may write the frame. -/
+theorem Hyp.fb_wr (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) : ∀ i < 12376, C.Wr (fb m + BitVec.ofNat 64 i) := fun i hi ↦
+  ChW.stk (S := S) (y := y) (c := cl) (m := m) _ (by
+    have hf := hx.fb_nw
+    unfold NoWrap at hf
+    exact hx.fr_scratchRet (by rw [toNat_add_ofNat _ _ (by omega)]; omega) (by rw [toNat_add_ofNat _ _ (by omega)]; omega))
 
 /-- **The prologue**: from the entry, the six pushes, the probe, `stop` at the frame's `8`, `w0` in
 RBX, the claim's start in R14, at the task loop's head. -/
 theorem prologue (hp : Placed code k)
-    (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
-    Eventually (step1 Host.exe) (fun st ↦ LoopAt k S y (vals cur y) cl m cl.start st)
+    (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) :
+    Eventually C.tr (fun st ↦ LoopAt k S y (vals cur y) cl m cl.start st)
       ⟨m, Host.addrOf (k + 0)⟩ := by
   have hmem : (y.data, y.w0.toNat) ∈ y.words := hx.mem (by simp)
   have hw0 := hx.inv.1 _ hmem
@@ -265,7 +285,8 @@ theorem prologue (hp : Placed code k)
     · show reg m .rdi = y.data + BitVec.ofInt 64 0
       rw [hx.rdi]
       exact (BitVec.add_zero _).symm
-  refine walk_then hp wE hwf ⟨trivial, trivial, trivial⟩ rfl hm
+  have hwW : env.WIn C.Wr := frame_wIn (by intro r h0 hr; simp [eT] at hr ⊢; omega) hx.fb_wr
+  refine walk_thenW hp wE hwf ⟨trivial, trivial, trivial⟩ hwW rfl hm
     ⟨fun st ⟨_, hc, _⟩ ↦ ?_, fun st ⟨hm1, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   · have hc1 := hc.1
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hc1
@@ -309,9 +330,9 @@ theorem prologue (hp : Placed code k)
 /-- **The epilogue**: from `L20`, the frame's pops and `ret`: back at the entry's return address,
 the callee-saved registers the entry's, memory unchanged. -/
 theorem epilogue (hp : Placed code k)
-    (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {st : MachineState}
+    (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {st : MachineState}
     (he : EpiAt k S y (vals cur y) cl m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually C.tr (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = st.data.dmem ∧ Saved m st'.data ∧ st'.data.df = false) st := by
   have hfn := hx.fb_toNat
   have := hx.st.1; have := hx.st.2.1; have := hx.S12376
@@ -328,7 +349,8 @@ theorem epilogue (hp : Placed code k)
     rw [ofInt_lit _]
     exact he.sp
   have hpc : st.pc = Host.addrOf (k + label_20Offset) := he.pc
-  refine walk_then hp wR hwf ⟨trivial, trivial⟩ hpc hm ⟨fun st' ⟨hm1, _, hpc1⟩ ↦ .done _ ?_, trivial⟩
+  have hwW : env.WIn C.Wr := frame_wIn (by intro r h0 hr; simp at hr; omega) hx.fb_wr
+  refine walk_thenW hp wR hwf ⟨trivial, trivial⟩ hwW hpc hm ⟨fun st' ⟨hm1, _, hpc1⟩ ↦ .done _ ?_, trivial⟩
   obtain ⟨Lrsp, Lsv, Lmem⟩ := wR_S0
   have hd : st'.data.dmem = st.data.dmem := hm1.dmem_eq_ro hwf Lmem
   -- The entry's return address, off the claim's stack and the destination.

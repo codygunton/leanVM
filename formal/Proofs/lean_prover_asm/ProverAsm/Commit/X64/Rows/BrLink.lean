@@ -569,7 +569,7 @@ theorem rows_before {Sr kb ka kf kr N0 Sd Sc : Nat} (hp : NativeRustcX64.Placed 
     (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
     (hmore : RowsMore S σ0 T pool wp sc N n ps m0) (h1 : UsizeAt m0.dmem (reg m0 .rdx) 1) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st ∨ LibAbort st) ⟨m0, Host.addrOf k⟩ := by
+      RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st ∨ LibAbort st) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨deep, xs, w, hW⟩ := Before.of_pre hpre hmore h1
   obtain ⟨ev, tb, hN⟩ : ∃ ev tb, NttAt m0.dmem (reg m0 .rsi) ev tb N := by
     obtain ⟨-, -, -, -, ev, tb, hN, -⟩ := hpre

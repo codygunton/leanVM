@@ -134,7 +134,7 @@ theorem mleEvalPar_in_libc {G : Label → MachineState → Prop} {Stp : MachineS
     (hfit : rt.budget ≤ S0) (hmal : AllocsVia rt G Stp (calleeStack S0)) (hfree : FreeSpec rt S0) (htls : TlsGetAddrSpec rt S0 tb)
     (hplt : PltJmp "__tls_get_addr") (hdr : DrainSpec rt (claimStack S0) cell off) {S : Nat}
     (hS : closedStack S0 ≤ S) (hNam : FailNames G Stp (evalParCalls km ke kp kf))
-    (hfew : ¬ FewThreads T → ∀ st, AtStop st → Stp st) (hbad : ¬ ParFits len n → ∀ st, AtStop st → Stp st) :
+    (hfew : ¬ FewThreads T → ∀ st, AtStop st → Stp st) (hbad : ¬ ParFits len n → ¬ SmallTable len n → ∀ st, AtStop st → Stp st) :
     MleEvalParSpecIn Stp rt rt S cell tb off T len n := by
   obtain ⟨h24, h0t, -, h0c, -, h160, hev, -⟩ := closed_budget S0
   have hN2 : FailNames G Stp (evalCalls ke kp kf) := hNam.sub fun _ ↦ List.mem_append_right _
@@ -172,7 +172,35 @@ theorem mleEvalPar_alloc_libc {km kt kr ke kp kl kf kd kj : Nat}
   obtain ⟨-, -, -, h0c, -⟩ := closed_budget S0
   exact fun σ T pool wp sc table point htb hoff ↦ mleEvalPar_in_libc (G := fun _ _ ↦ True) (Stp := AllocStopIf (FewThreads T ∧ ParFits table.length point.length))
     hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit (.any (hmal.up h0c) (hpma.up h0c)) hfree htls hplt hdr hS (fun _ _ _ _ _ _ _ h ↦ h.alloc.to_if)
-    (fun h _ hs ↦ .dead hs fun hc ↦ h hc.1) (fun h _ hs ↦ .dead hs fun hc ↦ h hc.2) σ pool wp sc table point htb hoff rfl rfl
+    (fun h _ hs ↦ .dead hs fun hc ↦ h hc.1) (fun h _ _ hs ↦ .dead hs fun hc ↦ h hc.2) σ pool wp sc table point htb hoff rfl rfl
+
+omit [Host] in
+/-- A whole table is small, or its sizes are such that the asserts hold. -/
+theorem small_or_fits {n : Nat} (hs : ¬ SmallTable (2 ^ n) n) : ParFits (2 ^ n) n := by
+  have hn : 12 ≤ n := by
+    by_contra h
+    exact hs ⟨Nat.lt_of_le_of_lt (Nat.pow_le_pow_right (by decide) (show n ≤ 11 by omega)) (by decide), rfl⟩
+  exact ⟨le_rfl, by omega, Nat.mod_eq_zero_of_dvd (Nat.pow_dvd_pow 2 (Nat.min_le_left _ _))⟩
+
+/-- **`mle_eval_par` on a whole table**, of `2 ^ n` words for `n` coordinates, with no bound on `n` from below: for few threads the only stop is a failed allocation. The premises are
+`mleEvalPar_alloc_libc`'s. -/
+theorem mleEvalPar_whole_libc {km kt kr ke kp kl kf kd kj : Nat}
+    (hpm : Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km)
+    (hpt : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
+    (hpr : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kr)
+    (hpe : Placed ProverX64V3Clmul.Field.MultilinearMleEval.code ke)
+    (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp)
+    (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
+    (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
+    (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
+    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
+    (hfit : rt.budget ≤ S0) (hmal : MallocSpec rt S0) (hpma : PosixMemalignSpec rt S0)
+    (hfree : FreeSpec rt S0) (htls : TlsGetAddrSpec rt S0 tb)
+    (hplt : PltJmp "__tls_get_addr") (hdr : DrainSpec rt (claimStack S0) cell off) {S T n : Nat}
+    (hS : closedStack S0 ≤ S) (hT : FewThreads T) : MleEvalParSpecIn AllocStop rt rt S cell tb off T (2 ^ n) n := by
+  obtain ⟨-, -, -, h0c, -⟩ := closed_budget S0
+  exact mleEvalPar_in_libc (G := fun _ _ ↦ True) hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit (.any (hmal.up h0c) (hpma.up h0c)) hfree htls hplt hdr hS
+    (fun _ _ _ _ _ _ _ h ↦ h.alloc) (fun h ↦ absurd hT h) fun h hs ↦ absurd (small_or_fits hs) h
 
 /-- **`fill_eq_table`'s contract**, from `fillTab_in_libc`. -/
 theorem fillTab_spec_libc {kf kd kj : Nat}
@@ -191,5 +219,6 @@ end
 
 #guard_axioms ProverX64V3Clmul.Mle.EvalPar.fillTab_spec_libc
 #guard_axioms ProverX64V3Clmul.Mle.EvalPar.mleEvalPar_alloc_libc
+#guard_axioms ProverX64V3Clmul.Mle.EvalPar.mleEvalPar_whole_libc
 
 end ProverX64V3Clmul.Mle.EvalPar
