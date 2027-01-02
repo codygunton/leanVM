@@ -149,7 +149,7 @@ theorem skip_phase (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     rcases hab with rfl | rfl | rfl <;> simp only <;> omega
   have hpl1 : (p, 128 * c.X.T) ∈ σ1.live := by rw [S.live]; exact List.mem_cons_self
   have hT64 : c.X.T < 2 ^ 57 := by
-    have : 128 * c.X.T < 2 ^ 63 := (S.ls.rt.2.1.2.2 _ hpl1).2.2.2.1
+    have : 128 * c.X.T < 2 ^ 63 := Nat.lt_trans (S.ls.rt.2.1.2.2 _ hpl1).2.2.2.1 (by decide)
     omega
   have hT1 : 1 ≤ c.X.T := by have := S0.head.pub.w0; omega
   have hl01 : ∀ b ∈ σ.live, b ∈ σ1.live := fun b hb ↦ by rw [S.live]; exact List.mem_cons_of_mem _ hb

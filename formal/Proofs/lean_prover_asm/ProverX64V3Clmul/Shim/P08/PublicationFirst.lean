@@ -119,7 +119,7 @@ def OneMorePage (e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit)) 
 
 - `TOPOLOGY`'s, a `TopologyInitEnd TopoEnd`: a failed allocation, a kernel that gives no random bytes, or a line of `/proc/self/cgroup` with an empty path; or no stop:
   a request to the system that gets no answer, or for ever one that asks for the same request again; a search of the mounts that reads for ever; or a cgroup mount whose path has no name;
-- `POOL`'s, a `PoolSetupEnd`: a failed allocation, a refused thread, or an end of a new thread's own start, in `W`. -/
+- `POOL`'s, a `PoolSetupEnd`: a failed allocation, a refused thread, an end of a new thread's own start, in `W`, or no memory for a destructor's record. -/
 def NamedStop [Host] (A : List Int64) (rt : Runtime) (tb : BitVec 64) (off kl : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop := AtAllocFailure st ∨ @NamedSetupStop (exitHost A) rt tb off kl W s0 st
 
 /-- **The publication from the call of `cpu::prove` at `m`**: 23 with the run in memory, a failed allocation, or a named end inside a setup; from 23, if each read was written, 69 of `prove_execution` with the same run; from 69, 118 with the build's inputs, 112 with the range error, or a

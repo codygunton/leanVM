@@ -252,8 +252,7 @@ theorem sl_lt : size * lenN m0 + size ≤ size * capN m0 := by
   exact this
 
 theorem cap_lt : size * capN m0 < 2 ^ 63 := by
-  have := (F.fpre.2.1.2.2.1.2.2 _ F.live).2.2.2.1
-  exact this
+  exact Nat.lt_trans (F.fpre.2.1.2.2.1.2.2 _ F.live).2.2.2.1 (by decide)
 
 /-- The slot's address, in numbers. -/
 theorem slot_toNat : (slotB size m0).toNat = (ptrB m0).toNat + size * lenN m0 := by

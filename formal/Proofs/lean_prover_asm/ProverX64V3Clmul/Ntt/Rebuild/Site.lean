@@ -347,7 +347,7 @@ the job's arguments, its regions, and the contract of `run_layers`.
 - `outAl`: they are on whole words. -/
 structure RbAt [Host] (D : Disp) (x : RbArgs) (k ka kf kr kl N0 : Nat) : Prop where
   entryOk : LocalJob.EntryOk D
-  stop : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st
+  stop : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st
   small : x.need < 2 ^ 55
   code : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure02.code k
   reserve : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka

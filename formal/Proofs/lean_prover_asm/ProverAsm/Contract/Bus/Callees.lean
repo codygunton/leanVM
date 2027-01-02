@@ -445,7 +445,8 @@ def messageSmallRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
 /-- `message_small`'s entry state, with `S` bytes of stack: the calling rule; the runtime at `σ`; the result's 48 bytes at RDI;
 the summand `s` at RSI; its state, one `F192x8` a column of its width, at RDX, RCX, not wrapping around; `eqr` at R8, R9; `half` and
 `at_one` on the stack. The summand, the state, `eqr`, the table and the vtables (`messageSmallRo`) are in the bytes `inputs`, off the stack, apart from
-the result and not the runtime's.
+the result and not the runtime's. Nor are the two words of the arguments on the stack, which the code reads after its allocations, and they are apart
+from the result.
 
 `half ≤ 4` and `half ≤ |eqr|` are the bounds checks of the closures, which read `v[half + i]` of a row's eight scalars and `eqr[i]` for every `i < half`.
 Both callers pass the length of `eqr` as `half`: `1`, `2` or `4`. -/
@@ -459,7 +460,7 @@ def MessageSmallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s :
     (reg m .rcx).toNat = s.width ∧ NoWrap (reg m .rdx) (192 * s.width) ∧ (reg m .r9).toNat = eqr.length ∧ stackArg m 1 = half ∧
     half ≤ 4 ∧ half ≤ eqr.length ∧ stackArg m 2 % 256 = (if atOne then 1 else 0) ∧ Mapped m.dmem (off (rspOf m) 8) 16 ∧
     (∀ t ∈ messageSmallTables, Statement.TableDataAt m.dmem t) ∧ VtablesAt m.dmem messageSmallVtables ∧
-    Regions σ m S [(reg m .rdi, 48)] ∧ (∀ p, InRegions messageSmallRo p → inputs p) ∧
+    Regions σ m S [(reg m .rdi, 48), (off (rspOf m) 8, 16)] ∧ (∀ p, InRegions messageSmallRo p → inputs p) ∧
     ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange (reg m .rdi) 48 p
 
 /-- `message_small`'s return: the model's `messageSmall`, its two scalars at the result; memory changed only in the

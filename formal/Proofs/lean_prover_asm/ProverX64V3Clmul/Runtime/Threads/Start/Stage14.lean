@@ -29,7 +29,7 @@ stands at `__tls_get_addr`'s entry (`CallEnd`), the count its `v` references plu
 was. -/
 theorem tplt_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -37,7 +37,7 @@ theorem tplt_upto (hsys : lib (Kraken.label! "syscall"))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {ks : Nat} (hstub : Placed tlsStubCode ks)
     {k j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k) {S' : Sym.SState}
     (hw : Sym.run ProverX64V3Clmul.Runtime.ThreadStart.code ProverX64V3Clmul.Runtime.ThreadStart.jumpTargets
@@ -63,7 +63,7 @@ theorem tplt_upto (hsys : lib (Kraken.label! "syscall"))
       (fun q hq ↦ hstk q (hfr q hq)) hT.mapped (hrt _ hls) (fun q hq hf ↦ hap q (hgK q hq).2 (hfr q hf))
       (fun q hq ↦ (hgK q hq).1)
       (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (.inl (hstk q (hfr q hin))) hF) (· hin))
-      (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (ThreadStart.tsOk hpl) (fun _ h ↦ CodePc.prog h.code)
+      (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (ThreadStart.tsOk hpl)
       (fun _ h ↦ .inr (.inl h.code)) hI.code
       (fun st h ↦ ⟨by rw [h.1]; exact stub_place hstub, hI.stub ks st hstub h.1 (by
         rw [h.2.2.1, hT.rsp]; unfold InRange; bv_omega)⟩))
@@ -73,7 +73,7 @@ theorem tplt_upto (hsys : lib (Kraken.label! "syscall"))
 return at 15 (stage `3`, RAX the thread's block), or the start runs at `M`. -/
 theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
@@ -81,12 +81,12 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
-    (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
+    (hEo : ∀ g q, InRange ((L.tb i) + L.errnoOff) 4 q → ¬ Call.own g q)
     {ks : Nat} (hstub : Placed tlsStubCode ks) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 2 := by
@@ -110,15 +110,15 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
   -- the library's step
   have hlf : Kraken.label! "__tls_get_addr" ≠ Kraken.label! glibcAlloc.free := fun e ↦
     hL.startApart.2 (Kraken.label! glibcAlloc.free) (by simp [startHeapAddrs]) (by rw [← e]; simp)
-  let Wn : BitVec 64 → Prop := InRange ((L.tls i).1 + L.errnoOff) 4
+  let Wn : BitVec 64 → Prop := InRange ((L.tb i) + L.errnoOff) 4
   let Qp : MachineData → Prop := fun m' ↦ (∀ r, calleeSaved r = true → reg m' r = reg s.data r) ∧ m'.df = false ∧
     (∀ q, StkOf L i q → (s.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
-    reg m' .rax = (L.tls i).1 + BitVec.ofNat 64 (wordOf s.data.dmem (reg s.data .rdi + 8#64) 8)
+    reg m' .rax = (L.tb i) + BitVec.ofNat 64 (wordOf s.data.dmem (reg s.data .rdi + 8#64) 8)
   have hy' := hy.mono_lg (Lg' := fun g ↦ Lg g ∧ True) fun _ h ↦ h.1
   rcases lcall_upto (Kx := fun _ ↦ True) (Wn := Wn) (Qp := Qp) hsys hsp hy hstk hap hwa hG hI hcnt hnr hown
       hL.tlsLib hlf (tFrame common.stack).1 (tFrame common.stack).2.2 (Nat.le_refl _) (by decide) (e := 72)
       (by decide) (by decide) hT.rsp (by rw [hT.rsp]; bv_omega) common.stack df common.dtors hce hp2 hm2M hc2
-      (fun _ _ ↦ trivial) (fun _ h ↦ .inr h)
+      (fun _ _ _ ↦ trivial) (fun _ h ↦ .inr h)
       (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩) (fun hsite ↦ by
         have hnot : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange (sp - 80#64) 88 q := fun q hq hf ↦
           hap q hq.2 (hfr q hf)
@@ -147,11 +147,11 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
   have hX := factsOff_errno hwa
   have hXt := (errno_pairs hwa).1
   have htm : ∀ w ∈ startTlsWords, Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i)
-      (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
+      (blockOf (L.tb i) (addrOf w.1)) w.2 := fun w hw ↦
     mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
       fun q hq ↦ hoff3 q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
   have hsv : ∀ g, calleeSaved g = true → reg s3.data g = reg s.data g := hback.post.1
-  have hrax : reg s3.data .rax = (L.tls i).1 := by
+  have hrax : reg s3.data .rax = (L.tb i) := by
     rw [hback.post.2.2.2, rdi, (common.image.2.2.2 currentTlsIndexLabel hcur).2]
     simp
   exact .inr (.inr ⟨3, _, m3 + 1, by decide, by omega, by omega, hp3,

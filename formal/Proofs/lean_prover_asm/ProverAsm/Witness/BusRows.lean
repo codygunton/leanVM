@@ -48,8 +48,8 @@ private theorem rodataGotE : ∀ r ∈ tableRegions productsRodata, GotApart r.1
 
 /-- **The entry of `prove_products_with` holds** of three trees of sixteen ones. -/
 theorem products_call : ProductsCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aP sP :=
-  ⟨products_pre, rfl, rfl, few_one, by decide, fun q hq hx ↦ (threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)) q hq).1 (.inr hx),
-    scratchPreE _ (by decide), fun hx ↦ regionsApart_of (tableRegions productsRodata) [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] (by decide) _ hx ⟨_, List.mem_cons_self, by simp [InRange]⟩,
+  ⟨products_pre, rfl, rfl, few_one, by decide, fun q hq hx ↦ (threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)) q hq).1 hx,
+    fun _ ↦ (by decide : ∀ r ∈ (aP.leaves 0).ones, r.2 ≤ 2 ^ aP.D), scratchPreE _ (by decide), fun hx ↦ regionsApart_of (tableRegions productsRodata) [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] (by decide) _ hx ⟨_, List.mem_cons_self, by simp [InRange]⟩,
     rodataGotE⟩
 
 /-- The constants of `prove_products_with` are among those of `prove_balance`. -/

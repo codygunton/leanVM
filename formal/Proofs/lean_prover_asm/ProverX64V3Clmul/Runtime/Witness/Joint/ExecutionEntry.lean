@@ -576,7 +576,7 @@ theorem builtX (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) (hl : 
 omit [End] H in
 /-- A byte of the image, by address. -/
 theorem imgX (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ imageList tbP) (hq : InRange r.1 r.2 q) :
-    q.toNat < 648 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0) := WarmState.img_at hF hr hq
+    q.toNat < 4744 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0) := WarmState.img_at hF hr hq
 
 theorem imageX (hP : Shaped L ws bl) (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) :
     CallImage proveImageAll σ tbP (C scratchDtpoffLabel) (stackX - 1024) 0 (fun _ ↦ False) 0 0 (mX d) := by

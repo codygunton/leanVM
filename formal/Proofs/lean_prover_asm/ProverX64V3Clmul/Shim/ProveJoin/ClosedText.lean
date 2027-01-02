@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 `ProveCorrect` takes no parameter. It is the counterpart of `ExecuteCorrect` (`Shim/ExecuteJoin/ClosedText.lean`): the process, the library's contracts, what the caller does between two calls,
 the ends of an execution that are no return, and the first time at the return address are that file's, word for word. What a wrong prover could hide behind each end is said there.
 
-What is Prove's own: the outcome (`ProveOutcome`), a buffer in bytes, the rate, more stack, and few threads.
+What is Prove's own: the outcome (`ProveOutcome`), a buffer in bytes, the rate, more stack, and one end more, for a process with `2 ^ 56` threads (`ManyThreads`).
 -/
 
 namespace ProverAsm.Statement.Closed
@@ -84,14 +84,14 @@ def NoProcessBytes (p : Thread) : Prop := ∀ q, InHole q ∨ q.toNat < 4096 →
 /-- No state of the library's model has data in the hole. -/
 theorem NoProcessBytes.holeOff {p : Thread} (h : NoProcessBytes p) : HoleOff p.rt := fun σ d hi q hq ↦ by rw [(h q (.inl hq) σ d hi).2]; rfl
 
-/-- **Each proper call of Prove is right**, in the process of the thread `p`: as `CallsCorrect`, with the same words for the invariant `Ready` and for the ends. `few`: wherever the count of threads is set on the execution, it is below `2 ^ 56`. No contract bounds it. -/
+/-- **Each proper call of Prove is right**, in the process of the thread `p`: as `CallsCorrect`, with the same words for the invariant `Ready` and for the ends, and with one end more: std ended the process, which has `2 ^ 56` threads or more (`ManyThreads`). No contract bounds their count, and no machine has so many. -/
 def ProveCallsCorrect [Host] (p : Thread) : Prop :=
   ∃ Ready : RtState → (BitVec 64 → Prop) → MachineData → Prop,
     (∀ σ m, Started p σ m → Ready σ p.file m) ∧
     (∀ σ K m σ' m', Ready σ K m → Between p K σ m σ' m' → Ready σ' K m') ∧
     ∀ σ K m a, Ready σ K m → ProperProve p K σ a m →
-      ∀ (r : Nat → MachineState) (e : BitVec 64), Trace r → r 0 = ⟨m, Kraken.label! proveLabel⟩ → KeepsOff p (retOf m) r e → ProverX64V3Clmul.Shim.ProveJoin.FewOn r →
-        ∃ j, NotLeft r j ∧ (End e r j ∨ ∃ K' σ', ReturnedProve p K σ a m K' σ' r j ∧ Ready σ' K' (r j).data)
+      ∀ (r : Nat → MachineState) (e : BitVec 64), Trace r → r 0 = ⟨m, Kraken.label! proveLabel⟩ → KeepsOff p (retOf m) r e →
+        ∃ j, NotLeft r j ∧ (End e r j ∨ ProverX64V3Clmul.Shim.ProveJoin.ManyThreads r j ∨ ∃ K' σ', ReturnedProve p K σ a m K' σ' r j ∧ Ready σ' K' (r j).data)
 
 /-- **Functional correctness of `leanvm_prover_prove`**: on each host with the pinned code and its data, and for each thread with a C library that does what its contracts say, each proper call of it is right. In particular a call with status 0 has the proof of the specification,
 `Input.proof`, in its buffer. What is said at `ExecuteCorrect` of its assumptions holds here too. -/
