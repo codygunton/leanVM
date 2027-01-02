@@ -37,7 +37,7 @@ open LeanVM.Parameters (E)
 
 /-- **A byte the loop only reads**, at `c.m0`: data memory, none of the runtime's, of the
 segment's writes, of `TABLE`'s, of the handler's. -/
-def ValByte [Kraken.Labels] (c : HCtx) (p : BitVec 64) : Prop :=
+def ValByte [Host] (c : HCtx) (p : BitVec 64) : Prop :=
   (c.m0.dmem.get? p).isSome ∧ ¬ c.σ.own p ∧ ¬ SegW c.sa c.h c.s.seg c.pg c.n p ∧
     ¬ TableMem c.tb p ∧ ¬ c.W p
 
@@ -46,7 +46,7 @@ def valF (vs : List E) (j : Nat) : E := vs.getD j 0
 
 /-- **The values at `ptr`** at `c.m0`: their `24 len` bytes not wrapping, value `j` a word, each
 byte a `ValByte`; the run `b + len` within `MAX_CELLS`. -/
-structure ValsOk [Kraken.Labels] (c : HCtx) (ptr : BitVec 64) (b : Nat) (vs : List E) : Prop where
+structure ValsOk [Host] (c : HCtx) (ptr : BitVec 64) (b : Nat) (vs : List E) : Prop where
   nw : NoWrap ptr (24 * vs.length)
   word : ∀ j < vs.length, WordE c.m0.dmem (valA ptr j) (valF vs j)
   byte : ∀ j < vs.length, ∀ q < 24, ValByte c (valA ptr j + BitVec.ofNat 64 q)
@@ -71,7 +71,7 @@ structure HeadAt [Host] (Q : LoopCode) (k : Nat) (c : HCtx) (ptr : BitVec 64) (b
 
 /-- **The loop's end** at `d`, over its context `c`: RSP `R`, the direction flag clear, R15 kept,
 the frame kept outside `IterW`, the values put. -/
-def LoopEnd [Kraken.Labels] (c : HCtx) (b : Nat) (vs : List E) (d : MachineData) : Prop :=
+def LoopEnd [Host] (c : HCtx) (b : Nat) (vs : List E) (d : MachineData) : Prop :=
   rspOf d = c.R ∧ d.df = false ∧ reg d .r15 = reg c.m0 .r15 ∧
     (∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ IterW c.R p →
       d.dmem.get? p = c.m0.dmem.get? p) ∧ PutStep c c.s b (valF vs) vs.length d

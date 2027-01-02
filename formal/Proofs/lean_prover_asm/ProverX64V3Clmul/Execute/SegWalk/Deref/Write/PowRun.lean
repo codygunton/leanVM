@@ -54,7 +54,7 @@ theorem rsp_cuts : ent.S.reg .rsp = some (.ptr 0 8) ∧ pcCov.S.reg .rsp = some 
 /-! ## The tests' values -/
 
 omit [Host] in
-theorem mode1_eval [Kraken.Labels] {env : Env} (hg : Gh (px W) env.vars) :
+theorem mode1_eval [Host] {env : Env} (hg : Gh (px W) env.vars) :
     (modeT 1).eval env = decide (W.mode = .pc) := by
   show CmpOp.apply .eq .W32 (UnOp.apply (.zext .W8) .W32 (UnOp.apply (.bytes 0 1) .W64
     (env.vars 55))) (BitVec.ofNat 64 1) = _
@@ -63,7 +63,7 @@ theorem mode1_eval [Kraken.Labels] {env : Env} (hg : Gh (px W) env.vars) :
   cases md <;> rfl
 
 omit [Host] in
-theorem mode2_eval [Kraken.Labels] {env : Env} (hg : Gh (px W) env.vars) :
+theorem mode2_eval [Host] {env : Env} (hg : Gh (px W) env.vars) :
     (modeT 2).eval env = decide (W.mode = .fp) := by
   show CmpOp.apply .eq .W32 (UnOp.apply (.zext .W8) .W32 (UnOp.apply (.bytes 0 1) .W64
     (env.vars 55))) (BitVec.ofNat 64 2) = _
@@ -88,13 +88,13 @@ theorem covT_eval (H : WPre W) {j : Nat} {kHi kLo : Sym} (hK : KSyms W j kHi kLo
 /-! ## Each mode's `k` -/
 
 omit [Host] in
-theorem kPc [Kraken.Labels] (hpc2 : W.c.pc + 2 < 2 ^ 32) :
+theorem kPc [Host] (hpc2 : W.c.pc + 2 < 2 ^ 32) :
     KSyms W (W.c.pc + 2) kHiPc kLoPc where
   hi env hg := shr64_eval (wgh hg).pc2 (by omega)
   lo env hg := andT_eval (wgh hg).pc2 (by omega)
 
 omit [Host] in
-theorem kPc' [Kraken.Labels] (hpc2 : W.c.pc + 2 < 2 ^ 32) :
+theorem kPc' [Host] (hpc2 : W.c.pc + 2 < 2 ^ 32) :
     KSyms W (W.c.pc + 2) kHiPc kLoPc' where
   hi env hg := shr64_eval (wgh hg).pc2 (by omega)
   lo env hg := and64_eval (wgh hg).pc2 (by omega)

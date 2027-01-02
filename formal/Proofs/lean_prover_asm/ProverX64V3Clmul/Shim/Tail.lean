@@ -33,7 +33,7 @@ variable {Trace Block : Type}
 direction flag clear, the witness's `Vec` (ghosts 21, 24, 25) and the program's bytes (100 to 126)
 the run's, the output's words (66, 67) and the status (29, or `0` in the first loop) and the
 buffer's bytes `W`'s. -/
-structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
+structure LF [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (st : Bool) (todo : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   rt : Rt c todo r.dh d.dmem
   df : d.df = false
@@ -214,7 +214,7 @@ theorem stack_not_fresh (he : EntryBase c x R) {a : BitVec 64}
 theorem hjt_stack (he : EntryBase c x R) :
     (c.base - BitVec.ofNat 64 c.S).toNat + (c.S + frameSize + 8) ≤ c.hjt.toNat ∨
       c.hjt.toNat + 64 ≤ (c.base - BitVec.ofNat 64 c.S).toNat :=
-  he.hintsJtApart (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) (by simp [Ctx.written])
+  he.hintsJtApart (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) (by simp [Ctx.written]) (Nat.succ_pos _)
 
 /-- The hint map drop's jump table's bytes are held. -/
 theorem hjt_held (he : EntryBase c x R) {i : Nat} (hi : i < 64) :
@@ -248,7 +248,7 @@ theorem hjt_kept (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, f
   unfold NoWrap at hnw
   have ht := toNat_add_ofNat c.hjt i (by omega)
   have hapB := he.hintsJtApart (c.buf, c.cap) (by simp [Ctx.written])
-  have hapO := he.hintsJtApart (c.outp, 32) (by simp [Ctx.written])
+  have hapO := he.hintsJtApart (c.outp, 32) (by simp [Ctx.written]) (Nat.succ_pos 31)
   have hnwB : NoWrap c.buf c.cap := he.noWrap (c.buf, c.cap) (by simp [Ctx.objs])
   have hnwO : NoWrap c.outp 32 := he.noWrap (c.outp, 32) (by simp [Ctx.objs])
   unfold Apart at hapB hapO

@@ -81,7 +81,7 @@ theorem _root_.ProverX64V3Clmul.Shim.StartProgram.publicInput {x : Input} {progr
   exact hpub
 
 /-- The walk's shared reads are those of a call with the same program, frame and program's blocks. -/
-theorem reads_eq [Kraken.Labels] {c c' : Call} {pb : List Region} (h1 : c'.prog = c.prog)
+theorem reads_eq [Host] {c c' : Call} {pb : List Region} (h1 : c'.prog = c.prog)
     (h2 : c'.fr.base = c.fr.base)
     (h3 : programBlocks c'.m0.dmem c'.prog = programBlocks c.m0.dmem c.prog) :
     eoReadsOf c' (elemsBlocks c.m0.dmem c.wit 0 c.n) pb = eoReads c pb := by
@@ -147,7 +147,7 @@ theorem tables_same {h0 : HistPre (onceVocab tb cell off σs ms m.dmem).whole σ
     GPowTablesAt r d ∧ WordAt d (addrOf gPowTablesLabel + 48#64) 4 0 ∧
       ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → d.get? q = m.dmem.get? q := by
   obtain ⟨⟨H1, ⟨hr, hk⟩, -, -, -⟩, -, -⟩ := h
-  obtain ⟨hs, -⟩ := hk ht.2
+  obtain ⟨hs, -⟩ := hk.1 ht.2
   obtain ⟨M, t, hv, -⟩ := vocab_iff.1 hr
   have same : ∀ q, TablesMem m.dmem q → d.get? q = m.dmem.get? q := fun q hq ↦ (hs q hq).2
   refine ⟨hv.ready.tables, ht.of_agree fun i hi ↦ same _ (.inl ?_), same⟩

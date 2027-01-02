@@ -29,7 +29,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A load of a word in memory. -/
 theorem load_of_wordAt' {r off n v : Nat}
@@ -37,7 +37,7 @@ theorem load_of_wordAt' {r off n v : Nat}
     env.load r off n = BitVec.ofNat 64 v := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h.2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_ofNat_of_lt {x : Nat} (h : x < 2 ^ 64) : (BitVec.ofNat 64 x).toNat = x := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
@@ -98,14 +98,14 @@ theorem eval_cellA {pgp off : BitVec 64} (hrdx : env.regs .rdx = pgp) (hrcx : en
   rw [hrdx, hrcx]
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stateCode_lt (x : CellState) : stateCode x < 256 := by cases x <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stateCode_eq_two (x : CellState) : stateCode x = 2 ↔ x = .written := by
   cases x <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stateCode_eq_one (x : CellState) : stateCode x = 1 ↔ x = .linked := by
   cases x <;> decide
 
@@ -146,7 +146,7 @@ theorem eval_laneNe {o f a b : Nat} (ha : env.load 3 o 8 = BitVec.ofNat 64 a)
       rwa [toNat_ofNat_of_lt ha64, toNat_ofNat_of_lt hb64] at this)
     simp [hne, h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low8_replaceLow (v : BitVec 64) (y : BitVec 8) : BitVec.setWidth 8 (v.replaceLow y) = y := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
@@ -174,7 +174,7 @@ end
 /-! ## A cell of a pass, carried -/
 
 section
-variable [Kraken.Labels] {c : SCtx} {s s' : St} {th mh : VecHdr} {todo ps : List Nat} {i : Nat}
+variable [Host] {c : SCtx} {s s' : St} {th mh : VecHdr} {todo ps : List Nat} {i : Nat}
   {m m' : MachineData}
 
 /-- **A cell of a pass's facts at a later state** that keeps the frame from `8`, `spread`'s own
@@ -232,7 +232,7 @@ end
 /-! ## The cell's store -/
 
 section store
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-- **The store's bytes**: `Match.storeCell` with `v`'s lanes loaded from region `rv` (offsets
 `o0`, `o8`, `o16`). -/

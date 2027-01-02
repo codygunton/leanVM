@@ -102,7 +102,7 @@ theorem sat_apply {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
     omega
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem stackW_eval {t : Nat} (ht : env.load 6 24 4 = BitVec.ofNat 64 t)
     (htl : t < 2 ^ 32) : stackW.eval env = !decide (t = 1) := by

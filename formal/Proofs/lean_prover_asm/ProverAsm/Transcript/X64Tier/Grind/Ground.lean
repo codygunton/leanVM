@@ -51,7 +51,7 @@ open NativeRustcProverX64.Transcript.Observe
 
 /-- **The state after the ground's store**: the walk wrote `groundW` over the state at region 1;
 its ground is the challenge `y` at region 0's offset 40. -/
-theorem fsAt_ground [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem fsAt_ground [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} {sz : Nat} (hb : env.regions[1]? = some (b, sz)) (hsz : 240 ≤ sz) {s : Sponge}
     (hfs : FsAt env.mem0 b s) (hfw : ∀ j < 240, findWrite 1 j S.mem = groundW j) {y : E}
     (hy : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 40) y.toBytes) :
@@ -120,8 +120,8 @@ theorem sF_eq (c : Call) (x : UInt64) :
 blocks they may hand back (`DispatchRt`); the state `sF`; the proof's `Vec` at `pv` holding the
 proof with 24 bytes free, its block live, the old one or one handed out (`MovedD`), apart from the
 stack, the state and the openings' blocks; the state none of the runtime's; the openings' header as at the entry; the proof's block none of
-the bytes `PoolReady` reads and not `IN_TASK`. -/
-structure Mid [Kraken.Labels] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecHdr)
+the bytes `PoolReady` reads and not `IN_TASK`, and in no scratch's line. -/
+structure Mid [Host] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecHdr)
     (lines' : Nat → BitVec 64 × Nat) (d : MachineData) : Prop where
   df : d.df = false
   it : WordAt d.dmem c.it 1 0
@@ -139,10 +139,11 @@ structure Mid [Kraken.Labels] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecH
   blkReads : ∀ b ∈ pv.block 1, ∀ q, InRange b.1 b.2 q →
     ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q
   blkIt : ∀ b ∈ pv.block 1, ¬InRange b.1 b.2 c.it
+  blkLines : ∀ b ∈ pv.block 1, ∀ i < c.T, ∀ q, InRange b.1 b.2 q → ¬InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q
 
 /-- At `push`: `Mid`, RSI the proof's length (ghost 40), region 2 the 24 bytes after the proof's
 (ghost 41), the nonce (ghost 38). -/
-def Pp [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pp [Host] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ σ' pv lines', Mid c x σ' pv lines' d ∧ g 41 = pv.ptr + BitVec.ofNat 64 c.proof.length) ∧
     g 40 = BitVec.ofNat 64 c.proof.length ∧ g 38 = x.toBitVec
 
@@ -159,7 +160,7 @@ abbrev limR : List (Nat × Nat × Nat) := [(0, 0, 8), (1, 0, 32)]
 abbrev climR : List (Nat × Nat × Nat) := [(1, 240, 256)]
 
 /-- **The proof's `Vec` header** as the walks load it from the state (region 1). -/
-theorem hdr_loads [Kraken.Labels] {c : Call} {σ : RtState} {hv : VecHdr} {E : Env}
+theorem hdr_loads [Host] {c : Call} {σ : RtState} {hv : VecHdr} {E : Env}
     (h : BytesVecAt σ E.mem0 (c.ps + BitVec.ofNat 64 proofOff) hv c.proof) (hb : E.base 1 = c.ps) :
     E.load 1 240 8 = hv.cap ∧ E.load 1 248 8 = hv.ptr ∧
       E.load 1 256 8 = BitVec.ofNat 64 c.proof.length := by
@@ -177,7 +178,7 @@ theorem hdr_loads [Kraken.Labels] {c : Call} {σ : RtState} {hv : VecHdr} {E : E
   · rw [load_of_wordAt h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- The proof's old block is no scratch line. -/
@@ -189,6 +190,18 @@ theorem old_not_line {b : Region} (hb : b ∈ c.old) : b ∉ c.sc.blocks c.T := 
   refine he.scratch _ ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩,
     inRange_add _ (j := 0) hpos⟩ ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _
       (List.mem_cons_of_mem _ hb')), inRange_add _ (j := 0) hpos⟩
+
+/-- The proof's old block shares no byte with a scratch's line after dispatches. -/
+theorem old_off_lines {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d) :
+    ∀ b ∈ c.old, ∀ i < c.T, ∀ q, InRange b.1 b.2 q → ¬InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q :=
+  fun b hb i hi q hq hl => by
+    obtain ⟨-, -, -, hown, hmap⟩ := he.old_off ⟨b, hb, hq⟩
+    rcases hrt.2.2.2.2.1 i hi q hl with (h | h | ⟨j, hj, h⟩) | ⟨r, hr, -⟩
+    · exact hown h
+    · exact absurd (Option.isNone_iff_eq_none.mp h ▸ hmap) (by decide)
+    · exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, h⟩ ⟨b, old_rest hb, hq⟩
+    · cases hr
 
 /-- **The proof's `Vec` as at the entry**, its header (`TailAt`) and its old block (`OldAt`) kept, the
 block live at `σ'`. -/
@@ -426,7 +439,8 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
           hq⟩ (he.liveApart.1 b hbl.1 j hj) hrt'' (hbl.2.1 j hj) fun ⟨_, h, _⟩ => by cases h).2,
       fun b hb h => (he.old_off ⟨b, hb, h⟩).2.2.1 (by
         show (c.it - c.it).toNat < 1
-        rw [BitVec.sub_self]; decide)⟩
+        rw [BitVec.sub_self]; decide),
+      old_off_lines he hrt''⟩
   exact kP _ _ ((hA.next (B := push) (H' := HIt c) (P' := Pp c x) hm hpc (σ := σPush) (p := 2) (lim := [(1, 0, 32)])
     (by decide +kernel) (push_fresh he mid hg5 hg17 h41) (push_alias mid hg5 h40 h41)
     (fun q hq => by cases hq)

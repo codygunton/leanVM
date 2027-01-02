@@ -53,6 +53,7 @@ LIMIT = 11000          # directives in one module of functions; a longer functio
 OWNER_FILES = 6        # the modules `Owners<k>`
 CHUNK_FILES = 4        # the modules `Chunks<k>`
 CHUNK, CHUNKS = 64, 64  # the data labels: `CHUNKS` chunks of `CHUNK`
+PAGE = 4096            # no process has data in the lowest page, so the GOT slots are above it
 CODE_END = 0x1000000   # the functions and the cells end below the data (`PlaceHost.dataAt`)
 
 # `CURRENT`, last among the thread-locals: so its offset is the one that the C library's runtime has.
@@ -377,8 +378,10 @@ def generate():
     cells = [(f"{s}@DTPOFF", lit(f"{s}@DTPOFF"), size) for s, size in asm.tls]
     cells += [(f"{s}@GOTPCREL", f'gotLabel "{s}"', 8) for s in asm.got]
     tls = sum(size for _, size in asm.tls)
-    low = tls + 8 * len(asm.got)
+    low = tls + PAGE + 8 * len(asm.got)
     need(asm.tls[-1][1] == 8 and tls - 8 == CURRENT_AT, "`CURRENT` is not at the offset that the C library has")
+    # `CURRENT`'s range has one page more: the GOT slots come after it.
+    cells[len(asm.tls) - 1] = (*cells[len(asm.tls) - 1][:2], asm.tls[-1][1] + PAGE)
     body = "".join(f"def s{i} : Label :=\n  {e}\n\ntheorem ok{i} : fnOk s{i} \".LCell{i}\" 1 {size} "
                    f"[.label s{i}, .nops {size}] = true := by decide +kernel\n\n"
                    f"def f{i} : Fn := ⟨s{i}, \".LCell{i}\", 1, {size}, _, ok{i}⟩\n\n"
@@ -390,7 +393,7 @@ def generate():
         "# The labels of the thread-locals' offsets and of the GOT slots\n\n"
         f"One cell for each of the {len(asm.tls)} `@DTPOFF` and {len(asm.got) - 1} `@GOTPCREL` labels of the pinned "
         "assembly: the label and its bytes. One more\nGOT slot is `__tls_get_addr`'s, which the linker's `@PLT` stub "
-        f"reads. The thread-locals take the addresses below `{tls}`,\nthe GOT slots those from there to `{low}`. "
+        f"reads. The thread-locals take the addresses below `{tls}`,\nthe GOT slots, above the lowest page, those from `{tls + PAGE}` to `{low}`. "
         "Written by a script from the assembly.",
         "open NativeRustcX64 ProverAsm.Witness.SeqHost", body, ["fns"])
 
@@ -693,7 +696,8 @@ theorem codes_noDf : (codes.all fun f ↦ f.code.all noDf) = true := by
 
 /-- **Each step of the host keeps the direction flag**: no directive of its program is `cld` or `std`. -/
 theorem host_dfKept : @DfKept host :=
-  dfKept_of_noDf host (show (placeProg codes callLabels ++ lib).all noDf = true from place_noDf codes_noDf lib_noDf)
+  dfKept_of_noDf host (fun _ h ↦ h)
+    (show (placeProg codes callLabels ++ lib).all noDf = true from place_noDf codes_noDf lib_noDf)
 
 /-- **With room in the heap, this host's `malloc` and `calloc` do not fail**, and its `free` keeps the room. This is a
 fact of the bump allocator here. No theorem on the prover's code takes it. -/
@@ -756,8 +760,8 @@ theorem host_facts : @EntryProve.HostFacts (@instLabelsOfHost host) slotOf (star
 are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
 theorem host_links : @BuildLink (@instLabelsOfHost host) ∧
     NoWrap (@addrOf (@instLabelsOfHost host) claimOnceVtableLabel) (vtableCallMut + 8) :=
-  ⟨@EntryProve.build_link (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts,
-    @EntryProve.claim_wrap (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts⟩
+  ⟨@EntryProve.build_link host slotOf (startOf cellsAt) host_facts,
+    @EntryProve.claim_wrap host slotOf (startOf cellsAt) host_facts⟩
 
 /-- **All clauses at Prove's entry hold together on the host of all pinned functions**, with the 14 contracts of the C
 library and with no premise. -/
@@ -1099,8 +1103,8 @@ theorem factsS : @EntryProve.HostFacts (@instLabelsOfHost hostS) slotOf (startOf
 are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
 theorem linksS : @BuildLink (@instLabelsOfHost hostS) ∧
     NoWrap (@addrOf (@instLabelsOfHost hostS) claimOnceVtableLabel) (vtableCallMut + 8) :=
-  ⟨@EntryProve.build_link (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS,
-    @EntryProve.claim_wrap (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS⟩
+  ⟨@EntryProve.build_link hostS slotOf (startOf cellsAt) factsS,
+    @EntryProve.claim_wrap hostS slotOf (startOf cellsAt) factsS⟩
 
 theorem threadsS : @WarmProve.ThreadFacts (@instLabelsOfHost hostS) (startOf cellsAt) :=
   @WarmProve.ThreadFacts.mk (@instLabelsOfHost hostS) (startOf cellsAt)
@@ -1138,7 +1142,7 @@ theorem stand_contracts {B S : Nat} (h : B ≤ S) (Sw : Nat) : RuntimeContracts 
     WarmProve.cellW (startOf cellsAt scratchDtpoffLabel) := by
   obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩⟩ := stand_placed
   obtain ⟨_, h6⟩ := placedS_Isa_OnceCall
-  exact runtime_pinned h1 flagsS h2 h3 h6 h4 h5 ⟨h, Eq.symm (cellsS (by decide +kernel)), fun _ => trivial⟩ Sw _
+  exact runtime_pinned h1 flagsS h2 h3 h6 h4 h5 trivial ⟨h, Eq.symm (cellsS (by decide +kernel)), fun _ => trivial⟩ Sw _
 
 theorem stand_bcmp (S : Nat) : BcmpSpecDf S := by
   obtain ⟨⟨_, h⟩, -⟩ := stand_placed

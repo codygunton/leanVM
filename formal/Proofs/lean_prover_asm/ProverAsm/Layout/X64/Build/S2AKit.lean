@@ -11,7 +11,7 @@ and the input words' (region `rD + 1`, ghost 99) once allocated (`VecBlks`).
 
 - `σOfX_ge`: an edge's ghosts are from 93 on;
 - `leafOkS_cases`: a leaf of `walkOkS` is a stop, an edge to its target or `malloc`'s call;
-- `runS2_walk`, `edgeS2`, `mallocS2`: the kit's forms (`S2Kit`, `S2Call`) at these cuts.
+- `runS2_walk`, `edgeS2`, `mallocS2R`: the kit's forms (`S2Kit`, `S2Call`) at these cuts.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -317,8 +317,8 @@ theorem edgeS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildL
     (fun _ hq => absurd hq List.not_mem_nil) hX
 
 /-- **`malloc`'s call from a cut of the allocations**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result
-ghost `res`: null, or a block of `n` bytes handed out along the fragment, and not live before; with the run from the
-call to its return, RSP 8 above. -/
+ghost `res`: null, with its cause (`Host.refuses`), or a block of `n` bytes handed out along the fragment, and not live
+before; with the run from the call to its return, RSP 8 above. -/
 theorem mallocS2R (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {Sr : Nat} (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr)
     {B : Cut2} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hAl : A.labels = labs1)
@@ -337,8 +337,8 @@ theorem mallocS2R (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBui
       PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data
           st2.data →
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
-      (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax,
-          n) ∉ σ.live)) →
+      ((reg st2.data .rax = 0 ∧ Host.refuses) ∨
+        (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC (σOfX [res] B lf.S) [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
@@ -351,31 +351,6 @@ theorem mallocS2R (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBui
     (fun p hal => al8_malloc (by rwa [hrdi] at hal)) (by unfold pOf; omega) hok
     (fun d2 q hq => .inl (covered_all (gC_gok _ _ _ _ d2) hcov (inLim_append.mpr (.inl hq))))
     fun σ σ' st2 ⟨hr8, hruns⟩ hx _ hR hkb hla hkl _ _ _ _ hr => hX σ σ' st2 hr8 hruns hx hR hkb hla hkl hr
-
-/-- **`malloc`'s call from a cut of the allocations**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result
-ghost `res`: null, or a block of `n` bytes handed out along the fragment, and not live before. -/
-theorem mallocS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {Sr : Nat} (hSr : Sr + 8 ≤ S)
-    (hmal : MallocSpec rt Sr)
-    {B : Cut2} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hAl : A.labels = labs1)
-    (hAa : A.aliases = aliasD) (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD)
-    (hBi : B.i = A.ret) (hlen : B.rs.length ≤ A.rs.length) {res : Nat} (hres : 93 ≤ res)
-    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st)
-    (hb : ∀ σ, X g σ st.data → VecBlks σs m0 o i g σ st.data) {lf : Leaf}
-    (hm : Match (A.envAt k g st.data) lf.S st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" A.ret)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
-    {n : Nat} (hrdi : (reg st1.data .rdi).toNat = n) (hn : 0 < n)
-    (hok : callOk2 (σOfX [res] B lf.S) [(.rax, res)] [] A B (pOf A B) lf.S (limS2 A) [] [] = true)
-    (hcov : (A.dirty ++ limS2 A).all (covered (σOfX [res] B lf.S) [res] A B) = true)
-    (hX : ∀ σ σ' (st2 : MachineState), X g σ st.data →
-      PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data
-          st2.data →
-      LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
-      (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax,
-          n) ∉ σ.live)) →
-      X' (gC (σOfX [res] B lf.S) [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 :=
-  mallocS2R h hSr hmal hAr hAd hAl hAa hBr hBb hBa hBi hlen hres hA hb hm hpc hrsp hrdi hn hok hcov
-    fun σ σ' st2 _ _ => hX σ σ' st2
 
 end
 

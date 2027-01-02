@@ -38,12 +38,12 @@ theorem svIs_app {σ : List (Nat × Sym)} {l1 l2 : List (Nat × Sym)} :
   List.all_append
 
 /-- `TABLES`' buffers, as an edge that sets them gives them. -/
-theorem tIs_of [Kraken.Labels] {σ : List (Nat × Sym)} {E : Env} (h : svIs σ tIs = true) :
+theorem tIs_of [Host] {σ : List (Nat × Sym)} {E : Env} (h : svIs σ tIs = true) :
     gOf σ E 40 = E.load 5 8 8 ∧ gOf σ E 41 = E.load 5 32 8 :=
   ⟨gOf_svIs (x := 40) (e := .load 5 8 8) h (by simp [tIs]), gOf_svIs (x := 41) (e := .load 5 32 8) h (by simp [tIs])⟩
 
 /-- `gpow`'s length at a site's `gpow[x]` load (ghost 43), but at the last site. -/
-theorem len43 [Kraken.Labels] {B : Blk} {xv : Nat} {g : Nat → BitVec 64} {d : MachineData}
+theorem len43 [Host] {B : Blk} {xv : Nat} {g : Nat → BitVec 64} {d : MachineData}
     (h : PhaseF B xv false 0 g d) (hlen : B.a.gpow.size < 2 ^ 64) : g 43 = BitVec.ofNat 64 B.a.gpow.size :=
   BitVec.eq_of_toNat_eq (by rw [h.2.1 rfl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen])
 
@@ -63,7 +63,7 @@ end
 /-- **Site `s + 1`'s row facts** from row `j`'s facts `R j` at the leaf's start `E`: the edge keeping `kp`, setting
 `nl`,
 the bytes the claims read kept. -/
-def NextTF [Kraken.Labels] (K : Sites) (B : Blk) (s : Nat) (R : Nat → Prop) (kp : List Nat) (nl : List (Nat × Sym))
+def NextTF [Host] (K : Sites) (B : Blk) (s : Nat) (R : Nat → Prop) (kp : List Nat) (nl : List (Nat × Sym))
     (E : Env) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∀ j, R j → ∀ (g' : Nat → BitVec 64) (d' : MachineData), (∀ x ∈ kp, g' x = g x) →
     (∀ q ∈ nl, g' q.1 = q.2.eval E) → (∀ q, B.a.reads q → d'.dmem.get? q = d.dmem.get? q) → K.TF B j (s + 1) g' d'

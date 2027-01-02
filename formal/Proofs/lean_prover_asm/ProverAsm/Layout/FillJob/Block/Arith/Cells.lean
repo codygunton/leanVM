@@ -24,7 +24,7 @@ open ProverAsm.Layout.FillJob.Block (MaAt pageOr pageOr_lt pageOr_ge pageCond_ev
 @[expose] public section
 
 /-- **The row's `Op`'s operands** in its bytes, an `XOR` or a `MUL` at `a`. -/
-theorem opOk_tern [Kraken.Labels] {isXor : Bool} {B : Blk} {j : Nat} {a : BitVec 64} (hok : OpOk isXor B j)
+theorem opOk_tern [Host] {isXor : Bool} {B : Blk} {j : Nat} {a : BitVec 64} (hok : OpOk isXor B j)
     (hin : OpIn isXor B j a) :
     U32At (restrictTo B.m0.dmem B.a.reads) (off a 4) (ops isXor B j).1 ∧
       U32At (restrictTo B.m0.dmem B.a.reads) (off a 8) (ops isXor B j).2.1 ∧

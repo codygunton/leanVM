@@ -77,7 +77,7 @@ theorem xor_left_comm {w : Nat} (x y z : BitVec w) : x ^^^ (y ^^^ z) = y ^^^ (x 
 theorem phi2_eq (g : Nat → BitVec 64) : phi2 g = (kG g).frobenius.frobenius := by
   rw [frobenius_frobenius]; rfl
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-! ## The reductions -/
 

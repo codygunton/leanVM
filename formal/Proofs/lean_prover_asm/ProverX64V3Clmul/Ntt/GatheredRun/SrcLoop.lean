@@ -38,7 +38,7 @@ structure AtBorder [Host] {κ : SrcKind} (X : SrcCx κ) (k i t u : Nat) (s : Mac
 
 /-- **At the return of the claim**, from the memory `d` at the end of its loop: the ABI's registers, the scratch at rest
 with the same block, and no change of memory but the worker's cell. -/
-structure SrcRet [Kraken.Labels] {κ : SrcKind} (X : SrcCx κ) (d : DataMem) (s : MachineState) : Prop where
+structure SrcRet [Host] {κ : SrcKind} (X : SrcCx κ) (d : DataMem) (s : MachineState) : Prop where
   pc : s.pc = retOf X.m0
   rsp : rspOf s.data = rspOf X.m0 + 8#64
   regs : ∀ g, calleeSaved g = true → reg s.data g = reg X.m0 g

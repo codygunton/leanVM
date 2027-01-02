@@ -159,7 +159,7 @@ theorem pend_block {hc : SegHdrs} {n : Nat} (hlt : n < hc.x.pending.cap.toNat) :
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `nbump`'s byte, `trunc8 (zext8 nbump)`. -/
 theorem nbByte_eval {env : Env} {b : Nat} (h37 : env.vars 37 = BitVec.ofNat 64 b) (hb : b < 2 ^ 8) :

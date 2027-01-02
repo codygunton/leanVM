@@ -184,7 +184,7 @@ place): a failure leaves the call's blocks; a block handed out joins them. -/
 theorem Sofar.alloc {m m' : MachineData} (h : Sofar c σ lv tb m.dmem)
     (hrsp : rspOf m = c.R - 8#64) (htb : DlogTableAt σ m.dmem tb) {σ' : RtState} {q : BitVec 64}
     {n : Nat} {al : BitVec 64 → Prop}
-    (ha : Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' m m' q n al) :
+    (ha : Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' m m' q n al Host.refuses) :
     (q = 0 ∧ Sofar c σ' lv tb m'.dmem) ∨ (q ≠ 0 ∧ Sofar c σ' ((q, n) :: lv) tb m'.dmem) := by
   obtain ⟨hpost, hcase, hhole⟩ := ha
   have hsc : ∀ x, scratch m (c.S + WalkMem.walkFrame) x → scratch c.m0 (c.S + segRunFrame) x :=
@@ -193,7 +193,7 @@ theorem Sofar.alloc {m m' : MachineData} (h : Sofar c σ lv tb m.dmem)
     (hpost.2.2.2.2.1 x hx).elim .inl fun h' ↦ h'.elim .inr False.elim
   rcases hcase with ⟨rfl, hl⟩ | ⟨hq, hH, -, hl⟩
   · exact .inl ⟨rfl, h.call rfl hsc (fun _ hg ↦ False.elim hg) htb hpost hgift hhole (nb := [])
-      (fun b hb ↦ by cases hb) fun x ↦ by rw [hl]; simp⟩
+      (fun b hb ↦ by cases hb) fun x ↦ by rw [hl.1]; simp⟩
   · exact .inr ⟨hq, h.call rfl hsc (fun _ hg ↦ False.elim hg) htb hpost hgift hhole
       (nb := [(q, n)]) (fun b hb ↦ by rw [List.mem_singleton] at hb; subst hb; exact hH)
       fun x ↦ by rw [hl]; simp⟩

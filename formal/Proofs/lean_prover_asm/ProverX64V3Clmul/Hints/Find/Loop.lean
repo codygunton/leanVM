@@ -157,18 +157,18 @@ theorem Co.At.tag_eq {c : Co} {d : DataMem} (h : c.At d) (y : BitVec 64) :
     (home c.n (kOf y)).2 = (1 : UInt8) <<< ((((mixB y).toNat >>> c.e) &&& 7).toUInt8) := by
   simp only [home, mix_eq, h.pow, Nat.log2_two_pow]
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The frame's environment: region 0 the 88 bytes from 80 below `E`. -/
 abbrev stkEnv (E : BitVec 64) (m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m [(E - 80#64, 88)] (fun _ ↦ 0) ret
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stk_wf {E : BitVec 64} {m : MachineData} {ret : BitVec 64}
     (hfr : Mapped m.dmem (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88) : (stkEnv E m ret).WF :=
   Env.wf_of ⟨hfr, trivial⟩ (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ptr8 (E : BitVec 64) : E - 80#64 + BitVec.ofInt 64 8 = E - 72#64 := by
   simp only [show BitVec.ofInt 64 8 = 8#64 from rfl]; bv_omega
 
@@ -178,7 +178,7 @@ theorem stk_match {E : BitVec 64} {m : MachineData} {ret : BitVec 64} (hr : rspO
 
 /-- A stop: the machine at `panic_bounds_check`. -/
 theorem panic_stop {st : MachineState} (h : st.pc = Kraken.label! panicLabel) : AtStop st :=
-  ⟨panicLabel, by decide, h⟩
+  ⟨panicLabel, by simp [stopEntries, panicLabel], h⟩
 
 end
 

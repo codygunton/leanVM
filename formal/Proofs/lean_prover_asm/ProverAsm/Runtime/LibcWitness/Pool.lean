@@ -34,7 +34,7 @@ theorem byte_digit (a n i : Nat) (hi : i < n) :
 
 /-- **The word a write leaves**: where the newest write covering the `n` bytes at `o` of region
 `r` is `v`'s, they hold `v`'s low `n` bytes. -/
-theorem wordAt_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wordAt_of_write [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o n : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hle : o + n ≤ sz) {v : Sym} (hw : ∀ i < n, findWrite r (o + i) S.mem = some (v, i))
     {x : Nat} (hx : (v.eval env).toNat % 256 ^ n = x) :
@@ -540,9 +540,9 @@ theorem pool_liveApart {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv �
     fun o n i hon hi' => by
       rw [inRange_iff (by rw [hhx o (by omega)]; omega), add_lits rfl, hhx o (by omega), hhx (o + i) (by omega)]
       omega
-  have hnew : ∀ o n, o + n ≤ 704 → 0 < n → n < 2 ^ 61 →
+  have hnew : ∀ o n, o + n ≤ 704 → 0 < n → n < 2 ^ 56 →
       Mapped d' (BitVec.ofNat 64 h + BitVec.ofNat 64 o) n ∧ NoWrap (BitVec.ofNat 64 h + BitVec.ofNat 64 o) n ∧
-        BitVec.ofNat 64 h + BitVec.ofNat 64 o ≠ 0 ∧ n < 2 ^ 61 ∧ 0 < n ∧
+        BitVec.ofNat 64 h + BitVec.ofNat 64 o ≠ 0 ∧ n < 2 ^ 56 ∧ 0 < n ∧
         (BitVec.ofNat 64 h + BitVec.ofNat 64 o).toNat + n < 2 ^ 64 := fun o n hon hn hn' => by
     refine ⟨fun i hi' => by rw [add_lits rfl]; exact hmap _ (by omega), by unfold NoWrap; rw [hhx o (by omega)]; omega,
       fun h0 => ?_, hn', hn, by rw [hhx o (by omega)]; omega⟩

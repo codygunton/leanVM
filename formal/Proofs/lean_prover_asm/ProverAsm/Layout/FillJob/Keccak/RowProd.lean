@@ -45,7 +45,7 @@ def prodOk (v : Sym) : Bool := onlyV v && Lin.check 64 (fuse (lowV v)) prodF
 end
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The renamed ghosts. -/
 def lowR (f : Nat → BitVec 64) (x : Nat) : BitVec 64 :=

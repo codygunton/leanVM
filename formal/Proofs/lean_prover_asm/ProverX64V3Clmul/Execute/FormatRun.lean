@@ -133,7 +133,7 @@ theorem Good.thaw (hA : At E S σ0 ps xs m0) (hg : Good E S σ0 m0 d) {q : BitVe
 /-- **The run with the invariant takes the steps in the view.** -/
 theorem At.takes (hA : At E S σ0 ps xs m0) : @TakesV _ hA.view (Run E S σ0 m0) :=
   letI := hA.view
-  ⟨fun _ _ h hg ↦ by
+  ⟨fun _ _ h ↦ .single fun hg ↦ by
     have hk := step1_kept (Kraken.Effects.AllAcc.all h)
     have h2 := step1Acc_iff.mpr (allIn_and (step1Acc_iff.mp (step1Acc_frame h)) hk)
     refine hA.ok.run _ _ (.step _ _ (Kraken.Effects.AllAcc.mono (fun _ ↦ hg.rd hA) (fun q hq ↦ ?_) h2) fun s' ⟨⟨hp, hs⟩, hk⟩ ↦
@@ -155,7 +155,7 @@ theorem At.lib (hA : At E S σ0 ps xs m0) : @LibV _ hA.view (Run E S σ0 m0) E.r
         obtain ⟨⟨σ', hpost, hc, -⟩, -⟩ := hq
         refine hg.call hA h.1.1.1 h.2.2.1 h.2.2.2 (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) hpost fun b hb ↦ ?_
         rw [← h.2.1] at hb
-        rcases hc with ⟨-, hc⟩ | ⟨-, -, -, hc⟩ <;> rw [hc]
+        rcases hc with ⟨-, hc, -⟩ | ⟨-, -, -, hc⟩ <;> rw [hc]
         · exact hb
         · exact List.mem_cons_of_mem _ hb
     realloc := fun σ n0 ↦ lib_spec (hA.ok.realloc _ (Nat.le_refl _) σ n0)
@@ -163,7 +163,7 @@ theorem At.lib (hA : At E S σ0 ps xs m0) : @LibV _ hA.view (Run E S σ0 m0) E.r
         ⟨⟨h1, h2, h5, h6, h7, fun q hq ↦ hg.thaw hA (h11 q hq)⟩, fun q hq ↦ hA.acc.stk q (h9 q hq)⟩)
       fun m m' ⟨h1, h8, h9, h10, h11⟩ hq hg ↦ by
         obtain ⟨⟨σ', hq, -⟩, -⟩ := hq
-        rcases hq with ⟨-, hpost, hl⟩ | ⟨-, hpost, -, -, -, hl⟩
+        rcases hq with ⟨-, hpost, hl, -⟩ | ⟨-, hpost, -, -, -, hl⟩
         · exact hg.call hA h1.1.1 h9 h10 (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) hpost fun b hb ↦ by
             rw [hl, h8]
             exact List.mem_cons_of_mem _ hb
@@ -188,8 +188,8 @@ theorem At.lib (hA : At E S σ0 ps xs m0) : @LibV _ hA.view (Run E S σ0 m0) E.r
 
 omit [Host] in
 /-- A stop of `format_inner` at a failed allocation ends the process. -/
-theorem abort_of_alloc [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AbortStop st :=
-  h.imp_left fun h ↦ ⟨_, by simp [abortEntries, handleAllocErrorLabel], h⟩
+theorem abort_of_alloc [Host] {st : MachineState} (h : AllocStop st) : AbortStop st :=
+  h.1.imp_left fun h ↦ ⟨_, by simp [abortEntries, handleAllocErrorLabel], h⟩
 
 /-- **`format_inner` meets its contract under the run `E`** (`FormatInnerFn`). -/
 theorem formatInner_E (hp : FmtPlaced) (hE : E.Ok) (hS : E.rt.budget + 400 ≤ S) (hS' : 416 ≤ S) : FormatInnerFn E E.rt S :=
@@ -208,7 +208,7 @@ theorem formatInner_E (hp : FmtPlaced) (hE : E.Ok) (hS : E.rt.budget + 400 ≤ S
     have _ := hA.takes
     refine (Run.out (formatInner_specV hp hA.lib hS hS' m0 ⟨hpre, fun _ h ↦ h, fun _ h ↦ .inr h, fun _ h ↦ h, fun r hr i hi ↦
       hin.rd r hr _ (inRange_add hi)⟩) ?_).monoR fun st h ↦
-        h.imp_right fun h ↦ hsh.elim (fun hs ↦ hs st h.1) fun hs ↦ hE.stop st h.1 (abort_of_alloc (h.2 hs))
+        h.imp_right fun h ↦ hsh.elim (fun hs ↦ hs st h.1) fun hs ↦ hE.stop st h.1 ⟨abort_of_alloc (h.2 hs), (h.2 hs).2⟩
     exact ⟨SameOutside.refl _ _, hmap, σ0, hrt.2.1, hrt.2.2.1, fun _ ↦ .inl, fun _ hb ↦ hb⟩
 
 /-- **`format_inner` on `ExecError::new`'s template under the run `E`.** -/

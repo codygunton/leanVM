@@ -32,7 +32,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The facts at `dC j`**: `PC`; the sponge after `j` draws, nothing grounding; the challenges drawn; the round
 constants. -/
@@ -54,7 +54,7 @@ def PR (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat 
     (sponge : Sponge) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PD rt σ0 sc m0 sHat point sponge (j + 1) g d ∧ g (90 + j) = 0
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Scalars' bytes**, scalar `j` at `a + 24 j`, are their concatenation at `a`. -/
 theorem bytesAt_scalars {d : DataMem} :
     ∀ (L : List E) (a : BitVec 64), (∀ j (hj : j < L.length), BytesAt d (a + BitVec.ofNat 64 (24 * j)) L[j].toBytes) →
@@ -71,14 +71,14 @@ theorem bytesAt_scalars {d : DataMem} :
       simp only [Statement.Transcript.scalarSize]; omega]
     exact h (j + 1) (by simp; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The challenges drawn before draw `n` are kept by it. -/
 theorem getD_sampledN_succ (sp : Sponge) {n i : Nat} (hi : i < n) :
     (sampledN sp (n + 1)).1.getD i 0 = (sampledN sp n).1.getD i 0 := by
   rw [sampledN_succ, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
     List.getElem?_append_left (by rw [length_sampledN]; exact hi)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The last challenge of `n + 1` draws. -/
 theorem getD_sampledN_last (sp : Sponge) (n : Nat) :
     (sampledN sp (n + 1)).1.getD n 0 = (Statement.Transcript.sampled (sampledN sp n).2).1 := by
@@ -90,12 +90,12 @@ theorem getD_sampledN_last (sp : Sponge) (n : Nat) :
 theorem PC.congr {rt : Runtime} {σ0 : RtState} {sc : Scratches} {m0 : MachineData} {sHat point : List E}
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PC rt σ0 sc m0 sHat point g d) (he : ∀ i < 40, g' i = g i) :
     PC rt σ0 sc m0 sHat point g' d := by
-  obtain ⟨⟨⟨⟨hdf, ⟨h18, h19, h20, h28, hj⟩, h0, hal, σ, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := h
+  obtain ⟨⟨⟨⟨hdf, ⟨h18, h19, h20, h28, hj⟩, h0, hal, σ, hgr, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := h
   have e26 := he 26 (by decide)
   have e27 := he 27 (by decide)
   have hc : copyB point.length g' = copyB point.length g := by simp only [copyB, e27]
   refine ⟨⟨⟨⟨hdf, ⟨(he 18 (by decide)).trans h18, (he 19 (by decide)).trans h19, (he 20 (by decide)).trans h20,
-    (he 28 (by decide)).trans h28, fun i hi => (he i ?_).trans (hj i hi)⟩, e26 ▸ h0, e26 ▸ hal, σ, hrt,
+    (he 28 (by decide)).trans h28, fun i hi => (he i ?_).trans (hj i hi)⟩, e26 ▸ h0, e26 ▸ hal, σ, hgr, hrt,
     e26 ▸ hfr, hc ▸ hxs⟩, hcp⟩, ?_⟩, e26 ▸ hst⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
     omega
@@ -200,14 +200,14 @@ theorem PC.keep (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
     (hrtW : ∀ σ, RtF rt σ0 0 sc m0 σ d → RtF rt σ0 0 sc m0 σ d') : PC rt σ0 sc m0 sHat point g d' := by
   have hpsA := ps_apart h hS
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
-  obtain ⟨⟨⟨⟨-, hbase, h0, hal, σ1, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := hP
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 ringRodata := hF
+  obtain ⟨⟨⟨⟨-, hbase, h0, hal, σ1, hgr, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := hP
   have hrt' := hrtW σ1 hrt
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
     rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hlen]
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
-  refine ⟨⟨⟨⟨hdf, hbase, h0, hal, σ1, hrt', hfr.post hrt'.2.1 fun _ h => h,
+  refine ⟨⟨⟨⟨hdf, hbase, h0, hal, σ1, hgr, hrt', hfr.post hrt'.2.1 fun _ h => h,
     fun x hx => (hxs x hx).post hrt'.2.1 fun _ h => h⟩, fun i hi => (hs _ ?_).trans (hcp i hi)⟩,
     CopyAt.frame hcase fun hne h27 _ i hi => hs _ ?_⟩, fun i hi => (hs _ ?_).trans (hst i hi)⟩
   · have hi' : i < 1536 := hlenB ▸ hi
@@ -233,7 +233,7 @@ theorem ps_not_frag (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc
     (hS : 8 ≤ S) : ∀ i < 240, ¬ InFrag m0 18008 (openRingLoc.ps m0 + BitVec.ofNat 64 i) := fun i hi hf => by
   have hpsA := ps_apart h hS
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 ringRodata := hF
   rw [hF.inFrag_iff, toNat_add_ofNat _ _ (by have := hpsA.2.1; omega)] at hf
   have := hpsA.1
   omega
@@ -245,7 +245,7 @@ theorem rc_off (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spon
   obtain ⟨hF', hP, hN, hB⟩ := rc_apart h hS
   have hpsA := ps_apart h hS
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 ringRodata := hF
   have hS0 := hRt.1.1
   have hsub := Fragment.sub_toNat hS0
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
@@ -272,7 +272,7 @@ theorem inLim_fp (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sp
     (InFrag m0 18008 a ∧ a.toNat < (rspOf m0).toNat + 10280) ∨ InRange (openRingLoc.ps m0) 240 a := by
   have hpsA := ps_apart h hS
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 ringRodata := hF
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   obtain ⟨q, hq, b', sz, hb', h1, h2⟩ := ha
   rcases hl q hq with ⟨h0, hle⟩ | ⟨h4, hle⟩
@@ -299,7 +299,7 @@ theorem sampleW_rt (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc 
     ¬ σ.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i := by
   have hpsA := ps_apart h hS
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 ringRodata := hF
   rcases ha with hf | hp
   · exact ⟨hF.not_own hRt.1 hS (X := fun _ => False) (fun _ h => h.elim)
       (fun a h => (hσ a h).elim .inl fun u => .inr (.inl u)) hf,
@@ -360,13 +360,13 @@ theorem dC_call (hp : Placed code k)
   have hpsA := ps_apart h hS8
   have hrcA := rc_apart h hS8
   obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := id h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 ringRodata := hF
   have hstk : StackOk m0 S := hRt.1
   have hS0 := hstk.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   obtain ⟨hPC, hfs, hgr, hlimbs, hrc⟩ := hA.p
-  obtain ⟨⟨⟨⟨hdf, hbase, -, -, σ1, hrt, hfresh, -⟩, -⟩, -⟩, -⟩ := hPC
+  obtain ⟨⟨⟨⟨hdf, hbase, -, -, σ1, -, hrt, hfresh, -⟩, -⟩, -⟩, -⟩ := hPC
   simp only [dOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨hok, hcov⟩, hwr⟩, hrspS⟩, hrdiS⟩, hrsiS⟩ := hok
   have h17 : g 17 = fragBase m0 := base17 hA
@@ -575,7 +575,7 @@ theorem rC_step (hp : Placed code k)
       (fun _ _ => False) (dC (j + 1)) (PD rt σ0 sc m0 sHat point sponge (j + 1)) g' st' (rtRel σ0.own)) st := by
   have hpsA := ps_apart h hS8
   obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := id h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 ringRodata := hF
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   obtain ⟨⟨hPC, hfs, hgr, hlimbs, hrc⟩, htag⟩ := hA.p
@@ -687,7 +687,7 @@ theorem cE_step (hp : Placed code k)
   have hpsA := ps_apart h hS8
   obtain ⟨hfs, hrc⟩ := entry_mem h hS8 hA
   obtain ⟨hRt, h16, -, -, -, -, hst0, -, -, -, -, -, hF, -⟩ := id h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 ringRodata := hF
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   have hPC := hA.p
@@ -919,12 +919,12 @@ theorem rC15_call (hp : Placed code k)
   have hps_nf := ps_not_frag h hS8
   have hps_ns := ps_not_stack h hS8
   obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := id h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 ringRodata := hF
   have hstk : StackOk m0 S := hRt.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
   obtain ⟨⟨hPC, hfs, -, hlimbs, -⟩, -⟩ := hA.p
-  obtain ⟨⟨⟨⟨hdf, hbase, -, -, σ1, hrt, hfresh, -⟩, -⟩, -⟩, -⟩ := hPC
+  obtain ⟨⟨⟨⟨hdf, hbase, -, -, σ1, -, hrt, hfresh, -⟩, -⟩, -⟩, -⟩ := hPC
   obtain ⟨hok, hcov, hwr, hrspS, hrdiS, hrsiS, hrdxS, hch⟩ := wR15_ok
   have h17 : g 17 = fragBase m0 := base17 hA
   have hb0 : ((rC 15).envAt k g st.data).base 0 = fragBase m0 := h17

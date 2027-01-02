@@ -48,12 +48,12 @@ open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 
 /-- **The registers at a call of the interpreter**, for the call `f` of `execute_once`: the stack is the frame's base, and the five arguments are the result's place, the plan, the memory, the run and the
 lanes' `Vec`. -/
-def SeedArgsAt [Kraken.Labels] (f : Call) (m : MachineData) : Prop :=
+def SeedArgsAt [Host] (f : Call) (m : MachineData) : Prop :=
   rspOf m = f.fr.base ∧ reg m .rdi = f.fr.base + 216#64 ∧ reg m .rsi = f.fr.base + 600#64 ∧ reg m .rdx = f.fr.base + 1496#64 ∧ reg m .rcx = f.fr.base + 808#64 ∧ reg m .r8 = f.vec
 
 /-- **The kit of a call `c` of `segments::run`**: it reads the rows and the Keccak states as they are in memory (`tightKit`), its shared reads `R` are some of those of the call `f` of `execute_once`
 (`eoReadsOf`, the witness in the blocks `wb`), few together, and the plan's buffers `pb` are live and none of the objects' blocks. -/
-def KitAt [WalkMem.SitesLaw] [Kraken.Labels] (f : Call) (wb : List Region) (c : SegRun.Top.Ctx) : Prop :=
+def KitAt [WalkMem.SitesLaw] [Host] (f : Call) (wb : List Region) (c : SegRun.Top.Ctx) : Prop :=
   ∃ (pb : List Region) (R : BitVec 64 → Prop), c.K = tightKit R ∧ SegWalk.NoLong R ∧ (∀ q, R q → eoReadsOf f wb pb q) ∧ ∀ b ∈ pb, b ∈ c.σ0.live ∧ b ∉ c.bl0
 
 /-- **The precondition of the call `c` for the shared reads `R`**, and for each write set of the dispatches in `G`. -/
@@ -92,7 +92,7 @@ end
 public section
 
 /-- The shared reads are the same for two calls with one frame and one program. -/
-theorem eoReadsOf_same [Kraken.Labels] {c c' : Call} {wb pb : List Region} (hf : c'.fr.base = c.fr.base) (hpr : c'.prog = c.prog)
+theorem eoReadsOf_same [Host] {c c' : Call} {wb pb : List Region} (hf : c'.fr.base = c.fr.base) (hpr : c'.prog = c.prog)
     (hb : ProverAsm.Model.End.programBlocks c'.m0.dmem c'.prog = ProverAsm.Model.End.programBlocks c.m0.dmem c.prog) : eoReadsOf c' wb pb = eoReadsOf c wb pb := by
   funext q
   unfold eoReadsOf callerBlksOf
@@ -105,8 +105,8 @@ theorem tables_from [Host] {tb cell : BitVec 64} {off : Nat} {σs σ r : RtState
     GPowTablesAt r d ∧ ProverAsm.Runtime.WordAt d (addrOf gPowTablesLabel + 48#64) 4 0 ∧
       ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → d.get? q = m.dmem.get? q := by
   obtain ⟨⟨H1, ⟨hr, hk⟩, -, -, -⟩, -, -⟩ := h
-  have ha := (hk hb).1
-  have hc := (hm hb).1
+  have ha := (hk.1 hb).1
+  have hc := (hm.1 hb).1
   obtain ⟨M, t, hv, -⟩ := vocab_iff.1 hr
   have e : gPowBlocks m.dmem = gPowBlocks w0 := gPowBlocks_same fun i hi ↦ (hc _ (.inl (inRange_offset hi))).2
   have same : ∀ q, TablesMem m.dmem q → d.get? q = m.dmem.get? q := fun q hq ↦ by

@@ -90,7 +90,7 @@ def cellRegions (a : OctArgs) : List (BitVec 64 × Nat) :=
 end OctArgs
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The radix-8 closure's entry, with `S` bytes of stack: as `QuadPre`, with layers `layer` to
 `layer + 2` (`radix8` reads rows `N - layer - 2` and `N - layer - 3` of the table's evaluations,

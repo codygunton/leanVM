@@ -17,7 +17,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.ProveRunOwn
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 import ProverX64V3Clmul.Execute.ExecOnce.SerialRunOf
 import ProverX64V3Clmul.Execute.ExecOnce.WholeImageOf
-import ProverX64V3Clmul.Runtime.TraceExists
+import ProverX64V3Clmul.Runtime.TraceBack
 import ProverAsm.Heavy
 
 /-!
@@ -29,7 +29,7 @@ import ProverAsm.Heavy
 - **`warm_program`**: they hold together, with no premise, on `ColdLib.host2` at the state of `Witness/CallerCall.lean`, with the program in the C entry's layout.
 
 **It is a consistency example on a model library**, with the limits of that file: no real process, a program of one instruction, no hint. The pool is set up at the call, so the ends of a cold setup are not reached. A program with no hint has no marked place, so `GrowsAfterMarks`
-asks nothing of it. The execution is some one that exists (`exists_trace`). That Prove comes to this state from its entry is not said.
+asks nothing of it. The execution is some one that exists (`trace_exists`). That Prove comes to this state from its entry is not said.
 -/
 
 namespace ProverAsm.Witness.ProgramEnds
@@ -44,7 +44,7 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (GrowsAfterMarks run0)
 open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Witness.CallerCall ProverAsm.Witness.CallerProgram ProverAsm.Witness.CallHost ProverAsm.Witness.ColdLib
-open ProverX64V3Clmul.DispKit (PoolOwn TopoOwn Trace exists_trace)
+open ProverX64V3Clmul.DispKit (PoolOwn TopoOwn Trace trace_exists)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Wave0 (Completed)
 
@@ -75,6 +75,7 @@ structure ProgramPremises [Host] (rt : Runtime) (T Sw S Sc ke kp k ks kw : Nat) 
   call : ProgramCall shimShape rt T σ x program bl tb off H m
   made : ProverX64V3Clmul.Shim.StartProgram x program
   trace : Trace r
+  base : (r 0).data.fsBase = Host.tp
   entry : r 0 = ⟨m, Host.addrOf kp⟩
   start : PublishStart rt tb off T x program bl x.rho σ H m
   completed : Completed x program y es
@@ -87,14 +88,14 @@ variable [Host] {rt : Runtime} {T Sw S Sc ke kp k ks kw : Nat} {σ : RtState} {x
 /-! ## They are the premises of the end theorems -/
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  program_execution_path (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (h0 := h.entry)
+  program_execution_path (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (hbase := h.base) (h0 := h.entry)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  program_call_row (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (h0 := h.entry)
+  program_call_row (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (hbase := h.base) (h0 := h.entry)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  call_row (Block := Block) (b := progCtx kp rt T σ m) (c := 0) (Hm := fun _ ↦ H) (X := fun _ _ ↦ True) (Y := fun _ _ _ _ _ _ ↦ True) h.fits (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) h.trace h.library) h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E
-    h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.trace (h.entry.trans (by rw [show Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel = Host.addrOf kp from h.cpuProve.label (j := 0) rfl])) (fun n _ ↦ h.entry ▸ Trace.runs h.trace (Nat.zero_le n)) h.call.pre.2.1 (h.call.atProve h.made kp) h.start h.call.loaded h.call.tables
+  call_row (Block := Block) (b := progCtx kp rt T σ m) (c := 0) (Hm := fun _ ↦ H) (X := fun _ _ ↦ True) (Y := fun _ _ _ _ _ _ ↦ True) h.fits (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) h.trace h.base h.library) h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E
+    h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.trace h.base (h.entry.trans (by rw [show Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel = Host.addrOf kp from h.cpuProve.label (j := 0) rfl])) (fun n _ ↦ h.entry ▸ Trace.runs h.trace (Nat.zero_le n)) h.call.pre.2.1 (h.call.atProve h.made kp) h.start h.call.loaded h.call.tables
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial) (start := fun _ _ _ _ _ ↦ trivial)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
@@ -121,7 +122,7 @@ theorem warm_program : ∃ rt T Sw S Sc ke kp k ks kw σ bl tb off H m r y es,
   obtain ⟨_, hex⟩ := P.halts
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute P.valid P.made hex
   obtain ⟨Sc, hL, l1, l2, l3⟩ := proveLibraryDf_of_stacks P.runtime P.df P.stack P.worker
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨_, Host.addrOf kp⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨_, Host.addrOf kp⟩
   exact ⟨_, _, Sw, _, Sc, ke, kp, k, ks, kw, _, _, _, _, _, _, r, y, es, {
     fits := P.reads
     list := P.list
@@ -143,6 +144,7 @@ theorem warm_program : ∃ rt T Sw S Sc ke kp k ks kw σ bl tb off H m r y es,
     call := P.call
     made := P.made
     trace := hr
+    base := by rw [h0]; rfl
     entry := h0
     start := publish_start P.call.pre P.call.shared P.call.apart P.rate P.link.path
     completed := ⟨hser.frame, by decide, m1, hser.start, hser.walk, hser.rows⟩

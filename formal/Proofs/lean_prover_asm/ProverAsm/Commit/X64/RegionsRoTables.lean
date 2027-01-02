@@ -17,7 +17,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 public section
 
-variable [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {A B rs ts : List (BitVec 64 × Nat)}
+variable [Host] {σ : RtState} {m : MachineData} {S : Nat} {A B rs ts : List (BitVec 64 × Nat)}
 
 /-- **`RegionsRo` is `Regions` without the tables' own apartness.** -/
 theorem regions_iff_ro : Regions σ m S (A ++ ts ++ B) ↔ RegionsRo σ m S (A ++ B) ts ∧ ts.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by

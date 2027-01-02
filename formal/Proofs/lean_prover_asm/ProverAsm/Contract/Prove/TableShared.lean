@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Hints (DlogTableAt GPowHdr TableMem tableLabel tableBytes 
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Two states of the shared memory at the same time**, their bytes apart: a call may write one and leave the other. -/
 @[expose] def _root_.ProverAsm.Runtime.Shared.and (S₁ S₂ : Shared) : Shared where
@@ -43,7 +43,7 @@ variable [Kraken.Labels]
       S₂.step h2 ht hl (fun p hp ↦ hs p (i2 p hp)) (fun p hp ↦ ho p (i2 p hp))
         (fun b hb hm ↦ hk b hb (sub i2 hm)) fun b hb ↦ (hn b hb).imp_right fun h hm ↦ h (sub i2 hm), ha, hH⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem babyTable_inv : babyTable.Inv := by
   rw [babyTable_def]
   exact (GPow.dense_spec (by rw [maxIndex_eq]; omega)).1
@@ -78,8 +78,9 @@ theorem babyTable_inv : babyTable.Inv := by
       · have hin : InRange b.1 b.2 b.1 := inRange_self (hg.blocks_pos babyTable_inv hb)
         exact hk b (hbl b hb).1 ⟨b.1, hB b hb _ hin, hin⟩
 
+omit [Host] in
 /-- `TABLE` is not built: its `Once` word is `3`. -/
-@[expose] def TableCold (d : DataMem) : Prop :=
+@[expose] def TableCold [Kraken.Labels] (d : DataMem) : Prop :=
   ProverAsm.Runtime.WordAt d (addrOf tableLabel + BitVec.ofNat 64 onceOff) 4 3
 
 /-- **The names of `execute_with`'s contract for the pinned prover**, since the start `ms` with the runtime at `σs`: the
@@ -108,9 +109,10 @@ ready state and `TABLE`; what the call changes of them, each part with its condi
 variable {σ : RtState} {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop}
   {d : DataMem}
 
+omit [Host] in
 /-- **The ready state at a call**, with `TABLE`: `ReadyState` with the memory `M`, and `TABLE` built (`some`) or not, none of its bytes and of its blocks' in `M`. A first call
 has it (`ReadyCall.first`); an earlier call leaves it (`ReadyCall.of_shared`), since each call keeps the two memories apart (`Shared.and`). -/
-structure ReadyCall (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (d : DataMem) : Prop extends
+structure ReadyCall [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (d : DataMem) : Prop extends
     ReadyState σ tb cell off M d where
   table : DlogTableAt σ d t
   tableApart : ∀ p, M p → ¬ TableMem t p

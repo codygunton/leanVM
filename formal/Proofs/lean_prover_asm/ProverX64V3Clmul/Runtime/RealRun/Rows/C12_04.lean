@@ -74,6 +74,7 @@ def rowC12_04 : Row where
      pcAt "wh7525" "c2:c1:c3:pc" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code 7525,
      .notChecked "c2:c2:forall" "a contract over all states",
      .notChecked "c2:c2:Trace" "a contract over all states",
+     .notChecked "c2:c2:fsBase" "free: the thread pointer of the host, which the theorem takes as the thread's FS base: no record refutes it",
      .notChecked "+ hypothesis of the seventh way: WhirRun rt S k (t i).data t p σ₀ n σ" "no value on a record: it says that the function's own steps from the end of the prologue p to n write none of the runtime's memory, GOT slots or tables of standard and that each callee returns with CallOk; a record has states, not the steps between them",
      .notChecked "+ hypothesis of the seventh way: (t n).pc = addrOf (k + 4636) and 2 ≤ R10 at n" "a place n of the run that the conclusion's ∀ binds: the record has no state at 4636 that follows the entry, and R10 is read there",
      pcAt "whEntry" "c2:c2:pc" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code 0,

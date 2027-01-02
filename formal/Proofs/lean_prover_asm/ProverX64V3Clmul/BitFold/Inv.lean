@@ -32,7 +32,7 @@ def Rows (c : Call) : Prop := c.len = 8 * c.nc ∧ c.nc ∈ chunkCounts
 
 /-- The runtime at `σ'` in `d`: its state, its memory heapish, the function's live blocks `blocks`
 before the caller's, each handed out from the entry. -/
-structure RtNow [Kraken.Labels] (c : Call) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
+structure RtNow [Host] (c : Call) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
     (d : MachineData) : Prop where
   at' : c.real → RtAt c.rt σ' d.dmem
   own : ∀ p, σ'.own p → Heapish c p
@@ -55,7 +55,7 @@ def GotByte [Kraken.Labels] (a : BitVec 64) : Prop :=
   ∃ l ∈ runtimeSyms, ∃ i < 8, a = gotAddr l + BitVec.ofNat 64 i
 
 /-- A byte the function may write with the runtime at `σ'`: none of the runtime's, no GOT slot's. -/
-def Safe [Kraken.Labels] (c : Call) (σ' : RtState) (a : BitVec 64) : Prop := ¬σ'.own a ∧ (c.real → ¬GotByte a)
+def Safe [Host] (c : Call) (σ' : RtState) (a : BitVec 64) : Prop := ¬σ'.own a ∧ (c.real → ¬GotByte a)
 
 end
 
@@ -116,7 +116,7 @@ theorem bytes_of_wordAt {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNa
   apply UInt8.toNat_inj.mp
   rw [UInt8.toNat_ofNat', Nat.pow_mul, ← hd]
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The runtime after writes it allows**: none of the bytes written is the runtime's or a GOT
 slot's. -/
@@ -143,7 +143,7 @@ theorem safe_live {c : Call} {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d :
   rw [← he] at hga
   exact hga (inRange_of_lt _ hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a clean region is none of the runtime's while its memory is heapish. -/
 theorem not_own_clean {c : Call} {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p)
     {b : BitVec 64} {n : Nat} (hc : Clean c b n) {i : Nat} (hi : i < n) :

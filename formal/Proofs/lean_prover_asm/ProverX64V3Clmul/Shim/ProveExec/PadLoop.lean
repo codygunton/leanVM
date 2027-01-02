@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Shim.Drop.Trace (sl Runs)
 @[expose] public section
 
 /-- **What the loop needs before it starts** (1178), for the slice of `n` words at `base`: RBX the number of chunks. -/
-structure PadMem [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (base : BitVec 64) (n : Nat) (m : MachineData) : Prop where
+structure PadMem [Host] (rt : Runtime) (S : Nat) (σ : RtState) (base : BitVec 64) (n : Nat) (m : MachineData) : Prop where
   pre : RtPre rt (S + 8) σ m
   al : (rspOf m).toNat % 16 = 0
   df : m.df = false
@@ -39,7 +39,7 @@ structure PadMem [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (base :
   got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange base (8 * n) (gotAddr l + BitVec.ofNat 64 i)
 
 /-- **What the loop needs at its head** (1186): with it R14 the pair's address, RBP `memset`'s. -/
-structure PadAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (base : BitVec 64) (n : Nat) (m : MachineData) : Prop
+structure PadAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (base : BitVec 64) (n : Nat) (m : MachineData) : Prop
     extends PadMem rt S σ base n m where
   r14 : reg m .r14 = rspOf m + 2192#64
   rbp : reg m .rbp = addrOf "memset"
@@ -73,7 +73,7 @@ theorem add_sub_self (b x : BitVec 64) : b + x - b = x := by
   rw [BitVec.add_comm, BitVec.add_sub_cancel]
 
 /-- **The loop's state after writes in the slice and the call's stack.** -/
-theorem PadMem.next [Kraken.Labels] (h : PadMem rt S σ base n m) (hr : rspOf m' = rspOf m) (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem)
+theorem PadMem.next [Host] (h : PadMem rt S σ base n m) (hr : rspOf m' = rspOf m) (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem)
     (hs : SameOutside m.dmem m'.dmem fun q => InRange base (8 * n) q ∨ scratchRet m (S + 8) q)
     (hb : reg m' .rbx = reg m .rbx) : PadMem rt S σ base n m' := by
   have w : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 2208 → ProverAsm.Runtime.WordAt m.dmem (rspOf m + BitVec.ofNat 64 o) 8 v →

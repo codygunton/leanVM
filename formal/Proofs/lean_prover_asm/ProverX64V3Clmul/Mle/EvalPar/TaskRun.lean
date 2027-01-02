@@ -111,7 +111,7 @@ theorem task_split (hp : Placed code k) (he : Ent rt S Sc σ X lines m0 table pt
     (hlowHigh : ∀ x, InRange p (192 * w8Of pt) x → ¬ InRange hi (24 * hOf pt) x)
     (hfresh : NewLiveIn σ σc X.T lines linesc [(p, 192 * w8Of pt), (hi, 24 * hOf pt), (sl, 128 * X.T)])
     {R : MachineState → Prop}
-    (inline : ∀ st' σc dz, AtGo 333 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →
+    (inline : ∀ st' σc dz, (table.length / 2 ^ lvOf pt < 2 ∨ X.T % 2 ^ 64 < 2) → AtGo 333 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →
       Eventually (step1 Host.exe) R st')
     (pool : ∀ st' σc dz, 2 ≤ table.length / 2 ^ lvOf pt → 2 ≤ X.T →
       AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →
@@ -263,11 +263,21 @@ theorem task_split (hp : Placed code k) (he : Ent rt S Sc σ X lines m0 table pt
     rw [hL16] at hc
     exact absurd hc (by decide)
   · -- One row or none: inline.
-    obtain ⟨hm, -, hpc'⟩ := h1
-    exact inline st1 σc d (out _ (by simp) st1 hm 333 hpc')
+    obtain ⟨hm, ⟨hc2, -⟩, hpc'⟩ := h1
+    change CmpOp.apply .ult .W64 ((Sym.bin .shr .W64 (.reg .r12) (.load 0 16 8)).eval env)
+      (BitVec.ofNat 64 2) = true at hc2
+    rw [hrows, Trace.ult_apply hrowsN (by decide)] at hc2
+    exact inline st1 σc d (.inl (of_decide_eq_true hc2)) (out _ (by simp) st1 hm 333 hpc')
   · -- One thread: inline.
-    obtain ⟨hm, -, hpc'⟩ := h1
-    exact inline st1 σc d (out _ (by simp) st1 hm 333 hpc')
+    obtain ⟨hm, ⟨hc1, -⟩, hpc'⟩ := h1
+    change (CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (env.load 1 8 8) (env.load 1 0 8))
+      (BitVec.ofNat 64 1) || CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (env.load 1 8 8)
+        (env.load 1 0 8)) (BitVec.ofNat 64 1)) = true at hc1
+    rw [hL8, hL0, Trace.add_ofNat_apply, show BitVec.ofNat 64 (eff + perf) =
+      BitVec.ofNat 64 ((eff + perf) % 2 ^ 64) from BitVec.eq_of_toNat_eq (by simp), Trace.ult_apply (Nat.mod_lt _ (by decide)) (by decide),
+      Trace.eq_apply (Nat.mod_lt _ (by decide)) (by decide)] at hc1
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at hc1
+    exact inline st1 σc d (.inr (by rw [show X.T = eff + perf by omega]; omega)) (out _ (by simp) st1 hm 333 hpc')
   · -- The pool.
     obtain ⟨hm, ⟨hc1, hc2, -⟩, hpc'⟩ := h1
     change (CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (env.load 1 8 8) (env.load 1 0 8))
@@ -293,7 +303,7 @@ theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
     {linesc : Nat → BitVec 64 × Nat}
     {p hi sl : BitVec 64} {st : MachineState}
     (h : AtTls k rt S σ X lines m0 σc linesc pt table.length p hi sl st) {R : MachineState → Prop}
-    (inline : ∀ st' σc dz, AtGo 333 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →
+    (inline : ∀ st' σc dz, (table.length / 2 ^ lvOf pt < 2 ∨ X.T % 2 ^ 64 < 2) → AtGo 333 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →
       Eventually (step1 Host.exe) R st')
     (pool : ∀ st' σc dz, 2 ≤ table.length / 2 ^ lvOf pt → 2 ≤ X.T →
       AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st' →

@@ -61,9 +61,9 @@ def fuse : Sym → Sym
 
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem trunc32_apply (x : BitVec 64) :
     UnOp.apply .trunc .W32 x = x &&& BitVec.ofNat 64 0xffffffff := by
   have hm : ∀ i < 64, (BitVec.ofNat 64 0xffffffff).getLsbD i = decide (i < 32) := by decide +kernel

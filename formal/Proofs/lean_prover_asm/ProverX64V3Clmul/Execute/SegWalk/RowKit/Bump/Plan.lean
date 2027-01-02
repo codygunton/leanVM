@@ -39,7 +39,7 @@ open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`pidx` is the page index** `c / 2^16` of the cell `c` in ghost 30. -/
 def PageIdx (pidx : Sym) : Prop :=

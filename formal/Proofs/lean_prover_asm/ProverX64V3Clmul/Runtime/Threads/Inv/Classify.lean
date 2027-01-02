@@ -32,7 +32,7 @@ entries, none on the span. -/
 theorem store0_moves {j : Nat} {r : Reg64} {d : Int64} (hj : Host.prog[j]? = some (storeZero r d))
     {s : MachineState} {dm : DataMem} {a : BitVec 64} (hpc : s.pc = Host.addrOf j) (hnl : ¬ lib s.pc)
     (hsf : sfAt s.pc = false) (hnt : ntAt s.pc = false)
-    (ha : operandAddr .W64 { base := some (.reg r), idx := none, disp := .int64 d } s.data.regs
+    (ha : operandAddr .W64 { base := some (.reg r), idx := none, disp := .int64 d } s.data.regs s.data.fsBase
       ⟨Host.addrOf j, Host.addrOf (j + 1)⟩ = a)
     (hnw : a.toNat + 8 ≤ 2 ^ 64) {v : Int} (hld : Mem.loadInt dm a 8 = some v)
     {tb : BitVec 64} {g g' : G} {l : MachineState} {es : List Ent}
@@ -65,7 +65,7 @@ theorem lib_moves_within {s : MachineState} {dm : DataMem} (hl : lib s.pc) {tb :
     refine h.2 (fun g' x ↦ ∀ e ∈ x.2, ∀ y ∈ e.bytes, (Call.wr tb g (view s dm) y.1 ∨ Call.own g y.1 ∨
       Call.own g' y.1) ∨ dm.get? y.1 ≠ x.1.data.dmem.get? y.1) ?_
     rcases h.1 with ⟨-, hc⟩ | ⟨hn, -⟩
-    · refine .inl ⟨hl, Call.mono _ _ _ _ _ (fun g'' st _ es' he e he' y hy ↦ ?_) hc⟩
+    · refine .inl ⟨hl, Call.mono _ _ _ _ _ (fun g'' st _ _ es' he e he' y hy ↦ ?_) hc⟩
       obtain ⟨a, v, f, rfl, hw⟩ := he.2.2 e he'
       simp only [List.mem_singleton] at hy
       subst hy
@@ -145,7 +145,7 @@ theorem moves_view {s : MachineState} {dm : DataMem} {tb : BitVec 64} {g g' : G}
     (h : Moves (arch lib Call Spawn) tb g (s, dm) g' (l, es)) : (arch lib Call Spawn).view dm es = l.data.dmem := by
   refine h.2 (fun _ x ↦ (arch lib Call Spawn).view dm x.2 = x.1.data.dmem) ?_
   rcases h.1 with ⟨hl, hc⟩ | ⟨hn, hs⟩
-  · exact .inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ _ es' he ↦ he.1) hc⟩
+  · exact .inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ _ _ es' he ↦ he.1) hc⟩
   · exact .inr ⟨hn, stepS.mono (fun _ _ _ _ _ hcs ↦ view_entries hcs _) hs⟩
 
 /-- **`Classified.smv` on `X64.arch`**, for a classification whose state's copy of memory is the state's own `dmem`:

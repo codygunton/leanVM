@@ -90,7 +90,7 @@ theorem mulhi_inv3 {L : Nat} (hL : L ≤ 2048) :
   omega
 
 section
-variable [Kraken.Labels] {env : Env} {t n : Nat} (h30 : env.vars 30 = BitVec.ofNat 64 t)
+variable [Host] {env : Env} {t n : Nat} (h30 : env.vars 30 = BitVec.ofNat 64 t)
   (h31 : env.vars 31 = BitVec.ofNat 64 (2048 * (t + 1))) (h32 : env.vars 32 = -BitVec.ofNat 64 (2048 * t))
   (h33 : env.vars 33 = -BitVec.ofNat 64 (49152 * t)) (h40 : env.vars 40 = BitVec.ofNat 64 n)
   (hn : n < 2 ^ 60) (ht : 2048 * t < n)
@@ -104,7 +104,7 @@ theorem loS_eval' : loS.eval env = BitVec.ofNat 64 (chunkLo t) := by
   simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
   omega
 
-omit [Kraken.Labels] h30 h40 hn in
+omit [Host] h30 h40 hn in
 /-- A chunk's rows: `1` to `2048`. -/
 theorem rows_pos : ∃ L, chunkHi n t = chunkLo t + L ∧ 0 < L ∧ L ≤ 2048 := by
   unfold chunkHi chunkLo roundChunk
@@ -117,7 +117,7 @@ theorem hiS_eval : hiS.eval env = BitVec.ofNat 64 (chunkHi n t) := by
     simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq] at h ⊢ <;> omega
 
 
-omit [Kraken.Labels] h30 h40 hn in
+omit [Host] h30 h40 hn in
 theorem chunk_facts : chunkLo t < chunkHi n t ∧ chunkHi n t ≤ n := by
   unfold chunkLo chunkHi roundChunk; omega
 

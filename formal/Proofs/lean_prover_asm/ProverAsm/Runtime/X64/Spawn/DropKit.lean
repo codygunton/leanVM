@@ -35,7 +35,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S F S' : Nat} {σ0 σ σ' : RtState} {take ws rs wins L L' R tk gv : List Blk}
+variable [Host] {rt : Runtime} {S F S' : Nat} {σ0 σ σ' : RtState} {take ws rs wins L L' R tk gv : List Blk}
   {m0 m m1 d d' : MachineData} {vars : Nat → BitVec 64} {ret a p : BitVec 64} {o n N lo : Nat} {G : BitVec 64 → Prop}
   {lim : List (Nat × Nat × Nat)} {sv : List (Nat × BitVec 64)}
 
@@ -65,7 +65,7 @@ theorem Fn.tailOk (h : Fn rt S F σ0 take ws rs m0) (hB : Body rt σ0 take (Wr S
     (hr : rspOf d = rspOf m0) (hS : S' ≤ S) (hd : d.df = false) (hL : L.Perm (tk ++ L')) : CallOk rt S' σ tk d :=
   hB.callOk h.ok (j := 0) (hr.trans (BitVec.sub_zero _).symm) (by omega) rfl hd hL
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **It returns to the function's caller**: the return address is as it was. -/
 theorem tail_ret (hr : rspOf d = rspOf m0) (hw : WordAt d.dmem (rspOf m0) 8 (retOf m0).toBitVec.toNat) :
     retOf d = retOf m0 := by
@@ -86,13 +86,13 @@ theorem Fn.tail_back (h : Fn rt S F σ0 take ws rs m0) (hB : Body rt σ0 take (W
 
 /-! ## Parts of blocks and ranges -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem part_in (hn : NoWrap a N) (ho : o + n ≤ N) {i : Nat} (hi : i < n) :
     InRange a N (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
   rw [addr_add]
   exact Hrk.inRange_at hn (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem part_nw (hn : NoWrap a N) (ho : o + n ≤ N) : NoWrap (a + BitVec.ofNat 64 o) n := by
   unfold NoWrap at hn ⊢
   have e : (a + BitVec.ofNat 64 o).toNat ≤ a.toNat + o := by
@@ -100,7 +100,7 @@ theorem part_nw (hn : NoWrap a N) (ho : o + n ≤ N) : NoWrap (a + BitVec.ofNat 
     exact Nat.le_trans (Nat.mod_le _ _) (Nat.add_le_add_left (Nat.mod_le _ _) _)
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A part of the caller's bytes. -/
 theorem callerBytes_part (h : CallerBytes σ S m a N) (ho : o + n ≤ N) : CallerBytes σ S m (a + BitVec.ofNat 64 o) n := by
   refine ⟨fun i hi ↦ ?_, part_nw h.2.1 ho, fun i hi ↦ ?_⟩

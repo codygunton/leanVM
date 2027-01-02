@@ -32,7 +32,7 @@ theorem inRange_self {b : BitVec 64} {n j : Nat} (hn : n ≤ 2 ^ 64) (hj : j < n
   omega
 
 section
-variable [Kraken.Labels] {P : Prm} {d : DataMem}
+variable [Host] {P : Prm} {d : DataMem}
 
 theorem inv_slots (h : P.Inv d) :
     NoWrap P.base (slotBytes * P.T) ∧ ∀ i < P.T, (∃ o, OptEAt d (P.slot i) o) ∧ Mapped d (P.slot i) 32 :=
@@ -79,7 +79,7 @@ theorem inv_mapped (h : P.Inv d) {w : Nat} (hc : WordAt d P.cell 8 w) :
   · exact mapped_append h10.1 (by rw [e]; exact h11.1)
   · exact hc.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot's 32 bytes are among the slots'. -/
 theorem slot_inRange {i j : Nat} (hi : i < P.T) (hj : j < 32) :
     InRange P.base (slotBytes * P.T) (P.slot i + BitVec.ofNat 64 j) := by
@@ -90,7 +90,7 @@ theorem slot_inRange {i j : Nat} (hi : i < P.T) (hj : j < 32) :
   have : 128 * i + j < 128 * P.T := by omega
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot does not wrap. -/
 theorem slot_noWrap {i : Nat} (hnw : NoWrap P.base (slotBytes * P.T)) (hi : i < P.T) :
     NoWrap (P.slot i) 32 := by
@@ -99,7 +99,7 @@ theorem slot_noWrap {i : Nat} (hnw : NoWrap P.base (slotBytes * P.T)) (hi : i < 
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot is apart from a range apart from the slots. -/
 theorem slot_apart {i : Nat} (hnw : NoWrap P.base (slotBytes * P.T)) (hi : i < P.T) {b : BitVec 64}
     {n : Nat} (h : Apart b n P.base (slotBytes * P.T)) : Apart b n (P.slot i) 32 := by
@@ -127,7 +127,7 @@ def Bases (P : Prm) (c : Claim) (g : Nat → BitVec 64) : Prop :=
     g 25 = P.cell ∧ g 26 = P.slot c.worker
 
 /-- The regions every cut has, at the entry `m0`. -/
-def regs0 [Kraken.Labels] (m0 : MachineData) (P : Prm) (c : Claim) : List (BitVec 64 × Nat) :=
+def regs0 [Host] (m0 : MachineData) (P : Prm) (c : Claim) : List (BitVec 64 × Nat) :=
   [(rspOf m0 - BitVec.ofNat 64 112, 120), (P.data, 16), (tabA, 16), (P.v, 24), (P.rc, 8), (P.mc, 16),
     (P.pv + 8#64, 16), (P.ev + 8#64, 16), (P.cell, 8), (P.slot c.worker, 32)]
 
@@ -157,7 +157,7 @@ theorem base18 (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own))
 
 omit [Host] in
 /-- The regions every cut has, from their bases. -/
-theorem regions_eq [Kraken.Labels] (hc : Std0 cu = true) (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 112)
+theorem regions_eq [Host] (hc : Std0 cu = true) (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 112)
     (h5 : g 5 = P.data) (h18 : g 18 = tabA) (hb : Bases P c g) {i : Nat} (hi : i < 10) :
     (cu.regions g)[i]? = (regs0 m0 P c)[i]? := by
   rw [Cut.regions_get, rs_get hc hi]

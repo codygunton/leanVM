@@ -29,21 +29,21 @@ variable {Trace Block : Type}
 
 /-- At variant `j`'s block: the result's error of index `j`, R15 (ghost 48) its first word `xor`
 `2^63`. -/
-def QTarget [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run) (j : Nat)
+def QTarget [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run) (j : Nat)
     (dp : DataMem) (rb : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PF C c x r dp rb rb 0 0 g d ∧ (∀ bs, r.cpu C x ≠ .ok bs) ∧ errIdx (r.cpu C x) = j ∧
     g 48 = BitVec.ofNat 64 (2 ^ 63) ^^^ g 70
 
 /-- Past `Execution`'s site: the fault, its `pc` written, its variant in RBP (ghost 49), a
 `Witness` fault's `String` to give back. -/
-def QFault [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
+def QFault [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (dp : DataMem) (rb : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ e, r.cpu C x = .error (.execution e) ∧
     PF C c x r dp rb (if faultIdx e.fault = 5 then vecBlock 1 (resF g 4) (resF g 5) else []) 0 e.pc
       g d ∧ g 49 = BitVec.ofNat 64 (faultIdx e.fault)
 
 /-- Past a `Witness` fault's `String`. -/
-def QWit [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
+def QWit [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (dp : DataMem) (rb : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ e, r.cpu C x = .error (.execution e) ∧ faultIdx e.fault = 5 ∧ PF C c x r dp rb [] 0 e.pc g d
 
@@ -73,7 +73,7 @@ theorem faultStatus_eq (f : ProverAsm.Model.Execute.Fault) :
   omega
 
 /-- The status `RBP | 32` of a fault's variant. -/
-theorem or32_eval [Kraken.Labels] (env : Env) {n : Nat} (hn : n < 10)
+theorem or32_eval [Host] (env : Env) {n : Nat} (hn : n < 10)
     (h : (Sym.var 49).eval env = BitVec.ofNat 64 n) :
     ((Sym.bin .or .W32 (.var 49) (.lit 32)).eval env).toNat % 2 ^ 32 = n + 32 := by
   show (BinOp.apply .or .W32 ((Sym.var 49).eval env) (BitVec.ofNat 64 32)).toNat % 2 ^ 32 = _
@@ -81,7 +81,7 @@ theorem or32_eval [Kraken.Labels] (env : Env) {n : Nat} (hn : n < 10)
   interval_cases n <;> rfl
 
 /-- The variant test `RBP = 5`. -/
-theorem eq5_eval [Kraken.Labels] (env : Env) {n : Nat} (hn : n < 10)
+theorem eq5_eval [Host] (env : Env) {n : Nat} (hn : n < 10)
     (h : (Sym.var 49).eval env = BitVec.ofNat 64 n) :
     (SBool.cmp .eq .W32 (.var 49) (.lit 5)).eval env = decide (n = 5) := by
   show CmpOp.apply .eq .W32 ((Sym.var 49).eval env) (BitVec.ofNat 64 5) = _
@@ -89,7 +89,7 @@ theorem eq5_eval [Kraken.Labels] (env : Env) {n : Nat} (hn : n < 10)
   interval_cases n <;> rfl
 
 /-- The low 4 bytes of a word. -/
-theorem bytes4_eval [Kraken.Labels] (env : Env) (a : Sym) :
+theorem bytes4_eval [Host] (env : Env) (a : Sym) :
     (Sym.un (.bytes 0 4) .W64 a).eval env = BitVec.ofNat 64 ((a.eval env).toNat % 2 ^ 32) := by
   show Sym.bytesOf _ 0 4 = _
   simp [Sym.bytesOf]

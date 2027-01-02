@@ -176,7 +176,7 @@ theorem lcpi_kept {r : BitVec 64 × Nat} (h : r = (addrOf ".LCPI325_0", 16) ∨ 
 
 omit [End] in
 theorem lcpi_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (h : r = (addrOf ".LCPI325_0", 16) ∨ r = (addrOf ".LCPI325_1", 16)) (hq : InRange r.1 r.2 q) :
-    0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000 ∨ q.toNat < 648 := by
+    0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000 ∨ q.toNat < 4744 := by
   have hr : r ∈ proveImageAll.fixed := by
     rcases h with rfl | rfl
     · exact table_fixed (buildTs_mem (by unfold buildTs; exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))))))
@@ -287,7 +287,7 @@ def still : NativeRustcX64.Sym → Bool
   | _ => false
 
 omit [Host] [End] in
-theorem still_eval [Kraken.Labels] {e e' : Sym.Env} (hv : e.vars = e'.vars) (hr : e.regions = e'.regions) : ∀ v : NativeRustcX64.Sym, still v = true → v.eval e = v.eval e'
+theorem still_eval [Host] {e e' : Sym.Env} (hv : e.vars = e'.vars) (hr : e.regions = e'.regions) : ∀ v : NativeRustcX64.Sym, still v = true → v.eval e = v.eval e'
   | .lit _, _ => rfl
   | .var j, _ => congrFun hv j
   | .label _, _ => rfl

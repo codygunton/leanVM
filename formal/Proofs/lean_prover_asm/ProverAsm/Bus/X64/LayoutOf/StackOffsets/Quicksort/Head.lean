@@ -23,12 +23,12 @@ set_option Elab.async false
 variable {Stp : MachineState → Prop}
 
 /-- The facts at `s4`: below `16` words. -/
-def PS4 [Kraken.Labels] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g : Nat → BitVec 64)
+def PS4 [Host] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   SF m0 xs e c g d ∧ xs.length < 16
 
 /-- The facts at `k1`: from `16` words, the first four sorted into the scratch's word `n`. -/
-def PK1 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
+def PK1 [Host] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   SF m0 xs e c g d ∧ 16 ≤ xs.length ∧ Piece m0 d xs.length (keySort sizes (W xs 0 4))
 

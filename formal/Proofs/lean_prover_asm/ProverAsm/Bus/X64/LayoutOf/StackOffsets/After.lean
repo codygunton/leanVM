@@ -181,10 +181,11 @@ theorem pc_step {Stp : MachineState → Prop} (hst : ∀ st, AllocStop st → St
   have hn8 := len8 hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPc ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hst _ (.inr ⟨hpc.1, by
+  · exact .done _ (.inl (.inr (hst _ ⟨.inr ⟨hpc.1, by
       rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]
       show BitVec.ofNat 64 8 ≠ 0
-      decide⟩))))
+      decide⟩, hcase.elim (·.2.2) fun h => absurd (by
+        have := hc.1; simpa [SBool.eval, Sym.eval, eq64, and64] using this : g 32 = 0) h.1⟩)))
   · have hz : g 32 ≠ 0#64 := by
       have : (BinOp.apply .and .W64 (g 32) (g 32) == 0#64) = false := by
         simpa [SBool.eval, Sym.eval, eq64] using hc.1

@@ -7,6 +7,7 @@ public import ProverAsm.Contract.Prove.ReadyState
 public import ProverAsm.Runtime.LibcWitness.AnyHost
 import ProverX64V3Clmul.Shim.Main
 import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Prove.ImageListsAll
 
 /-!
 # The clauses at Prove's entry, for its whole image
@@ -80,7 +81,7 @@ at `C`; the jump tables' targets are near, and `__cxa_thread_atexit_impl` is lin
 structure HostFacts [Kraken.Labels] (G C : Label → Nat) : Prop where
   data : ∀ l ∈ proveLabels, addrOf l = BitVec.ofNat 64 (idxAddr proveLabels l)
   few : proveLabels.length ≤ 4096
-  slot : ∀ l ∈ slotLabels, gotAddr l = BitVec.ofNat 64 (G l) ∧ 160 ≤ G l ∧ G l + 8 ≤ 648
+  slot : ∀ l ∈ slotLabels, gotAddr l = BitVec.ofNat 64 (G l) ∧ 160 ≤ G l ∧ G l + 8 ≤ 4744
   slots : ∀ a ∈ slotLabels, ∀ b ∈ slotLabels, a = b ∨ G a + 8 ≤ G b ∨ G b + 8 ≤ G a
   cell : ∀ c ∈ proveImageAll.locals, addrOf c.1 = BitVec.ofNat 64 (C c.1) ∧ C c.1 + c.2 ≤ 160
   cells : ∀ a ∈ proveImageAll.locals, ∀ b ∈ proveImageAll.locals, a ≠ b →
@@ -88,9 +89,9 @@ structure HostFacts [Kraken.Labels] (G C : Label → Nat) : Prop where
   near : ∀ j ∈ proveImageAll.jumps, ∀ l ∈ j.2, (addrOf l).toNat < 2 ^ 31
   cxa : CxaThreadAtexitLinked
 
-theorem syms_got : ∀ b ∈ runtimeSyms, b ∉ proveImageAll.got ++ proveImageAll.weak := by decide +kernel
+theorem syms_got : ∀ b ∈ runtimeSyms, b ∉ proveImageAll.got ++ proveImageAll.weak := by heavy_decide
 
-theorem syms_nodup : runtimeSyms.Nodup := by decide +kernel
+theorem syms_nodup : runtimeSyms.Nodup := by heavy_decide
 
 /-! ## The memory -/
 
@@ -127,6 +128,7 @@ theorem stack_low {n : Nat} (hn : n ≤ 0x4000) :
 /-- The entry's state: `EntryLoaded`'s with this memory. -/
 def mP (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000000, rsi := 0x28000300 }
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
   dmem := dP G C
 
 theorem dP_get (p : BitVec 64) :
@@ -229,7 +231,7 @@ def zeroLabels : List Label :=
 omit [Kraken.Labels] in
 /-- No piece has one of these labels. -/
 theorem zero_off : ∀ k ∈ zeroLabels.map NativeRustc.ElfWitness.labelKey,
-    k ∉ pieceLabels.map NativeRustc.ElfWitness.labelKey := by decide +kernel
+    k ∉ pieceLabels.map NativeRustc.ElfWitness.labelKey := by heavy_decide
 
 omit [Kraken.Labels] in
 theorem zero_labels : ∀ l ∈ zeroLabels, l ∈ proveLabels := fun l hl => by
@@ -300,7 +302,7 @@ theorem tls_zero {A n : Nat} (h : 0x30000000 ≤ A ∧ A + n ≤ 0x31000000)
 omit [Kraken.Labels] in
 theorem locals_ne : ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (workerIdDtpoffLabel, 8) ∧
     ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (inTaskDtpoffLabel, 1) ∧
-    ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (spawnHooksDtpoffLabel, 16) := by decide +kernel
+    ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (spawnHooksDtpoffLabel, 16) := by heavy_decide
 
 /-- A thread-local besides `SCRATCH` is `0`. -/
 theorem cell_zero (hF : HostFacts G C) {l : Label} {k : Nat} (hc : (l, k) ∈ proveImageAll.locals)
@@ -323,7 +325,7 @@ theorem cell_zero0 (hF : HostFacts G C) {l : Label} {k : Nat} (hc : (l, k) ∈ p
 
 theorem windows (hF : HostFacts G C) :
     Windows (labels proveImageAll) (proveImageAll.got ++ proveImageAll.weak) (idxAddr proveLabels)
-      (fun _ ↦ 0x4000) G 160 648 :=
+      (fun _ ↦ 0x4000) G 160 4744 :=
   idxWindows (Nat.le_trans hF.few (by decide)) (by decide) hF.data hF.slot fun a ha b hb =>
     (hF.slots a (List.mem_append_left _ ha) b (List.mem_append_right _ hb)).resolve_left fun he =>
       syms_got b hb (he ▸ ha)
@@ -439,7 +441,7 @@ omit [Kraken.Labels] in
 /-- `POOL`'s panics, std's lock and the other statics that `first_state` needs are among the labels with zeros. -/
 theorem zero_mem : (globalPanicCountLabel ∈ zeroLabels ∧ envLockLabel ∈ zeroLabels ∧ minStackDlsymLabel ∈ zeroLabels) ∧
     spawnMinLabel ∈ zeroLabels ∧ hrkAvail ∈ zeroLabels ∧ hrkInsecure ∈ zeroLabels ∧ hrkDevice ∈ zeroLabels := by
-  decide +kernel
+  heavy_decide
 
 theorem first_state (hF : HostFacts G C) : FirstState proveImageAll tbP (dP G C) where
   once := prove_onceAt (holds hF) hF.data

@@ -65,7 +65,7 @@ public section
 
 /-! ## The geometry -/
 
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.geom (hx : Ok x) : x.c.Geometry := hx.2.2.2.2.2.1
 

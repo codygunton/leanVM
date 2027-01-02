@@ -24,7 +24,7 @@ open ProverAsm.Statement (AtAllocFailure)
 @[expose] public section
 
 /-- **A run can lead from `a` to `b`.** -/
-inductive RunTo (exe : Executable) : MachineState → MachineState → Prop
+inductive RunTo [Host] (exe : Executable) : MachineState → MachineState → Prop
   | refl (a : MachineState) : RunTo exe a a
   | step {a b c : MachineState} : StepTo exe a b → RunTo exe b c → RunTo exe a c
 
@@ -54,12 +54,12 @@ theorem all_meet {Q : MachineState → Prop} {e : Effects} (h : e.All Q) :
   | _ => exact h.elim
 
 /-- **A run that surely ends in `Q` ends there in a state that it can lead to.** -/
-theorem eventually_runTo {exe : Executable} {Q : MachineState → Prop} {s : MachineState}
+theorem eventually_runTo [Host] {exe : Executable} {Q : MachineState → Prop} {s : MachineState}
     (h : Eventually (step1 exe) Q s) : Eventually (step1 exe) (fun st ↦ Q st ∧ RunTo exe s st) s := by
   induction h with
   | done s hq => exact .done _ ⟨hq, .refl s⟩
   | step s mid hs _ ih =>
-    exact .step _ (fun st ↦ mid st ∧ StepTo exe s st) (all_meet hs) fun st h ↦
+    exact .step _ (fun st ↦ mid st ∧ StepTo exe s st) (fun ht ↦ stepOn_mono (fun _ h ↦ ⟨h.1, h.2.2⟩) (stepOn_meet (hs ht))) fun st h ↦
       eventually_weaken _ _ _ st (fun _ h' ↦ ⟨h'.1, .step h.2 h'.2⟩) (ih st h.1)
 
 variable [Host]

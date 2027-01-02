@@ -58,7 +58,7 @@ theorem add_zero_int (x : BitVec 64) : x + BitVec.ofInt 64 0 = x := by
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym} {c x y : Nat}
+variable [Host] {env : Env} {a b : Sym} {c x y : Nat}
 
 theorem nott {q : SBool} (h : (SBool.not q).eval env = true) : q.eval env = false := by
   have h' : (!q.eval env) = true := h
@@ -121,7 +121,7 @@ theorem ptr_add' {p : BitVec 64} {s : Nat} (h : a.eval env = p + BitVec.ofNat 64
 end
 
 /-- An alias of a region's start. -/
-theorem alias_at [Kraken.Labels] {E : Env} {m : MachineData} {regs : List (BitVec 64 × Nat)} (hE : EnvOf E m regs)
+theorem alias_at [Host] {E : Env} {m : MachineData} {regs : List (BitVec 64 × Nat)} (hE : EnvOf E m regs)
     {r sz : Nat} {b : BitVec 64} (hr : regs[r]? = some (b, sz)) {x : Sym} (h : x.eval E = b) :
     x.eval E = E.base r + BitVec.ofInt 64 0 := by
   rw [hE.base hr, add_zero_int]
@@ -130,7 +130,7 @@ theorem alias_at [Kraken.Labels] {E : Env} {m : MachineData} {regs : List (BitVe
 /-! ## Words at a leaf -/
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} {r o n sz v : Nat} {b : BitVec 64}
+variable [Host] {env : Env} {S : SState} {m : MachineData} {r o n sz v : Nat} {b : BitVec 64}
 
 /-- **A word that a walk does not write.** -/
 theorem leaf_word (hm : Match env S m) (hb : env.regions[r]? = some (b, sz)) (ho : o + n ≤ sz)

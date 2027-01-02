@@ -45,7 +45,7 @@ theorem exists_off {b : BitVec 64 × Nat} {q : BitVec 64} (h : InRange b.1 b.2 q
     ∃ i < b.2, q = b.1 + BitVec.ofNat 64 i := ⟨(q - b.1).toNat, h, eq_add_off.symm⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σb : RtState} {mb : MachineData} {St : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σb : RtState} {mb : MachineData} {St : BitVec 64 → Prop}
   {old new : List (BitVec 64 × Nat)} {txt : List (BitVec 64 × List UInt8)} {σ : RtState} {d : MachineData}
 
 /-- **The heap of a run** (the file's header). -/
@@ -196,7 +196,7 @@ theorem Heap.st_off (h : Heap rt σb mb St old new txt σ d) (hS : StOk σb mb o
 /-- **`malloc`'s block**, or the null pointer. -/
 theorem Heap.malloc (h : Heap rt σb mb St old new txt σ d) (hS : StOk σb mb old St) {S : Nat} {σ' : RtState}
     {d' : MachineData} {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop} (hn : 0 < n)
-    (hp : Allocated rt S σ σ' d d' p n al) (hscr : ∀ q, scratch d S q → St q) :
+    (hp : Allocated rt S σ σ' d d' p n al Host.refuses) (hscr : ∀ q, scratch d S q → St q) :
     p = 0 ∧ Heap rt σb mb St old new txt σ' d' ∨
       p ≠ 0 ∧ al p ∧ Heap rt σb mb St old ((p, n) :: new) txt σ' d' ∧ ∀ q, InRange p n q → ¬St q := by
   obtain ⟨hpost, hc, -⟩ := hp
@@ -209,7 +209,7 @@ theorem Heap.malloc (h : Heap rt σb mb St old new txt σ d) (hS : StOk σb mb o
         exact ⟨⟨b, hsub b hbn, hin⟩, .inl ⟨ht, fun i hi =>
           ⟨fun hs => h.st_off hS hbn (hin.byte hi) (hscr _ hs), fun hq => hq⟩⟩⟩
   rcases hc with ⟨hp0, hl⟩ | ⟨hp0, hh, hal, hl⟩
-  · exact .inl ⟨hp0, key (fun _ hb => hb) (fun b => by rw [hl]; exact h.live b) h.base h.fresh⟩
+  · exact .inl ⟨hp0, key (fun _ hb => hb) (fun b => by rw [hl.1]; exact h.live b) h.base h.fresh⟩
   · have hbyte : ∀ q, InRange p n q → HeapBase σb mb old q := fun q hq => by
       obtain ⟨i, hi, rfl⟩ := exists_off (b := (p, n)) hq
       rcases (hh.2.2 i hi).1 with h' | h' | h'
@@ -233,7 +233,7 @@ theorem Heap.malloc (h : Heap rt σb mb St old new txt σ d) (hS : StOk σb mb o
         · exact h'
       · exact h.fresh b hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The live blocks after one is erased. -/
 theorem mem_live_erase {l : RtState} {dm : DataMem} (h : LiveApart l dm) {b x : BitVec 64 × Nat} (hb : b ∈ l.live) :
     x ∈ l.live.erase b ↔ x ∈ l.live ∧ x ≠ b := by

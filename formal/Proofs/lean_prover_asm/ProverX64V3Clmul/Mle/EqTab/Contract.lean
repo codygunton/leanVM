@@ -44,7 +44,7 @@ open ProverX64V3Clmul.KeccakGkr (Frame)
 def frameSize : Nat := 64
 
 /-- **`eq_table`'s precondition.** -/
-structure EqTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
+structure EqTabPre [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (r : List E) (m : MachineData) :
     Prop where
   rt : RtPre rt S σ m
@@ -73,7 +73,7 @@ structure EqTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X
   dW : ∀ q, X.W lines m.dmem q → D q
 
 /-- **`eq_table`'s postcondition.** -/
-def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def EqTabPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (r : List E) (m m' : MachineData) :
     Prop :=
   let N := 2 ^ r.length; let out := reg m .rdi
@@ -87,8 +87,7 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (∀ i < 24 * N, σ.own (buf + BitVec.ofNat 64 i) ∨ (m.dmem.get? (buf + BitVec.ofNat 64 i)).isNone) ∧
     (∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
     ∃ lines', DispAt X σ' lines' m'.dmem ∧
-      (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
-        σ.own p ∨ (m.dmem.get? p).isNone ∨ D p) ∧
+      (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p → RtMem σ X.T lines m.dmem p) ∧
       (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p → ¬ InRange buf (24 * N) p) ∧
       (2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m.dmem σ' lines' m'.dmem) ∧
       NewLiveIn σ σ' X.T lines lines' [(buf, 24 * N)]

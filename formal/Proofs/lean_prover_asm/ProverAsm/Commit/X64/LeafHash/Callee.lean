@@ -40,7 +40,7 @@ theorem bytesOf_congr {d d' : DataMem} {a : BitVec 64} {n : Nat}
   exact List.map_congr_left fun i hi => by rw [h i (List.mem_range.mp hi)]
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- The frame: `fsz` bytes below the entry RSP. -/
 abbrev Call.frame (c : Call) (p : BitVec 64) : Prop :=
@@ -167,7 +167,7 @@ theorem rd_of_rows {a q : BitVec 64} {len : Nat} (h : InRange a len q) (h1 : c.r
     (h2 : a.toNat + len ≤ c.rows.toNat + c.rowsLen) : c.Rd q :=
   .inr (.inr (.inl (inRange_sub h h1 h2)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a range within the digests is written. -/
 theorem wr_of_out {a q : BitVec 64} {len : Nat} (h : InRange a len q) (h1 : c.out.toNat ≤ a.toNat)
     (h2 : a.toNat + len ≤ c.out.toNat + 32 * c.count) : c.Wr q :=
@@ -178,7 +178,7 @@ theorem rd_of_hasher {a q : BitVec 64} {len : Nat} (h : InRange a len q) (h1 : c
     (h2 : a.toNat + len ≤ c.h.toNat + 224) : c.Rd q :=
   .inr (.inl (inRange_sub h h1 h2))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A callee's stack: its return address's bytes too. -/
 theorem scratchRet_of_scratch {d : MachineData} {S' : Nat} {q : BitVec 64} (h : scratch d S' q) :
     scratchRet d S' q := by
@@ -186,7 +186,7 @@ theorem scratchRet_of_scratch {d : MachineData} {S' : Nat} {q : BitVec 64} (h : 
   unfold scratchRet InRange
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the digests is written. -/
 theorem out_wr {q : BitVec 64} (h : InRange c.out (32 * c.count) q) : c.Wr q := .inr h
 
@@ -195,7 +195,7 @@ theorem Pre.wr_of_inFrame (hp : Pre c) {q : BitVec 64} (h : c.frame q) : c.Wr q 
   obtain ⟨i, hi, rfl⟩ := InRange.exists h
   exact hp.frame_wr (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Memory as at the entry outside the digests and the stack: outside what the call writes. -/
 theorem Call.Fr.wr {d : MachineData} (h : c.Fr d) : SameOutside c.m0.dmem d.dmem c.Wr :=
   h.mono fun _ h => h.elim .inr fun h => .inl (scratchRet_of_scratch h)

@@ -4,6 +4,8 @@ public import ProverAsm.Witness.Bus
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Contract.Bus.Balance
 public import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Bus.Balance
+public meta import ProverAsm.Witness.Bus
 
 /-!
 # The bus's entry points' preconditions hold together
@@ -314,9 +316,9 @@ def entsE : List Ent := [
   -- slots, each vtable's 48 bytes are data memory); the inputs.
   ([frobEntE] ++ balConsts ++ (balStack ++ vtHeads 0x92000 vtE.length) ++ inEnts)
 
-theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
+theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
 
-theorem entsE_len : ∀ e ∈ entsE, e.2.2.length = e.2.1 := by decide +kernel
+theorem entsE_len : ∀ e ∈ entsE, e.2.2.length = e.2.1 := by heavy_decide
 
 /-- The memory. Irreducible: unifying a state's memory with it would unfold `storeAll`; `dmE_eq` opens it. -/
 @[irreducible] def dmE : DataMem := storeAll {} entsE
@@ -453,7 +455,7 @@ theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h :
     ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide, fun b hb ↦
       ⟨hd ▸ mappedE ((show ∀ b ∈ σE.live, b ∈ entsE.map fun e ↦ (e.1, e.2.1) by decide +kernel) b hb),
         (show ∀ b ∈ σE.live, b.1.toNat + b.2 ≤ 2 ^ 64 by decide) b hb,
-        (show ∀ b ∈ σE.live, b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 by decide) b hb⟩⟩,
+        (show ∀ b ∈ σE.live, b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 by decide) b hb⟩⟩,
     fun _ _ h ↦ h, hd ▸ gotSlotsE, hg⟩
 
 theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf m = entsE[i].1)
@@ -615,6 +617,13 @@ theorem scratchPreE (rs : List (BitVec 64 × Nat))
       (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) : ScratchPre 1 scr rs :=
   regionsApart_of _ _ h
 
+/-- No byte of the scratch is on the stack or the return address. -/
+theorem scratchOffStackE (m : MachineData)
+    (h : ∀ r ∈ scr.regions 1, ∀ r' ∈ [(rspOf m - BitVec.ofNat 64 0, 0 + 8)], r.1.toNat + r.2 ≤ 2 ^ 64 ∧
+      r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) :
+    ∀ p, InRegions (scr.regions 1) p → ¬ scratchRet m 0 p :=
+  fun p hp hs ↦ scratchPreE _ h p hp ⟨_, List.mem_singleton_self _, hs⟩
+
 /-- `GLOBAL_PANIC_COUNT`, at `0x3800`, is apart from the stack and the regions `rs`. -/
 theorem panicFreeE (m : MachineData) (rs : List (BitVec 64 × Nat))
     (hoff : OffStack m 0 0x3800 8) (hap : RegionsApart [(0x3800, 8)] rs) : PanicFree 0 rs m := by
@@ -747,7 +756,7 @@ def aP : ProductsArgs := ⟨4, fun _ ↦ P16, fun _ ↦ leaves9, fun t ↦ lbufs
 def sP : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspP, rdi := UInt64.ofBitVec resA, rsi := UInt64.ofBitVec lvA,
               rdx := UInt64.ofBitVec psA },
-    dmem := dmE }
+    dmem := dmE, fsBase := 0 }
 
 /-- Tree `t`'s `Leaves`. -/
 theorem leavesAtE (t : Nat) (ht : t < 3) : LeavesAt dmE (off lvA (leavesBytes * t)) (lbufs t) leaves9 := by
@@ -791,7 +800,7 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
         rw [hta]
         exact mapped_of htl 16 (by decide))),
     regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
-    by unfold OffStack NoWrap Apart; decide,
+    scratchOffStackE _ (by decide),
     sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
@@ -810,7 +819,7 @@ def aT : TableArgs := ⟨six, (List.range 6).map tbufs, zeta4, psE⟩
 def sT : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspT, rdi := UInt64.ofBitVec tresA, rsi := UInt64.ofBitVec inA,
               rdx := UInt64.ofBitVec zA, rcx := 4, r8 := UInt64.ofBitVec psA },
-    dmem := dmE }
+    dmem := dmE, fsBase := 0 }
 
 /-- One of the five one-row tables, its input and its data held. -/
 theorem oneRowAt (i : Nat) (hi : i ≠ 0)
@@ -864,7 +873,7 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
       (mapped_tables ht) mappedSharedE) tlsMappedE) mappedTableVtE),
     regionsRoE _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel),
     scratchPreE _ (by decide +kernel),
-    by unfold OffStack NoWrap Apart; decide,
+    scratchOffStackE _ (by decide),
     sharedApartE 0 sT rfl _ (by decide +kernel) (by decide +kernel), tlsIndexE _ (by decide), tlsIndexE _ (by decide),
     inTaskClearE⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
@@ -986,7 +995,7 @@ def aB : BalanceArgs :=
 def sB : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspB, rdi := UInt64.ofBitVec resB, rsi := UInt64.ofBitVec pushA,
               rdx := 3, rcx := UInt64.ofBitVec pullA, r8 := 3, r9 := 0 },
-    dmem := dmE }
+    dmem := dmE, fsBase := 0 }
 
 /-- The stack word `k`. -/
 theorem stackArgB (k : Nat) (hk : k < 9) :
@@ -1113,7 +1122,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide) (mapped_regions_append (mapped_tables ht) mappedSharedE),
     regionsRoE _ _ _ (by decide) (by decide) (by decide) (by decide), rodataSafeE _ (by decide) hro,
-    scratchPreE _ (by decide), by unfold OffStack NoWrap Apart; decide,
+    scratchPreE _ (by decide), scratchOffStackE _ (by decide),
     sharedApartE 0 sB rfl _ (by decide) (by decide), tlsIndexE _ (by decide), tlsIndexE _ (by decide),
     inTaskClearE, jumpTabE (by decide) (by decide) (by decide), jumpTabE (by decide) (by decide) (by decide), ?_⟩
   · intro d hd

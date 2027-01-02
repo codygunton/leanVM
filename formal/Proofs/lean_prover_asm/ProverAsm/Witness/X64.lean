@@ -3,6 +3,7 @@ module
 public import ProverAsm.Transcript.X64
 public import Bridge.Elf.X64.BinaryBridge
 public import XmssAsm.Witness.Mem
+import ProverAsm.Heavy
 
 /-!
 # Non-vacuity witness for the x86-64 statements of the prover's transcript
@@ -59,16 +60,16 @@ def lay : X64ElfLayout where
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
 
 /-- The host of `spec` at `lay`. -/
-@[instance_reducible, local instance] def host : Host := mkX64Host spec lay lay_structuralOk
+@[instance_reducible, local instance] def host : Host := mkX64Host spec lay lay_structuralOk 0
 
 private theorem rcAddr : roundConstsAddr = (0x1000 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.1 0 (by decide))).trans (by decide)
 
 private theorem gotMemset : gotAddr "memset" = (0x80000 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset" 0x80000 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 "memset" 0x80000 (by decide))).trans (by decide)
 
 private theorem gotMemcpy : gotAddr "memcpy" = (0x80008 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy" 0x80008 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 "memcpy" 0x80008 (by decide))).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
 private def ret : Int64 := Int64.ofBitVec (0x12345678 : UInt64).toBitVec
@@ -114,13 +115,13 @@ private def d9 : DataMem := storeBytes d8 (0x80000 : BitVec 64) (Int.toBytes 8 (
 private def dm : DataMem := storeBytes d9 (0x80008 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "memcpy").toBitVec.toInt)
 
 /-- Entry state of `transcript_new`. -/
-private def sn : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := ivA, rdx := inputA }, dmem := dm }
+private def sn : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := fs, rsi := ivA, rdx := inputA }, dmem := dm }
 /-- Entry state of `transcript_observe`. -/
-private def so : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := scalarA }, dmem := dm }
+private def so : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := fs, rsi := scalarA }, dmem := dm }
 /-- Entry state of `transcript_sample`. -/
-private def ss : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := outA }, dmem := dm }
+private def ss : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := fs, rsi := outA }, dmem := dm }
 /-- Entry state of `transcript_absorb_nonce`. -/
-private def sa : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := nonceV }, dmem := dm }
+private def sa : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := fs, rsi := nonceV }, dmem := dm }
 
 private theorem rcLen : roundConstsBytes.length = 192 := Transcript.roundConstsSize_eq
 
@@ -249,10 +250,10 @@ theorem new_hypotheses_hold_together :
       Placed Transcript.New.code kNew ∧ Placed Common.KeccakF.code kKeccakF ∧
       Placed Common.Memcpy.code kMemcpy ∧ Placed Common.Memset.code kMemset ∧
       ∃ (iv publicInput : Digest256) (s : MachineData) (r : Int64), NewHyps iv publicInput s r := by
-  obtain ⟨_, hNew⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)
-  obtain ⟨_, hKeccakF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by decide)
-  obtain ⟨_, hMemcpy⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 5 (by decide)
-  obtain ⟨_, hMemset⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by decide)
+  obtain ⟨_, hNew⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 0 (by decide)
+  obtain ⟨_, hKeccakF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 4 (by decide)
+  obtain ⟨_, hMemcpy⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 5 (by decide)
+  obtain ⟨_, hMemset⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 6 (by decide)
   obtain ⟨-, -, -, -, hivB, hinputB, -, -, g1, g2⟩ := bytes
   refine ⟨_, _, _, _, hNew, hKeccakF, hMemcpy, hMemset, ivV, inputV, sn, ret,
     callHyps sn rfl rfl _ (Nat.le_refl _), stateBuf sn rfl rfl _ (Nat.le_refl _),
@@ -280,8 +281,8 @@ theorem observe_hypotheses_hold_together :
     ∃ (kObserve kKeccakF : Nat),
       Placed Transcript.Observe.code kObserve ∧ Placed Common.KeccakF.code kKeccakF ∧
       ∃ (sponge : Sponge) (x : E) (s : MachineData) (r : Int64), ObserveHyps sponge x s r := by
-  obtain ⟨_, hObserve⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by decide)
-  obtain ⟨_, hKeccakF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by decide)
+  obtain ⟨_, hObserve⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 1 (by decide)
+  obtain ⟨_, hKeccakF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 4 (by decide)
   exact ⟨_, _, hObserve, hKeccakF, sponge, scalarV, so, ret,
     callHyps so rfl rfl _ (by decide), stateBuf so rfl rfl _ (by decide), stateAt, rfl,
     readOnlyBuf so rfl rfl _ (by decide) _ _ bytes.2.2.2.2.2.2.1 (by rw [length_toBytes]; decide),
@@ -293,8 +294,8 @@ theorem sample_hypotheses_hold_together :
     ∃ (kSample kKeccakF : Nat),
       Placed Transcript.Sample.code kSample ∧ Placed Common.KeccakF.code kKeccakF ∧
       ∃ (sponge : Sponge) (s : MachineData) (r : Int64), SampleHyps sponge s r := by
-  obtain ⟨_, hSample⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by decide)
-  obtain ⟨_, hKeccakF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by decide)
+  obtain ⟨_, hSample⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 2 (by decide)
+  obtain ⟨_, hKeccakF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 4 (by decide)
   refine ⟨_, _, hSample, hKeccakF, sponge, ss, ret,
     callHyps ss rfl rfl _ (by decide), stateBuf ss rfl rfl _ (by decide), stateAt,
     ⟨mapped bytes.2.2.2.2.2.2.2.1 (Nat.le_of_eq List.length_replicate.symm), by unfold NoWrap; decide,
@@ -310,8 +311,8 @@ theorem absorb_nonce_hypotheses_hold_together :
       Placed Transcript.AbsorbNonce.code kAbsorbNonce ∧ Placed Common.KeccakF.code kKeccakF ∧
       ∃ (sponge : Sponge) (nonce : UInt64) (s : MachineData) (r : Int64),
         AbsorbNonceHyps sponge nonce s r := by
-  obtain ⟨_, hAbsorbNonce⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 3 (by decide)
-  obtain ⟨_, hKeccakF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by decide)
+  obtain ⟨_, hAbsorbNonce⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 3 (by decide)
+  obtain ⟨_, hKeccakF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 4 (by decide)
   exact ⟨_, _, hAbsorbNonce, hKeccakF, sponge, nonceV, sa, ret,
     callHyps sa rfl rfl _ (by decide), stateBuf sa rfl rfl _ (by decide), stateAt, rfl, rfl⟩
 
@@ -342,22 +343,12 @@ end ProverAsm.Witness.X64
 
 end
 
-/-- info: 'ProverAsm.Witness.X64.new_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.X64.new_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.X64.new_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.X64.observe_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.X64.observe_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.X64.observe_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.X64.sample_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.X64.sample_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.X64.sample_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.X64.absorb_nonce_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.X64.absorb_nonce_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.X64.absorb_nonce_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.X64.theorems_apply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.X64.theorems_apply
+#guard_axioms ProverAsm.Witness.X64.theorems_apply

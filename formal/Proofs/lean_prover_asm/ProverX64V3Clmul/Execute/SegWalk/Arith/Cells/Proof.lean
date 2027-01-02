@@ -31,7 +31,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : OpCtx} {isXor : Bool} {a b c' : Nat
 
 omit [Host] in
 /-- **The tag**, DIL. -/
-theorem tagS_eval [Kraken.Labels] {env : Env} :
+theorem tagS_eval [Host] {env : Env} :
     (tagS.eval env).toNat = (env.vars 5).toNat % 256 := by
   simp only [tagS, Sym.eval, UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth]
   omega

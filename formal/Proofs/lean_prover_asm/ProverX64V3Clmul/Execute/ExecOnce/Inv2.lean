@@ -55,7 +55,7 @@ open ProverAsm.Model.End (fullPos bucketOf)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the hint map's loop reads of the program** (producers in the module's doc). -/
 structure Entry2 (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat) :
@@ -195,10 +195,11 @@ def ChTab (nc n : Nat) (g : Nat → BitVec 64) : Prop :=
   n ≠ 0 → nc ≠ 0 → Apart (g 48) (56 * n) (g 32) (4 * nc)
 
 /-- **After `malloc(56 ⌈h / 1024⌉)`** (`mr2`): its result (ghost 48), the chunks (ghost 49). -/
-structure PMr2 (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
+structure PMr2 [Host] (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop extends PEnd c nc hs ctrl N g d where
   ne : hs ≠ []
   g49 : g 49 = BitVec.ofNat 64 ((hs.length + 1023) / 1024)
+  null : g 48 = 0 → Host.refuses
   blk : g 48 ≠ 0 → ∃ σ' bl, c.fr.RtNow σ' ((g 48, 56 * ((hs.length + 1023) / 1024)) ::
     (g 34, 32 * hs.length) :: bl) d ∧ TabBlk nc g bl ∧ ChTab nc ((hs.length + 1023) / 1024) g
 

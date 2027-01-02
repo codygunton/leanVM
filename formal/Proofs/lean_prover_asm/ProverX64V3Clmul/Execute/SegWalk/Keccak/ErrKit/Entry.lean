@@ -34,7 +34,7 @@ def entryWords (xo : Nat) : List Write :=
 
 /-- **A register of an entry cut**: RSP `R`, the entry's own, or a site argument holding at the
 entry (`CellsKit.siteRegs`: RSI the program, RDX the pc, a `u32`). -/
-def RegOk [Kraken.Labels] (z : HCtx) (p : Reg64 × Sym) : Prop :=
+def RegOk [Host] (z : HCtx) (p : Reg64 × Sym) : Prop :=
   p = (.rsp, .ptr 0 8) ∨ p.2 = .var p.1.idx ∨
     (p = (.rsi, .var 31) ∧ reg z.m0 .rsi = BitVec.ofNat 64 z.prog) ∨
     (p = (.rdx, .un (.bytes 0 4) .W64 (.var 32)) ∧ reg z.m0 .rdx = BitVec.ofNat 64 z.pc ∧

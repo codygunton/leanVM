@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Execute.SegWalk (u32Arg errBytes NewErrAt OutOk)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {H : BitVec 64 → Prop} {S : Nat} {σ : RtState}
+variable [Host] {rt : Runtime} {H : BitVec 64 → Prop} {S : Nat} {σ : RtState}
   {ma : BitVec 64} {hm : MemHdrs} {x x' : Mem GPow} {tb : Option GPowHdr} {d : DataMem}
   {m m' : MachineData}
 
@@ -107,7 +107,7 @@ theorem MemCallPost.unholed {W : BitVec 64 → Prop} {eb : List Region}
     hheld.unholed, hts, hE, hls, fun b hb ↦ (hnew b hb).imp_right fun hd ↦ hd.unholed hH,
     fun b hb ↦ ⟨(htn b hb).1.unholed hH, (htn b hb).2⟩, hret⟩, hH'⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The hole's bytes unmapped at the entry, unmapped at the return. -/
 theorem holeKept_of_unmapped
     (h : ∀ p, InHole p ∧ m.dmem.get? p = none → m'.dmem.get? p = none) : HoleKept m m' :=
@@ -146,7 +146,7 @@ end
 /-! ## The calls that may report a conflict -/
 
 /-- A result's bytes, which are mapped, at the runtime that also owns `H`. -/
-theorem outOk_holed [Kraken.Labels] {H : BitVec 64 → Prop} {σ : RtState} {S : Nat} {m : MachineData}
+theorem outOk_holed [Host] {H : BitVec 64 → Prop} {σ : RtState} {S : Nat} {m : MachineData}
     (hH : ∀ p, H p → m.dmem.get? p = none) {a : BitVec 64} {k : Nat} (h : OutOk σ m S a k) :
     OutOk (σ.holed H) m S a k :=
   ⟨h.1, h.2.1, notOwned_holed hH h.2.2.1 fun r hr ↦ by
@@ -154,7 +154,7 @@ theorem outOk_holed [Kraken.Labels] {H : BitVec 64 → Prop} {σ : RtState} {S :
     exact h.1, h.2.2.2⟩
 
 /-- **The arguments at the runtime that also owns `H`**, unmapped at the entry. -/
-theorem ErrArgs.holed [Kraken.Labels] {H : BitVec 64 → Prop} {σ : RtState} {S : Nat} {ma : BitVec 64}
+theorem ErrArgs.holed [Host] {H : BitVec 64 → Prop} {σ : RtState} {S : Nat} {ma : BitVec 64}
     {hm : MemHdrs} {x : Mem GPow} {tb : Option GPowHdr} {v : E} {m : MachineData}
     (h : ErrArgs σ S ma hm x tb v m) (hH : ∀ p, H p → m.dmem.get? p = none) :
     ErrArgs (σ.holed H) S ma hm x tb v m := by

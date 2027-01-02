@@ -26,15 +26,16 @@ export ProverAsm.Runtime.X64.DispSite (SiteC RV FrW ReadOnly findWrite_none inW_
 
 @[expose] public section
 
-/-- **A site of the build**: the checks on its code, which is the build's, in its frame of 2888 bytes. -/
+/-- **A site of the build**: the checks on its code, which is the build's, in its frame of 2888 bytes. A register holds the count of its tasks, and its window writes no word of the frame. -/
 structure SiteB (C : SiteC) : Prop extends C.Ok where
   code : C.code = ProverX64V3Clmul.Prove.CpuProveExecution.code
   frame : C.N = 2888
   kn : C.kn = []
+  plain : C.tkO = none ∧ C.cert.wr = []
 
 /-- **A byte that a job's claims may use** at `d`: data memory, none of the pool's, the runtime's or the workers'
 scratches', and not on the stack below the frame. -/
-structure JobByte [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure JobByte [Host] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData)
     (l : Nat → BitVec 64 × Nat) (σ : RtState) (d : MachineData) (q : BitVec 64) : Prop where
   mapped : (d.dmem.get? q).isSome
@@ -47,7 +48,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
     : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop} {q : BitVec 64}
@@ -79,7 +80,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.fixedAt {it : BitVec 64}
   · exact ht ⟨b, P.sub b hb', h1⟩
   · exact hx (P.tab q h1))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The entry in a job's vtable is among the vtable's bytes that the build reads. -/
 theorem vt_in {x : BitVec 64} (hq : InRange (x + BitVec.ofNat 64 vtableCall) 8 q) : InRange x (vtableCall + 8) q :=
     BarFix.sub hq (Nat.le_refl _)

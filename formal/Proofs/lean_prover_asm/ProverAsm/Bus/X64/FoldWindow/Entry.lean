@@ -17,7 +17,7 @@ the constants), and its walk to the environment's first load (`entry_step`, to `
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverX64V3Clmul.Bus.FoldScalarClosure2 (code)
 
@@ -28,7 +28,7 @@ set_option Elab.async false
 sym_walk wE := run code jt cuts entry.i entry.S
 
 /-- The entry's ghosts. -/
-abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 440 labs
+abbrev g0 [Host] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 440 labs
 
 section
 variable [Host] {k S n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
@@ -178,12 +178,13 @@ omit [Host] in
 theorem c0_kinds : kindsOk c0 ks0 7 = true := by decide +kernel
 
 /-- **From the entry to the environment's first load.** -/
-theorem entry_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) :
-    Eventually (step1 Host.exe)
+theorem entry_step {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)] (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) :
+    Eventually C.tr
       (fun st => ∃ g, At2 k m0 440 (Out S n m0) NoH c0 (fun g d => Bs S n m0 g d ∧ True) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hI hS
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wE ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wIn_of (l := [(17, 448)]) (by decide) fun p h => by
+    rw [List.mem_singleton.mp h]; exact wIn_frame (outs := [(reg m0 .rdx, outN n)]) hA.fixed (show 440 ≤ S by omega)) (cuts := cuts) (jt := jt) wE ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entry.envAt k (g0 m0) m0
   have hreg := entry_regions (k := k) (m0 := m0) (d := m0)

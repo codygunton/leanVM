@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Field.Inv
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
 /-- **`FROBENIUS` along the run**: no write of the run reaches it. -/
 theorem frob_along (c : Env0 rt S σ0 dim m0) (hf : FrobEntry σ0 S m0) {d : DataMem} (ht : Traj rt S σ0 m0 σ d) :
@@ -64,7 +64,7 @@ theorem apart_below (c : Env0 rt S σ0 dim m0) {d : MachineData} (hrsp : rspOf d
   rw [toNat_sub_of_le hr.1] at hA
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem spill_mem : (".LCPI747_0", nibbleReduceBytes) ∈ standardTables := by decide
 
 /-- **`F64::inv`'s precondition** at its call from the frame. -/

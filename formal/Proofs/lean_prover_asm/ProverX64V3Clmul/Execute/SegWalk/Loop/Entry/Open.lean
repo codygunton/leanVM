@@ -40,7 +40,7 @@ open ProverX64V3Clmul.Execute.WalkMem (PlanHdr PlanAt)
 (`SegWalkPre.table`'s), the run's taken streams `hs` (entries `es`, names `SegWalkPre.names`) and
 counts `hc` (`pcs` of them) (`ObjsAt.run`), the segment's tables `h`, the rows `rs` and the steps'
 blocks `lb` (`HeapLaws.heap_open`), with their facts. -/
-structure Opened [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) (S : Nat) (σ : RtState)
+structure Opened [Host] (K : WalkKit GPow) (LK : LoopKit) (S : Nat) (σ : RtState)
     (plan : Plan) (x : WalkState GPow × SegOut) (pg : Nat → BitVec 64) (pgt ga : BitVec 64)
     (n : Nat) (bl : List Region) (m : MachineData) where
   ph : PlanHdr
@@ -79,7 +79,7 @@ structure Opened [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) (S : Nat) (σ
   planWF : PlanWF plan
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : Stop} {pg : Nat → BitVec 64}
   {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
 
@@ -183,12 +183,12 @@ def pageByte (pg : Nat → BitVec 64) (pgt : BitVec 64) (n : Nat) (p : BitVec 64
 def gotByte [Kraken.Labels] (p : BitVec 64) : Prop :=
   ∃ l ∈ runtimeSyms, ∃ i < 8, p = gotAddr l + BitVec.ofNat 64 i
 
-theorem gotApart_of [Kraken.Labels] {a : BitVec 64} {k : Nat}
+theorem gotApart_of [Host] {a : BitVec 64} {k : Nat}
     (h : ∀ q, InRange a k q → ¬ gotByte q) : GotApart a k :=
   fun l hl i hi hq ↦ h _ hq ⟨l, hl, i, hi, rfl⟩
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : Stop} {pg : Nat → BitVec 64}
   {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
   (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m)

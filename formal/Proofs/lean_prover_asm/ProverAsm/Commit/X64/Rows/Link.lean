@@ -76,7 +76,7 @@ theorem Since.back_reads {ls : Nat → BitVec 64 × Nat} {m : MachineData}
 
 omit [Host] in
 /-- A byte that is no memory of the runtime's at the entry. -/
-theorem not_rtMem [Kraken.Labels] (hm : (m0.dmem.get? q).isSome) (ho : ¬σ0.own q) (hs : ¬InRegions (sc.regions T) q) :
+theorem not_rtMem [Host] (hm : (m0.dmem.get? q).isSome) (ho : ¬σ0.own q) (hs : ¬InRegions (sc.regions T) q) :
     ¬RtMem σ0 T sc.lines m0.dmem q := by
   rintro (h | h | ⟨i, hi, h⟩)
   · exact ho h

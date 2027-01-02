@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemoryWord
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.MemoryWord
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `Memory::word` (x86-64)
@@ -172,7 +173,7 @@ theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     rfl
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The page check's condition: past the table. -/
 theorem past_eval {env : Env} :
@@ -195,7 +196,7 @@ theorem saved_ro {env : Env} {S0 S : SState} {m m' : MachineData} (hm0 : Match e
   obtain ⟨⟨v, hv⟩, hS⟩ := this
   exact Match.reg_eq hm0 hm hv (hS.trans hv)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The three writes cover only the result. -/
 theorem written_dst {env : Env} {S : SState} {b : BitVec 64} (hb : env.regions[1]? = some (b, 24))
     (hnw : NoWrap b 24) {v : Nat → Sym}
@@ -208,21 +209,21 @@ theorem written_dst {env : Env} {S : SState} {b : BitVec 64} (hb : env.regions[1
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
   rcases hw with rfl | rfl | rfl <;> (rw [hb] at hb'; cases hb'; dsimp only at h1 h2; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mapped_of_bytesAt {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) :
     Mapped d a bs.length := fun i hi ↦ by rw [h i hi]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bytesOf_of_bytesAt {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) :
     NativeRustcX64.bytesOf d a bs.length = bs :=
   List.ext_getElem (by simp [NativeRustcX64.bytesOf]) fun i h1 h2 ↦ by
     simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range, h i h2,
       Option.getD_some]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_ofNat_zero' (x : BitVec 64) : x + BitVec.ofNat 64 0 = x := BitVec.add_zero x
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_ofInt_zero' (x : BitVec 64) : x + BitVec.ofInt 64 0 = x := by
   rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
@@ -399,8 +400,6 @@ end
 
 end
 
-/-- info: 'ProverX64V3Clmul.Execute.Word.word_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms word_spec
+#guard_axioms word_spec
 
 end ProverX64V3Clmul.Execute.Word

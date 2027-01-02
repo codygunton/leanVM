@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At the epilogue** (`c2567`): the claim's tasks done. -/
 def P2567 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

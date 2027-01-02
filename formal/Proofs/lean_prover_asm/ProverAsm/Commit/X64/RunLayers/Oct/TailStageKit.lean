@@ -73,7 +73,7 @@ def altOk (w big : Bool) (A : Cut2) (LA : List (Nat × Nat × Nat)) (src : Nat �
       (entryOk 200 radix8Schedule 8 LA src (tlσ big alt.1 lf.S) twS (fk alt.2))
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A leaf whose tests find twiddle `k` zero**: its word is zero. -/
 theorem zTest_ok {E : Env} {cs : List (SBool × Bool)} {k : Nat} (hz : zTest k cs = true)

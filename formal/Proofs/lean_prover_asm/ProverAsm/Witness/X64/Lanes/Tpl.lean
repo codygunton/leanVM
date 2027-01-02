@@ -41,7 +41,7 @@ def Tpl.S (t : Tpl) : SState :=
   { initRo t.ro t.sizes t.regs t.labels t.bounds t.aliases with known := t.known, vregs := t.vregs }
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The template's environment at `m`: the regions `regions`, the ghosts `vars`, the return address
 `ret`. -/
@@ -55,7 +55,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The machine state is what the template says.** -/
 theorem Tpl.match_of {t : Tpl} {m : MachineData} {regions : List (BitVec 64 × Nat)}
@@ -101,7 +101,7 @@ theorem align_bound {env : Env} {r k : Nat} (hk : k ≤ 64) (h : (env.base r).to
   rw [Nat.mod_eq_of_lt hp, Nat.and_two_pow_sub_one_eq_mod]
   simpa [BitVec.ofInt, Int.toNat] using h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The template's environment is well formed.** -/
 theorem Tpl.wf_of {t : Tpl} {m : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64}

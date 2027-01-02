@@ -60,7 +60,7 @@ theorem cmp47z : ∀ x < 256, CmpOp.apply .eq .W8 (UnOp.apply (.zext .W8) .W32 (
   decide +kernel
 
 section
-variable [Kraken.Labels] {env : Env} {r : Nat} {a : BitVec 64} {b : UInt8} {v : Bool}
+variable [Host] {env : Env} {r : Nat} {a : BitVec 64} {b : UInt8} {v : Bool}
 
 theorem load_byte (ha : env.base r = a) (hb : env.mem0.get? a = some b) :
     (Sym.load r 0 1).eval env = BitVec.ofNat 64 b.toNat := by
@@ -73,7 +73,7 @@ theorem is47 (ha : env.base r = a) (hb : env.mem0.get? a = some b)
   rw [load_byte ha hb, cmp47 _ (UInt8.toNat_lt b)]
   exact decide_eq_decide.mpr ⟨fun h ↦ UInt8.toNat_inj.mp h, fun h ↦ congrArg UInt8.toNat h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem is47z {x : BitVec 64} (hx : x = UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 b.toNat))
     (h : CmpOp.apply .eq .W8 x (BitVec.ofNat 64 47) = v) : v = decide (b = 47) := by
   rw [← h, hx, cmp47z _ (UInt8.toNat_lt b)]
@@ -82,7 +82,7 @@ theorem is47z {x : BitVec 64} (hx : x = UnOp.apply (.zext .W8) .W32 (BitVec.ofNa
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S n d : Nat} {σ0 σ : RtState} {tb p : BitVec 64} {take R : List Blk}
+variable [Host] {rt : Runtime} {S n d : Nat} {σ0 σ : RtState} {tb p : BitVec 64} {take R : List Blk}
   {m0 m : MachineData} {P C E L D N : BitVec 64} {ex : List (Nat × BitVec 64)}
 
 /-- The name's bytes are none that the function writes. -/

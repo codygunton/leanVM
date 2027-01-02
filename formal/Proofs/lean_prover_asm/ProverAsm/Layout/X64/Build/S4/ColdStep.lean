@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 - `ColdIn.ret_made`: the state after the fill that set the pool up, at the cut `cFl t` from the moved start;
 - `ColdIn.fill_step`: a fill, from a start with no pool: it returns with no pool still, or with one, or it stops;
 - `ColdIn.fills`: the whole of S4, with two threads or more;
-- `ColdIn.table_step`, `ColdIn.loop_tables`: the tables from `t` on. After the fill that sets the pool up the rest is
+- `ColdIn.table_step`, `ColdIn.loop_tables`: the tables from `t` on. The `padding` functions' stops are in `Stp` (`PaddingS`), and the build's own code has no stop but its panics (`PanicOk`). After the fill that sets the pool up the rest is
   `loop_tables`, from the moved start.
 -/
 
@@ -40,9 +40,14 @@ set_option Elab.async false
 public section
 
 /-- The stops are the same for the arguments without the steps' lanes. -/
-theorem stopOk_freed [Kraken.Labels] {Stp : MachineState → Prop} {a : BuildArgs} {i j : BitVec 64 → Prop}
+theorem stopOk_freed [Host] {Stp : MachineState → Prop} {a : BuildArgs} {i j : BitVec 64 → Prop}
     (h : StopOk Stp { a with inputs := i }) : StopOk Stp { a.freeLanes with inputs := j } :=
   ⟨h.fail, h.panic.imp_left fun f ↦ ⟨f.span, f.memLen, f.rows, f.len, f.height, f.heightLt, f.window, f.memory, f.ops⟩⟩
+
+/-- `stopOk_freed` for the panics alone. -/
+theorem panicOk_freed [Host] {Stp : MachineState → Prop} {a : BuildArgs} {i j : BitVec 64 → Prop}
+    (h : PanicOk Stp { a with inputs := i }) : PanicOk Stp { a.freeLanes with inputs := j } :=
+  ⟨h.panic.imp_left fun f ↦ ⟨f.span, f.memLen, f.rows, f.len, f.height, f.heightLt, f.window, f.memory, f.ops⟩⟩
 
 theorem cFl_ro {t : Nat} (ht : t < 6) : 0 ∉ (cFl t).ro := by
   rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
@@ -292,7 +297,7 @@ end
 
 section
 variable {Stp : MachineState → Prop} {Sr Sp : Nat} (hp : PlacedBut 2656 code cd)
-  (C : ColdIn rt S σ0 tb off prog img steps a n pool wp0 line0 m0) (hst : StopOk Stp (onFoot a m0)) (hSf : Sf + 8 ≤ S)
+  (C : ColdIn rt S σ0 tb off prog img steps a n pool wp0 line0 m0) (hst : PanicOk Stp (onFoot a m0)) (hSf : Sf + 8 ≤ S)
   (hτ : TausFit a.layout) (hmem : 0 < a.mem.len) {Gs : MachineState → Prop}
   (hcf : TableFill.ColdFillsSpecS rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off Pl Gs)
   (hPl : ∀ σ' line T p wp d, Pl σ' line T p wp d →
@@ -343,9 +348,9 @@ end
 
 section
 variable {Stp : MachineState → Prop} {Sr Sp : Nat} (hp : PlacedBut 2656 code cd)
-  (C : ColdIn rt S σ0 tb off prog img steps a n pool wp0 line0 m0) (hst : StopOk Stp (onFoot a m0)) (hSf : Sf + 8 ≤ S)
+  (C : ColdIn rt S σ0 tb off prog img steps a n pool wp0 line0 m0) (hst : PanicOk Stp (onFoot a m0)) (hSf : Sf + 8 ≤ S)
   (hτ : TausFit a.layout) (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S)
-  (hpad : PaddingKeptSpec rt Sp)
+  (hpad : PaddingS Stp rt Sp)
 
 include hp hst hSf hτ hSr hfree hnc hSp hpad in
 /-- **The tables after a table's end, from a moved start**: to 2126, or a stop. -/
@@ -358,7 +363,7 @@ theorem moved_tables (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf workerIdDtpo
       (tb + addrOf workerIdDtpoffLabel) (setUpScratches σn off line) (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g' s) ∨
       Stp s) s := by
   rcases hx with ⟨h5, g', hA⟩ | ⟨h5, hx⟩
-  · exact loop_tables hp W.buildPre (stopOk_freed hst) hSr hSf hfree hnc hSp hpad hτ (hfs.on _) (4 - t) (t + 1) g' s (by
+  · exact loop_tablesP hp W.buildPre (panicOk_freed hst) hSr hSf hfree hnc hSp hpad hτ (hfs.on _) (4 - t) (t + 1) g' s (by
       omega)
       hA
   · subst h5
@@ -382,7 +387,7 @@ theorem ColdIn.table_step (ht : t < 6)
       Stp s ∨ Gs s) st := by
   have h := C.start.buildPre
   refine (count_step hp h C.start.eight hnc ht hA).bind fun _ ⟨_, hA⟩ ↦
-    (pad_step hp h hst.fail hSp hpad ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦
+    (pad_stepS hp h hSp hpad ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦
       (C.fill_step hp hst hSf hτ hmem hcf hPl ht hA).bind fun s hx ↦ ?_) fun hx ↦ .done _ (.inr (.inr (.inl hx)))
   rcases hx with ⟨hn, _, hA⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, e1, e2, e3, K, W, _, hA⟩ | hx
   · exact (done_step hp h hSr hfree ht hA).mono fun _ hx ↦ .inl ⟨hn, hx⟩

@@ -35,7 +35,7 @@ def consts : List (Label × List UInt8) :=
   [(".LCPI396_0", reduceNibbles ++ reduceNibbles), (oneLabel, wordsLE [1, 0, 0])]
 
 /-- The label regions: `memcpy`'s GOT slot and the constants. -/
-abbrev labRs [Kraken.Labels] : List (BitVec 64 × Nat) :=
+abbrev labRs [Host] : List (BitVec 64 × Nat) :=
   ["memcpy"].map (fun l => (gotAddr l, 8)) ++ consts.map fun t => ((Kraken.label! t.1).toBitVec, t.2.length)
 
 /-- The memory the task may change: the stack below the entry's RSP and the result. -/
@@ -371,6 +371,26 @@ theorem fstep (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 �
     · exact hbd q hq
 
 end
+
+/-- **What a walk of the task writes**: the frame, the message, the local area and the callees' return slot. -/
+theorem wr_at [Host] {S : Nat} {m0 : MachineData} {C : ProverAsm.Runtime.X64.WConf} [ProverAsm.Runtime.X64.WIn C (ProverAsm.Runtime.X64.TaskW S [(reg m0 .rdi, 96)] m0)]
+    (hst : StackOk m0 S) (hS : 5816 ≤ S) {g : Nat → BitVec 64} {d : MachineData} (hf : Fixed m0 48 g) (hB : Bs S m0 g d) {A : Cut2}
+    (h : ProverAsm.Runtime.X64.wrIn A.toCut [(17, 56), (5, 96), (21, 5696), (22, 8)] = true := by decide) : A.toCut.WIn C.Wr g := by
+  have h1 := hst.1
+  have h2 := hst.2.1
+  have t21 := hB.loc
+  unfold locTop at t21
+  have t22 : (g 22).toNat = (g 21).toNat - 8 := by
+    rw [hB.ret, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
+  refine ProverAsm.Runtime.X64.wIn_of h fun p hp => ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl
+  · exact ProverAsm.Runtime.X64.wIn_frame (outs := [(reg m0 .rdi, 96)]) hf (show 48 ≤ S by omega)
+  · show ∀ i < 96, C.Wr (g 5 + BitVec.ofNat 64 i)
+    rw [show g 5 = reg m0 .rdi from hf.regs .rdi]
+    exact ProverAsm.Runtime.X64.wIn_out (m0 := m0) (S := S) (outs := [(reg m0 .rdi, 96)]) (List.mem_singleton_self _)
+  · exact fun i hi => wIn_rng (b := g 21) (n := 5696) (S := S) (outs := [(reg m0 .rdi, 96)]) hst (by omega) (by omega) (NativeRustcX64.Sym.Cfg.inRange_base_add hi)
+  · exact fun i hi => wIn_rng (b := g 22) (n := 8) (S := S) (outs := [(reg m0 .rdi, 96)]) hst (by omega) (by omega) (NativeRustcX64.Sym.Cfg.inRange_base_add hi)
 
 end
 

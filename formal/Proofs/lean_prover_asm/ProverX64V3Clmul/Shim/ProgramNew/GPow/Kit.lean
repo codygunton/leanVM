@@ -37,7 +37,7 @@ set_option Elab.async false
 /-! ## The facts -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The function's outer memory: the runtime's at the entry and the stack below the frame. -/
 def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
@@ -90,7 +90,7 @@ abbrev AtG [Host] (k : Nat) (σ0 : RtState) (S : Nat) (m0 : MachineData) (c : Cu
 /-! ## The walks' conditions -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `TABLES`' `Once` word not `0`, as the entry tests it (`testl %eax, %eax; jne`). -/
 def onceC1 : SBool := .not (.cmp .eq .W32 (.bin .and .W32 (.load 1 48 4) (.load 1 48 4)) (.lit 0))
@@ -123,7 +123,7 @@ theorem jbe_eval (len x : Sym) :
     (jbeC len x).eval env = ((len.eval env).ult (x.eval env) || len.eval env == x.eval env) := by
   simp [jbeC, SBool.eval, CmpOp.apply, low]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_ofNat16 : (BitVec.ofNat 64 (2 ^ 16)).toNat = 2 ^ 16 := by simp
 
 /-- **A bounds check passes** on a length `2^16` and an index below it. -/
@@ -200,7 +200,7 @@ end
 /-! ## The stack and the frame -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The stack's bounds at the call. -/
 theorem stack_facts (hrt : RtPre rt S σ0 m0) : S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
@@ -287,7 +287,7 @@ end
 /-! ## `TABLES`' tables -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Table `k` of `TABLES` built**: its buffer `buf` (at `TABLES + 24 k + 8`), one of `TABLES`'
 buffers of at least `2^16` words, its length `2^16` (at `TABLES + 24 k + 16`), word `i` the lane of

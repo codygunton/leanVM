@@ -51,12 +51,12 @@ def enOk (gh : List Nat) (A B : Cut2) (S : SState) : Bool :=
     gh.all fun j ↦ decide (sv (sg A B S) j = .var j)
 
 /-- The pc's and the stream's words. -/
-structure PS [Kraken.Labels] (c : Ctx) (X : PredX) (g : Nat → BitVec 64) : Prop where
+structure PS [Host] (c : Ctx) (X : PredX) (g : Nat → BitVec 64) : Prop where
   pc : (g 222).toNat % 2 ^ 32 = X.y.2.1.pc
   ms : (g 223).toNat % 2 ^ 32 = X.ms
 
 /-- The `Prediction`'s 4-byte words. -/
-structure PW [Kraken.Labels] (c : Ctx) (X : PredX) (g : Nat → BitVec 64) : Prop extends PS c X g where
+structure PW [Host] (c : Ctx) (X : PredX) (g : Nat → BitVec 64) : Prop extends PS c X g where
   fp : (g 220).toNat % 2 ^ 32 = X.u.2.1.fp
   nf : (g 221).toNat % 2 ^ 32 = X.u.2.1.nextFree
   stride : (g 224).toNat % 2 ^ 32 = X.f1.length
@@ -171,7 +171,7 @@ end
 theorem lit_add (x : BitVec 64) (a b : Nat) : x + BitVec.ofNat 64 a + BitVec.ofNat 64 b = x + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-theorem ps_of [Kraken.Labels] {c : Ctx} {X : PredX} {g : Nat → BitVec 64} (hM : PredM c X) (hG : PredG c X g) {g' : Nat → BitVec 64} {E : Env} (hE : E.vars = g)
+theorem ps_of [Host] {c : Ctx} {X : PredX} {g : Nat → BitVec 64} (hM : PredM c X) (hG : PredG c X g) {g' : Nat → BitVec 64} {E : Env} (hE : E.vars = g)
     (h1 : g' 222 = (lo32 47).eval E) (h2 : g' 223 = (Sym.un .trunc .W32 (.var 51)).eval E) : PS c X g' := by
   have hpc := hG.pc
   have h0 : X.y.2.1.pc < 2 ^ 32 := by omega

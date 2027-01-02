@@ -94,7 +94,7 @@ def rg [Kraken.Labels] (I : In) (w : Nat) (u : BitVec 64) : List (BitVec 64 × N
   (I.b, 128) :: (I.v, 72) :: ((Kraken.label! splitPool).toBitVec, 16) :: if w = 0 then [] else [(u, w)]
 
 /-- The environment of such a walk. -/
-abbrev E [Kraken.Labels] (I : In) (m : MachineData) (w : Nat) (u : BitVec 64) : Env := roEnv m (rg I w u)
+abbrev E [Host] (I : In) (m : MachineData) (w : Nat) (u : BitVec 64) : Env := roEnv m (rg I w u)
 
 /-- How many bytes the first loop reads, as the code computes it. -/
 def tailS : Sym :=
@@ -124,7 +124,7 @@ theorem num {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
 section
-variable [Kraken.Labels] {env : Env} {r : Reg64}
+variable [Host] {env : Env} {r : Reg64}
 
 /-- `test r, r`. -/
 theorem zero_val : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg r) (.reg r)) (.lit 0)).eval env =
@@ -156,7 +156,7 @@ end
 
 /-! ## The walks -/
 
-theorem At.step [Kraken.Labels] {I : In} {m m' : MachineData} (h : At I m) {w : Nat} {u : BitVec 64} {S : SState}
+theorem At.step [Host] {I : In} {m m' : MachineData} (h : At I m) {w : Nat} {u : BitVec 64} {S : SState}
     (hm : Match (E I m w u) S m') (hd : m'.dmem = m.dmem) (hk : keepB S = true := by decide +kernel) : At I m' := by
   simp only [keepB, Bool.and_eq_true, beq_iff_eq] at hk
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ := hk

@@ -27,9 +27,9 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get (off32)
 public section
 
 section
-variable [Kraken.Labels] {E0 : Env}
+variable [Host] {E0 : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `vpxor`, `vptest`: a 64-bit part of the difference is zero when the parts are equal. -/
 theorem xor_zero (x y : BitVec 64) : CmpOp.apply .eq .W64
     (BinOp.apply .and .W64 (BinOp.apply .xor .W64 x y) (BinOp.apply .xor .W64 x y)) (BitVec.ofNat 64 0) =

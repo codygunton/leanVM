@@ -41,7 +41,7 @@ theorem nn_pos {c : Call T} {b : Bool} (h : c.nn = 0 ↔ b = true) (hb : b = fal
 /-! ## The tests -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The test `n = 0` (ghost 39). -/
 theorem cond_n {c : Call T} {E : Env} (h39 : E.vars 39 = BitVec.ofNat 64 c.nn)
@@ -98,7 +98,7 @@ end
 /-! ## The output decided -/
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- A block of the segment's is not at address `0`. -/
 theorem InSeg.ne_zero {g : Nat → BitVec 64} {cc : Nat} {xb : List Region} {F : Option (Nat → Cell)}
@@ -106,7 +106,7 @@ theorem InSeg.ne_zero {g : Nat → BitVec 64} {cc : Nat} {xb : List Region} {F :
   obtain ⟨-, -, -, -, σ', bl, hmid⟩ := h
   exact (hmid.rt.at'.2.1.2.2 b ((hmid.rt.live b).mpr (.inl (List.mem_append_left _ hb)))).2.2.1
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The cursors' blocks with `n = 0`: none. -/
 theorem CursB.nil {g : Nat → BitVec 64} {cb : List Region} (h : CursB c g cb) (hn : c.nn = 0) :
     cb = [] := h.elim (fun h ↦ h.2) fun h ↦ absurd hn (by omega)

@@ -85,7 +85,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem mul32_eval {e1 e2 : Sym} {a b : Nat} (h1 : e1.eval env = BitVec.ofNat 64 a)
     (h2 : e2.eval env = BitVec.ofNat 64 b) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32)

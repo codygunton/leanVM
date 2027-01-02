@@ -69,7 +69,7 @@ theorem wGE_regs : wGE.S1.reg .rdx = some (.bin .add .W64 (.lit 8) (.var 82)) �
   decide +kernel
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The lane step's ghosts. -/
 @[expose] public def geVars (m : MachineData) (x : Nat) : BitVec 64 :=
@@ -109,16 +109,16 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem gSrc_sub (cm : BitVec 64) (n t l : Nat) :
     gSrc cm n t l - 24#64 = cm + BitVec.ofNat 64 (8 * (l * n + 512 * t)) := by
   unfold gSrc
   rw [BitVec.ofNat_add, ← BitVec.add_assoc]
   exact BitVec.add_sub_cancel _ _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem gSrc_succ (cm : BitVec 64) (n t l : Nat) :
     gSrc cm n t l + BitVec.ofNat 64 (8 * n) = gSrc cm n t (l + 1) := by
   unfold gSrc
@@ -127,7 +127,7 @@ theorem gSrc_succ (cm : BitVec 64) (n t l : Nat) :
   rw [Nat.add_mul, Nat.one_mul]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The inner loop's head for lane `l`. -/
 theorem go_gi {m : MachineData} {inp cm : BitVec 64} {n t l : Nat} (h : GOOk m inp cm n t l) :
     GIOk m (inp + BitVec.ofNat 64 (8 * l)) (gSrc cm n t l) 0 where
@@ -167,7 +167,7 @@ theorem go_gi {m : MachineData} {inp cm : BitVec 64} {n t l : Nat} (h : GOOk m i
       toNat_off (x := inp) (n := 102400) (by omega) (by omega)]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `25 n` and the products below it are words. -/
 theorem go_lt {m : MachineData} {inp cm : BitVec 64} {n t l : Nat} (h : GOOk m inp cm n t l) :
     25 * n < 2 ^ 64 := by
@@ -180,7 +180,7 @@ theorem ge_match (m : MachineData) : Match (geEnv m) geT.S m := by
   simp only [geT, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ge_wf (m : MachineData) : (geEnv m).WFRo :=
   Tpl.wf_of (fun e he ↦ by simp at he) (fun r r' b b' n n' _ _ hb ↦ by simp at hb)
 

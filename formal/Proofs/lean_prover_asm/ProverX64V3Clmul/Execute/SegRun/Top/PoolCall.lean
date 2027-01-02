@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.PoolStart
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.EntrySofar
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.PoolRest
 public import ProverAsm.Contract.Prove.LayoutWarm
+import ProverAsm.Contract.Prove.PoolStays
 import ProverAsm.Heavy
 
 /-!
@@ -27,7 +28,7 @@ open NativeRustcX64 ProverAsm.Runtime
 
 public section
 
-variable [Kraken.Labels] {I J : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData}
+variable [Host] {I J : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData}
 
 theorem cells_sub (hs : J.Sub I) : J.cells tb ⊆ I.cells tb := fun r hr ↦ by
   obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hr
@@ -82,7 +83,7 @@ def PoolCall [Host] (c : Ctx) (cell : BitVec 64) (off Sd : Nat) : Prop :=
       ∀ q, c.E.writes c.m0 q ↔ ColdWr (c.σ0.tls 0) c.threads off line q
 
 /-- The call with the write set `W` in its environment. -/
-def Ctx.withW [Kraken.Labels] (c : Ctx) (W : BitVec 64 → Prop) : Ctx := { c with E := ExecOnce.topoEnv W }
+def Ctx.withW [Host] (c : Ctx) (W : BitVec 64 → Prop) : Ctx := { c with E := ExecOnce.topoEnv W }
 
 end
 
@@ -274,7 +275,7 @@ theorem siteW_warm {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {σ : RtState}
 theorem PoolCall.rest (h : PoolCall c cell off Sd) (hf : ScratchDtpoff off) (hit : WordAt c.m0.dmem (c.σ0.tls 0 + addrOf inTaskDtpoffLabel) 1 0)
     (hls : ExecOnce.LinksStatic c.m0.dmem c.ma) :
     PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem :=
-  ⟨fun _ ↦ h.imp (fun ⟨P, l, h1, h2, h3, _, _, hw⟩ ↦ ⟨P, l, h1, h2, by rw [h3]; exact hf, fun q hq ↦ .inl ((hw q).2 (siteW_warm hq))⟩)
+  ⟨fun _ ↦ h.imp (fun ⟨P, l, h1, h2, h3, _, _, hw⟩ ↦ ⟨P, l, h1, h2, by rw [h3]; exact hf, fun q hq ↦ .inl ((hw q).2 (siteW_warm hq)), fun h2 ↦ .inl (.of_ready h1.ready h2)⟩)
     fun ⟨line, h1, h2, hw⟩ ↦ ⟨_, off, line, h1, h2, fun q hq ↦ (hw q).2 hq⟩, fun _ ↦ hit, fun _ ↦ hls, h.elim (fun ⟨_, _, h1, _⟩ ↦ Nat.lt_trans h1.ctx.T59 (by decide)) fun ⟨_, h1, _⟩ ↦ h1.lt⟩
 
 end

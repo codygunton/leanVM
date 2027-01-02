@@ -74,7 +74,7 @@ theorem BaseK.keep (hB : BaseK T k a tb it m0 g d) (he : ∀ j < 200, g' j = g j
 end
 
 section
-variable [Kraken.Labels] {σ0 σ σ' : RtState} {a : BuildArgs} {m0 d d' : MachineData} {g g' : Nat → BitVec 64}
+variable [Host] {σ0 σ σ' : RtState} {a : BuildArgs} {m0 d d' : MachineData} {g g' : Nat → BitVec 64}
     {ba : BufAddrs} {b : Bufs}
   {wins wins' : Array Win}
 

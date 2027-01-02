@@ -6,6 +6,9 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
+public meta import ProverAsm.Bus.X64.Fams.Step
+public meta import ProverAsm.Bus.X64.Products.Closure.KitKinds
+import ProverAsm.Heavy
 
 /-!
 # `fold_and_message_scalar`'s task: the first search
@@ -21,7 +24,7 @@ the runs that end at or before `2 first` (`Q80`).
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup ptr_word endsL sorted_endsL pp_endsL endsL_getD keep_iff
@@ -96,16 +99,16 @@ def σFin : List (Nat × Sym) := [(36, finS row0)]
 /-- The regions' kinds at a probe. -/
 def ksP : List Kd := ksB ++ [.rd]
 
-theorem eF0 : edgeOk2 σF0 f e1 17 wF.S0 [(7, 0, 3784)] = true := by decide +kernel
-theorem eF1 : edgeOk2 σF1 f f1 17 wF.S1 [(7, 0, 3784)] = true := by decide +kernel
-theorem eF2 : edgeOk2 σF2 f p1 17 wF.S2 [(7, 0, 3784)] = true := by decide +kernel
-theorem eP0 : edgeOk2 σP0 p1 p1 17 wP1.S0 [(7, 0, 3784)] = true := by decide +kernel
-theorem eP1 : edgeOk2 σP1 p1 f1 17 wP1.S1 [(7, 0, 3784)] = true := by decide +kernel
-theorem eE : edgeOk2 σFin f1 e1 17 wF1.S0 [(7, 0, 3784)] = true := by decide +kernel
+theorem eF0 : edgeOk2 σF0 f e1 17 wF.S0 [(7, 0, 3784)] = true := by heavy_decide
+theorem eF1 : edgeOk2 σF1 f f1 17 wF.S1 [(7, 0, 3784)] = true := by heavy_decide
+theorem eF2 : edgeOk2 σF2 f p1 17 wF.S2 [(7, 0, 3784)] = true := by heavy_decide
+theorem eP0 : edgeOk2 σP0 p1 p1 17 wP1.S0 [(7, 0, 3784)] = true := by heavy_decide
+theorem eP1 : edgeOk2 σP1 p1 f1 17 wP1.S1 [(7, 0, 3784)] = true := by heavy_decide
+theorem eE : edgeOk2 σFin f1 e1 17 wF1.S0 [(7, 0, 3784)] = true := by heavy_decide
 
-theorem p1_kinds : kindsOk p1 ksP 17 = true := by decide +kernel
-theorem f1_kinds : kindsOk f1 ksP 17 = true := by decide +kernel
-theorem e1_kinds : kindsOk e1 ksB 17 = true := by decide +kernel
+theorem p1_kinds : kindsOk p1 ksP 17 = true := by heavy_decide
+theorem f1_kinds : kindsOk f1 ksP 17 = true := by heavy_decide
+theorem e1_kinds : kindsOk e1 ksB 17 = true := by heavy_decide
 
 /-! ## The task's facts -/
 
@@ -172,6 +175,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 omit [Host] in
 theorem within_sub {a : BitVec 64} {n o m : Nat} (h : Within inp a n) (h2 : o + m ≤ n) : Within inp (off a o) m :=
@@ -337,6 +341,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 omit [Host] in
 theorem ofNat_beq {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
@@ -401,7 +406,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f
       (Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g' st' ∨
@@ -416,7 +421,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
   obtain ⟨-, -, eP, eL⟩ := env_loads (k := k) (A := f) (loc := 3784) hpre (by omega) rfl hB (d := st.data)
   obtain ⟨-, -, -, hl⟩ := sizes hpre
   have hL := ofNat_toNat_of (a := identity.length) (by omega)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p) (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no run: the search done
     have h0 : identity.length = 0 := by
@@ -499,7 +504,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
 
 omit [Host] in
 /-- The task's ghosts, kept by an edge that sets none of them. -/
-theorem tq_keep {σ : List (Nat × Sym)} {env : Env} [Kraken.Labels] {g : Nat → BitVec 64} (hv : env.vars = g)
+theorem tq_keep {σ : List (Nat × Sym)} {env : Env} [Host] {g : Nat → BitVec 64} (hv : env.vars = g)
     (h : [32, 33, 60, 61, 62].all (fun j => σ.lookup j == none) = true)
     (tq : TQ pairs rows index m0 g) {ps : List (Nat × Nat)} {P : BitVec 64} (sq : SQ ps P g) :
     TQ pairs rows index m0 (gOf σ env) ∧ SQ ps P (gOf σ env) := by
@@ -509,7 +514,7 @@ theorem tq_keep {σ : List (Nat × Sym)} {env : Env} [Kraken.Labels] {g : Nat �
   exact ⟨tq, sq⟩
 
 omit [Host] in
-theorem row0_toNat [Kraken.Labels] {env : Env} (h3 : (env.vars 3).toNat = index)
+theorem row0_toNat [Host] {env : Env} (h3 : (env.vars 3).toNat = index)
     (h : 32 * index < 2 ^ 64) : (row0.eval env).toNat = 32 * index := by
   show (BinOp.apply .shl .W64 (env.vars 3) 5#64).toNat = _
   rw [shl5, shl5_toNat _ (by rw [h3]; exact h), h3]
@@ -548,7 +553,7 @@ theorem probe_end (hpre : FamsPre rt S pairs rows identity values r identityPair
 omit [Host] in
 /-- **A probe's arithmetic**: the run probed, `ps[base + size / 2]`, against the key; with more than
 one run left the invariant at the new base and size, else at the last step. -/
-theorem probe_vals [Kraken.Labels] {ps : List (Nat × Nat)} {kN : Nat} {P : BitVec 64} {key : Sym} {env : Env}
+theorem probe_vals [Host] {ps : List (Nat × Nat)} {kN : Nat} {P : BitVec 64} {key : Sym} {env : Env}
     {g : Nat → BitVec 64} (hv : env.vars = g) (hs : Sorted ps) (hl : 16 * ps.length ≤ 2 ^ 64)
     (hq : Q70 ps kN P g) (h62 : g 62 = P) (hk : (key.eval env).toNat = kN)
     (hE : ∀ j (hj : j < ps.length), j = (g 34).toNat + (g 37).toNat / 2 →
@@ -623,7 +628,7 @@ theorem probe_vals [Kraken.Labels] {ps : List (Nat × Nat)} {kN : Nat} {P : BitV
 
 omit [Host] in
 /-- **The last step's arithmetic**: the count of the runs that end at or before the key. -/
-theorem last_vals [Kraken.Labels] {ps : List (Nat × Nat)} {kN : Nat} {P : BitVec 64} {key : Sym} {env : Env}
+theorem last_vals [Host] {ps : List (Nat × Nat)} {kN : Nat} {P : BitVec 64} {key : Sym} {env : Env}
     {g : Nat → BitVec 64} (hv : env.vars = g) (hs : Sorted ps) (hl : 16 * ps.length ≤ 2 ^ 64)
     (hq : Q78 ps kN P g) (hk : (key.eval env).toNat = kN)
     (hE : ∀ j (hj : j < ps.length), j = (g 36).toNat →
@@ -645,7 +650,7 @@ theorem p1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) p1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
         TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q70 identity (32 * index) (runsP m0) g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       (At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) p1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q70 identity (32 * index) (runsP m0) g) g' st' ∧
@@ -661,7 +666,7 @@ theorem p1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (row0_toNat (g3_index hpre hf) (by omega))
     (fun j hj e => probe_end (k := k) (B := p1) hpre (by omega) rfl hB (env_runs hpre) hj
       (by rw [hq.2.2.2.2.2, hq.2.2.2.2.1, hq.2.2.2.1, ← e]))
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · obtain ⟨hq', hlt, jm, hjm, e39⟩ := more hc.1 (gOf σP0 env) (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
       (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
@@ -690,7 +695,7 @@ theorem f1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
         TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q78 identity (32 * index) (runsP m0) g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g' st') st := by
@@ -701,7 +706,7 @@ theorem f1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have hfin := last_vals (env := env) (g := g) (key := row0) rfl hpre.2.2.2.2.1 hl hq
     (row0_toNat (g3_index hpre hf) (by omega))
     (fun j hj e => probe_end (k := k) (B := f1) hpre (by omega) rfl hB (env_runs hpre) hj (by rw [hq.2.2, hq.2.1, ← e]))
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨tq', sq'⟩ := tq_keep (σ := σFin) (env := env) rfl (by decide) tq sq
   refine .done _ ⟨_, fstep hpre hS hA (fun h => h.1) (A := f1) (B := e1) (locA := 3784) (locB := 3784)

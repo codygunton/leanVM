@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Execute.SegRun.Args (ArgsSpec ArgsPost argsFrame cellTable
 @[expose] public section
 
 /-- **The table of iteration `k`'s arguments**, its control bytes, mask and items in the ghosts 253 to 255. -/
-def ArgT [Kraken.Labels] (p : Prediction Arg) (k : Nat) (nb : List Region) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
+def ArgT [Host] (p : Prediction Arg) (k : Nat) (nb : List Region) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
   ∃ (ctrl : BitVec 64) (T : RawTable Nat Cell), TabD ctrl T nb d ∧ T.Rep foldHash (seedMap (predArgs p k)) ∧
     g 253 = ctrl ∧ g 254 = BitVec.ofNat 64 T.mask ∧ g 255 = BitVec.ofNat 64 T.fullList.length
 

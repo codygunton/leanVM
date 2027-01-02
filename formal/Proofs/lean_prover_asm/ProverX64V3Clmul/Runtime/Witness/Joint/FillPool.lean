@@ -29,7 +29,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Stateme
 @[expose] public section
 
 section
-variable [Kraken.Labels] (G C : Label → Nat)
+variable [Host] (G C : Label → Nat)
 
 /-- The memory `dC` with one thread in `TOPOLOGY`. -/
 def dO : DataMem := (dC G C).insert (addrOf topologyLabel) 1
@@ -49,7 +49,7 @@ public section
 /-! ## The same call in another memory -/
 
 section
-variable [Kraken.Labels] {c : Call} {d' : DataMem} {q : BitVec 64}
+variable [Host] {c : Call} {d' : DataMem} {q : BitVec 64}
 
 /-- The call `c` in the memory `d'`, with the pool ready. -/
 abbrev inMem (c : Call) (d' : DataMem) : Call := { c with m0 := { c.m0 with dmem := d' }, cold := none }
@@ -153,7 +153,7 @@ end
 
 /-! ## The state -/
 
-variable [Kraken.Labels] {G C : Label → Nat} {B S : Nat}
+variable [Host] {G C : Label → Nat} {B S : Nat}
 
 theorem topoO : (dO G C).get? (addrOf topologyLabel) = some 1 := by
   unfold dO

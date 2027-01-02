@@ -32,7 +32,7 @@ open ProverX64V3Clmul.DispKit (isNone_of_kept)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off Sc : Nat} {σs : RtState} {ms : MachineData} {r1 : RtState}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off Sc : Nat} {σs : RtState} {ms : MachineData} {r1 : RtState}
   {H1 M : BitVec 64 → Prop} {d1 m : MachineData} {t : Option GPowHdr} {q : BitVec 64} {Sh : Shared} {d : DataMem} {e : PlanEnv}
   {ls : List (List RHint × Nat)} {hp : Nat → BitVec 64}
 
@@ -60,7 +60,7 @@ end
 /-! ## The state after the inline path -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off Sc : Nat} {σs : RtState} {ms : MachineData} {r1 σ' : RtState}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off Sc : Nat} {σs : RtState} {ms : MachineData} {r1 σ' : RtState}
   {H1 M : BitVec 64 → Prop} {d1 s m1 m : MachineData} {t : Option GPowHdr} {bs : List Region} {W Nm : BitVec 64 → Prop} {tasks : Nat} {slot : Nat → BitVec 64}
   {part : Nat → List (String × Nat) × List Nat × Bool} {ph : Nat → PartHdr}
 
@@ -168,7 +168,8 @@ theorem lone_done {m0 : MachineData} (he : Entry c) (R : RealAt rt c tb off (rea
       parts := fun t ht ↦ ?_
       same := fun q h1 h2 h3 h4 h5 ↦ ?_
       topo := fun q hq ↦ same q ((hm q).2 (.inl (.inr (.inl ⟨(topologyLabel, 24), by decide +kernel, hq⟩))))
-      pool := fun q hq ↦ same q ((hm q).2 (.inl (.inr (.inl ⟨(poolLabel, 16), by decide +kernel, hq⟩)))) }
+      pool := fun q hq ↦ same q ((hm q).2 (.inl (.inr (.inl ⟨(poolLabel, 16), by decide +kernel, hq⟩))))
+      workers := (hv.ready.wordsStay fun q hq ↦ same q ((hm q).2 (.inl hq))).workers }
   · by_cases hl : b ∈ r1.live
     · by_cases hx : Meets H1 b
       · exact .inr (.inr hx)

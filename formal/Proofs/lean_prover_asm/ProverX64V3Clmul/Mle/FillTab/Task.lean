@@ -58,16 +58,16 @@ variable [Host] {Stp : MachineState → Prop} {k : Nat} {rt : Runtime} {S Sc : N
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- **`IN_TASK` tested and set, and the split.** -/
-theorem task_spec (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState}
+theorem task_spec {Q : MachineState → Prop} (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState}
     {linesc : Nat → BitVec 64 × Nat} {lo hi : BitVec 64} {R : Nat} {st : MachineState}
     (h : AtTask k rt S σ X lines r m0 σc linesc lo hi R st)
-    (inline : ∀ st',
+    (inline : ∀ st', ((layout m0 lo hi R r).tasks < 2 ∨ X.T % 2 ^ 64 < 2) →
       AtDisp 271 k rt S σ X lines r m0 σc linesc lo hi R st.data.dmem st' →
-      Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st')
+      Eventually (step1 Host.exe) Q st')
     (pool : ∀ st', 2 ≤ (layout m0 lo hi R r).tasks → 2 ≤ X.T →
       AtDisp 159 k rt S σ X lines r m0 σc linesc lo hi R st.data.dmem st' →
-      Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st') :
-    Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st := by
+      Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -213,10 +213,17 @@ theorem task_spec (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
     obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := h1
     change CmpOp.apply .ult .W64 (reg st.data .r15) (BitVec.ofNat 64 2) = true at hc
     rw [h.r15, Trace.ult_apply hn (by decide)] at hc
-    exact inline st1 (out _ (by simp) st1 hm 271 hpc)
+    exact inline st1 (.inl (of_decide_eq_true hc)) (out _ (by simp) st1 hm 271 hpc)
   · -- One thread: inline.
-    obtain ⟨hm, -, hpc⟩ := h1
-    exact inline st1 (out _ (by simp) st1 hm 271 hpc)
+    obtain ⟨hm, ⟨hc1, -⟩, hpc⟩ := h1
+    change (CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (env.load 1 8 8) (env.load 1 0 8))
+      (BitVec.ofNat 64 1) || CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (env.load 1 8 8)
+        (env.load 1 0 8)) (BitVec.ofNat 64 1)) = true at hc1
+    rw [hL8, hL0, Trace.add_ofNat_apply, show BitVec.ofNat 64 (eff + perf) =
+      BitVec.ofNat 64 ((eff + perf) % 2 ^ 64) from BitVec.eq_of_toNat_eq (by simp), Trace.ult_apply (Nat.mod_lt _ (by decide)) (by decide),
+      Trace.eq_apply (Nat.mod_lt _ (by decide)) (by decide)] at hc1
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at hc1
+    exact inline st1 (.inr (by rw [show X.T = eff + perf by omega]; omega)) (out _ (by simp) st1 hm 271 hpc)
   · -- The pool.
     obtain ⟨hm, ⟨hc1, hc2, -⟩, hpc⟩ := h1
     change (CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (env.load 1 8 8) (env.load 1 0 8))

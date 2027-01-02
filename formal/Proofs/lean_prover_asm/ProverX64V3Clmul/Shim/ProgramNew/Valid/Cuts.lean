@@ -120,7 +120,7 @@ def rest121 (v : Nat → Nat) : Bool :=
   ProverAsm.Model.Shim.keccakFlagsAreValid (v 14) && v 15 == 0
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **The loop at instruction `pc`**: `valid0`'s facts; `n` a power of two at most `2^30`; ghost
 `80` `pc`, `81` `15 n`; the column bases and the words' addresses; the instructions before `pc`

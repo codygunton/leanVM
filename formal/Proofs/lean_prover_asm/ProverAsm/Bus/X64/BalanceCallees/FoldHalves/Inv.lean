@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Count
 public import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Values
 public import ProverAsm.Bus.X64.Coarsen.Vec
+public import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `from_iter<F192>`: the cuts' facts
@@ -34,7 +35,7 @@ abbrev loOf (v : List E) (i : Nat) : E := v.getD (2 * i) 0
 abbrev hiOf (v : List E) (i : Nat) : E := v.getD (2 * i + 1) 0
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The block** at `p`, `24 n` bytes, holding the first `i` outputs: the runtime at some `σ` that handed it out
 during the call and keeps it live with the entry's blocks. -/
@@ -48,7 +49,7 @@ handed out. -/
 def PPm (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (v : List E) (ptr : BitVec 64) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 20 = ptr ∧ (g 22).toNat = nOf v ∧ 0 < nOf v ∧
-    ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 25 = 0 ∧ σ1.live = σ0.live) ∨
+    ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 25 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 25 ≠ 0 ∧ σ1.live = (g 25, 24 * nOf v) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 25) (24 * nOf v) ∧
         (g 25).toNat % 8 = 0))
 
@@ -82,10 +83,10 @@ def PRq (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (v : List E) (r : E) (
 
 end
 
-/-- Where a run of `from_iter` ends: the return with `FoldHalvesPost`, or a stop entry. -/
+/-- Where a run of `from_iter` ends: the return with `FoldHalvesPost`, or the entry of a refused allocation. -/
 def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (v : List E) (r : E) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FoldHalvesPost rt S σ0 v r m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FoldHalvesPost rt S σ0 v r m0 st.data) ∨ AllocStop st
 
 /-! ## Words -/
 
@@ -133,7 +134,7 @@ theorem getD_of_lt {l : List E} {n : Nat} (h : n < l.length) : l.getD n 0 = l[n]
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]; rfl
 
 /-- **A scalar's limb, at offset `o + 8 j` of a region.** -/
-theorem load_limb_at [Kraken.Labels] {env : Env} {r o : Nat} {a : BitVec 64} {x : E}
+theorem load_limb_at [Host] {env : Env} {r o : Nat} {a : BitVec 64} {x : E}
     (hb : env.base r + BitVec.ofNat 64 o = a) (hx : EsAt env.mem0 a [x]) (j : Fin 3) :
     env.load r (o + 8 * j.val) 8 = (x.limb j).lane.toBitVec := by
   rw [← ProverAsm.Bus.X64.LayoutTables.ofNat_toNat]

@@ -29,17 +29,17 @@ public section
 variable {bs : ByteArray} {fs : List FnAt} {ts : List TabAt} {Xs lib : List (FlatSec Instr ConstExpr)} {k top : Nat}
 
 /-- **`StaticsGot` on the linked file's host.** -/
-theorem LinkedFileFacts.staticsGot (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+theorem LinkedFileFacts.staticsGot (F : LinkedFileFacts bs fs ts Xs k top) {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     StaticsGot :=
-  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
   (proverLayout_facts hX F.layout.2.1).2.2.1.link.staticsGot proveImageAll_statics
 
 /-- **The same on the host with the C library.** -/
-theorem LinkedFileFacts.staticsGot_lib (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+theorem LinkedFileFacts.staticsGot_lib (F : LinkedFileFacts bs fs ts Xs k top) {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     StaticsGot :=
-  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
   (proverLayout_facts hX F.layout_lib).2.2.1.link.staticsGot proveImageAll_statics
 
 /-- The label `l` has an address, and the `n` bytes from there do not wrap around. -/
@@ -51,7 +51,7 @@ theorem LinkedFileFacts.staticsGot_lib (F : LinkedFileFacts bs fs ts Xs k top) (
     (adr writeZeroLabel).any fun a ↦ Nat.blt 0 a && Nat.beq (a % 4) 0
 
 /-- **`WriterImage` from the test**, on each host that has the labels at the addresses `adr`. -/
-theorem writerImage_of_test [Kraken.Labels] {adr : Label → Option Nat} (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (h : writerOk adr = true) :
+theorem writerImage_of_test [Host] {adr : Label → Option Nat} (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (h : writerOk adr = true) :
     WriterImage := by
   simp only [writerOk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h

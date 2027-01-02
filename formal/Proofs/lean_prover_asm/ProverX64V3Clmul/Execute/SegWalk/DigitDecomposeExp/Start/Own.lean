@@ -34,7 +34,7 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **At the slot's cell** (`cellO` or `cell`): `PutKit.PCb` over the entry's machine; at `cellO`
 (the first own range's path) the cell own. -/
-def PC [Kraken.Labels] (c : HCtx) (y : DHint) (t n : Nat) (b : SegMem GPow) (C : Cut2)
+def PC [Host] (c : HCtx) (y : DHint) (t n : Nat) (b : SegMem GPow) (C : Cut2)
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PCb (X2 c y t n) fr b g m ∧ (C.i = 3452 → c.s.own t = true)
 

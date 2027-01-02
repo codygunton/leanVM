@@ -33,11 +33,11 @@ open ProverX64V3Clmul.Execute.LoopEntry (Kind)
 
 /-- **The prologue's extra regions**: the plan's words `8` to `80`, the stop, the program's word
 `16` (the ops' length), `free`'s GOT slot. -/
-def entryEx [Kraken.Labels] (m : MachineData) (ph : PlanHdr) : List Region :=
+def entryEx [Host] (m : MachineData) (ph : PlanHdr) : List Region :=
   [(reg m .rsi + 8#64, 72), (reg m .r9, 24), (ph.program + 16#64, 8), (gotAddr "free", 8)]
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : ProverAsm.Model.Segments.Stop} {pg : Nat → BitVec 64}
   {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
   (E : Opened K LK S σ plan x pg pgt ga n bl m)
@@ -53,7 +53,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : ProverAsm.Model.Segments.Stop} {pg : Nat → BitVec 64}
   {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
   (E : Opened K LK S σ plan x pg pgt ga n bl m)

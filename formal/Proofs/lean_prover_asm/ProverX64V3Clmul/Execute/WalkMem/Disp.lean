@@ -73,7 +73,7 @@ theorem dOpOff_eval {pc : Nat} (hpc : pc < 2 ^ 32) :
   omega
 
 /-- A word a load from a region of `n ≤ 8` bytes reads. -/
-theorem wordAt_load [Kraken.Labels] {env : Env} {r o n : Nat} {b : BitVec 64} (hb : env.base r = b)
+theorem wordAt_load [Host] {env : Env} {r o n : Nat} {b : BitVec 64} (hb : env.base r = b)
     (hmap : Mapped env.mem0 (b + BitVec.ofNat 64 o) n) (hn : n ≤ 8) :
     WordAt env.mem0 (b + BitVec.ofNat 64 o) n (env.load r o n).toNat := by
   refine ⟨hmap, ?_⟩
@@ -168,7 +168,7 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 omit [Host] in
 /-- An extra region's base. -/
-theorem Ctx.env_base_ex [Kraken.Labels] (c : Ctx) (m : MachineData) {ex : List Region}
+theorem Ctx.env_base_ex [Host] (c : Ctx) (m : MachineData) {ex : List Region}
     {ro : List Nat} {ret : BitVec 64} {j : Nat} {r : Region} (h : ex[j]? = some r) :
     (c.env m ex ro ret).regions[5 + j]? = some r := by
   change (c.fixedRegs ++ ex)[5 + j]? = some r
@@ -190,7 +190,7 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 /-- **From 3262**: the loop in `s1`, the model past the hints (`s`) and `g_grow`; RBX the pc, R13
 `pc + 2`: the pc's count one more, the op's bytes, the jump to the op's handler (`OpSt`). -/
-theorem cnt_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 s s1 : LS} {st : MachineState}
+theorem cnt_step (hpl : Placed ExecuteMem.code k) {s0 s s1 : LS} {st : MachineState}
     (pass : Pass c a L s0)
     (hf : (c.plan.hintsAt s0.r.pc).foldlM hintStep (s0.mem, s0.r) = .ok (s.mem, s.r))
     (hm1 : s1.mem = s.mem.gGrow (max (s.r.pc + 2) s.r.fp)) (hr1 : s1.r = s.r)
@@ -200,7 +200,7 @@ theorem cnt_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 s s1 : LS} {st 
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 s0.r.pc)
     (hr13 : reg st.data .r13 = BitVec.ofNat 64 (s0.r.pc + 2))
     (hpc : st.pc = Host.addrOf (k + 3262)) :
-    Eventually (step1 Host.exe) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st := by
+    Eventually (step1 Host.exe) (OpSt k c a L s0) st := by
   set pc := s0.r.pc with hpcdef
   set m := st.data with hmdef
   have H := hon.held
@@ -584,8 +584,8 @@ theorem cnt_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 s s1 : LS} {st 
     rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
   have hst0 : s.r.steps = s0.r.steps := hregs.2.2
   have hs1pc : s1.r.pc = pc := by rw [hr1, hpcs']
-  refine .done _ (.inl ⟨{ s1 with r := { s1.r with bytecodeCount := f } }, s.mem, s.r, op, pass, hf,
-    hgetOp, hfrom, hks, hes, ⟨hon', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hacc.step hon hstep, ?_⟩)
+  refine .done _ ⟨{ s1 with r := { s1.r with bytecodeCount := f } }, s.mem, s.r, op, pass, hf,
+    hgetOp, hfrom, hks, hes, ⟨hon', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hacc.step hon hstep, ?_⟩
   · show IterLocals c s1.r.pc s1.r.steps s1.r.fp st'.data.dmem
     rw [hs1pc, hr1, hst0, hregs.2.1]
     exact hit.keep hkeepL
@@ -653,9 +653,12 @@ theorem cnt_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 s s1 : LS} {st 
 
 /-- **The dispatch** (`.LBB484_544`, 3251), from `DispSt`: `g_grow(max(pc + 2, fp))`, through
 `GPow::extend` where the stride is not covered, then `cnt_step` to the op's handler. -/
-theorem disp_step {W : Prop} (hpl : Placed ExecuteMem.code k) (hext : MemExtendSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) {s0 : LS} {st : MachineState} (h : DispSt k c a L s0 st) :
-    Eventually (step1 Host.exe) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st := by
+theorem disp_to {G : MachineState → Prop} (hpl : Placed ExecuteMem.code k) (hbaby : BabyBlocksPos) {s0 : LS} {st : MachineState} (h : DispSt k c a L s0 st)
+    (hG : ∀ st, OpSt k c a L s0 st → G st)
+    (hext : ∀ s : LS, (c.plan.hintsAt s0.r.pc).foldlM hintStep (s0.mem, s0.r) = .ok (s.mem, s.r) →
+      s.mem.g.strides.size ≤ max (s0.r.pc + 2) s0.r.fp / ProverAsm.Model.Hints.stride →
+      MemExtendSpec c.rt c.S ∧ ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → G st) :
+    Eventually (step1 Host.exe) G st := by
   obtain ⟨hpc, s, pass, hf, same, hon, hit, hrbp, hacc⟩ := h
   set pc := s0.r.pc with hpcdef
   set m := st.data with hmdef
@@ -730,6 +733,7 @@ theorem disp_step {W : Prop} (hpl : Placed ExecuteMem.code k) (hext : MemExtendS
       show N ≤ U / 64
       omega
     obtain ⟨hmem0, hrdi0, hrsi0, hrsp0, hrbx0, hr130, hww0, hff0⟩ := dispGrow_S0
+    obtain ⟨hext, hstop⟩ := hext s hf hcov
     have hk1 : Kept m.dmem st1.data.dmem := hm1.kept_ro hwf
     have hs1 : SameOutside m.dmem st1.data.dmem (limW env [(0, 0, 8)]) :=
       hm1.sameOutside_within hwf hww0
@@ -751,7 +755,7 @@ theorem disp_step {W : Prop} (hpl : Placed ExecuteMem.code k) (hext : MemExtendS
       rw [hm1.regs .rsi _ hrsi0, hUpto, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hU64]
     refine call_leafS (env := env) (Stp := ProverX64V3Clmul.Runtime.AllocAbort) hpc1 (hext s.σ s.hm s.mem s.tb c.ma)
       ⟨P, hrdi1, by rw [hrsi1]; exact hcov, by rw [hrsi1]; exact hUI⟩
-      (fun st2 hpc2 hrsp2 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
+      (fun st2 hpc2 hrsp2 hQ ↦ ?_) (fun st h ↦ .done _ (hstop st h))
     simp only [hrsi1] at hQ
     have hsaved : ∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r := by
       obtain ⟨-, _, _, _, hrp, -⟩ := hQ
@@ -786,6 +790,7 @@ theorem disp_step {W : Prop} (hpl : Placed ExecuteMem.code k) (hext : MemExtendS
       show st2.data.regs.get64 .r13 = _
       rw [hsaved .r13 rfl, hm1.regs .r13 _ hr130]
       exact hPc2
+    refine Eventually.mono ?_ hG
     exact cnt_step hpl (s1 := { s with σ := σ', mem := s.mem.gGrow U, hm := hm', tb := tb' }) pass hf
       hmodel rfl same.1 same.2.1 hon3 ((hacc.step hon hstep2).congr hd3)
       (hit.keep hkeepL) hrbx hr13 hpc3
@@ -801,9 +806,16 @@ theorem disp_step {W : Prop} (hpl : Placed ExecuteMem.code k) (hext : MemExtendS
       (hm1.df.trans hm.df.symm)
     have hrbx : reg st1.data .rbx = BitVec.ofNat 64 pc := (hm1.regs .rbx _ hrbx1).trans hLpc'
     have hr13 : reg st1.data .r13 = BitVec.ofNat 64 (pc + 2) := (hm1.regs .r13 _ hr131).trans hPc2
+    refine Eventually.mono ?_ hG
     exact cnt_step hpl (s1 := s) pass hf
       ((gGrow_of_covered s.mem hcov).symm.trans hmodel) rfl same.1 same.2.1 hon1 (hacc.congr hd)
       (by rw [hd]; exact hit) hrbx hr13 hpc1
+
+/-- **The dispatch** (3251): the op's handler, or a stop of `GPow::extend`. -/
+theorem disp_step {W : Prop} (hpl : Placed ExecuteMem.code k) (hext : MemExtendSpec c.rt c.S)
+    (hbaby : BabyBlocksPos) {s0 : LS} {st : MachineState} (h : DispSt k c a L s0 st) :
+    Eventually (step1 Host.exe) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st :=
+  disp_to hpl hbaby h (fun _ ↦ .inl) fun _ _ _ ↦ ⟨hext, fun _ h ↦ .inr h⟩
 
 /-- **`Pieces.disp`**, given `GPow::extend`'s contract. -/
 theorem disp_piece {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)

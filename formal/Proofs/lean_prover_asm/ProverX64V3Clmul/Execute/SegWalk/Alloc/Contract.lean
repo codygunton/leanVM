@@ -50,7 +50,7 @@ structure AllocLocals (d : DataMem) (R : BitVec 64) (ptr nf : Nat) : Prop where
 segment, the loop's locals and frame, the lookups apart from `TABLE`, the program's sites, the
 strings `ExecError::new` reads; R10 not the segment after `GPow::find`); R12D the size, the
 program and the pc's other copies (`HintLocals2`), the allocation's locals. -/
-structure PathPre [Kraken.Labels] (c : HCtx) (ptr size nf : Nat) : Prop extends PieceCore c where
+structure PathPre [Host] (c : HCtx) (ptr size nf : Nat) : Prop extends PieceCore c where
   r12 : ((reg c.m0 .r12).setWidth 32).toNat = size
   locals2 : HintLocals2 c.m0.dmem c.R c.prog c.pc
   alloc : AllocLocals c.m0.dmem c.R ptr nf

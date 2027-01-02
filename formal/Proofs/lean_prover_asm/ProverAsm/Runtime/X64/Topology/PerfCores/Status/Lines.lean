@@ -40,7 +40,7 @@ abbrev stW (B cnt cap : BitVec 64) : List (Nat × BitVec 64) := [(56, B), (64, c
 def keyLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.31"
 
 /-- **The state with the status**: a text of `n` bytes in the block at `B`. -/
-structure Ln [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Ln [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (B cnt cap : BitVec 64) (n : Nat) (m : MachineData) : Prop where
   cr : ∃ σ, Cr rt S σ0 tb R m0 8 σ (bufBlk B cap.toNat) (stW B cnt cap) m
   le : n ≤ cap.toNat
@@ -48,7 +48,7 @@ structure Ln [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitV
   rbp : (reg m .rbp).toNat = n
 
 /-- **At a line's start** `p`. -/
-structure Top [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Top [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (B cnt cap : BitVec 64) (n p : Nat) (m : MachineData) : Prop where
   ln : Ln rt S σ0 tb R m0 B cnt cap n m
   hp : p ≤ n
@@ -58,7 +58,7 @@ structure Top [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : Bit
   rbx : (reg m .rbx).toNat = p
 
 /-- **In the line** from `p` to `q`: the next starts at `q`, unless R14 says that this is the last. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (B cnt cap : BitVec 64) (n p q : Nat) (m : MachineData) : Prop where
   ln : Ln rt S σ0 tb R m0 B cnt cap n m
   hp : p < q
@@ -68,7 +68,7 @@ structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : Bit
   nx : (reg m .r14).toNat % 2 ^ 8 = 0 → (reg m .rbx).toNat = q ∧ (reg m .r15).toNat = q
 
 /-- **The line without its end**: `c` bytes at `p`. -/
-structure Cut [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Cut [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (B cnt cap : BitVec 64) (n p q c : Nat) (m : MachineData) : Prop where
   mid : Mid rt S σ0 tb R m0 B cnt cap n p q m
   r13 : reg m .r13 = B + BitVec.ofNat 64 p
@@ -111,7 +111,7 @@ public section
 /-! ## Values -/
 
 /-- A test of a register's low part with itself. -/
-theorem test_zero [Kraken.Labels] {env : Env} {w : Width} {a : Sym} :
+theorem test_zero [Host] {env : Env} {w : Width} {a : Sym} :
     (SBool.cmp .eq w (.bin .and w a a) (.lit 0)).eval env = true ↔ (a.eval env).toNat % 2 ^ w.bits = 0 := by
   simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, beq_iff_eq, BitVec.and_self]
   rw [← BitVec.toNat_inj, toNat_low, toNat_low, toNat_ext, toNat_low, Nat.mod_mod,
@@ -134,14 +134,14 @@ theorem st_keep {B cnt cap : BitVec 64} : keptOk (stW B cnt cap) = true := by
   decide +kernel
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk}
   {m0 m m1 : MachineData} {B cnt cap : BitVec 64} {n p q c : Nat} {cl : List Reg64}
 
 theorem Ln.kp (h : Ln rt S σ0 tb R m0 B cnt cap n m) (hk : Kp cl m m1) (h1 : cl.contains .rsp = false)
     (h2 : cl.contains .rbp = false) : Ln rt S σ0 tb R m0 B cnt cap n m1 :=
   ⟨h.cr.imp fun _ hC ↦ hC.kp hk h1, h.le, by rw [hk.mem]; exact h.txt, by rw [hk.regs .rbp h2]; exact h.rbp⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The text's block, if it has a byte. -/
 theorem buf_mem {B : BitVec 64} {c : Nat} (h : 0 < c) : (B, c) ∈ bufBlk B c := by
   rw [show bufBlk B c = [(B, c)] from ite_eq_right (by omega)]
@@ -199,7 +199,7 @@ theorem key_end (he : Ent rt S σ0 tb m0) {σ : RtState} {L : List Blk}
   have hin := he.img_still hr (inRange_at (he.img.1 _ hr).2.1 (i := 17) (show 17 < 18 by decide))
   exact (hB.get_eq hin.1 hin.2).trans h1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The same bytes at an offset. -/
 theorem bytes_at {d : DataMem} {a b : BitVec 64} {k i : Nat}
     (h : NativeRustcX64.bytesOf d a k = NativeRustcX64.bytesOf d b k)

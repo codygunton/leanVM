@@ -74,24 +74,24 @@ structure StopFacts (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
 
 /-- **What the stops `Stp` of a run of the build hold**: a failed allocation, and every stop entry, unless the arguments
 refute the panics. -/
-class StopOk [Kraken.Labels] (Stp : MachineState → Prop) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
+class StopOk [Host] (Stp : MachineState → Prop) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
   fail : ∀ st, FailStop st → Stp st
   panic : StopFacts a ∨ ∀ st, AtStop st → Stp st
 
 /-- **What the stops `Stp` hold of the panics** alone: every stop entry, unless the arguments refute the panics.
 `StopOk`'s second field; a run with no failed allocation asks only this. -/
-class PanicOk [Kraken.Labels] (Stp : MachineState → Prop) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
+class PanicOk [Host] (Stp : MachineState → Prop) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
   panic : StopFacts a ∨ ∀ st, AtStop st → Stp st
 
-instance StopOk.panicOk [Kraken.Labels] {Stp : MachineState → Prop} {a : ProverAsm.Contract.Layout.BuildArgs}
+instance StopOk.panicOk [Host] {Stp : MachineState → Prop} {a : ProverAsm.Contract.Layout.BuildArgs}
     [h : StopOk Stp a] : PanicOk Stp a := ⟨h.panic⟩
 
 /-- Every stop entry is a stop. -/
-instance StopOk.atStop [Kraken.Labels] (a : ProverAsm.Contract.Layout.BuildArgs) : StopOk AtStop a :=
+instance StopOk.atStop [Host] (a : ProverAsm.Contract.Layout.BuildArgs) : StopOk AtStop a :=
   ⟨fun _ h => h.atStop, .inr fun _ h => h⟩
 
 /-- With the arguments' facts, only a failed allocation is a stop. -/
-theorem StopOk.failStop [Kraken.Labels] {a : ProverAsm.Contract.Layout.BuildArgs} (h : StopFacts a) :
+theorem StopOk.failStop [Host] {a : ProverAsm.Contract.Layout.BuildArgs} (h : StopFacts a) :
     StopOk FailStop a := ⟨fun _ h => h, .inl h⟩
 
 /-- The calls of `raw_vec::handle_error`. -/
@@ -256,7 +256,7 @@ theorem fail_leaf_rawOf (hp : ∀ d ∈ stopSites, WalkFrom code k jt [] d)
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
     (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
-    (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) FailStop st' := by
+    (hpc : st'.pc = Host.addrOf (k + d)) (href : Host.refuses) : Eventually (step1 Host.exe) FailStop st' := by
   have h0 := Fragment.region0 (size := 2888) hA hrs st.data
   have hnw := hA.wf.noWrap 0 _ _ h0
   have hr : rspOf st'.data = Fragment.fragBase m0 + 8#64 := by
@@ -273,7 +273,7 @@ theorem fail_leaf_rawOf (hp : ∀ d ∈ stopSites, WalkFrom code k jt [] d)
   unfold failLf at hf
   rw [hd] at hf
   simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hf
-  refine fail_siteOf (hp _ (failSites_stop _ hf.1)) hf.1 ?_ hpc h8 hmap
+  refine (fail_siteOf (hp _ (failSites_stop _ hf.1)) hf.1 ?_ hpc h8 hmap).mono fun _ h ↦ ⟨h.1, h.2, href⟩
   rw [show reg st'.data .rdi = _ from hm.regs .rdi _ hf.2]
   show BitVec.ofNat 64 8 ≠ 0
   decide
@@ -286,8 +286,8 @@ theorem fail_leaf_raw (hp : Placed code k)
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
     (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
-    (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) FailStop st' :=
-  fail_leaf_rawOf (fun d _ => hp.walkFrom d) hA hrs hm hrsp hf hd hpc
+    (hpc : st'.pc = Host.addrOf (k + d)) (href : Host.refuses) : Eventually (step1 Host.exe) FailStop st' :=
+  fail_leaf_rawOf (fun d _ => hp.walkFrom d) hA hrs hm hrsp hf hd hpc href
 
 /-- `fail_leaf_rawOf` where the function is placed but for the directive `c`, to which no stop site's walk comes. -/
 theorem fail_leaf_rawB {c : Nat} [F : FenceAt c code jt []] (hp : PlacedBut c code k)
@@ -297,9 +297,9 @@ theorem fail_leaf_rawB {c : Nat} [F : FenceAt c code jt []] (hp : PlacedBut c co
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
     (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
-    (hpc : st'.pc = Host.addrOf (k + d))
+    (hpc : st'.pc = Host.addrOf (k + d)) (href : Host.refuses)
     (hi : ∀ d ∈ stopSites, d ∉ F.B := by decide +kernel) : Eventually (step1 Host.exe) FailStop st' :=
-  fail_leaf_rawOf (fun d h => hp.walkFrom (hi d h)) hA hrs hm hrsp hf hd hpc
+  fail_leaf_rawOf (fun d h => hp.walkFrom (hi d h)) hA hrs hm hrsp hf hd hpc href
 
 /-- **A leaf at a failed allocation's call** (`failLf`), RSP 8 into the frame region: the run is in `Stp`. -/
 theorem fail_leaf (a : ProverAsm.Contract.Layout.BuildArgs) [hs : StopOk Stp a] (hp : Placed code k)
@@ -309,8 +309,8 @@ theorem fail_leaf (a : ProverAsm.Contract.Layout.BuildArgs) [hs : StopOk Stp a] 
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
     (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
-    (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) Stp st' :=
-  (fail_leaf_raw hp hA hrs hm hrsp hf hd hpc).mono fun s h => hs.fail s h
+    (hpc : st'.pc = Host.addrOf (k + d)) (href : Host.refuses) : Eventually (step1 Host.exe) Stp st' :=
+  (fail_leaf_raw hp hA hrs hm hrsp hf hd hpc href).mono fun s h => hs.fail s h
 
 /-- **A leaf at a panic's call**, its conditions refuted by the arguments' facts: the run is in `Stp`. -/
 theorem panic_leafOf {a : ProverAsm.Contract.Layout.BuildArgs} [hs : PanicOk Stp a] (hp : ∀ d ∈ stopSites, WalkFrom code k jt [] d) {m0 : MachineData}

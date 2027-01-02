@@ -18,7 +18,7 @@ runs' iterator `Rms.ItR` over the identity pairs' runs, the totals `Rms.QF`.
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup gOf_low edgeOk2_low endsL pp_endsL flag flag_lit ptr_word)
@@ -44,7 +44,7 @@ def stgV (b x : BitVec 64) : BitVec 64 :=
       (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 x (BitVec.ofNat 64 10)) (BitVec.ofNat 64 2)))))
 
 /-- **The loops' words**, as the setup stored them. -/
-structure LF [Kraken.Labels] (identityPairs : List (Nat × Nat)) (eq : SplitEq) (m0 : MachineData)
+structure LF [Host] (identityPairs : List (Nat × Nat)) (eq : SplitEq) (m0 : MachineData)
     (g : Nat → BitVec 64) : Prop where
   fin : g 56 = pairsP m0 + BitVec.ofNat 64 (16 * identityPairs.length)
   hiN : (g 57).toNat = eq.hi.size
@@ -59,7 +59,7 @@ structure LF [Kraken.Labels] (identityPairs : List (Nat × Nat)) (eq : SplitEq) 
 /-- **The runs' head** at run `j` of the identity pairs': the loops' words, the position from the
 task's first pair and below its last, the iterator at run `j`, the runs from `j` past the position, the message the totals
 plus the open runs' sums from it. -/
-def QR4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def QR4 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF identityPairs eq m0 g ∧ 16 * index ≤ (g 102).toNat ∧ (g 102).toNat < (g 32).toNat ∧
     ∃ T, ItR identityPairs (pairsP m0) (g 100) (flag (g 101) % 2) (g 103) j ∧
@@ -68,7 +68,7 @@ def QR4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : 
         add4 T (openSum (g 32).toNat (fR eq V) (g 102).toNat (identityPairs.drop j)) ∧ QF T g d
 
 /-- **The final store**: the totals the message `M`, the output's word (region 17, ghost 106). -/
-def QE [Kraken.Labels] (M : Msg) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QE [Host] (M : Msg) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   QF M g d ∧ g 106 = objA m0 7
 
 theorem f1243_kinds : kindsOk f1243 (ksL 712 ++ [.rd]) 17 = true := by decide +kernel
@@ -79,6 +79,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The `SplitEq` at the entry: its `lo` and `hi` `Vec`s, its low bits, within the bytes the task
 reads. -/
@@ -161,7 +162,7 @@ theorem e2_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hS : 3840 ≤ S) (V : Array E) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 e2
       (SP identityPairs m0 (Q80 identityPairs (16 * index))) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243
         (QE (rmsWindow 16 pairs identityPairs eq V index) m0) g' st' ∨
       ∃ j, AtM pairs rows identity values r identityPairs eq dst index S k m0 r427
@@ -176,7 +177,7 @@ theorem e2_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have hfx : ∀ {σ : List (Nat × Sym)} {Sy : SState} {B : Cut2}, edgeOk2 σ e2 B 17 Sy limM = true →
       Fixed m0 48 (gOf σ env) := fun hok =>
     hf.of_low fun j hj => by rw [gOf_low (edgeOk2_low hok) hj]; rfl
-  refine At2.walk hp hA (cuts := [r427.i, f1243.i]) (jt := jumpTargets) wE2 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [r427.i, f1243.i]) (jt := jumpTargets) wE2 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the task's pairs empty: the final store
     have hle : (g 32).toNat ≤ 16 * index := by

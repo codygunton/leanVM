@@ -27,8 +27,8 @@ set_option linter.concreteInstances false
 /-- **One call of Prove with any valid input, in a process that loaded the linked test file.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_any_call_linked_test {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
-    (h : LibAddrs imports proveImageAll.weak E lib) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+    (h : LibAddrs imports proveImageAll.weak E lib) {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {V : Seen} {Q : Retries b.rt} {eno : BitVec 64}
       (_hk : b.k = kp) (_hld : BytesLoaded bs b.m0.dmem) (_hrule : CallRule b.m0)

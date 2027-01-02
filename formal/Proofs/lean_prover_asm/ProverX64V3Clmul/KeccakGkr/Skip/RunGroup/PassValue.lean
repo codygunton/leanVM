@@ -46,7 +46,7 @@ private theorem ord_lt {i : Nat} (hi : i < 65) : ord i < 9 := by
 private theorem laneI_eq {b : Nat} {s : Fin 4} (h : b % 4 = s.val) : laneI b = s := Fin.ext h
 
 section
-variable [Kraken.Labels] {env env2 : Env} {half : Nat}
+variable [Host] {env env2 : Env} {half : Nat}
 
 /-- The block before the passes. -/
 private abbrev sb0 (env : Env) : SkipBlock := sbV.eval env fun _ ↦ #[]
@@ -172,7 +172,7 @@ end
 public section
 
 /-- **After the two passes the block is the model's**: word `i` of `block2 half 36`, over the values of `block1 half 9`, is `runGroupSY`'s. -/
-theorem final_word {half : Nat} (hh : half < 2) {V : Nat → BitVec 64} {env env2 : Env} [Kraken.Labels] (hv : env.vars = V)
+theorem final_word {half : Nat} (hh : half < 2) {V : Nat → BitVec 64} {env env2 : Env} [Host] (hv : env.vars = V)
     (hv2 : env2.vars = fun i ↦ if 788 ≤ i ∧ i < 4540 then (block1 half 9 (i - 788)).eval env else V i) {i : Nat} (hi : i < 3752) :
     (block2 half 36 i).eval env2 = ((runGroupSY sbV half wSY).word (8 * i)).eval env := by
   subst hv

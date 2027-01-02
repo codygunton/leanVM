@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverX64V3Clmul.Pool.SegRun.Dispatch
 public import ProverAsm.Runtime.ClaimOnce
 public import ProverX64V3Clmul.Hints.TableCell
@@ -26,7 +27,7 @@ abbrev cellJob (n : Nat) (J Rd Wr : BitVec 64 → Prop) (W : Claim → BitVec 64
 `l'`: a tiling `cs` of the tasks; for each claim its fact `Q` of the blocks `gs c` that it kept, which are live, in no scratch, no other claim's and none of the value's; the new live
 blocks are those, the value's and the lines; the lines are the same as at the start; and the cell: as in `m`, with the word INCOMPLETE; or built with the blocks `hs`, in `m` already or by one of the
 claims, whose blocks are then live and none of the `gs`. -/
-def CellOut [Kraken.Labels] (F : SiteG) (n : Nat) (O : OnceCell) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (m : MachineData) (d : DataMem)
+def CellOut [Host] (F : SiteG) (n : Nat) (O : OnceCell) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (m : MachineData) (d : DataMem)
     (σ' : RtState) (l' : Nat → BitVec 64 × Nat) : Prop :=
   ∃ (cs : List Claim) (gs : Claim → List (BitVec 64 × Nat)) (new : List (BitVec 64 × Nat)), Tiles F.T 0 n cs ∧ (∀ c ∈ cs, Q c (gs c) d) ∧
     (∀ b, (∃ c ∈ cs, b ∈ gs c) ∨ b ∈ new → b ∈ σ'.live ∧ (∀ w < F.T, b ∉ lineTok (l' w)) ∧ (b ∉ F.σ.live ∨ ∃ w < F.T, b ∈ lineTok (F.lines w))) ∧
@@ -56,16 +57,16 @@ theorem near_hole (h : F.PassCtx rt) {d : DataMem} (hd : F.Near d) (hh : HoleUnm
 published. -/
 theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt) (hj : F.JobPreWide (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hT : 2 ≤ F.T)
     (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8) {ids : Prop} (hnw : ids → ∀ w < F.T, NoWrap (F.tbs w + addrOf workerIdDtpoffLabel) 8)
-    {stop : MachineState → Prop} (hrun : ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem → rspOf m = F.R - 8#64 → reg m .rdi = F.p →
-      ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N stop m.dmem ∧
+    {stop : MachineState → Prop} {own : Prop → MachineState → Prop} (hC : CauseStops own stop) (hrun : ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem → rspOf m = F.R - 8#64 → reg m .rdi = F.p →
+      (∀ short : Prop, ∃ N, @ClaimRunOnce (Host.because short) O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N (fun st ↦ own short st ∨ stop st) m.dmem) ∧
         OnceUse F.T n J O (fun _ ↦ Rd) W Q m.dmem) :
     F.JobRunsIn rt (cellJob n J Rd Wr W O) 16 e (CellOut F n O Q) stop := fun {o m slot priv out J₀ I} P hrsp hrdi hA hJ ↦ by
   obtain ⟨hwalk, hU⟩ := hrun m P hrsp hrdi
   have hc0 : ClaimOf F.T n ⟨0, 1, 0⟩ := ⟨Nat.zero_lt_one, hn0, by show 0 < F.T; omega⟩
-  have key := ClaimRunOnce.dispatch hd hA hwalk hU (fun stk mem ↦ ⟨(hJ stk mem).mapped, (hJ stk mem).off, (hJ stk mem).reads, fun c q hc hq ↦
+  have key := ClaimRunOnce.dispatch hd hA (hC.ok hA.stops) (fun short ↦ (hwalk short).choose_spec) hU (fun stk mem ↦ ⟨(hJ stk mem).mapped, (hJ stk mem).off, (hJ stk mem).reads, fun c q hc hq ↦
     (hJ stk mem).writes c q hc (.inl hq)⟩) (fun stk mem q hq ↦ ((hJ stk mem).writes _ q hc0 (.inr hq)).2) (near_hole h P.near hhu) hew hnw
   have ewp := there_wp hA.there
-  refine key.mono fun st h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, γ, g, cs, ht, hcs, hnw3, hg, ⟨cs', gs, l', h1, h2, h3, h4, h5, h6, h7, h8, _, h10⟩, hwk⟩ ↦ ?_
+  refine key.mono fun st h1 ↦ h1.imp hC.drain fun ⟨hpc, hI, hw, γ, g, cs, ht, hcs, hnw3, hg, ⟨cs', gs, l', h1, h2, h3, h4, h5, h6, h7, h8, _, h10⟩, hwk⟩ ↦ ?_
   obtain rfl := h1.eq_of_subset ht fun c hc ↦ (h2 c hc).1.2
   refine ⟨hpc, hI, hw, ⟨γ.rt, l', ⟨h5, h8, fun q q1 q2 q3 q4 q5 ↦ ?_, ewp ▸ hwk.2⟩, ?_⟩, ?_⟩
   · rw [← hrdi] at q2

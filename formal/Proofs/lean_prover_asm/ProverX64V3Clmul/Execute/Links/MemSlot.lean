@@ -80,7 +80,7 @@ theorem MHalf.wf_facts {h : MHalf} (hw : h.wfB = true) :
   exact ⟨⟨hw.1.1.1.1, hw.1.1.1.2.1⟩, hw.1.1.2, hw.1.2, hw.2⟩
 
 /-- **The half's registers after a leaf** that keeps them. -/
-theorem MRegs.of_leaf [Kraken.Labels] {c : MCtx} {h : MHalf} {x y : UInt32} {st st' : MachineData}
+theorem MRegs.of_leaf [Host] {c : MCtx} {h : MHalf} {x y : UInt32} {st st' : MachineData}
     (R : MRegs c h x y st) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64}
     {vr : List (RegMm × List Sym)} {rv : List (Reg64 × Sym)} {mem : List Write} {S : SState}
     (O : OkAt (lenv c.F c.ma 768 st rs ro ret) true 8 h.ck vr rv mem S st') : MRegs c h x y st' :=
@@ -90,7 +90,7 @@ theorem MRegs.of_leaf [Kraken.Labels] {c : MCtx} {h : MHalf} {x y : UInt32} {st 
     fun h9 ↦ (O.ks .r9 (by simp [MHalf.ck, MHalf.r9s, h9])).trans (R.r9 h9), O.hm.df.trans R.df⟩
 
 section
-variable [Kraken.Labels] {c : MCtx} {σ1 σ2 : RtState} {h1 h2 : MemHdrs} {x1 x2 : Mem GPow}
+variable [Host] {c : MCtx} {σ1 σ2 : RtState} {h1 h2 : MemHdrs} {x1 x2 : Mem GPow}
   {d : DataMem} {m1 m2 : MachineData}
 
 /-- **A call from the body**: its return address pushed and nothing else written, it is on the

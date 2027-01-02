@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **A region's two aliases**: its base less 8 and its base, from a value `K` 8 below the base. -/
-theorem alias_pair [Kraken.Labels] {env : Env} {K : Sym} {r : Nat} (h : env.base r = 8#64 + K.eval env) :
+theorem alias_pair [Host] {env : Env} {K : Sym} {r : Nat} (h : env.base r = 8#64 + K.eval env) :
     ∀ q ∈ [(K, r, (-8 : Int)), (Sym.bin .add .W64 (.lit 8) K, r, (0 : Int))],
       q.1.eval env = env.base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq

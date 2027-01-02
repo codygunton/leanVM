@@ -33,7 +33,7 @@ set_option Elab.async false
 def HeadW (F it q : BitVec 64) : Prop := q = it ∨ ∃ w ∈ headR, InRange (F + BitVec.ofNat 64 w.1) w.2 q
 
 /-- **`x` is `e`'s memory with the head's bytes as at `s`.** -/
-structure BackAt [Kraken.Labels] (F it : BitVec 64) (s e x : DataMem) : Prop where
+structure BackAt [Host] (F it : BitVec 64) (s e x : DataMem) : Prop where
   head : ∀ q, HeadW F it q → x.get? q = s.get? q
   off : ∀ q, ¬ HeadW F it q → x.get? q = e.get? q
 
@@ -41,7 +41,7 @@ end
 
 public section
 
-theorem exists_back [Kraken.Labels] (F it : BitVec 64) (s e : DataMem) : ∃ x, BackAt F it s e x := by
+theorem exists_back [Host] (F it : BitVec 64) (s e : DataMem) : ∃ x, BackAt F it s e x := by
   classical
   obtain ⟨x, h⟩ := ProverAsm.Runtime.exists_mem fun q ↦ if HeadW F it q then s.get? q else e.get? q
   exact ⟨x, fun q hq ↦ (h q).trans (ite_eq_left hq), fun q hq ↦ (h q).trans (ite_eq_right hq)⟩
@@ -91,7 +91,7 @@ theorem headW_firm (hq : HeadW (rspOf m0) (tb + addrOf inTaskDtpoffLabel) q) :
     omega
 
 omit [Host] in
-theorem firm_kept [Kraken.Labels] {it : BitVec 64} (hq : Fragment.InFrag m0 2888 q ∨ InRange it 1 q) :
+theorem firm_kept [Host] {it : BitVec 64} (hq : Fragment.InFrag m0 2888 q ∨ InRange it 1 q) :
     InRegions (keptRegions it m0) q := by
   rcases hq with hq | hq
   · exact ⟨(rspOf m0 - BitVec.ofNat 64 8, 2896), by simp [keptRegions, buildRegions], hq⟩
@@ -282,8 +282,7 @@ theorem head_back (h2 : 2 ≤ perf + eff) : HeadEnd k (rspOf m0)
 end
 
 /-- **D3 with the pool that its own dispatch set up**: from the instruction after the test (1895) to S4's start (2009),
-or to a stop where
-the allocator fails. -/
+or to the stop of a claim after one of its `calloc`s failed. -/
 theorem d3_warm (hp : NativeRustcX64.Sym.PlacedBut 2010 code k) (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
@@ -294,7 +293,7 @@ theorem d3_warm (hp : NativeRustcX64.Sym.PlacedBut 2010 code k) (hpR : Placed Pr
     (H : HeadEnd k (rspOf m0) (tb + addrOf inTaskDtpoffLabel) perf eff s.data d) (hpc : e.pc = Host.addrOf (k + 1895))
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) :
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ ∃ s1,
+    Eventually (step1 Host.exe) (fun st ↦ ClaimNull (ProverAsm.Witness.X64.Tramp.Run.runCalls kR) st ∨ ∃ s1,
         JoinedAt none rt S σ1 T pool wp cell sc a k tb m1 g s1 st) e := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨x, hx⟩ := exists_back (rspOf m0) (tb + addrOf inTaskDtpoffLabel) s.data.dmem e.data.dmem
@@ -305,7 +304,7 @@ theorem d3_warm (hp : NativeRustcX64.Sym.PlacedBut 2010 code k) (hpR : Placed Pr
   rw [er] at hH
   have hy := disp_2009 (i := 1895) site3c_ok site3c_on hp hpR hpL hpLin N.pre N.two hbud hS2 hSd hlin hd N.pre.hole h3 hH
   rw [show (⟨e.data, Host.addrOf (k + 1895)⟩ : MachineState) = e from by rw [← hpc]] at hy
-  exact hy.mono fun st hy ↦ hy.imp ProverAsm.Witness.X64.Tramp.Run.runCalls_fail fun ⟨σ3, l1, he⟩ ↦
+  exact hy.mono fun st hy ↦ hy.imp_right fun ⟨σ3, l1, he⟩ ↦
     ⟨_, L1, σ2, σ3, l1, hA, hR, hV, h3, he⟩
 
 /-- **The build with the pool that D2's dispatch set up**: from the instruction after D2's test (1069) to S4's start

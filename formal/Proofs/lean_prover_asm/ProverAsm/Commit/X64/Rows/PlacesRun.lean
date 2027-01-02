@@ -105,7 +105,7 @@ theorem sub128 {i : Nat} :
   omega
 
 /-- The test of the bits 2 and 3 of the count: 4 more words are left past the last 16. -/
-theorem test12 [Kraken.Labels] {env : Env} {c : Nat} (h21 : env.vars 21 = BitVec.ofNat 64 c)
+theorem test12 [Host] {env : Env} {c : Nat} (h21 : env.vars 21 = BitVec.ofNat 64 c)
     (h : (SBool.cmp .eq .W8 (.bin .and .W8 (.var 21) (.lit 12)) (.lit 0)).eval env = false) : 4 ≤ c % 16 := by
   have hr : ∀ r < 256, r % 16 < 4 → r &&& 12 = 0 := by decide +kernel
   refine Nat.le_of_not_lt fun hlt => ?_

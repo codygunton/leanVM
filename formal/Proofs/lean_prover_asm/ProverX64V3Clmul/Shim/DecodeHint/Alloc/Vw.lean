@@ -53,7 +53,7 @@ theorem vw_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms 
   all_goals simp only [CondsOk, AllOf, eval_eqN _ _ n64_lt, decide_eq_true_eq,
     decide_eq_false_iff_not, and_true] at hc
   · -- `ALLOC_FAILED`: its status at `out`, the return
-    obtain ⟨hp32, hlv⟩ : (g 43).toNat % 2 ^ 32 = allocFailed ∧ σ1.live = σ0.live := by
+    obtain ⟨hp32, hlv⟩ : (g 43).toNat % 2 ^ 32 = allocFailed ∧ σ1.live = σ0.live ∧ (4 * w m0 4 + 4 ≤ 2 ^ 63 → Host.refuses) := by
       rcases hout with ⟨-, h, hlv⟩ | ⟨hcn, -⟩
       · exact ⟨h, hlv⟩
       · exact absurd (show (18446744073709551615 : Nat) < 2 ^ 32 from hc ▸ hcn ▸ hn) (by decide)
@@ -62,7 +62,7 @@ theorem vw_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms 
     exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, [false],
       .error allocFailed, alloc_failed hK hn hle,
       status_u32 hm hr1 (by decide +kernel) (v := .un (.bytes 0 4) .W64 (.var 43)) (by decide +kernel)
-        (by rw [eval_bytes04, Nat.mod_mod]; exact hp32), hlv⟩
+        (by rw [eval_bytes04, Nat.mod_mod]; exact hp32), hlv.1, fun _ _ ↦ hlv.2 (by omega)⟩
   · -- the `Vec`: copied to the frame's words at `32`
     have hnew : VwNew S σ0 σ1 m0 st.data (w m0 4) (g 42).toNat (g 43).toNat (g 44).toNat :=
       hout.resolve_left fun h ↦ hc (h.1.trans cap_ones)

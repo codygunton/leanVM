@@ -11,6 +11,8 @@ import ProverX64V3Clmul.Runtime.Join
 import ProverX64V3Clmul.Runtime.OwnFrame
 import ProverX64V3Clmul.Runtime.Publish
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.ImageProveFits
+public meta import ProverAsm.Witness.LayoutBuild
 
 /-!
 # One state at the build's start with a pool of two threads (x86-64)
@@ -71,16 +73,16 @@ def inRegsK : List (BitVec 64 × Nat) := [(pg, 24), (ins, 48), (ex, 296), (bk, 2
 def argsK : BuildArgs := { argsB with bytecodeCount := #[], layout := layoutW, inputs := fun p ↦ InRegions inRegsK p }
 
 section
-variable [Kraken.Labels] [End] (G C : Label → Nat)
+variable [Host] [End] (G C : Label → Nat)
 
 /-- The memory. Irreducible, so that no check evaluates its bytes. -/
 @[irreducible] noncomputable def dK : DataMem := storeAll (dT G C) entsK
 
 /-- The state at 118. -/
-noncomputable def mK : MachineData := { regs := sB.regs, dmem := dK G C }
+noncomputable def mK : MachineData := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := sB.regs, dmem := dK G C }
 
 /-- A state at the entry of the function whose frame this is. -/
-noncomputable def mE : MachineData := { regs := { rsp := 0x100B48, rsi := 0x300000 }, dmem := dK G C }
+noncomputable def mE : MachineData := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := { rsp := 0x100B48, rsi := 0x300000 }, dmem := dK G C }
 
 end
 
@@ -88,15 +90,15 @@ end
 
 public section
 
-theorem entsK_len : ∀ e ∈ entsK, e.2.2.length = e.2.1 := by decide +kernel
+theorem entsK_len : ∀ e ∈ entsK, e.2.2.length = e.2.1 := by heavy_decide
 
-theorem layOkK : LayOk (entsK.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
+theorem layOkK : LayOk (entsK.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
 
 /-- Placement `i`'s words: its tag, and a `Some`'s `variable_count` and `index`. -/
 theorem plWs_ok : ∀ i < 210, ∀ j < 3, (j = 0 → plWs[3 * i + j]! = (pls[i]!).elim 0 (fun _ ↦ 1)) ∧
     (j = 1 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.variableCount) ∧
     (j = 2 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.index) ∧ plWs[3 * i + j]! ≤ 15 := by
-  decide +kernel
+  heavy_decide
 
 /-- The layout holds at each address `a0` with its 26 words, where its placements' buffer holds their words. -/
 theorem layoutAt_of {d : DataMem} {a0 : BitVec 64} (hly : HoldsAt d a0 (layWs.flatMap w))
@@ -210,7 +212,7 @@ theorem k_bk : HoldsAt (dK G C) bk (bkWs.flatMap w) := holdK (e := (bk, 24, bkWs
 theorem k_pl : HoldsAt (dK G C) pl (plWs.flatMap w) := holdK (e := (pl, 5040, plWs.flatMap w)) (List.mem_of_getElem? (i := 7) rfl)
 
 omit [Host] [End] in
-theorem entsK_at : ∀ e ∈ entsK, 0x100000 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x220018 := by decide +kernel
+theorem entsK_at : ∀ e ∈ entsK, 0x100000 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x220018 := by heavy_decide
 
 /-- Off the arguments the memory is the one of the fill. -/
 theorem sameK (h : q.toNat < 0x100000 ∨ 0x220018 ≤ q.toNat) : (dK G C).get? q = (dT G C).get? q := by
@@ -242,7 +244,7 @@ theorem keptK : Kept (dT G C) (dK G C) := fun q hq ↦ by
 omit [End] in
 /-- A region of the image is among the GOT slots or in the windows, by address. -/
 theorem image_where (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed ++ proveImageAll.writable) (hq : InRange r.1 r.2 q) :
-    q.toNat < 648 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) := by
+    q.toNat < 4744 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) := by
   obtain ⟨A, e, h⟩ := region_at hF hr
   have key : ∀ l, ImageWindows.Inside (ImageWindows.idxAddr proveLabels) (fun _ ↦ 0x4000) l r → 0x1000000 ≤ q.toNat := fun l ⟨D, e', h1, h2⟩ ↦ by
     have hD : D % 2 ^ 64 = A % 2 ^ 64 := by
@@ -423,7 +425,7 @@ theorem inTaskK (hF : HostFacts G C) (hT : ThreadFacts C) : WordAt (dK G C) (tbP
   (entryT (B := 0) (S := 0) hF hT (by decide)).inTask.of_agree fun i hi ↦ sameK (.inr (show 0x220018 ≤ (tbP + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 i).toNat by have := task_at hF (ProverAsm.Runtime.inRange_add hi); omega))
 
 /-- A byte below the heap or of the thread's block is none of the runtime's, in no block and in no object of the call. -/
-theorem off_runK (hS : S ≤ 0x40000) (h : q.toNat < 648 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ 0x30000000 ≤ q.toNat) :
+theorem off_runK (hS : S ≤ 0x40000) (h : q.toNat < 4744 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ 0x30000000 ≤ q.toNat) :
     OffRun σL (S + 2888) 0 (fun _ ↦ False) 0 0 (mE G C) q := by
   refine ⟨fun ho ↦ by have := ownK ho; omega, fun b hb hx ↦ by have := live_at hb hx; omega, ?_⟩
   rintro (hx | hx | hx | hx)
@@ -459,7 +461,7 @@ theorem callK (hF : HostFacts G C) (hS : S ≤ 0x40000) : CallImage proveImageAl
 noncomputable abbrev holdOfK (G C : Label → Nat) : HoldSet := warmHold σL tbP 2 pE wE (scW C) (mE G C).dmem
 
 omit [End] in
-theorem fixed_where (hF : HostFacts G C) (h : InRegions proveImageAll.fixed q) : (q.toNat < 648 ∨ 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∧ GotApart q 1 := by
+theorem fixed_where (hF : HostFacts G C) (h : InRegions proveImageAll.fixed q) : (q.toNat < 4744 ∨ 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∧ GotApart q 1 := by
   obtain ⟨r, hr, hq⟩ := h
   exact ⟨image_where hF (List.mem_append_left _ hr) hq, got_one ((link_ok hF).got r (List.mem_append_left _ hr)) hq⟩
 
@@ -471,8 +473,8 @@ theorem tls_where (hT : ThreadFacts C) {i : Nat} (h : TlsByte (scW C) i q) (hi :
   · exact word_at hT hi h
 
 /-- **A held byte** is a GOT slot's or from the image on, and none of the runtime's slots. -/
-theorem held_where (hF : HostFacts G C) (hT : ThreadFacts C) (h : (holdOfK G C).F q) : (q.toNat < 648 ∨ 0x1000000 ≤ q.toNat) ∧ GotApart q 1 := by
-  have hi : 0x1000000 ≤ q.toNat → (q.toNat < 648 ∨ 0x1000000 ≤ q.toNat) ∧ GotApart q 1 := fun h ↦ ⟨.inr h, WarmProve.got_byte hF (by omega)⟩
+theorem held_where (hF : HostFacts G C) (hT : ThreadFacts C) (h : (holdOfK G C).F q) : (q.toNat < 4744 ∨ 0x1000000 ≤ q.toNat) ∧ GotApart q 1 := by
+  have hi : 0x1000000 ≤ q.toNat → (q.toNat < 4744 ∨ 0x1000000 ≤ q.toNat) ∧ GotApart q 1 := fun h ↦ ⟨.inr h, WarmProve.got_byte hF (by omega)⟩
   rcases h with h | (h | ⟨r, hr, h⟩ | h | ⟨i, hi', h⟩) | ⟨b, hb, -, h⟩
   · have h : 2 ^ 62 ≤ q.toNat := h.1
     exact hi (by omega)
@@ -744,10 +746,10 @@ theorem label_apart (hF : HostFacts G C) {x y : Label × Nat} (hx : x.1 ∈ prov
   ImageWindows.inside_apart (r := (addrOf x.1, x.2)) (r' := (addrOf y.1, y.2)) (windows hF) hx.1 hy.1 hne ⟨_, hF.data _ hx.1, Nat.le_refl _, Nat.add_le_add_left hx.2 _⟩ ⟨_, hF.data _ hy.1, Nat.le_refl _, Nat.add_le_add_left hy.2 _⟩
 
 omit [Host] [End] in
-theorem labels_in : ∀ x ∈ apartLabels ++ constLabels, x.1 ∈ proveLabels ∧ x.2 ≤ 0x4000 := by decide +kernel
+theorem labels_in : ∀ x ∈ apartLabels ++ constLabels, x.1 ∈ proveLabels ∧ x.2 ≤ 0x4000 := by heavy_decide
 
 omit [Host] [End] in
-theorem labels_ne : (apartLabels.Pairwise fun x y ↦ x.1 ≠ y.1) ∧ ∀ x ∈ constLabels, ∀ y ∈ apartLabels, x.1 ≠ y.1 := by decide +kernel
+theorem labels_ne : (apartLabels.Pairwise fun x y ↦ x.1 ≠ y.1) ∧ ∀ x ∈ constLabels, ∀ y ∈ apartLabels, x.1 ≠ y.1 := by heavy_decide
 
 omit [End] in
 /-- The regions `vt` and `rc` go from the read-only ones to the ones that are pairwise apart (the converse of `regionsRo_back`). -/

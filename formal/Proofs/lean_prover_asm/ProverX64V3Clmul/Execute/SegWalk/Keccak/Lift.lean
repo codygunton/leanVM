@@ -71,7 +71,7 @@ theorem block_pos (hv : VecHdr) {n : Nat} (hn : 0 < n) : ∀ b ∈ hv.block n, 0
 /-! ## The handler's precondition from the loop's -/
 
 section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {m : MachineData}
+variable [Host] {c : Ctx} {s : LS} {m : MachineData}
 
 /-- **`keccak_steps` at the handler's entry** (`LanesPre`), from the loop's `Held`: its header
 `hk` (`LoopKit.lanes_block`), its block `s.lb`. -/

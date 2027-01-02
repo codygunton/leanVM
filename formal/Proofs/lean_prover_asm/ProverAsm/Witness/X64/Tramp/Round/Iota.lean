@@ -44,7 +44,7 @@ theorem mem_iotaKept {r : Reg64} (h : r ∉ iotaRegs) : r ∈ iotaKept := by
   cases r <;> simp_all [iotaRegs, iotaKept]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The address of the round constant of round `r`. -/
 def rcWordAddr (r : Nat) : BitVec 64 :=

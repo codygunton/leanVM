@@ -47,7 +47,7 @@ def handleError : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
 /-- The precondition, for the runtime `rt` with a stack budget `S` for `calloc` and its state `σ`:
 the runtime's precondition with 16 more bytes of stack, the calling rule, `out` data memory
 apart from the stack and from the runtime's memory, and `calloc`'s GOT slot. -/
-def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def PadPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let r := rspOf m; let out := reg m .rdi
   RtPre rt (S + 16) σ m ∧ CallRule m ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (r - BitVec.ofNat 64 (S + 16)) (S + 24) ∧ GotAt m (S + 16) [(out, 24)] ["calloc"] ∧
@@ -57,11 +57,11 @@ def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineD
 memory changed only there, returned in `m2` with `CallocPost` and a nonzero buffer; `out` holds
 the capacity `15`, the buffer and the length `15`, memory is `m2`'s elsewhere, RAX is `out` and
 the callee-saved registers are the entry's. -/
-def PadPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def PadPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let out := reg m .rdi
   ∃ m1 m2 : MachineData, reg m1 .rdi = 120#64 ∧ reg m1 .rsi = 1#64 ∧
     rspOf m1 = rspOf m - 16#64 ∧ SameOutside m.dmem m1.dmem (InRange (rspOf m - 16#64) 16) ∧
-    CallocPost rt S σ m1 m2 ∧ reg m2 .rax ≠ 0 ∧
+    CallocPost rt S σ m1 m2 Host.refuses ∧ reg m2 .rax ≠ 0 ∧
     SameOutside m2.dmem m'.dmem (InRange out 24) ∧ KeccakF.WordAt m'.dmem out 15#64 ∧
     KeccakF.WordAt m'.dmem (out + 8#64) (reg m2 .rax) ∧
     KeccakF.WordAt m'.dmem (out + 16#64) 15#64 ∧ reg m' .rax = out ∧
@@ -100,7 +100,7 @@ theorem fill_regs : fill.out.reg .rsp = some (.ptr 0 ((16 + 8 : Nat) : Int)) ∧
 
 theorem fail_exit : fail.exit = .call handleError := by decide +kernel
 
-theorem tst_eval [Kraken.Labels] (m : MachineData) (regions : List (BitVec 64 × Nat))
+theorem tst_eval [Host] (m : MachineData) (regions : List (BitVec 64 × Nat))
     (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval
       (Env.ofMachine m regions vars ret) = (NativeRustcX64.reg m .rax == 0) := by
@@ -117,9 +117,9 @@ theorem handleError_stop : handleError ∈ stopEntries := by decide
 theorem sub_add_16 (r : BitVec 64) : r - 16#64 + BitVec.ofNat 64 16 = r :=
   BitVec.sub_add_cancel r 16#64
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A write that does not cover byte `o + i` of region `r` leaves the newest write there. -/
 theorem findWrite_skip {r o i : Nat} {w : Write} {ws : List Write}
     (hw : ¬ (w.r = r ∧ w.off ≤ o + i ∧ o + i < w.off + w.n)) {v : Sym}

@@ -34,7 +34,7 @@ theorem xor63_le : ∀ b < 128, (b < 64 ∨ b = 127) →
   decide +kernel
 
 /-- **The depth is at most `64`.** -/
-theorem depthS_le [Kraken.Labels] (E : Env) : (depthS.eval E).toNat ≤ 64 := by
+theorem depthS_le [Host] (E : Env) : (depthS.eval E).toNat ≤ 64 := by
   show (BinOp.apply .xor .W32 (if CmpOp.apply .eq .W64 (xorS.eval E) (BitVec.ofNat 64 0) = true then
     BitVec.ofNat 64 127 else UnOp.apply .bsr .W64 (xorS.eval E)) (BitVec.ofNat 64 63)).toNat ≤ 64
   split

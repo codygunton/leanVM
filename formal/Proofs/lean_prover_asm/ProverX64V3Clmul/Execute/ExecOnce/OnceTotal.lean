@@ -82,7 +82,7 @@ end
 public section
 
 /-- **The postcondition with the machine's pages** gives the one for `pagedReprOf`, for the page counts that `N` allows. -/
-theorem post_pagedOf [Kraken.Labels] {Block : Type} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {V : ExecVocab} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {rt : Runtime} {S : Nat} {σ : RtState}
+theorem post_pagedOf [Host] {Block : Type} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {V : ExecVocab} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {rt : Runtime} {S : Nat} {σ : RtState}
     {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {seg : Bool} {m m' : MachineData}
     (h : ExecuteOncePost V (pagedRunOf N e ks) (runRepr Block) rt S σ H program seg m m') : ExecuteOncePost V (oneRun e ks) (pagedReprOf Block N) rt S σ H program seg m m' := by
   obtain ⟨σ', H', hS, o, ks', ebl, kbl, hR, hv, hO, hs, ht⟩ := h
@@ -92,7 +92,7 @@ theorem post_pagedOf [Kraken.Labels] {Block : Type} {N : Execution (EntryTypes R
     exact ⟨σ', H', hS, .ok (some e), ks', ebl, kbl, .inr ⟨rfl, rfl⟩, hv, hO, ⟨h1, h2, P, hP, h3⟩, fun _ ↦ ht ⟨_, rfl⟩⟩
 
 /-- **The postcondition with the machine's pages** gives the one for `pagedRepr`. -/
-theorem post_paged [Kraken.Labels] {Block : Type} {V : ExecVocab} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {rt : Runtime} {S : Nat} {σ : RtState}
+theorem post_paged [Host] {Block : Type} {V : ExecVocab} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {rt : Runtime} {S : Nat} {σ : RtState}
     {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {seg : Bool} {m m' : MachineData}
     (h : ExecuteOncePost V (pagedRun e ks) (runRepr Block) rt S σ H program seg m m') : ExecuteOncePost V (oneRun e ks) (pagedRepr Block) rt S σ H program seg m m' :=
   post_pagedOf (N := fun e P ↦ e.mem.pages ≤ P) h

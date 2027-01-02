@@ -42,7 +42,7 @@ def sharedMem [Kraken.Labels] (tb : BitVec 64) (M : BitVec 64 → Prop) (t : Opt
 open Classical in
 /-- **What the code before `cpu::prove` holds**, from the memory `d` with the runtime at `σ`: the hole, the bytes that
 the image fixes, and the shared memory `H` with the live blocks that have a byte of it. -/
-noncomputable def sharedHold [Kraken.Labels] (σ : RtState) (H : BitVec 64 → Prop) (d : DataMem) : HoldSet where
+noncomputable def sharedHold [Host] (σ : RtState) (H : BitVec 64 → Prop) (d : DataMem) : HoldSet where
   F q := InHole q ∨ InRegions proveImageAll.fixed q ∨ HeldMem σ H q
   L := σ.live.filter fun b ↦ decide (Meets H b)
   d₀ := d
@@ -50,16 +50,16 @@ noncomputable def sharedHold [Kraken.Labels] (σ : RtState) (H : BitVec 64 → P
   thr := σ.thr
 
 section
-variable [Kraken.Labels] {σ σ0 : RtState} {tb cell : BitVec 64} {off n unit S : Nat} {R M H : BitVec 64 → Prop}
+variable [Host] {σ σ0 : RtState} {tb cell : BitVec 64} {off n unit S : Nat} {R M H : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m m0 : MachineData} {t : Option GPowHdr} {q : BitVec 64}
 
-omit [Kraken.Labels] in
-theorem mem_shared [Kraken.Labels] {d : DataMem} {b : BitVec 64 × Nat} :
+omit [Host] in
+theorem mem_shared [Host] {d : DataMem} {b : BitVec 64 × Nat} :
     b ∈ (sharedHold σ H d).L ↔ b ∈ σ.live ∧ Meets H b := by
   classical
   simp [sharedHold]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ready_listed : (∀ l ∈ readyStatics, l ∈ proveImageAll.statics) ∧
     (∀ l ∈ startStatics, l ∈ proveImageAll.statics) ∧
     (statxStateLabel, 1) ∈ proveImageAll.statics ∧ (hrkOsFunctions, 8) ∈ proveImageAll.statics ∧
@@ -116,7 +116,7 @@ theorem writable_facts (h : CallImage proveImageAll σ tb off n unit R buf cap m
     exact ⟨⟨BarFix.mapped h1 hx, (h2 q hx).1, got (h.held.cellsGot r hr) hx⟩,
       fun ⟨r', hr', hx'⟩ ↦ h.held.cellsOff r' (List.mem_append_left _ hr') r hr q hx' hx⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem table_ne : (∀ l ∈ readyStatics, l ≠ (tableLabel, tableBytes)) ∧
     (∀ l ∈ startStatics, l ≠ (tableLabel, tableBytes)) ∧
     (statxStateLabel, 1) ≠ (tableLabel, tableBytes) ∧ (hrkOsFunctions, 8) ≠ (tableLabel, tableBytes) := by

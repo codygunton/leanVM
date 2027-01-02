@@ -26,7 +26,7 @@ open ProverX64V3Clmul.KeccakGkr ProverAsm.Model.End ProverX64V3Clmul.Isa.IsaRHin
 @[expose] public section
 
 /-- **The scan's registers and locals**, `t` full buckets done, in group `g` with the mask `B`. -/
-structure Scan [Kraken.Labels] (m0 : MachineData) (h : BitVec 64) (t g B : Nat) (st : MachineState) :
+structure Scan [Host] (m0 : MachineData) (h : BitVec 64) (t g B : Nat) (st : MachineState) :
     Prop where
   rbx : (st.data.regs.get64 .rbx).toNat % 2 ^ 16 = B
   r13 : st.data.regs.get64 .r13 = ctl m0 h - BitVec.ofNat 64 (512 * g)
@@ -70,8 +70,7 @@ theorem nS_reg {r : Reg64} (h : r ≠ .rsp) : nS.reg r = some (.reg r) := by
 variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {h : BitVec 64}
   {m0 mp : MachineData} {d : List Blk} {st : MachineState} {t g B : Nat}
 
-omit [Host] in
-theorem Scan.keep [Kraken.Labels] {st' : MachineState} (I : Scan m0 h t g B st)
+theorem Scan.keep {st' : MachineState} (I : Scan m0 h t g B st)
     (hr : ∀ r ∈ [Reg64.rbx, .r13, .rbp, .r15], st'.data.regs.get64 r = st.data.regs.get64 r)
     (hw : ∀ off ∈ [8, 24], wordOf st'.data.dmem (fb m0 + BitVec.ofNat 64 off) 8 =
       wordOf st.data.dmem (fb m0 + BitVec.ofNat 64 off) 8) : Scan m0 h t g B st' where

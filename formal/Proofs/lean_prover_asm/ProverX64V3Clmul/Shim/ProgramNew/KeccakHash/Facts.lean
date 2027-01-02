@@ -96,7 +96,7 @@ theorem scratch_iff {m : MachineData} {S : Nat} (hs : S ≤ (rspOf m).toNat) {p 
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {bs : List UInt8} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {bs : List UInt8} {m0 : MachineData}
 
 theorem geo_of (hpre : KeccakHashPre rt S σ bs m0) (hS : 1008 ≤ S) : Geo S m0 bs.length := by
   obtain ⟨⟨⟨hs, hs8, -⟩, -⟩, -, -, -, hobj, -⟩ := hpre
@@ -165,7 +165,7 @@ theorem Fr.step (g : Geo S m0 n) {o o' : Nat} {d d' : MachineData} (h : Fr S m0 
   kept p hp := hk p (h.kept p hp)
   df := hdf.trans h.df
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The bytes a walk leaves**: outside the frame's first 488 bytes, where its writes lie, memory is
 the walk's start's. -/
@@ -191,7 +191,7 @@ theorem walk_fb {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' 
   unfold memByte
   cases findWrite 0 o S'.mem <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of a word loaded from the frame.** -/
 theorem byteOf_frame {d : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {o t : Nat} (ht : t < 8) :
@@ -204,7 +204,7 @@ end
 /-! ## Read-only data -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S o : Nat} {σ : RtState} {bs : List UInt8}
+variable [Host] {rt : Runtime} {S o : Nat} {σ : RtState} {bs : List UInt8}
   {m0 d : MachineData}
 
 /-- **The input is as at the entry.** -/
@@ -299,7 +299,7 @@ theorem kf_pre (hpre : KeccakHashPre rt S σ bs m0) (g : Geo S m0 bs.length) (h 
     show (reg d .rdi).toNat + 200 ≤ _ ∨ _ ≤ (reg d .rdi).toNat
     rw [hrdi, hF8]; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **After `keccak_f`**: RSP 8 into the frame, the state permuted, the callee-saved registers kept,
 memory changed only below the frame's byte 208. -/
 theorem kf_post (g : Geo S m0 bs.length) (h : Fr S m0 0 d)

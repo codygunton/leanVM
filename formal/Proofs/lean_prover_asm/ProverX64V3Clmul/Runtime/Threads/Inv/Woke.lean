@@ -38,9 +38,9 @@ theorem resume_of {rt : Runtime} {off : BitVec 64} (hsys : lib (Kraken.label! "s
     refine ⟨.inl ⟨hpc ▸ hsys, ?_⟩, fun P hP ↦ ?_⟩
     · have h := (hiff _).1 hcall
       exact (hiff _).2 ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
-        fun _ _ _ _ _ ↦ trivial⟩
+        fun _ _ _ _ _ _ ↦ trivial⟩
     · rcases hP with ⟨-, hP⟩ | ⟨hl, -⟩
-      · exact hdet _ hP es hes
+      · exact hdet.2 _ hP hdet.1 es hes
       · exact absurd (hpc ▸ hsys) hl
   exact ⟨_, .resume ht hw hb hmv rfl⟩
 

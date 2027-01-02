@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Execute.ExecutePlanNext (code)
 public section
 
 section
-variable [Kraken.Labels] {c : NC} {cur : List Region} {g : Nat → BitVec 64} {m : MachineData}
+variable [Host] {c : NC} {cur : List Region} {g : Nat → BitVec 64} {m : MachineData}
 
 /-- The state in memory as the contract's. -/
 theorem St.num {d : DataMem} {hn : VecHdr} {vn : List (String × Nat)} {ctrl : BitVec 64} {t : RawTable String Nat}

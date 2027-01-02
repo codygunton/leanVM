@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.ExecOnce (execOnly)
 
 /-- **What stays for the process** at the entry `m` of any call: `ProcessLeft`, and the statics and the thread-locals are
 data memory. -/
-structure ProcessHeld [Kraken.Labels] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit : Nat)
+structure ProcessHeld [Host] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit : Nat)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop
     extends ProcessLeft I J σ tb n unit R buf cap m where
   mapped : ∀ r ∈ I.writable ++ I.cells tb, Mapped m.dmem r.1 r.2
@@ -37,16 +37,16 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
 
 /-- **`ProcessAt` at any call**, from the checks on the file, the thread's block and what stays for the process. `hoff`: the
 layout's `@DTPOFF` of `SCRATCH`. -/
-theorem processAt_any (hX : lay.structuralOkExt spec X = true) {k size top off : Nat}
+theorem processAt_any {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {k size top off : Nat}
     (h : proverFirstOk spec lay X bs k size top = true) (hoff : layoutAddr spec lay X scratchDtpoffLabel = some off)
     {blk : BitVec 64} (hB : BlockAt blk size top) {σ : RtState} {n unit cap : Nat} {R : BitVec 64 → Prop}
     {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ProcessHeld proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) n unit R buf cap m →
       ProcessAt proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) off n unit R buf cap m := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   intro L
-  have hadr := layoutAddr_host hX
+  have hadr := layoutAddr_host (Lb := Lb) (Rf := Rf) (tp := tp) hX
   obtain ⟨hp, h⟩ := Bool.and_eq_true_iff.mp h
   split at h
   · next f hf =>

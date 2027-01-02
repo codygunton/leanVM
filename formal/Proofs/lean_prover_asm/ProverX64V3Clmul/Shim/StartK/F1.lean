@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
 /-! ## A call's ghosts -/
 
 section
-variable [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+variable [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
   {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData} {j : Nat}
 
 theorem gC_sv (h1 : res.find? (fun q ↦ q.2 == j) = none)
@@ -144,7 +144,7 @@ theorem vw4_post {o : List Bool} {names : List String} {prog : List Op}
     (hF : FCore c (lo g) d names prog m lists arms []) (hR : RecsAt c prog m (g 61) rest lists)
     (hne : rest ≠ []) (h62 : g 62 = BitVec.ofNat 64 (pcOf (rest.getD 0 [])))
     {g' : Nat → BitVec 64} (hlo : lo g' = lo g) (h61 : g' 61 = g 61) (h62' : g' 62 = g 62)
-    (h68 : (g' 68).toNat = runLen rest) (h60 : (g' 60).toNat = rest.length - runLen rest)
+    (h32 : rest.length < 2 ^ 32) (h68 : (g' 68).toNat = runLen rest) (h60 : (g' 60).toNat = rest.length - runLen rest)
     {d2 : MachineData} {new : List HeapBlock}
     (hb2 : SBase c (nameOpBlocks (lo g) ++ hintsBlocks d.dmem c.mapA ++ [] ++ new) d2)
     (hfr : ∀ o, 48 ≤ o → o < fsz + 8 →
@@ -168,9 +168,10 @@ theorem vw4_post {o : List Bool} {names : List String} {prog : List Op}
   rw [← hlo] at hF'
   have hR' : RecsAt c prog m (g' 61) (first :: tl) lists := by rw [h61]; exact hR
   have h62'' : g' 62 = BitVec.ofNat 64 (pcOf ((first :: tl).getD 0 [])) := by rw [h62', h62]
-  rcases hout with ⟨hw0, hby, rfl⟩ | ⟨hw0, hw16, ⟨hz, -, -⟩ | ⟨-, hq0, hq8, hqb, rfl⟩⟩
-  · refine ⟨o ++ [false], names, prog, m, lists, arms, first :: tl, hR', hne, h68, h60, h62'',
-      .inl ⟨by rw [h69, hw0], hby, hlead.trans fun r ↦ ?_, hF'⟩⟩
+  rcases hout with ⟨hw0, hby, rfl, hrf⟩ | ⟨hw0, hw16, ⟨hz, -, -⟩ | ⟨-, hq0, hq8, hqb, rfl⟩⟩
+  · have hrl := runLen_le (first :: tl)
+    refine ⟨o ++ [false], names, prog, m, lists, arms, first :: tl, hR', hne, h68, h60, h62'',
+      .inl ⟨by rw [h69, hw0], hby, ⟨hlead.trans fun r ↦ ?_, fun _ ↦ hrf (by rw [h68]; omega)⟩, hF'⟩⟩
     exact Leads.bind_error (f := restF c.hd c.ct names prog) (hintsAt_reserve_fail names m first tl arms) r
   · have := runLen_pos (first := first) (tl := tl)
     omega
@@ -260,7 +261,7 @@ theorem tw_vw_leaf (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.
   refine vw4_post hlead hF ⟨⟨i, hrest, h61⟩, hR.2⟩ hne h62
     (gC_lo hσ rfl (by decide) henv)
     (by rw [hsv 61 (by decide) (by decide) (by decide)]; unfold sv; rw [h61σ]; rfl)
-    (by rw [hsv 62 (by decide) (by decide) (by decide)]; unfold sv; rw [h62σ]; rfl)
+    (by rw [hsv 62 (by decide) (by decide) (by decide)]; unfold sv; rw [h62σ]; rfl) h32
     (by rw [hsv 68 (by decide) (by decide) (by decide)]; exact hc68)
     (by rw [hsv 60 (by decide) (by decide) (by decide)]; exact hc60) hb2 (fun o h48 ho ↦ ?_)
     hblk ?_ (hmem 69 24 (by simp [vwM])) (by rw [h8]; exact hmem 70 32 (by simp [vwM]))

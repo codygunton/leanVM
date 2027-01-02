@@ -30,45 +30,45 @@ public section
 variable [Host] {E : RunCfg} {k : Nat} {c : Ctx} {a : Start}
 
 /-- **From the step limit** (175): the error exit, a stop, or a pass's first state. -/
-theorem head_ef (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code k) (hE : ExecErrorNewE E c.rt c.hS) {n : Nat}
+theorem head_ef (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} (hE : HeadFails c a n → ExecErrorNewE E c.rt c.hS)
     {st : MachineState}
     (h : HeadMid k c a 175 n (fun s ↦ reached (segInterp c.plan) c.stop (xOf a s) = false) st) :
-    Eventually E.tr (fun st ↦ ExitSt k c a st ∨ ErrSt k c a st ∨ E.Stp st ∨
-      ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ DispSt k c a s0 st)) st :=
+    Eventually E.tr (fun st ↦ (HeadEnds c a n ∧ ExitSt k c a st) ∨ (HeadFails c a n ∧ ErrSt k c a st) ∨ (HeadFails c a n ∧ E.Stp st) ∨
+      ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ (c.plan.hintsAt s0.r.pc = [] ∧ DispSt k c a s0 st))) st :=
   (head_e hR hF hCI hpl hE h).bindR fun st' h' ↦ by
     rcases h' with h' | h' | ⟨s0, hs0, h'⟩ | h'
     · exact .done _ (.inr (.inl h'))
     · exact .done _ (.inr (.inr (.inl h')))
     · exact .done _ (.inr (.inr (.inr ⟨s0, hs0, .inr h'⟩)))
-    · exact (head_f hR hCI hpl h').monoR fun _ h ↦ h.elim (fun h ↦ .inr (.inr (.inl h)))
+    · exact (head_f hR hCI hpl h').monoR fun _ h ↦ h.elim False.elim
         fun h ↦ .inr (.inr (.inr h))
 
 /-- **Past the halt test** (131): the stop test, then the step limit on. -/
-theorem head_131 (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code k) (hE : ExecErrorNewE E c.rt c.hS) {n : Nat}
+theorem head_131 (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} (hE : HeadFails c a n → ExecErrorNewE E c.rt c.hS)
     {st : MachineState} (h : At131 k c a n st) :
-    Eventually E.tr (fun st ↦ ExitSt k c a st ∨ ErrSt k c a st ∨ E.Stp st ∨
-      ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ DispSt k c a s0 st)) st := by
-  have hcd : ∀ st', (ExitSt k c a st' ∨ E.Stp st' ∨
+    Eventually E.tr (fun st ↦ (HeadEnds c a n ∧ ExitSt k c a st) ∨ (HeadFails c a n ∧ ErrSt k c a st) ∨ (HeadFails c a n ∧ E.Stp st) ∨
+      ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ (c.plan.hintsAt s0.r.pc = [] ∧ DispSt k c a s0 st))) st := by
+  have hcd : ∀ st', ((HeadEnds c a n ∧ ExitSt k c a st') ∨ False ∨
       HeadMid k c a 175 n (fun s ↦ reached (segInterp c.plan) c.stop (xOf a s) = false) st') →
-      Eventually E.tr (fun st ↦ ExitSt k c a st ∨ ErrSt k c a st ∨ E.Stp st ∨
-        ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ DispSt k c a s0 st)) st' := by
+      Eventually E.tr (fun st ↦ (HeadEnds c a n ∧ ExitSt k c a st) ∨ (HeadFails c a n ∧ ErrSt k c a st) ∨ (HeadFails c a n ∧ E.Stp st) ∨
+        ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ (c.plan.hintsAt s0.r.pc = [] ∧ DispSt k c a s0 st))) st' := by
     rintro st' (h' | h' | h')
     · exact .done _ (.inl h')
-    · exact .done _ (.inr (.inr (.inl h')))
+    · exact h'.elim
     · exact head_ef hR hF hCI hpl hE h'
   refine (head_b hR hCI hpl h).bindR fun st' h' ↦ ?_
   rcases h' with h' | h' | h' | h'
-  · exact .done _ (.inr (.inr (.inl h')))
+  · exact h'.elim
   · exact head_ef hR hF hCI hpl hE h'
   · exact (head_c hR hCI hpl h').bindR hcd
   · exact (head_d hR hCI hpl h').bindR hcd
 
 /-- **The loop's head**: from `HeadSt`, the write-back, the error exit, a stop, or a pass's first
 state. -/
-theorem head_step (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code k) (hE : ExecErrorNewE E c.rt c.hS) {n : Nat}
+theorem head_step (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} (hE : HeadFails c a n → ExecErrorNewE E c.rt c.hS)
     {st : MachineState} (h : HeadSt k c a n st) :
-    Eventually E.tr (fun st ↦ ExitSt k c a st ∨ ErrSt k c a st ∨ E.Stp st ∨
-      ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ DispSt k c a s0 st)) st := by
+    Eventually E.tr (fun st ↦ (HeadEnds c a n ∧ ExitSt k c a st) ∨ (HeadFails c a n ∧ ErrSt k c a st) ∨ (HeadFails c a n ∧ E.Stp st) ∨
+      ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ (c.plan.hintsAt s0.r.pc = [] ∧ DispSt k c a s0 st))) st := by
   obtain ⟨s, hI, hn, hrbp, hr10, ⟨hpc, -, hrax⟩ | ⟨hpc, hlt⟩⟩ := h
   · refine (head_a hR hF hCI hpl hE hI hn hrbp hr10 hpc hrax).bindR fun st' h' ↦ ?_
     rcases h' with h' | h' | h' | h'
@@ -86,7 +86,7 @@ theorem head_piece {K : SegRun.WalkKit ProverAsm.Model.Hints.GPow} {LK : LoopKit
       Eventually E.tr (fun st ↦ ExitSt k c a st ∨ ErrSt k c a st ∨ E.Stp st ∨
         ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k c a s0 0 st ∨ DispSt k c a s0 st)) st :=
   fun c _ _ _ ⟨_, _, hrt, hS⟩ hCI h ↦
-    head_step hR hF hCI hpl (by unfold Ctx.hS; rw [hrt, hS]; exact hE) h
+    (head_step hR hF hCI hpl (fun _ ↦ by unfold Ctx.hS; rw [hrt, hS]; exact hE) h).monoR fun _ h ↦ h.imp And.right (Or.imp And.right (Or.imp And.right fun ⟨s0, hn, h⟩ ↦ ⟨s0, hn, h.imp_right And.right⟩))
 
 end
 

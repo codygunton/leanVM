@@ -193,9 +193,9 @@ end
 /-! ## The walk -/
 
 section
-variable [Kraken.Labels] {S F : Nat} {m0 m m1 : MachineData} {Ws Rs : List Blk} {ret : BitVec 64}
+variable [Host] {S F : Nat} {m0 m m1 : MachineData} {Ws Rs : List Blk} {ret : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wenv_wf (h0 : StackOk m0 S) (hF : F ≤ S) (hk : StackAt S m0 m) (hw : ∀ r ∈ Ws ++ Rs, Win S m0 m r)
     (hp : Ws.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hr : ∀ w ∈ Ws, ∀ r ∈ Rs, Apart w.1 w.2 r.1 r.2) :
     (wenv F m0 Ws Rs m ret).WFRo := by
@@ -209,7 +209,7 @@ theorem wenv_wf (h0 : StackOk m0 S) (hF : F ≤ S) (hk : StackAt S m0 m) (hw : �
     · exact frame_apart h0 hF (hw r (List.mem_append_right _ hr'))
     · exact hr w hw' r hr'
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem retsTo_ok [Host] {k j : Nat} {lv : List Leaf} (h : retsTo j lv = true) {env : Env}
     (hr : env.ret = (Host.addrOf (k + j)).toBitVec) : ∀ lf ∈ lv, lf.stop.RetOk env k := fun lf hlf ↦ by
   have := List.all_eq_true.mp h lf hlf
@@ -219,7 +219,7 @@ theorem retsTo_ok [Host] {k j : Nat} {lv : List Leaf} (h : retsTo j lv = true) {
   | callAt a i => exact fun h ↦ by rw [eq_of_beq h]; exact hr
   | _ => exact fun _ ↦ trivial
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **What a walk writes** is in the low `b` bytes of the frame or in a written range. -/
 theorem inLim {b : Nat} {lim : List (Nat × Nat × Nat)} (h : limOk b (Ws.map (·.2)) lim = true) {p : BitVec 64}
     (hp : InLim (wenv F m0 Ws Rs m ret) lim p) :
@@ -247,15 +247,15 @@ section
 variable {d d' b : Nat} {ex ex' : List (Nat × BitVec 64)} {pu : List (Reg64 × Nat)} {cs : List Reg64} {S1 : SState}
   {lim : List (Nat × Nat × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_ra : (F, (retOf m0).toBitVec) ∈ ex ++ svOf F m0 pu :=
   List.mem_append_right _ (List.mem_append_right _ (List.mem_singleton_self _))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_pu {q : Reg64 × Nat} (h : q ∈ pu) : (q.2, reg m0 q.1) ∈ ex ++ svOf F m0 pu :=
   List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨q, h, rfl⟩))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem above (h : aboveOk b F ex pu = true) {q : Nat × BitVec 64} (hq : q ∈ ex ++ svOf F m0 pu) :
     b ≤ q.1 ∧ q.1 + 8 ≤ F + 8 := by
   simp only [aboveOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
@@ -272,7 +272,7 @@ theorem Fr.load (h : Fr F d ex pu cs m0 m) {o : Nat} {x : BitVec 64} (hq : (o, x
   have hw : WordAt (wenv F m0 Ws Rs m ret).mem0 (fr F m0 + BitVec.ofNat 64 o) 8 x.toNat := h.saved (o, x) hq
   rw [Sym.eval, load_word (congrArg (· + BitVec.ofNat 64 o) hb) hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One more word of the frame is known. -/
 theorem Fr.add (h : Fr F d ex pu cs m0 m) {o : Nat} {x : BitVec 64}
     (hw : WordAt m.dmem (fr F m0 + BitVec.ofNat 64 o) 8 x.toNat) : Fr F d ((o, x) :: ex) pu cs m0 m :=
@@ -282,7 +282,7 @@ theorem Fr.add (h : Fr F d ex pu cs m0 m) {o : Nat} {x : BitVec 64}
     · exact hw
     · exact h.saved q hq, h.cs, h.df⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Fewer words of the frame. -/
 theorem Fr.sub (h : Fr F d ex pu cs m0 m) (hs : ∀ q ∈ ex', q ∈ ex) : Fr F d ex' pu cs m0 m :=
   ⟨h.rsp, fun q hq ↦ h.saved q (by
@@ -331,7 +331,7 @@ theorem Fr.next (h : Fr F d ex pu cs m0 m) (h0 : StackOk m0 S) (hF : F ≤ S) (h
     · exact win_off (hW w hw) (frame_scr h0 hF (by omega)) h
   · exact (hm.regs r _ (of_decide_eq_true (List.all_eq_true.mp hcs r hr))).trans (h.cs r hr)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A call keeps the frame**: its writes `V` miss the kept words, at `b` and above. RSP was at the frame's base. -/
 theorem Fr.call {V : BitVec 64 → Prop} {m2 : MachineData} (h : Fr F 0 ex pu cs m0 m1)
     (hsv : ∀ r, calleeSaved r = true → reg m2 r = reg m1 r)
@@ -394,7 +394,7 @@ theorem call_avoid {S' : Nat} {G : BitVec 64 → Prop} {tk : List Blk} (hB : Bod
   · exact hz (hB.zone _ (htk _ h))
   · exact not_isNone_of_isSome (hB.stack h0 ht _ hsc) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Fr.rsp0 {ex : List (Nat × BitVec 64)} {pu : List (Reg64 × Nat)} {cs : List Reg64}
     (h : Fr F 0 ex pu cs m0 m1) : rspOf m1 = fr F m0 := h.rsp.trans (BitVec.add_zero _)
 

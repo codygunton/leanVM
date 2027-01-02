@@ -15,7 +15,7 @@ stack, the callee-saved registers kept.
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.ProductsInto (inBytes_getElem? flatMap_length_uniform)
@@ -40,7 +40,7 @@ theorem msgW_cover {o : Nat} (ho : o < 12) : ∃ q ∈ msgW, q.2 = 8 * o := by
 
 /-- **The message stored**: the walk's leaf `S` wrote each total's ghost to its word of region 1 (at
 `a`, 96 bytes); the totals the message `M` (`QF`). -/
-theorem msgAt_of_store [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {a : BitVec 64}
+theorem msgAt_of_store [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {a : BitVec 64}
     (b1 : env.regions[1]? = some (a, 96)) (hmn : a.toNat + 96 ≤ 2 ^ 64)
     (hst : ∀ q ∈ msgW, ∀ t < 8, findWrite 1 (q.2 + t) S.mem = some (.var q.1, t)) {M : Msg} {d : MachineData}
     (hQ : QF M env.vars d) : MsgAt m.dmem a M := by
@@ -70,16 +70,17 @@ theorem msgAt_of_store [Kraken.Labels] {env : Env} {S : SState} {m : MachineData
 section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- **The final store and the return.** -/
 theorem f923_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 f923 (QF (rmsWindow R fullPairs identity eq values index)) g st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually C.tr (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       TaskPost S [(reg m0 .rdi, 96)]
         (fun d ↦ MsgAt d (reg m0 .rdi) (rmsWindow R fullPairs identity eq values index)) m0 st'.data) st := by
   obtain ⟨⟨hdf, hmem⟩, hQ⟩ := hA.p
-  refine At2.walk hp hA (cuts := []) (jt := jt) w923 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := []) (jt := jt) w923 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hok := exit923
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc hok
   have hww : writesWithin w923.S0 (dirtyB ++ [(1, 0, 96)]) = true := by

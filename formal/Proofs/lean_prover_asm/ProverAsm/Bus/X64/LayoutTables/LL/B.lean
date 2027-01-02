@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A tag word's low bit, as `testb $1` reads it. -/
-theorem tag_test [Kraken.Labels] (env : Env) (j : Nat) :
+theorem tag_test [Host] (env : Env) (j : Nat) :
     (SBool.cmp .eq .W8 (.bin .and .W8 (.var j) (.lit 1)) (.lit 0)).eval env = decide ((env.vars j).toNat % 2 = 0) := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.vars j) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = _
   simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits]
@@ -35,7 +35,7 @@ theorem tag_test [Kraken.Labels] (env : Env) (j : Nat) :
   omega
 
 /-- A tag word's low bit set, as `testb $1; jne` reads it. -/
-theorem tag_not [Kraken.Labels] (env : Env) (j : Nat) :
+theorem tag_not [Host] (env : Env) (j : Nat) :
     (SBool.not (SBool.cmp .eq .W8 (.bin .and .W8 (.var j) (.lit 1)) (.lit 0))).eval env =
       decide ((env.vars j).toNat % 2 = 1) := by
   show (!(SBool.cmp .eq .W8 (.bin .and .W8 (.var j) (.lit 1)) (.lit 0)).eval env) = _
@@ -114,7 +114,7 @@ theorem bm1t_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) 
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (bN1 true)
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL (aFs F1 F2)) [(g' 54, 16)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wBM1t ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 54, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] ((bM1 true).envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 54 ≠ 0 := fun h0 => by
     have := (zero_test (.var 54) hc.1).mpr h0
@@ -149,7 +149,7 @@ theorem bm2t_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) 
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (bN2 true)
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL (aFs F1 F2)) [(g' 54, 16), (g' 57, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wBM2t ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 57, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] ((bM2 true).envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 57 ≠ 0 := fun h0 => by
     have := (zero_test (.var 57) hc.1).mpr h0
@@ -201,7 +201,7 @@ theorem bm1f_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) 
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (bN1 false)
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL ([])) [(g' 54, 16)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wBM1f ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 54, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] ((bM1 false).envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 54 ≠ 0 := fun h0 => by
     have := (zero_test (.var 54) hc.1).mpr h0
@@ -234,7 +234,7 @@ theorem bm2f_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) 
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 (bN2 false)
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL ([])) [(g' 54, 16), (g' 57, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wBM2f ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 57, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] ((bM2 false).envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 57 ≠ 0 := fun h0 => by
     have := (zero_test (.var 57) hc.1).mpr h0

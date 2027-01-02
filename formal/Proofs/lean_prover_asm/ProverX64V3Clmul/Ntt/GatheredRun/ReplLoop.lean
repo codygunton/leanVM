@@ -286,7 +286,7 @@ theorem dispatch_win (hd : DrainSpecMachine rt S cell off)
       (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 y.eff (CellsLate σ wp T tbs off) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o :=
-  dispatch_src hd hA hk hkr hka hkf (task_runs hk hL) hgp hg hfit hroom hn hm hstop hS
+  dispatch_src hd hA hk hkr hka hkf (fun short => @task_runs (Host.because short) _ _ _ _ hk hL) hgp hg hfit hroom hn hm hstop hS
 
 end
 

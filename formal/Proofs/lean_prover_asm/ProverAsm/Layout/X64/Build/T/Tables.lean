@@ -18,7 +18,7 @@ open ProverAsm.Statement ProverAsm.Statement.Build.X64
 public section
 
 section
-variable [Kraken.Labels] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
     : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop} {q : BitVec 64}
@@ -75,7 +75,7 @@ theorem rod_table {t : Label × List UInt8} (ht : t ∈ buildTables ++ blockLane
   · rw [List.mem_singleton.1 ht]
     exact List.mem_append_right _ (List.mem_cons_self (a := (TranscriptTier.rcAddr, 192)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blT_mem {t : Label × List UInt8} (ht : t ∈ blockLanesTables ++ ProverAsm.Statement.Keccak.linearTables ++
     ProverAsm.Statement.Keccak.keccakFTables) :
     t ∈ buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++

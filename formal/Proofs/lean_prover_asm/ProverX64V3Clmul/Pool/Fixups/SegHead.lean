@@ -52,7 +52,7 @@ theorem out_byte {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 64) {j 
 
 omit [Host] in
 /-- **A segment with a fixup has an entry in its overlay**: the count of the items is not zero. -/
-theorem no_items [Kraken.Labels] {env : Env} {d : DataMem} {o : BitVec 64} {s : Segment} {fp ctrl : BitVec 64} {t : RawTable Over}
+theorem no_items [Host] {env : Env} {d : DataMem} {o : BitVec 64} {s : Segment} {fp ctrl : BitVec 64} {t : RawTable Over}
     {cp : Nat → BitVec 64} {nch : Nat → Nat} {addr : Nat → BitVec 64} {l : List (BitVec 64 × Nat)}
     (hld : ∀ {off v : Nat}, WordAt d (o + BitVec.ofNat 64 off) 8 v → env.load 1 off 8 = BitVec.ofNat 64 v)
     (hseg : SegFixupsAt d o s fp ctrl t cp nch addr l) (hn : 0 < s.fixups.size) : cNoItems.eval env = false := by

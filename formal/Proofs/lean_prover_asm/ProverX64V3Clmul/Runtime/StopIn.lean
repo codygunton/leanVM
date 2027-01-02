@@ -22,14 +22,14 @@ open ProverAsm.Statement.RawVec
 @[expose] public section
 
 /-- **A failed allocation is among the stops `Stp`.** -/
-class AllocEnds [Kraken.Labels] (Stp : MachineState → Prop) : Prop where
+class AllocEnds [Host] (Stp : MachineState → Prop) : Prop where
   alloc : ∀ {st : MachineState}, AllocAbort st → Stp st
 
-instance [Kraken.Labels] : AllocEnds AllocAbort := ⟨id⟩
+instance [Host] : AllocEnds AllocAbort := ⟨id⟩
 
-instance [Kraken.Labels] : AllocEnds AtAllocFailure := ⟨(·.1)⟩
+instance [Host] : AllocEnds AtAllocFailure := ⟨(·.1)⟩
 
-instance [Kraken.Labels] : AllocEnds AtStop := ⟨fun h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1⟩
+instance [Host] : AllocEnds AtStop := ⟨fun h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1⟩
 
 /-- **`do_reserve_and_handle`'s copy `sym`**, for a list with no room for what comes, the elements in all being `few`: it returns with its postcondition, or
 stops in `Stp`. -/

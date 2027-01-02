@@ -67,7 +67,7 @@ structure Held (H : HoldSet) (σ : RtState) (d : DataMem) : Prop where
   hole : ∀ q, H.F q → InHole q → (H.d₀.get? q).isNone
   own : ∀ q, H.F q → ¬ InHole q → ¬ σ.own q
   vis : ∀ b ∈ σ.live, b ∉ H.L → ∀ i < b.2, ¬ H.F (b.1 + BitVec.ofNat 64 i)
-  hid : ∀ b ∈ H.L, b ∈ σ.live ∧ (NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) ∧
+  hid : ∀ b ∈ H.L, b ∈ σ.live ∧ (NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) ∧
     ∀ i < b.2, H.F (b.1 + BitVec.ofNat 64 i) ∧ ¬ InHole (b.1 + BitVec.ofNat 64 i)
   disj : LiveDisjoint σ
   threads : σ.tls = H.tls ∧ σ.thr = H.thr
@@ -241,7 +241,7 @@ end
 /-! ## At a call -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`H` at a call** from `m` with the runtime at `σ` and `S` bytes of stack: held, off the call's stack and off the
 runtime's GOT slots. -/
@@ -256,12 +256,12 @@ variable {rt : Runtime} {H : HoldSet} {S : Nat} {σ σ' : RtState} {m m' : Machi
 theorem HeldAt.not_scratch (h : HeldAt H S σ m) {q : BitVec 64} (hq : H.F q) : ¬ scratch m S q := fun hs ↦
   h.stack q hq (Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem liveApart_hold (h : LiveApart σ d) (hH : Held H σ d) : LiveApart (σ.hold H) d :=
   ⟨fun b hb i hi ho ↦ ho.elim (h.1 b (mem_hold.mp hb).1 i hi) (hH.vis b (mem_hold.mp hb).1 (mem_hold.mp hb).2 i hi),
     h.2.1.filter _, fun b hb ↦ h.2.2 b (mem_hold.mp hb).1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem liveApart_unhold (h : LiveApart (σ.hold H) d) (hH : Held H σ d) : LiveApart σ d := by
   refine ⟨fun b hb i hi ho ↦ ?_, hH.disj, fun b hb ↦ ?_⟩
   · by_cases hL : b ∈ H.L
@@ -354,7 +354,7 @@ theorem HeldAt.inner {S' : Nat} (hF : HeldAt H S σ m) (h : Held H σ' m'.dmem)
     (hs : ∀ q, scratchRet m' S' q → scratchRet m S q) : HeldAt H S' σ' m' :=
   { toHeld := h, stack := fun q hq hx ↦ hF.stack q hq (hs q hx), got := hF.got }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The held runtime keeps a live block only if `rt` does, and `rt` keeps the hidden ones. -/
 theorem keepsLive_unhold (h : KeepsLive (σ.hold H) (σ'.hold H)) (hH : Held H σ' d) : KeepsLive σ σ' := fun b hb ↦ by
   by_cases hL : b ∈ H.L

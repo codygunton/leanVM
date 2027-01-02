@@ -8,6 +8,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.VMessage.Search.Cuts
 public meta import ProverAsm.Bus.X64.Products.Closure.KitSearch
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.MessageClosure0
+import ProverAsm.Heavy
 
 /-!
 # `vertical::message`'s task: the search's walks
@@ -60,26 +61,26 @@ theorem sf_kinds : kindsOk sf ksS 8 = true := by decide
 theorem se_kinds : kindsOk se ksS 8 = true := by decide
 
 theorem eL0 : edgeOk2 [] lc sn 8 wL.S0 dirtyB = true ∧ (lc.dirty ++ dirtyB).all (covered [] [] lc sn) = true := by
-  decide +kernel
+  heavy_decide
 theorem eL1 : edgeOk2 σL1 lc sp 8 wL.S1 dirtyB = true ∧ (lc.dirty ++ dirtyB).all (covered σL1 [] lc sp) = true := by
-  decide +kernel
+  heavy_decide
 theorem eL2 : edgeOk2 σL2 lc sf 8 wL.S2 dirtyB = true ∧ (lc.dirty ++ dirtyB).all (covered σL2 [] lc sf) = true := by
-  decide +kernel
+  heavy_decide
 theorem eP1 : edgeOk2 (σP1 8 31) sp sp 8 wP.S0 dirtyB = true ∧
     (sp.dirty ++ dirtyB).all (covered (σP1 8 31) [] sp sp) = true := by
-  decide +kernel
+  heavy_decide
 theorem eP2 : edgeOk2 (σP2 8 31) sp sf 8 wP.S1 dirtyB = true ∧
     (sp.dirty ++ dirtyB).all (covered (σP2 8 31) [] sp sf) = true := by
-  decide +kernel
+  heavy_decide
 theorem eF0 : edgeOk2 [] sf sn 8 wF.S0 dirtyB = true ∧ (sf.dirty ++ dirtyB).all (covered [] [] sf sn) = true := by
-  decide +kernel
+  heavy_decide
 theorem eF1 : edgeOk2 (σE 8 31) sf se 8 wF.S1 dirtyB = true ∧
     (sf.dirty ++ dirtyB).all (covered (σE 8 31) [] sf se) = true := by
-  decide +kernel
+  heavy_decide
 theorem eE0 : edgeOk2 [] se head 8 wE.S0 dirtyB = true ∧ (se.dirty ++ dirtyB).all (covered [] [] se head) = true := by
-  decide +kernel
+  heavy_decide
 theorem eE1 : edgeOk2 [] se sn 8 wE.S0 dirtyB = true ∧ (se.dirty ++ dirtyB).all (covered [] [] se sn) = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

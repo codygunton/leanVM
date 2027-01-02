@@ -36,7 +36,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {x : PCx} {H : StrHdr} {ss : List StrE} {ps hsv : List Nat}
+variable [Host] {c : Call} {x : PCx} {H : StrHdr} {ss : List StrE} {ps hsv : List Nat}
   {tm : String → Option Nat} {lp : BitVec 64} {L : Nat} {lq : Nat → BitVec 64} {ln fs : Nat → Nat}
   {G : DataMem → Prop} {mf nc : Nat} {v0 v1 : E} {g : Nat → BitVec 64} {h : GPowHdr} {pt : VecHdr}
   {pg : Nat → BitVec 64} {d0 d : MachineData} {σ' : RtState} {bl : List Region} {R : BitVec 64 → Prop} {K : HeldLaws}

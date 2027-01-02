@@ -5,6 +5,11 @@ public import ProverAsm.Witness.EntryProve
 public import ProverAsm.Witness.LibHost
 import ProverX64V3Clmul.Shim.Main
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.EntryProve
+public meta import ProverAsm.Witness.ImageProveFits
+public meta import ProverAsm.Witness.PlaceCells
+public meta import ProverAsm.Witness.PlaceHost
+public meta import ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
 
 /-!
 # A state at the first call of Prove
@@ -35,7 +40,7 @@ open ProverAsm.Witness.EntryLoaded (dm argR wInput nat_ofNat nat_add no_buf not_
 def entryLabels : List Label :=
   proveLabels ++ (labels execOnly ++ (proveImageAll.jumps.flatMap (·.2) ++ ["__cxa_thread_atexit_impl"]))
 
-theorem few_labels : entryLabels.length ≤ 0x3C00 := by decide +kernel
+theorem few_labels : entryLabels.length ≤ 0x3C00 := by heavy_decide
 
 private theorem mem_nil {α : Type} {l : List α} {x : α} (h : x ∈ l ++ []) : x ∈ l := (List.append_nil l) ▸ h
 
@@ -58,13 +63,13 @@ theorem idxAddr_prove {l : Label} (h : l ∈ proveLabels) : idxAddr entryLabels 
 /-! ## The lists of the larger image -/
 
 private theorem exec_small : (∀ p ∈ execOnly.parts, p.2.1 + p.2.2.length ≤ 0x4000) ∧ (∀ s ∈ execOnly.slots, s.2.1 + 8 ≤ 0x4000) ∧
-    (∀ r ∈ execOnly.reads, r.2 ≤ 0x4000) ∧ ∀ a ∈ execOnly.aligns, a.2 ∣ 0x4000 := by decide +kernel
+    (∀ r ∈ execOnly.reads, r.2 ≤ 0x4000) ∧ ∀ a ∈ execOnly.aligns, a.2 ∣ 0x4000 := by heavy_decide
 
-private theorem prove_aligns : ∀ a ∈ proveImageAll.aligns, a.2 ∣ 0x4000 := by decide +kernel
+private theorem prove_aligns : ∀ a ∈ proveImageAll.aligns, a.2 ∣ 0x4000 := by heavy_decide
 
 /-- No `tls_index` and no static of Prove's image has the label of an object of `execOnly`. -/
 private theorem exec_off : ∀ k ∈ (proveImageAll.tls ++ proveImageAll.statics.map (·.1)).map labelKey, k ∉ (fixedLabels execOnly).map labelKey := by
-  decide +kernel
+  heavy_decide
 
 /-- **The lists fit the windows.** -/
 theorem entry_fits : Fits entryImage (idxAddr entryLabels) (fun _ ↦ 0x4000) where
@@ -99,14 +104,14 @@ private theorem piece_add {p : Piece} (h : p ∈ ImageWindows.pieces entryImage)
 /-- The numbers of the labels of the executor's own pieces. -/
 def execKeys : List Nat := (ImageWindows.pieces execOnly).map fun p ↦ labelKey p.label
 
-private theorem exec_self : checkPairs (ImageWindows.pieces execOnly) = true := by decide +kernel
+private theorem exec_self : checkPairs (ImageWindows.pieces execOnly) = true := by heavy_decide
 
 /-- **The kernel's check**: a piece of Prove's image with the label of one of the executor's has the same bytes where they overlap. -/
 private theorem exec_check : (((ImageWindows.pieces proveImageAll).filter fun q ↦ execKeys.any (Nat.beq (labelKey q.label))).all fun q ↦
-    (ImageWindows.pieces execOnly).all fun p ↦ agree p q) = true := by decide +kernel
+    (ImageWindows.pieces execOnly).all fun p ↦ agree p q) = true := by heavy_decide
 
 /-- **All that the image lists agrees.** -/
-theorem entry_consistent [Kraken.Labels] : Consistent (ImageWindows.pieces entryImage) := by
+theorem entry_consistent [Host] : Consistent (ImageWindows.pieces entryImage) := by
   have mixed : ∀ p ∈ ImageWindows.pieces execOnly, ∀ q ∈ ImageWindows.pieces proveImageAll, Agrees p q := fun p hp q hq ↦ by
     by_cases he : labelKey p.label = labelKey q.label
     · refine agree_sound (List.all_eq_true.1 (List.all_eq_true.1 exec_check q (List.mem_filter.2 ⟨hq, ?_⟩)) p hp)
@@ -119,17 +124,18 @@ theorem entry_consistent [Kraken.Labels] : Consistent (ImageWindows.pieces entry
   · exact mixed p hp q hq
   · exact checkPairs_sound exec_self p hp q hq
 
-private theorem zero_exec : ∀ k ∈ zeroLabels.map labelKey, k ∉ ((ImageWindows.pieces execOnly).map (·.label)).map labelKey := by decide +kernel
+private theorem zero_exec : ∀ k ∈ zeroLabels.map labelKey, k ∉ ((ImageWindows.pieces execOnly).map (·.label)).map labelKey := by heavy_decide
 
-private theorem once_small : ∀ o ∈ proveImageAll.onces, o.1 ∈ proveImageAll.statics.map (·.1) ∧ o.2 + 4 ≤ 0x4000 := by decide +kernel
+private theorem once_small : ∀ o ∈ proveImageAll.onces, o.1 ∈ proveImageAll.statics.map (·.1) ∧ o.2 + 4 ≤ 0x4000 := by heavy_decide
 
 /-! ## The memory -/
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
+omit [Host] in
 /-- **The host has a window for each label.** -/
-def InWindows : Prop := ∀ l ∈ entryLabels, addrOf l = BitVec.ofNat 64 (idxAddr entryLabels l)
+def InWindows [Kraken.Labels] : Prop := ∀ l ∈ entryLabels, addrOf l = BitVec.ofNat 64 (idxAddr entryLabels l)
 
 /-- The memory's bytes: the image's in the windows, and those of `EntryProve` elsewhere. -/
 def bytX (G C : Label → Nat) (i : Nat) : UInt8 :=
@@ -142,6 +148,7 @@ def dX (G C : Label → Nat) : DataMem := writeBytes ∅ 0#64 (bytX G C) 0x40001
 def mX (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000000, rsi := 0x28000300 }
   dmem := dX G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The stack of the call. -/
 abbrev stackX : Nat := 0x20000
@@ -199,11 +206,11 @@ theorem stack_room : (bX G C).rt.budget + 128448 ≤ (bX G C).S ∧ 2 * (bX G C)
 /-! ## The five parts of the image -/
 
 theorem windowsX (hF : HostFacts G C) (hX : InWindows) :
-    Windows (labels entryImage) (entryImage.got ++ entryImage.weak) (idxAddr entryLabels) (fun _ ↦ 0x4000) G 160 648 := by
+    Windows (labels entryImage) (entryImage.got ++ entryImage.weak) (idxAddr entryLabels) (fun _ ↦ 0x4000) G 160 4744 := by
   have gs : ∀ {l}, l ∈ entryImage.got ++ entryImage.weak → l ∈ proveImageAll.got ++ proveImageAll.weak := fun h ↦
     (List.mem_append.1 h).elim (fun h ↦ List.mem_append_left _ (mem_nil h)) fun h ↦ List.mem_append_right _ (mem_nil h)
   have hn := few_labels
-  have W : Windows entryLabels (entryImage.got ++ entryImage.weak) (idxAddr entryLabels) (fun _ ↦ 0x4000) G 160 648 :=
+  have W : Windows entryLabels (entryImage.got ++ entryImage.weak) (idxAddr entryLabels) (fun _ ↦ 0x4000) G 160 4744 :=
     idxWindows (by omega) (by decide) hX
       (fun l hl ↦ hF.slot l ((List.mem_append.1 hl).elim (fun h ↦ List.mem_append_left _ (gs h)) (List.mem_append_right _)))
       fun a ha b hb ↦ (hF.slots a (List.mem_append_left _ (gs ha)) b (List.mem_append_right _ hb)).resolve_left fun he ↦ syms_got b hb (he ▸ gs ha)
@@ -367,10 +374,10 @@ theorem startX (hF : HostFacts G C) : ProcessStart σ0 tbP (C scratchDtpoffLabel
     have hm : C scratchDtpoffLabel + 40 ≤ 160 := (hF.cell _ hs).2
     obtain ⟨w0, w1, w2, ⟨len, w3, hl⟩, ⟨s, w4, h4⟩, h5, h6, -, -, h9⟩ := (process_start hF).scratch
     rw [e] at w0 w1 w2 w3 w4 h9 ⊢
-    refine ⟨cell_word0 hF hs (by decide) w0, cell_word (k := 8) hF hs (by decide) w1, cell_word (k := 16) hF hs (by decide) w2,
-      ⟨len, cell_word (k := 24) hF hs (by decide) w3, hl⟩, ⟨s, cell_word (k := 32) hF hs (by decide) w4, h4⟩, h5, h6,
+    refine ⟨(cell_word0 hF hs (by decide) w0 :), (cell_word (k := 8) hF hs (by decide) w1 :), (cell_word (k := 16) hF hs (by decide) w2 :),
+      ⟨len, (cell_word (k := 24) hF hs (by decide) w3 :), hl⟩, ⟨s, (cell_word (k := 32) hF hs (by decide) w4 :), h4⟩, h5, h6,
       fun i hi ↦ absurd hi (Nat.not_lt_zero i), ?_, h9⟩
-    have ha : tbP + addrOf scratchDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C scratchDtpoffLabel) := cell_addr hF hs
+    have ha : tbP + addrOf scratchDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C scratchDtpoffLabel) := (cell_addr hF hs :)
     rw [ha]
     exact dX_mapped (show 0x30000000 + C scratchDtpoffLabel + 40 ≤ 0x40001000 by omega)
 
@@ -439,7 +446,6 @@ theorem inputX (hF : HostFacts G C) : ProveInput (bX G C) wInput argR := by
       omega
     buf := fun _ hp ↦ absurd hp fun h ↦ no_buf (unit := 1) h
     outWrap := show (0x28000300#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := fun p hp l hl i hi hx ↦ by
       have hp : 0x28000000 ≤ p.toNat := by
         rcases hp with hp | hp | hp
@@ -515,7 +521,7 @@ def cellsAt : List (Label × Nat) := cellStarts 0 cells
 /-- The program: the cells, a pad and the windows. It has labels and no instruction. -/
 def prog : Program := cellProg cells ++ (.nops (PlaceHost.dataAt - bytes (cellProg cells)) :: windows [] entryLabels)
 
-theorem cells_size : bytes (cellProg cells) ≤ PlaceHost.dataAt := by decide +kernel
+theorem cells_size : bytes (cellProg cells) ≤ PlaceHost.dataAt := by heavy_decide
 
 theorem prog_bytes : bytes prog = PlaceHost.dataAt + 0x4000 * entryLabels.length := by
   have h1 := cells_size
@@ -576,14 +582,14 @@ theorem host_windows : @InWindows (@instLabelsOfHost hostX) := fun l hl ↦ by
 /-- The address of the GOT slot of `l`. -/
 def slotOf (l : Label) : Nat := startOf cellsAt (gotLabel l)
 
-theorem slots_in : ∀ l ∈ slotLabels, (gotLabel l, slotOf l) ∈ cellsAt ∧ 160 ≤ slotOf l ∧ slotOf l + 8 ≤ 648 := by decide +kernel
+theorem slots_in : ∀ l ∈ slotLabels, (gotLabel l, slotOf l) ∈ cellsAt ∧ 160 ≤ slotOf l ∧ slotOf l + 8 ≤ 4744 := by heavy_decide
 
 theorem locals_in : (∀ c ∈ proveImageAll.locals, (c.1, startOf cellsAt c.1) ∈ cellsAt ∧ startOf cellsAt c.1 + c.2 ≤ 160) ∧
     ∀ a ∈ proveImageAll.locals, ∀ b ∈ proveImageAll.locals, a ≠ b →
       startOf cellsAt a.1 + a.2 ≤ startOf cellsAt b.1 ∨ startOf cellsAt b.1 + b.2 ≤ startOf cellsAt a.1 := by
   constructor <;> decide +kernel
 
-theorem cells_order : cellsAt.Pairwise fun a b ↦ a.2 + 8 ≤ b.2 := by decide +kernel
+theorem cells_order : cellsAt.Pairwise fun a b ↦ a.2 + 8 ≤ b.2 := by heavy_decide
 
 /-- **The host has all addresses that the state needs.** -/
 theorem host_facts : @HostFacts (@instLabelsOfHost hostX) slotOf (startOf cellsAt) := by

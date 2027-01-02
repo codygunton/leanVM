@@ -132,7 +132,7 @@ theorem lookup_none_of {σ : List (Nat × Sym)} {K : List Nat} (hK : σ.map Prod
 /-! ## The child's load -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **At the child's load** (`DN i`): the node `n` (`80`) at height `83` plus one, internal, its
 `i`th edge the child's. -/
@@ -398,7 +398,7 @@ theorem dStep (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : MallocS
     refine Eventually.mono (malloc_call (A := DC 11) (B := SA i) (σc := []) (j := 81) (p := 12)
       (n := 368) (P' := PSA rt r cj w i) hr hS hSc hmal hA (ex := flatBlocks ns ++ []) hB.1
       (rs_DC 11) (labels_DC 11) hextD hm hpc (by decide) (by decide) hrdi hrsp hww hokc hcov
-      (Nat.le_of_eq (show (SA i).rs.length = 12 from rfl)) rfl rfl fun d2 hb2 hag2 => ?_)
+      (Nat.le_of_eq (show (SA i).rs.length = 12 from rfl)) rfl rfl fun d2 hb2 hag2 hrf => ?_)
       fun st2 hA2 => .inr (.inr (.inr ⟨i, _, hA2⟩))
     · let g' := gC [] [(.rax, 81)] [] env d2
       have hg : ∀ j ∈ loopGhosts, g' j = g j := by
@@ -412,7 +412,7 @@ theorem dStep (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : MallocS
         rw [List.append_nil] at hb2
         exact hb2
       refine ⟨ns, n, pbase_of_ghosts hg hB2, hl, he, fun m hm => (hat m hm).congr fun b hb => ?_, hn,
-        hna.trans rfl, by rw [hnh]; exact (show (g 83).toNat = 0 from hh), hL, hi11⟩
+        hna.trans rfl, by rw [hnh]; exact (show (g 83).toNat = 0 from hh), hL, hi11, hrf⟩
       rw [List.mem_singleton] at hb
       subst hb
       exact hag2 _ (List.mem_append_left _ (node_mem_flat hm))

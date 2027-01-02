@@ -131,8 +131,8 @@ theorem push_run {T : DT} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P : r.Lo
     intro g st hS
     refine At2.walkE hR hp hS (cut0 hR hI rfl ro2_mkCut hS.p.1 _) W.wMret ⟨trivial, trivial, rfl, trivial⟩
       ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
-    · obtain ⟨hm, -, hpc⟩ := hl
-      exact (mret_stop hR hI hp W hS hm hpc).monoR fun _ h ↦ .inr h
+    · obtain ⟨hm, hc, hpc⟩ := hl
+      exact (mret_stop hR hI hp W hS hm hc hpc).monoR fun _ h ↦ .inr h
     · obtain ⟨hm, hc, hpc⟩ := hl
       exact pushed _ _ (mret_pushed P hTr W hS hm hc hpc)
     · obtain ⟨hm, hc, hpc⟩ := hl

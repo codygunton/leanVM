@@ -35,7 +35,7 @@ end
 public section
 
 /-- The program's word at 16, which `prove_execution` reads after its first writes to the result. -/
-theorem ProgramApart.word [Kraken.Labels] {bl : List HeapBlock} {m : MachineData} (h : ProgramApart bl m)
+theorem ProgramApart.word [Host] {bl : List HeapBlock} {m : MachineData} (h : ProgramApart bl m)
     (hn : NoWrap (reg m .rsi) 216) : Apart (reg m .rsi + BitVec.ofNat 64 16) 8 (reg m .rdi) 296 := by
   have := h.res
   unfold Apart NoWrap at *

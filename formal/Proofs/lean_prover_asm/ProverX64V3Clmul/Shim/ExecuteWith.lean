@@ -73,27 +73,27 @@ structure RunOk (C : Callees (EntryTypes Trace Block)) (x : Input) (program : Pr
 (`Now`),
 a result `o` with the lanes `ks` that `Q` allows, in the slot and in the `Vec`; a run comes with `TOPOLOGY` initialized.
 -/
-def OnceP [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtState) (mz : MachineData)
+def OnceP [Host] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtState) (mz : MachineData)
     (XR : ExecRepr Trace Block) (rt : Runtime) (σ0 : RtState) (H0 : BitVec 64 → Prop) (m0 : MachineData)
     (Q : OnceRes Trace Block) (off : Nat) (_g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ1 H1 o ks ebl kbl, Now V Z σz mz rt σ0 H0 m0 σ1 H1 (ebl ++ kbl) d ∧ Q o ks ∧ XR.vecAt d.dmem (reg m0 .r9) ks kbl ∧
     OnceSlot XR d.dmem (base m0 + BitVec.ofNat 64 off) ebl o ∧ ((∃ e, o = .ok (some e)) → ∃ T, TopologyAt T d.dmem)
 
 /-- **The body of `ExecuteOncePost`**, for the runtime `σ'` and the heap `H'` that the call left. -/
-def OnceLeft [Kraken.Labels] (V : ExecVocab) (R : OnceRel Trace Block) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop)
+def OnceLeft [Host] (V : ExecVocab) (R : OnceRel Trace Block) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop)
     (program : ProverAsm.Model.Shim.Program) (seg : Bool) (m m' : MachineData) (σ' : RtState) (H' : BitVec 64 → Prop) : Prop :=
   SharedStep V rt S σ σ' H H' (fun p ↦ InRange (reg m .rdi) 296 p ∨ InRange (reg m .r9) 24 p ∨ ∃ b ∈ onceBuf m, InRange b.1 b.2 p) (fun b ↦ b ∈ onceBuf m ∨ V.frees σ m.dmem H b) m m' ∧
     ∃ o ks ebl kbl, R program seg o ks ∧ XR.vecAt m'.dmem (reg m .r9) ks kbl ∧ HandedOut σ m (fun b ↦ b ∈ onceBuf m ∨ V.frees σ m.dmem H b) σ' H' (ebl ++ kbl) ∧
       OnceSlot XR m'.dmem (reg m .rdi) ebl o ∧ ((∃ e, o = .ok (some e)) → ∃ T, TopologyAt T m'.dmem)
 
 /-- `OnceP` for the runtime `σ1` and the heap `H1` that the call left. -/
-def OnceAt [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtState) (mz : MachineData) (XR : ExecRepr Trace Block) (rt : Runtime) (σ0 : RtState) (H0 : BitVec 64 → Prop)
+def OnceAt [Host] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtState) (mz : MachineData) (XR : ExecRepr Trace Block) (rt : Runtime) (σ0 : RtState) (H0 : BitVec 64 → Prop)
     (m0 : MachineData) (Q : OnceRes Trace Block) (off : Nat) (σ1 : RtState) (H1 : BitVec 64 → Prop) (_g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ o ks ebl kbl, Now V Z σz mz rt σ0 H0 m0 σ1 H1 (ebl ++ kbl) d ∧ Q o ks ∧ XR.vecAt d.dmem (reg m0 .r9) ks kbl ∧
     OnceSlot XR d.dmem (base m0 + BitVec.ofNat 64 off) ebl o ∧ ((∃ e, o = .ok (some e)) → ∃ T, TopologyAt T d.dmem)
 
 /-- The function's return, its contract's. -/
-def Done [Kraken.Labels] (V : ExecVocab) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
+def Done [Host] (V : ExecVocab) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
     (rt : Runtime)
     (S : Nat) (σ0 : RtState) (H0 : BitVec 64 → Prop) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (m0 : MachineData) (st : MachineState) : Prop :=
@@ -294,7 +294,7 @@ end
 /-! ## The comparisons -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The test of a word against a literal. -/
 theorem eqLit_spec {env : Env} {j c : Nat} (hc : c < 2 ^ 64) :

@@ -86,7 +86,7 @@ def krc (m0 : MachineData) (q : BitVec 64) : List (Reg64 × BitVec 64) :=
   [(.r14, q), (.r15, BitVec.ofNat 64 (len m0 + 1))]
 
 /-- **A state of the body.** -/
-abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
+abbrev M [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
     (L : List Blk) (kr : List (Reg64 × BitVec 64)) (m : MachineData) : Prop :=
   Md rt S 256 σ0 [] (wsF (ou m0)) σ0.live m0 pu cs d σ L (kr0 m0 ++ kr) m
 
@@ -99,7 +99,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
   {L : List Blk} {kr : List (Reg64 × BitVec 64)} {ret a b q : BitVec 64} {win : Option Blk} {e : Option (BitVec 64)}
 
 theorem outs (h : AttrPre rt S σ0 tb m0) : ∀ o ∈ ou m0, OutN σ0 S tb m0 o.1 o.2 := fun o ho ↦ by
@@ -148,7 +148,7 @@ theorem attr_keep {d d' : DataMem} (h : Fn rt S 256 σ0 [] (wsF (ou m0)) rsI m0)
   · exact .inr (.inl (hk _ _ _ h0 hr))
   · exact .inr (.inr ⟨hk _ _ _ h0 hr, v, hv.imp (fun hv ↦ ⟨hv.1, hk _ _ _ hos hv.2⟩) id, hk _ _ _ h8 hr8⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The count as a register's value. -/
 theorem len_val (hn : len m0 + 1 < 2 ^ 63) : (BitVec.ofNat 64 (len m0 + 1)).toNat = len m0 + 1 := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -272,7 +272,7 @@ theorem cstr_ok (hf : Fn rt S 256 σ0 [] (wsF (ou m0)) rsI m0) (hM : M rt S σ0 
   ⟨len m0, hM.body.blk hf.pre hf.take_off (hM.rsp.trans (BitVec.add_zero _)) hS (List.mem_singleton_self _), hz⟩
 
 /-- `try_statx`'s result in the frame. -/
-def Got [Kraken.Labels] (m0 : MachineData) (d : DataMem) : Prop :=
+def Got (m0 : MachineData) (d : DataMem) : Prop :=
   WordAt d (frm 256 m0 + BitVec.ofNat 64 8) 8 (2 ^ 64 - 1) ∨ WordAt d (frm 256 m0 + BitVec.ofNat 64 8) 8 1 ∨
     (WordAt d (frm 256 m0 + BitVec.ofNat 64 8) 8 2 ∧
       ∃ v, OsErr d v ∧ WordAt d (frm 256 m0 + BitVec.ofNat 64 16) 8 v.toNat)

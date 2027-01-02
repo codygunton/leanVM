@@ -122,7 +122,7 @@ theorem Pos.snoc {o q : Nat} {ps : List Nat} (h : Pos m0 cur d o ps)
 theorem pos_nil (o : Nat) : Pos m0 cur d o [] := fun i hi => absurd hi (Nat.not_lt_zero i)
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The second half's start in the slice. -/
 theorem curH_eval {b : BitVec 64} {a h : Nat} (h20 : E.vars 20 = b + BitVec.ofNat 64 (32 * a))

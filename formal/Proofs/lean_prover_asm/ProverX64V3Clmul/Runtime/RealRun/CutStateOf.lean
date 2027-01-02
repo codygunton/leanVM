@@ -44,7 +44,7 @@ theorem quiet_data (s : Stop) : s.quiet.data = s.data := by
   rw [h, Stop.quiet, dataRegions_threads]
 
 section
-variable [Kraken.Labels] {R : Rec} {s0 s : Stop} {rt : Runtime} {S : Nat} {q : BitVec 64} {fr : List (BitVec 64 × Nat)}
+variable [Host] {R : Rec} {s0 s : Stop} {rt : Runtime} {S : Nat} {q : BitVec 64} {fr : List (BitVec 64 × Nat)}
 
 theorem lineMem_of (h : InRegions (lineRanges s0) q) : RtMem (s0.σP R) s0.threadCount s0.scratches.lines s0.data.dmem q := by
   obtain ⟨b, hb, hin⟩ := h
@@ -111,7 +111,7 @@ theorem jobByte_of {r : BitVec 64 × Nat} (hf : fits s0.dataRegions = true) (hS 
 
 /-! ## The regions are the sets -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_filter_pos {T i : Nat} (h : i ∈ (List.range T).filter (0 < ·)) : 0 < i ∧ i < T := by
   rw [List.mem_filter, List.mem_range, decide_eq_true_eq] at h
   exact ⟨h.2, h.1⟩
@@ -155,7 +155,7 @@ theorem poolMem_of (hf : fits s.dataRegions = true) (hw : 2 ≤ s.threadCount �
       exact hin
   · obtain ⟨_, h, _⟩ := h; cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `inRegionsB` at an offset of a region. -/
 theorem inFree_of {rs : List (BitVec 64 × Nat)} {a : BitVec 64} {j : Nat} (h : inRegionsB rs (a.toNat + j) = true) : InRegions rs (a + BitVec.ofNat 64 j) := by
   rw [inRegionsB, List.any_eq_true] at h
@@ -163,7 +163,7 @@ theorem inFree_of {rs : List (BitVec 64 × Nat)} {a : BitVec 64} {j : Nat} (h : 
   rw [decide_eq_true_eq, BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq] at h
   exact ⟨r, hr, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sameOff_of {free : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat} (h : sameOffB s0 s free r.1 r.2 = true) (hq : InRange r.1 r.2 q) :
     s.data.dmem.get? q = s0.data.dmem.get? q ∨ InRegions free q := by
   have := same_of h hq
@@ -172,7 +172,7 @@ theorem sameOff_of {free : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat} (h : 
   have := inFree_of h
   rwa [add_ofNat_sub] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The threads are the same at both stops. -/
 theorem tbs_eq (h : s.threads.map (·.fsBase) = s0.threads.map (·.fsBase)) : s.tbs = s0.tbs := by
   funext i
@@ -336,7 +336,7 @@ theorem pastLAt_of {a : BuildArgs} (hf : fits s0.dataRegions = true) (hinv : rt.
     have h := congrArg BitVec.toNat h
     rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordVal_lt h12 _), Nat.mod_eq_of_lt (wordVal_lt hf _), hP] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`At3.padIn`**. -/
 theorem padIn_of {A : CutArgs} {F : BitVec 64} (h9 : 9 ≤ A.nLog) (h : padInB s A = true) :
     (D3.env3 F A.inp A.col A.pad A.nInputs A.nLog A.padLen).PadIn s.data.dmem := by

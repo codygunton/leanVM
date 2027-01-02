@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase (MemHeapBaseSpec heapBaseLabel
 @[expose] public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `heap_base`'s result is not the niche: its tag (`u32` at slot `144`) is not `u32::MAX`. -/
 theorem errTagC_eval {t : Nat} (h : env.load 0 152 4 = BitVec.ofNat 64 t) (ht : t < 2 ^ 32) :

@@ -27,7 +27,7 @@ open ProverAsm.Model.Hints (babyTable)
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
 
 /-- **A byte of the call's stack**: mapped, not the runtime's, none of the `Mem`'s blocks. -/
 theorem SCtx.Pre.stack0 (hP : c.Pre) {p : BitVec 64} (hp : scratchRet c.m0 c.T p) :
@@ -65,7 +65,7 @@ theorem SInv.mapped_ext (h : SInv c s tmp m) (hP : c.Pre) {a : BitVec 64} {n : N
     · exact ho.elim (hP.stack0 hs).2.1 (hP.stack0 hs).2.2
     · exact hx i hi ⟨ho.imp_right .inr, hs⟩) (hm i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A handed block is apart from a range** of which no byte is one a run may hand out. -/
 theorem apart_handed {σ : RtState} {m' : MachineData} {b : Region}
     (hd : Handed c.T c.σ0 σ (InRegions c.B0) c.m0 m' b.1 b.2) (hpos : 0 < b.2)

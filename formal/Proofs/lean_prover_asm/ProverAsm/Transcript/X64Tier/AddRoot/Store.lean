@@ -36,7 +36,7 @@ theorem observed_length {s : Sponge} (h : s.pending.length < 4) (x : E) :
 
 
 /-- The tag's byte of a state with no challenge waiting, as the environment loads it: zero. -/
-theorem load_tag_byte [Kraken.Labels] {env : Env} {r : Nat} {s : Sponge}
+theorem load_tag_byte [Host] {env : Env} {r : Nat} {s : Sponge}
     (h : FsAt env.mem0 (env.base r) s) (hg : s.ground = none) : env.load r 0 1 = 0 := by
   obtain ⟨B, hB, hat⟩ := h
   have hl : 0 < B.length := by rw [length_stateBytes hB]; decide
@@ -64,7 +64,7 @@ theorem gOf_17 [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : σ.all (fun q => 
 /-! ## The lanes -/
 
 /-- The root's lanes, loaded from its bytes (region 2). -/
-theorem lanes_of [Kraken.Labels] {env : Env} {bs : List UInt8} (hl : bs.length = 32)
+theorem lanes_of [Host] {env : Env} {bs : List UInt8} (hl : bs.length = 32)
     (hx : BytesAt env.mem0 (env.base 2) bs) {g' : Nat → BitVec 64}
     (h19 : g' 19 = env.load 2 0 8) (h20 : g' 20 = env.load 2 8 8) (h21 : g' 21 = env.load 2 16 8)
     (h22 : g' 22 = env.load 2 24 8) : Lanes bs g' := by
@@ -154,7 +154,7 @@ theorem lim0_X {c : Call} (he : Entry c) {A : Cut} (hrs : A.rs = rs)
 
 omit [Host] in
 /-- The bound `aligned` holds of an environment whose region 0 is 16-byte aligned. -/
-theorem aligned_bound [Kraken.Labels] {env : Env} {b : BitVec 64} {n : Nat}
+theorem aligned_bound [Host] {env : Env} {b : BitVec 64} {n : Nat}
     (h0 : env.regions[0]? = some (b, n)) (hb : b.toNat % 16 = 0) :
     ∀ q ∈ aligned, (q.1.eval env).toNat < q.2 := by
   intro q hq

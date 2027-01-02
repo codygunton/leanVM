@@ -21,7 +21,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- **Read-only regions at the entry**: data memory off all that the call, the pool and its threads may write. They may have bytes in common with what a worker's start only reads (`ThreadRo`). -/
-structure RoAt [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (rw : List (BitVec 64 × Nat)) (m0 : MachineData)
+structure RoAt [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (rw : List (BitVec 64 × Nat)) (m0 : MachineData)
     (ts : List (BitVec 64 × Nat)) : Prop where
   map : ∀ r ∈ ts, Mapped m0.dmem r.1 r.2
   off : ∀ r ∈ ts, OffStack m0 S r.1 r.2
@@ -29,7 +29,7 @@ structure RoAt [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb ce
     (¬ PoolMem pool wp T m0.dmem q ∧ (2 ≤ T → ¬ LateMem σ T sc.tbs q)) ∧ q ≠ tb + addrOf inTaskDtpoffLabel
 
 /-- The read-only regions are also off the statics that a dispatch reads and off each `WORKER_ID` word. -/
-def OffPool [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData) (ts : List (BitVec 64 × Nat)) : Prop :=
+def OffPool [Host] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData) (ts : List (BitVec 64 × Nat)) : Prop :=
   ∀ q, InRegions ts q → ¬ (DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ wp T sc.tbs m0.dmem q)
 
 /-- **What the body hands to a callee** with `Sr` bytes of stack: regions of its own memory, above the callee's stack and return address. -/
@@ -41,14 +41,14 @@ end
 public section
 
 section
-variable [LocalArea] [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [LocalArea] [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f : Nat} {q : BitVec 64} {ts rs : List (BitVec 64 × Nat)}
 
 local notation "Kept'" => KeptAt rt S σ T pool wp tb cell sc
 local notation "Home'" => Home rt S σ T pool wp tb cell sc blocks rw W m0
 local notation "Ro'" => RoAt S σ T pool wp tb cell sc blocks rw m0
 
-omit [Kraken.Labels] in
+omit [LocalArea] [Host] in
 theorem inRange_lt' {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]

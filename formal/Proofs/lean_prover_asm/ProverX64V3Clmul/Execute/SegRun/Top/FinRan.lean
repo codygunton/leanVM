@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Hints (GPowHdr)
 @[expose] public section
 
 /-- **Segment `k` as its merged output holds it**: the merge's overlay (`mergedSeg`). -/
-noncomputable def outSeg [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n : Nat) (s' : WalkState GPow) (gs : List SegOut) (k : Nat) (g : SegOut) :
+noncomputable def outSeg [Host] (c : Ctx) (p : Prediction Arg) (n : Nat) (s' : WalkState GPow) (gs : List SegOut) (k : Nat) (g : SegOut) :
     Segment :=
   mergedSeg ((mergeMems c.plan p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs).getD k s'.1) g (Nat.beq (k + 1) gs.length)
 

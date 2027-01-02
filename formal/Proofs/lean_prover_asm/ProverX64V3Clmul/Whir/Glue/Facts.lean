@@ -32,7 +32,7 @@ def Rdn [Kraken.Labels] (A : GlueAt) (b : Fin 2 → List E) (p : BitVec 64) : Pr
     InRange (addrOf ".LCPI690_1") 16 p
 
 /-- `glue`'s job with the new entries `N` and the reads `Rdn`. -/
-abbrev Jn [Kraken.Labels] (N : DataMem → Nat → Nat → UInt8) (A : GlueAt) (b : Fin 2 → List E) (s : Fin 2 → E) (w n : Nat) : ChunkJob :=
+abbrev Jn [Host] (N : DataMem → Nat → Nat → UInt8) (A : GlueAt) (b : Fin 2 → List E) (s : Fin 2 → E) (w n : Nat) : ChunkJob :=
   { glueJob A b s w n with new := N, Rd := Rdn A b }
 
 /-- The place of entry `j`. -/
@@ -45,7 +45,7 @@ def newG (A : GlueAt) (b : Fin 2 → List E) (s : Fin 2 → E) (d : DataMem) (j 
   (eAt d (ent A j) + s 0 * (b 0).getD j 0 + s 1 * (b 1).getD j 0).toBytes.getD i 0
 
 /-- A claim of the job. -/
-abbrev Xc [Kraken.Labels] (N : DataMem → Nat → Nat → UInt8) (A : GlueAt) (b : Fin 2 → List E) (s : Fin 2 → E) (w n : Nat) (c : Claim) (m : MachineData)
+abbrev Xc [Host] (N : DataMem → Nat → Nat → UInt8) (A : GlueAt) (b : Fin 2 → List E) (s : Fin 2 → E) (w n : Nat) (c : Claim) (m : MachineData)
     (S : Nat) : Ctx := ⟨Jn N A b s w n, c, m, S⟩
 
 /-- **The job's words.** -/
@@ -160,7 +160,7 @@ theorem eAt_congr (h : ∀ i < 24, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a +
 
 end
 
-variable [Kraken.Labels] {N N' : DataMem → Nat → Nat → UInt8} {A : GlueAt} {b : Fin 2 → List E} {s : Fin 2 → E} {w n : Nat} {c : Claim} {m : MachineData}
+variable [Host] {N N' : DataMem → Nat → Nat → UInt8} {A : GlueAt} {b : Fin 2 → List E} {s : Fin 2 → E} {w n : Nat} {c : Claim} {m : MachineData}
   {S : Nat}
 
 /-- The invariant does not speak of the new entries. -/

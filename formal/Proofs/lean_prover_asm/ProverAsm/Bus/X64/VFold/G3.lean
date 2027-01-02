@@ -28,33 +28,33 @@ set_option Elab.async false
 
 /-- From the second input group on: `Ph`, group `2 g` staged at 5632 (ghosts from 400), `2 g + 1`
 (ghost 47). -/
-structure Q3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Q3 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat + 1)
   st1 : groupOf (stG g 400) = (vIn inputs (task inputs i).1).get (2 * (g 31).toNat)
 
 /-- At the second input group's probe `p3`: `Q3`, the search for `16 (2 g + 1)`. -/
-structure Pp3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pp3 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Q3 S inputs dst i m0 g d,
       Probe (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat + 1)) g
 
 /-- At the second input group's last probe `f3`. -/
-structure Pf3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pf3 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Q3 S inputs dst i m0 g d,
       Last (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat + 1)) g
 
 /-- At the second input group's run's end `e3`. -/
-structure Pe3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pe3 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Q3 S inputs dst i m0 g d,
       End (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat + 1)) g
 
 /-- At the second input group's rows' path `rw3`: `Q3`, `2 g + 1` not covered, the rows (ghost 48)
 and their count (49). -/
-structure Prw3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Prw3 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Q3 S inputs dst i m0 g d where
   nc : Vertical.covered (tOnes inputs i) (16 * (2 * (g 31).toNat + 1)) (16 * (2 * (g 31).toNat + 1) + 16) = false
@@ -63,7 +63,7 @@ structure Prw3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (ds
 
 /-- At the second input group's full rows' path `rf3`: `Q3`, `2 g + 1` not covered, its sixty-four
 rows within the table, region 15 (ghost 44) their 1536 bytes. -/
-structure Prf3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Prf3 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Q3 S inputs dst i m0 g d where
   nc : Vertical.covered (tOnes inputs i) (16 * (2 * (g 31).toNat + 1)) (16 * (2 * (g 31).toNat + 1) + 16) = false
@@ -72,7 +72,7 @@ structure Prf3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (ds
 
 /-- After the second input group's padded rows' copy `pd3`: `Q3`, `2 g + 1` not covered, its rows
 past the table's end, padded with the identity at 4096. -/
-structure Ppd3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Ppd3 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Q3 S inputs dst i m0 g d where
   nc : Vertical.covered (tOnes inputs i) (16 * (2 * (g 31).toNat + 1)) (16 * (2 * (g 31).toNat + 1) + 16) = false
@@ -81,7 +81,7 @@ structure Ppd3 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (ds
 
 /-- Both input groups staged (`fo`): `Ph`, group `2 g` at 5632 (ghosts from 400), `2 g + 1` at 7168
 (ghosts from 600). -/
-structure Pfo [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pfo [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d where
   st1 : groupOf (stG g 400) = (vIn inputs (task inputs i).1).get (2 * (g 31).toNat)

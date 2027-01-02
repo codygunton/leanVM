@@ -26,7 +26,7 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows Buf)
 public section
 
 section
-variable [Kraken.Labels] {O : Offs} {x : Ctx}
+variable [Host] {O : Offs} {x : Ctx}
 
 /-- Window `c`'s task-`t` rows. -/
 @[expose] def dstOf (x : Ctx) (t c : Nat) : BitVec 64 := (winAt x.a c).1 + BitVec.ofNat 64 (256 * t)
@@ -142,7 +142,7 @@ theorem Ok.winCopy (hx : Ok O x) {t c n len : Nat} {d d' : DataMem} (ht : x.cl.s
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange (hW p hw hp)
     exact hno j hj (by simp only [dstOf, winAt_eq hc, add_add_ofNat, Nat.add_assoc])
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges, one of `P` bytes (`n` of them, at least the `n'` used) and one of none: apart. -/
 theorem apart_of_bytes' {b b' : BitVec 64} {n n' m m' : Nat} (hn : 0 < n) (hm : 0 < m) (h1 : n' ≤ n) (h2 : m' ≤ m)
     {P : BitVec 64 → Prop} (hP : ∀ i < n, P (b + BitVec.ofNat 64 i)) (hQ : ∀ j < m, ¬ P (b' + BitVec.ofNat 64 j)) :

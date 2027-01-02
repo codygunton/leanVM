@@ -243,7 +243,7 @@ theorem node_blk {t : Node} {tg : Option Node} (htg : tg = some t) {b : BitVec 6
   exact (ProverAsm.Bus.X64.LayoutOf.DropForms.blocks_perm t).mem_iff.mpr (List.mem_append_left _ hb)
 
 /-- **A two-byte word a leaf wrote**: `v`, its value `x` below `2^16`, at `o` of region `r`. -/
-theorem word16_wrote_sym [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem word16_wrote_sym [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {r : Nat} {b : BitVec 64} {n o : Nat} {v : Sym} {x : Nat} (hb : env.regions[r]? = some (b, n))
     (hoff : o + 2 ≤ n) (hx : x < 2 ^ 16) (hv : v.eval env = BitVec.ofNat 64 x)
     (hw : ∀ t < 2, findWrite r (o + t) Sy.mem = some (v, t)) : WordAt m.dmem (off b o) 2 x :=

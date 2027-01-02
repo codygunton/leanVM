@@ -45,7 +45,7 @@ theorem warmStatics_prove : ∀ l ∈ warmStatics, l ∈ proveImageAll.statics :
 
 section
 variable {cold : Option Nat}
-variable [Kraken.Labels] {σ σ' : RtState} {tb cell pool wp : BitVec 64} {off n unit T : Nat} {R : BitVec 64 → Prop}
+variable [Host] {σ σ' : RtState} {tb cell pool wp : BitVec 64} {off n unit T : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m : MachineData} {sc : Scratches} {d d' : DataMem} {q : BitVec 64}
 
 /-- The held bytes that are in no heap block. -/
@@ -93,7 +93,7 @@ theorem warmFlat_off (h : CallImage proveImageAll σ tb off n unit R buf cap m)
   · obtain ⟨h1, h2⟩ := hP.tlsByte hi hq
     exact ⟨h1, h2, (hP.tls i hi).2.2.2.2.2.2 q hq⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two live blocks with a common byte are the same. -/
 theorem live_eq (hla : LiveApart σ d) {b b' : BitVec 64 × Nat} (hb : b ∈ σ.live) (hb' : b' ∈ σ.live)
     (hq : InRange b.1 b.2 q) (hq' : InRange b'.1 b'.2 q) : b = b' := by
@@ -102,11 +102,11 @@ theorem live_eq (hla : LiveApart σ d) {b b' : BitVec 64 × Nat} (hb : b ∈ σ.
   obtain ⟨j, hj, e'⟩ := range_offset hq'
   exact ProverX64V3Clmul.Shim.live_apart hla hb hb' hne hi hj (e ▸ e')
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem live_isSome (hla : LiveApart σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hq : InRange b.1 b.2 q) :
     (d.get? q).isSome := BarFix.mapped (hla.2.2 b hb).1 hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem hole_isSome (hh : HoleUnmapped d) (hm : (d.get? q).isSome) : ¬ InHole q := fun h ↦ isNone_not_some (hh q h) hm
 
 /-- **The set is held where it is made.** -/
@@ -282,14 +282,14 @@ theorem warm_got (h : CallImage proveImageAll σ tb off n unit R buf cap m) (hP 
 theorem fixed_mapped (h : CallImage proveImageAll σ tb off n unit R buf cap m) {r : BitVec 64 × Nat}
     (hr : r ∈ proveImageAll.fixed) : Mapped m.dmem r.1 r.2 := (h.held.held r (List.mem_append_left _ hr)).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The jump tables of `startRo`, with their sizes. -/
 theorem startJumps : ∀ j ∈ [(ProverX64V3Clmul.Shim.hintsJtLabel, 64), (".LJTI18_0", 64), (".LJTI18_1", 64),
     (".LJTI12_0", 64), (ProverX64V3Clmul.Shim.DecodeOp.tableLabel, 24)] ++
       ProverX64V3Clmul.Shim.ProgramNew.jumpTables.map (fun t ↦ (t.1, 4 * t.2.length)),
     ∃ k ∈ proveImageAll.jumps, k.1 = j.1 ∧ 4 * k.2.length = j.2 := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem startTables : ∀ t ∈ [(ProverX64V3Clmul.Shim.utf8WidthLabel, 256),
     (ProverX64V3Clmul.Shim.emptyGroupLabel, 16)] ++
       (ProverX64V3Clmul.Shim.rehashPools ++ ProverX64V3Clmul.Shim.insertPools ++

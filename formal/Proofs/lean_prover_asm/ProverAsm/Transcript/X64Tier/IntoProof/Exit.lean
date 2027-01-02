@@ -115,7 +115,7 @@ theorem mem_freedTo {h : PsHeap} {i : Nat} {r : Region} (hr : r ∈ freedTo h i)
   exact List.mem_flatMap.mpr ⟨v, List.mem_of_mem_take hv, hr⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData}
+variable [Host] {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData}
   {freed : List Region} {d : DataMem} {a : BitVec 64} {bytes : List UInt8} {σ' : RtState}
   {hp : VecHdr}
 

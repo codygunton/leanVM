@@ -80,7 +80,7 @@ theorem call_runs [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hfit : Prove
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- `r` is one execution, with the call at the place `c`, on the way from the entry `b`; and the state at the call.
-    (hr : Trace r) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hr0 : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r c))
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hr0 : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r c))
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hs : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) (hb : TablesBuilt m.dmem) (hv : ProverAsm.Statement.ValidInput x) :
     CallRuns r Block Et Ef Ep b tb off S kp k ks ke Hm x σ program bl m c := by
@@ -94,7 +94,7 @@ theorem call_runs [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hfit : Prove
   refine ⟨fun {_ y es} hser tpr ↦ ?_, fun {_ e} hf tpr ↦ ?_⟩
   · have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := runCalls_in (Block := Block) (μ := .each) (md := .alloc) (C := []) hr0 hfit hN hT hl hm hcd hcp hpl hks hke B hge h1 h2 h3 A hs hld hb hv hser
     rw [← hc] at h
-    obtain ⟨n, h⟩ := h.each.met_from hr rfl
+    obtain ⟨n, h⟩ := h.each.met_from hr rfl ((hr.base c).trans hbase)
     have h1 := met_le (P' := fun L ↦ RunCallsIn namedLeg (WayStopOf .alloc Et Ep b tb off) (MidOfAt tpr PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) Block b tb off S k ks ke (Hm m.dmem) x program y es bl σ m L [⟨m, Kraken.label! cpuProveLabel⟩]) h fun L hL h ↦ by
       rw [List.nil_append, hc] at h
       exact (h.stops fun q hq ↦ .imp_right (setupStop_on_run (on (fun q hq ↦ (hL q hq).imp fun _ h ↦ h.2) q hq))).ends fun _ h ↦ h.le tpr
@@ -102,7 +102,7 @@ theorem call_runs [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hfit : Prove
   · have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := faultCalls_full (Block := Block) (μ := .each) (C := []) hr0 hcp hcw hpl hkm hks hke c1 c2 c3 A hs hld hb hv hf B.contracts B.df
       (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 (by omega) (by omega) hNf hT hfit
     rw [← hc] at h
-    obtain ⟨n, h⟩ := h.each.met_from hr rfl
+    obtain ⟨n, h⟩ := h.each.met_from hr rfl ((hr.base c).trans hbase)
     have h1 := met_le (P' := fun L ↦ FaultCallsIn (fun End L c D ↦ HeadsFullOf namedLeg (WayStopOf .alloc Ef Ep b tb off) off (End L) L c D) (WayStopOf .alloc Ef Ep b tb off) (FaultAt23 Block kp ((publishVocab tb off σ m m.dmem).topoIf tpr) b.rt b.S σ (Hm m.dmem) x program e m) Block b tb off S k ks ke Hm x program e bl σ m L [⟨m, Kraken.label! cpuProveLabel⟩]) h fun L hL h ↦ by
       have stops : ∀ q ∈ L, WayStopOf .alloc (OrOff Ef r) (OrOff Ep r) b tb off q → WayStopOf .alloc Ef Ep b tb off q := fun q hq ↦ .imp_right (setupStop_on_run (on (fun q hq ↦ (hL q hq).imp fun _ h ↦ h.2) q hq))
       rw [List.nil_append, hc] at h

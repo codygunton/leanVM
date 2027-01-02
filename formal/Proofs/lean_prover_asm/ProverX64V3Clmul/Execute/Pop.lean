@@ -6,6 +6,7 @@ public import Elf.X64.Sym.Cfg.Acc
 public import Bridge.ProverX64V3Clmul.Code.Execute.StreamPop
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.StreamPop
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `Stream::pop` (x86-64)
@@ -113,9 +114,9 @@ theorem pop_rsp : wPop.S3.reg .rsp = some (.ptr 0 ((popFrame + 8 : Nat) : Int)) 
 theorem pop_keeps : keeps popS wPop.S3 = true := by decide +kernel
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `x + 2 x`, times 8: `24 x`. -/
 theorem entry_off (n : Nat) :
     BinOp.apply .mul .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 n)
@@ -124,7 +125,7 @@ theorem entry_off (n : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [show 24 * n = (n + n * 2) * 8 by omega, BitVec.ofNat_mul, BitVec.ofNat_add, BitVec.ofNat_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `n` bytes of a value `x < 256 ^ n` written little-endian are its word. -/
 theorem wordAt_of_write {d : DataMem} {a x : BitVec 64} {n : Nat}
     (h : BytesAt d a ((List.range n).map (byteOf x))) (hx : x.toNat < 256 ^ n) :
@@ -280,8 +281,6 @@ end
 
 end
 
-/-- info: 'ProverX64V3Clmul.Execute.Pop.pop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms pop_spec
+#guard_axioms pop_spec
 
 end ProverX64V3Clmul.Execute.Pop

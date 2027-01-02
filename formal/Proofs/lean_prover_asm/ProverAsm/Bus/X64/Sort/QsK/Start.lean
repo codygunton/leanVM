@@ -32,7 +32,7 @@ theorem limOf_pc (s : Shape) (i r : Nat) (o : Int) :
   by_cases h : r = 2 <;> simp [h, rs0, List.zipIdx]
 
 /-- A leaf of a partition's start, past its first test. -/
-structure PlLeaf [Kraken.Labels] (s : Shape) (pw2 eq : Bool) (r : Nat) (o : Int) (lf : Leaf) : Prop where
+structure PlLeaf [Host] (s : Shape) (pw2 eq : Bool) (r : Nat) (o : Int) (lf : Leaf) : Prop where
   stop : lf.stop = .at (t1 s eq true).i
   cond : condB plC true lf = true
   ok : edgeOk2 (σOf (t1 s eq true) lf.S) (pcOf s eq r o) (t1 s eq true) 1 lf.S (limOf (pcOf s eq r o)) = true
@@ -50,7 +50,7 @@ structure PlLeaf [Kraken.Labels] (s : Shape) (pw2 eq : Bool) (r : Nat) (o : Int)
   s46 : sv (σOf (t1 s eq true) lf.S) 46 = .load 1 (if o = 16 then 8 else 24) 8
   w : plW r o.toNat lf.S.mem = true
 
-theorem plOk_cases [Kraken.Labels] {s : Shape} {pw2 eq : Bool} {r : Nat} {o : Int} {lf : Leaf}
+theorem plOk_cases [Host] {s : Shape} {pw2 eq : Bool} {r : Nat} {o : Int} {lf : Leaf}
     (h : plOk s pw2 eq r o lf = true) :
     (condB plC false lf = true ∧ ∃ i, lf.stop = .at i) ∨ PlLeaf s pw2 eq r o lf := by
   unfold plOk at h
@@ -62,7 +62,7 @@ theorem plOk_cases [Kraken.Labels] {s : Shape} {pw2 eq : Bool} {r : Nat} {o : In
     exact .inr ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, fun hp => h12.resolve_left (by simp [hp]), h13, h14, h15⟩
 
 /-- `v + 32` and `v + 16 n - 16`, from `v` (ghost 20) and `n` (ghost 21): the unrolled loop's end. -/
-theorem ev_end16 [Kraken.Labels] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : 16 * n < 2 ^ 64)
+theorem ev_end16 [Host] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : 16 * n < 2 ^ 64)
     (h1 : 1 ≤ n) :
     (Sym.bin .add .W64 (.lit (2 ^ 64 - 16)) (.bin .add .W64 (.var 20) (.bin .shl .W64 (.var 21) (.lit 4)))).eval E =
       E.vars 20 + BitVec.ofNat 64 (16 * (n - 1)) := by
@@ -75,13 +75,13 @@ theorem ev_end16 [Kraken.Labels] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.o
     show BitVec.ofNat 64 (2 ^ 64 - 16) + BitVec.ofNat 64 16 = 0#64 by decide, BitVec.add_zero]
 
 /-- `16 n`, from `n` (ghost 21). -/
-theorem ev_n16 [Kraken.Labels] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : 16 * n < 2 ^ 64) :
+theorem ev_n16 [Host] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : 16 * n < 2 ^ 64) :
     (Sym.bin .shl .W64 (.var 21) (.lit 4)).eval E = BitVec.ofNat 64 (16 * n) := by
   show BinOp.apply .shl .W64 (E.vars 21) (BitVec.ofNat 64 4) = _
   rw [shl4, h21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 /-- `v + 32 - 16`. -/
-theorem ev_v16 [Kraken.Labels] {E : Env} :
+theorem ev_v16 [Host] {E : Env} :
     (Sym.bin .add .W64 (.bin .add .W64 (.var 20) (.lit 32)) (.lit (2 ^ 64 - 16))).eval E =
       E.vars 20 + BitVec.ofNat 64 16 := by
   show BinOp.apply .add .W64 (BinOp.apply .add .W64 (E.vars 20) (BitVec.ofNat 64 32)) (BitVec.ofNat 64 (2 ^ 64 - 16)) = _
@@ -89,7 +89,7 @@ theorem ev_v16 [Kraken.Labels] {E : Env} :
   rw [BitVec.add_assoc, show BitVec.ofNat 64 32 + BitVec.ofNat 64 (2 ^ 64 - 16) = BitVec.ofNat 64 16 by decide]
 
 /-- The partition's start's test: from `4` elements, `v + 32 < v + 16 n - 16`. -/
-theorem ev_plC [Kraken.Labels] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n)
+theorem ev_plC [Host] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n)
     (hb : (E.vars 20).toNat + 16 * n < 2 ^ 64) (h3 : 4 ≤ n) : plC.eval E = true := by
   show CmpOp.apply .ult .W64 ((Sym.bin .add .W64 (.var 20) (.lit 32)).eval E) (Sym.eval E (.bin .add .W64
     (.lit (2 ^ 64 - 16)) (.bin .add .W64 (.var 20) (.bin .shl .W64 (.var 21) (.lit 4))))) = true

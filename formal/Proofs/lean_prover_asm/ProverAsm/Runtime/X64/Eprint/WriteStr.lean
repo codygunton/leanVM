@@ -58,7 +58,7 @@ private theorem os_low (x : BitVec 64) : (x <<< 32 ||| 2#64).setWidth 32 = 2#32 
       Bool.or_false, show 32 + i < 64 by omega, show ¬ 32 + i < 32 by omega, decide_false, Bool.not_false, Nat.add_sub_cancel_left]
 
 omit [Host] in
-private theorem low3 [Kraken.Labels] {env : Env} {r : Reg64} (h : ((Sym.reg r).eval env).setWidth 32 = 2#32) :
+private theorem low3 [Host] {env : Env} {r : Reg64} (h : ((Sym.reg r).eval env).setWidth 32 = 2#32) :
     (Sym.bin .and .W32 (.un .trunc .W32 (.reg r)) (.lit 3)).eval env = 2#64 := by
   show (((((((Sym.reg r).eval env).setWidth 32).setWidth 64).setWidth 32) &&& (3#64).setWidth 32).setWidth 64 : BitVec 64) = _
   rw [h]

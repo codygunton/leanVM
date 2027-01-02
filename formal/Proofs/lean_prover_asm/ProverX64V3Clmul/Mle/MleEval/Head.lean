@@ -111,12 +111,12 @@ theorem stop_at_frame (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 
 /-- **A failed allocation from a state of the frame**: RSP `fb + 8`, the walk from `i` a call of `handle_error`. -/
 theorem alloc_stop_at (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 160) {i j : Nat}
     {l : Label} {S' : SState} (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩])
-    (hl : l = rawVecHandleErrorLabel) {st : MachineState} (hdi : S'.reg .rdi = some (.lit 8))
+    (hl : l = rawVecHandleErrorLabel) {st : MachineState} (hdi : S'.reg .rdi = some (.lit 8)) (href : Host.refuses)
     (hpc : st.pc = Host.addrOf (k + i))
     (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168) {R : MachineState → Prop}
     (hR : ∀ st, FailStop st → R st) : Eventually (step1 Host.exe) R st := by
   have hfnw := ProverX64V3Clmul.Calib.frame_noWrap hst
-  refine alloc_of_walk hp hw hl 8 (.inl hdi) (by decide) hpc ?_ ?_ hR <;> rw [hrsp, BitVec.add_sub_cancel]
+  refine alloc_of_walk hp hw hl 8 (.inl hdi) (by decide) href hpc ?_ ?_ hR <;> rw [hrsp, BitVec.add_sub_cancel]
   · exact fun t ht ↦ hk t (by omega)
   · exact ProverX64V3Clmul.Mle.FillDbl.noWrap_mono hfnw (by omega)
 

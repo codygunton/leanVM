@@ -8,9 +8,11 @@ import ProverAsm.Heavy
 
 **`proveCorrect_of_pieces`**: `ProveCorrect` (`ClosedText.lean`, no parameter) from its open pieces. Each is a premise with a name and a text of its own, and none is a field of a structure:
 
-- `h1`, `h3`: two stretches of `cpu::prove`; `c1` to `c10`: the rows of C8, C9 and C10 and the stretches between them (the table in `Rows/Stages.lean`); `v1`, `v2`: two facts of the specification (C11.08, C11.10);
+- `h3`: a stretch of `cpu::prove` (the one before it, `ToExecution`, is proved); `c1` to `c10` without `c3`: the rows of C8, C9 and C10 and the stretches between them (the table in `Rows/Stages.lean`; the third, `BusToTables`, is proved); `v1`, `v2`: two facts of the specification (C11.08, C11.10), proved in the package `prover_end` (`openingAccepted`, `runIsProof`);
 - `h4` to `h8`: the ends; `h9`: what the process keeps at the return;
 - `hR`: proved in the package `prover_end` (`replay_of_execute`).
+
+`ProverEnd.proveCorrect_of_rows` in that package is this theorem without `v1`, `v2` and `hR`.
 
 The proof takes an execution at the host that has data at the return address. There it stands still from its first place at this address on, so a return is the first return.
 -/
@@ -57,8 +59,8 @@ private theorem shared_bytes {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Pro
     · exact .inl (.inl (.inr ⟨c, hc, ⟨q', .inr hq', hin⟩, hx⟩))
 
 /-- **A proper call, on an execution that stands still at the return address**, comes to an end, or ends for its threads, or returns properly and leaves the invariant. -/
-theorem prove_halted (h1 : ToExecution)
-    (c1 : ∀ [Host], BusCallInputs) (c2 : ∀ [Host], ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (c3 : ∀ [Host], BusToTables) (c4 : ∀ [Host], ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off)
+theorem prove_halted
+    (c1 : ∀ [Host], BusCallInputs) (c2 : ∀ [Host], ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (c4 : ∀ [Host], ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off)
     (c5 : ∀ [Host], TablesToRebuild) (c6 : ∀ [Host], RebuildToReduction) (c7 : ∀ [Host], ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (c8 : ∀ [Host], ReductionToOpening)
     (c9 : ∀ [Host], ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cell off) (c10 : ∀ [Host], OpeningToReturn) (v1 : OpeningAccepted) (v2 : RunIsProof)
     (h3 : FromExecutionReturn) (h4 : CauseOfRefusal) (h5 : CauseOfStatus4) (h6 : SetupStopNamed) (h7 : SetupStopInExecution) (h8 : RandomStopNamed) (h9 : ReturnGrows) (hR : Replays)
@@ -102,6 +104,7 @@ theorem prove_halted (h1 : ToExecution)
       valid := C.valid
       rate := C.rate
       trace := hr
+      base := by rw [h0]; exact C.thread
       start := h0.trans (congrArg (fun a ↦ (⟨m, a⟩ : MachineState)) (hk.label (j := 0) (l := ProverX64V3Clmul.Prove.LeanvmProverProve.entryLabel) rfl))
       random := hH
       mask := (hs.file.table (".LCPI1124_0", ProverAsm.Runtime.Hrk.pathMask) (by decide +kernel)).1
@@ -112,7 +115,7 @@ theorem prove_halted (h1 : ToExecution)
     hole := Hh.holeOff
     halts := hh
     apart := C.handlers }
-  refine (prove_return h1 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 v1 v2 h3 h4 h5 h6 h7 h8 H).imp_right fun h ↦ h.imp_right ?_
+  refine (prove_return c1 c2 c4 c5 c6 c7 c8 c9 c10 v1 v2 h3 h4 h5 h6 h7 h8 H).imp_right fun h ↦ h.imp_right ?_
   rintro ⟨j, hj, w1, w2, w3⟩
   obtain ⟨σ', M', t', k1, k2, k3, k4, k5, k6⟩ := h9 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H j w3
   have hst : ∀ q, (ctxOf p σ a m k (a.n - 912)).Stack q → InRange (rspOf m - BitVec.ofNat 64 a.n) a.n q := fun q hq ↦ by
@@ -183,8 +186,8 @@ private theorem placement_mask (L : ProvePlacement p) : @ProvePlacement (H.mask 
   all_goals rwa [mask_inst]
 
 private theorem proper_mask (hl : AllPlaced) (C : ProperProve p K σ a m) : @ProperProve (exitHost [retOf m]) p K σ a m := by
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16⟩ := C
-  exact @ProperProve.mk (exitHost [retOf m]) p K σ a m a1 a2 a3 a4 a5 a6 a7 a8 a9 (ProverX64V3Clmul.Shim.ExecuteJoin.offCode_mask hl a10) (by rwa [mask_inst]) a12 a13 a14 a15 a16
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17⟩ := C
+  exact @ProperProve.mk (exitHost [retOf m]) p K σ a m a1 a2 a3 a4 a5 a6 a7 a8 (ProverX64V3Clmul.Shim.ExecuteJoin.offCode_mask hl a9) (by rwa [mask_inst]) a11 a12 a13 a14 a15 a16 a17
 
 end
 
@@ -198,8 +201,8 @@ private theorem halts_of {a : Int64} {r u : Nat → MachineState} {φ : Nat → 
   · exact absurd hn (P.off (n + 1) (φ n) (by rw [e, e]; exact Nat.lt_succ_self _))
 
 /-- **The end statement of `leanvm_prover_prove`, from its pieces.** -/
-theorem proveCorrect_of_pieces (h1 : ToExecution)
-    (c1 : ∀ [Host], BusCallInputs) (c2 : ∀ [Host], ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (c3 : ∀ [Host], BusToTables) (c4 : ∀ [Host], ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off)
+theorem proveCorrect_of_pieces
+    (c1 : ∀ [Host], BusCallInputs) (c2 : ∀ [Host], ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (c4 : ∀ [Host], ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off)
     (c5 : ∀ [Host], TablesToRebuild) (c6 : ∀ [Host], RebuildToReduction) (c7 : ∀ [Host], ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (c8 : ∀ [Host], ReductionToOpening)
     (c9 : ∀ [Host], ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cell off) (c10 : ∀ [Host], OpeningToReturn) (v1 : OpeningAccepted) (v2 : RunIsProof)
     (h3 : FromExecutionReturn) (h4 : CauseOfRefusal) (h5 : CauseOfStatus4) (h6 : SetupStopNamed) (h7 : SetupStopInExecution) (h8 : RandomStopNamed)
@@ -217,7 +220,7 @@ theorem proveCorrect_of_pieces (h1 : ToExecution)
     obtain ⟨R0, R1, R2, R3, R4⟩ := hH.random
     exact @ProverAsm.Runtime.Hrk.HrkCallsWith.mk (exitHost [retOf m]) _ _ _ _ _ _ R0 (fun σ m hm ↦ (R1 σ m hm).haltAt) (fun σ m hm ↦ (R2 σ m hm).haltAt) (fun σ m hm ↦ (R3 σ m hm).haltAt) fun σ m hm ↦ (R4 σ m hm).haltAt
   have first : ∀ {j}, NotLeft u j → NotLeft r (φ j) := fun {j} _ l hl ↦ by rw [hr0]; exact P.off j l hl
-  have res := @prove_halted (exitHost [retOf m]) p σ K m h1 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 v1 v2 h3 h4 h5 h6 h7 h8 h9 hR placed' (placement_mask L) hH.library Hh a (inv_mask.2 I) (proper_mask placed C) u e hr.haltAt
+  have res := @prove_halted (exitHost [retOf m]) p σ K m c1 c2 c4 c5 c6 c7 c8 c9 c10 v1 v2 h3 h4 h5 h6 h7 h8 h9 hR placed' (placement_mask L) hH.library Hh a (inv_mask.2 I) (proper_mask placed C) u e (hr.haltAt fun _ ha ↦ List.mem_singleton.1 ha ▸ C.back)
     (by show haltAt _ r 0 = _; rw [haltAt_zero, h0, mask_inst]) hu (halts_of P)
   rcases res with ⟨j, hj, hE⟩ | ⟨j, hj, hs, i, hi, T, hT, hn⟩ | ⟨j, hj, K', σ', ret, inv⟩
   · exact ⟨φ j, first hj, .inl (ProverX64V3Clmul.Shim.ExecuteJoin.end_back (hr0 ▸ P) out hr0 (ProverX64V3Clmul.Shim.ExecuteJoin.end_unmask hE))⟩

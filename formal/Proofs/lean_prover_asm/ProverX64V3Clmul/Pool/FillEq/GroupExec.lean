@@ -239,7 +239,7 @@ macro "group_alg" : tactic => `(tactic| (
 public section
 
 set_option linter.unusedSimpArgs false in
-theorem mask1_eval [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192}
+theorem mask1_eval [Host] {env : Env} {H : ProverAsm.FieldE.F192}
     {L : Nat → ProverAsm.FieldE.F192} (ha : Atoms env H L) :
     ∀ j < 4, (vlaneAt mask1 j).eval env = hiOf H L (0 + j) >>> 60 := by
   have l00 := ha.ld 0 (by decide) 0 (by decide)
@@ -281,7 +281,7 @@ theorem mask1_eval [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192}
     group_alg
 
 set_option linter.unusedSimpArgs false in
-theorem mask2_eval [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192}
+theorem mask2_eval [Host] {env : Env} {H : ProverAsm.FieldE.F192}
     {L : Nat → ProverAsm.FieldE.F192} (ha : Atoms env H L) :
     ∀ j < 4, (vlaneAt mask2 j).eval env = hiOf H L (4 + j) >>> 60 := by
   have l00 := ha.ld 0 (by decide) 0 (by decide)
@@ -323,7 +323,7 @@ theorem mask2_eval [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192}
     group_alg
 
 set_option linter.unusedSimpArgs false in
-theorem mask3_eval [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192}
+theorem mask3_eval [Host] {env : Env} {H : ProverAsm.FieldE.F192}
     {L : Nat → ProverAsm.FieldE.F192} (ha : Atoms env H L) :
     ∀ j < 4, (vlaneAt mask3 j).eval env = hiOf H L (8 + j) >>> 60 := by
   have l00 := ha.ld 0 (by decide) 0 (by decide)
@@ -365,7 +365,7 @@ theorem mask3_eval [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192}
     group_alg
 
 set_option linter.unusedSimpArgs false in
-theorem mask4_eval [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192}
+theorem mask4_eval [Host] {env : Env} {H : ProverAsm.FieldE.F192}
     {L : Nat → ProverAsm.FieldE.F192} (ha : Atoms env H L) :
     ∀ j < 4, (vlaneAt mask4 j).eval env = hiOf H L (12 + j) >>> 60 := by
   have l00 := ha.ld 0 (by decide) 0 (by decide)
@@ -409,7 +409,7 @@ theorem mask4_eval [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192}
 set_option maxRecDepth 8000 in
 set_option linter.unusedSimpArgs false in
 /-- **The stored qwords**: write `11 - q` is limb `q % 3` of `h · l (q / 3)`. -/
-theorem store_eval [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192}
+theorem store_eval [Host] {env : Env} {H : ProverAsm.FieldE.F192}
     {L : Nat → ProverAsm.FieldE.F192} (ha : Atoms env H L) :
     ∀ q < 12, (ge.out.mem.getD (11 - q) noWrite).v.eval env =
       limb (ProverAsm.FieldE.mul H (L (q / 3))) (q % 3) := by

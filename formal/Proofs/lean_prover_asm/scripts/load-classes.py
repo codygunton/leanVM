@@ -70,6 +70,8 @@ def dump():
 
 def short(s):
     s = re.sub(r"\s+", " ", s)
+    # Kraken's addresses carry a segment; the pool's code uses none
+    s = s.replace(", seg := none }", " }")
     s = s.replace("Kraken.Directive.", "").replace("Kraken.X64.Operation.", "")
     s = s.replace("Instr.regular (Width.W64) (Width.W64) ", "")
     s = re.sub(r"\(RegOrMem\.reg \(Reg\.low \(Reg64\.(\w+)\) \(Width\.W(\d+)\)\)\)", r"\1:\2", s)

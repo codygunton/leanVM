@@ -47,8 +47,8 @@ structure Code (s : Shape) where
   o4 : Sym
   o7 : Sym
   sz_pos : 0 < s.sz
-  ho4 : ∀ [Kraken.Labels] (E : Env), o4.eval E = BitVec.ofNat 64 (s.sz * (4 * ((E.vars 2).toNat / 8)))
-  ho7 : ∀ [Kraken.Labels] (E : Env), o7.eval E = BitVec.ofNat 64 (s.sz * (7 * ((E.vars 2).toNat / 8)))
+  ho4 : ∀ [Host] (E : Env), o4.eval E = BitVec.ofNat 64 (s.sz * (4 * ((E.vars 2).toNat / 8)))
+  ho7 : ∀ [Host] (E : Env), o7.eval E = BitVec.ofNat 64 (s.sz * (7 * ((E.vars 2).toNat / 8)))
   /-- The entry: below `8` to `md`, else the first call. -/
   wE : ∃ S0 S1, run code jt (cuts s) 0 (entry s).S =
       some [⟨[(lt8, true)], S0, .at s.im⟩, ⟨[(lt8, false)], S1, .call l s.i1⟩] ∧

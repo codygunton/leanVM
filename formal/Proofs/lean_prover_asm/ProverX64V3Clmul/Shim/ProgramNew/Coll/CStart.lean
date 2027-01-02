@@ -57,7 +57,7 @@ theorem shr59_eval {v : BitVec 64} (h : v.toNat ≤ 2 ^ 14) :
     Nat.div_eq_of_lt (Nat.lt_of_le_of_lt h (by decide))]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The panic at `.LBB188_322` is not taken** for a length below `2^14`. -/
 theorem p322_false {x : Sym} (h : (x.eval env).toNat ≤ 2 ^ 14) : (p322S x).eval env = false := by

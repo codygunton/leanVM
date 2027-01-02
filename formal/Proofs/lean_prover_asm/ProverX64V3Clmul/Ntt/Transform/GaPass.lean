@@ -31,7 +31,7 @@ set_option Elab.async false
 /-! ## The facts of the pass -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At the pass's dispatch's head** (602): the facts from 461 on, the pass's layers, its step, the batch's bit and the
 batch, `8` groups a task, and the pass's words (`Call.PassV`). -/
@@ -62,14 +62,14 @@ variable [Host] {k : Nat} {c : Call} {Sc : Nat} {it : BitVec 64}
 
 omit [Host] in
 /-- `σ602`'s ghosts. -/
-theorem σ602_vals [Kraken.Labels] (S : SState) (E : Env) :
+theorem σ602_vals [Host] (S : SState) (E : Env) :
     gOf (σ602 S) E 83 = (regV S .r12).eval E ∧ gOf (σ602 S) E 84 = (regV S .r14).eval E ∧
       gOf (σ602 S) E 85 = (regV S .rbx).eval E ∧ gOf (σ602 S) E 86 = (regV S .r15).eval E :=
   ⟨rfl, rfl, rfl, rfl⟩
 
 omit [Host] in
 /-- The batch at a leaf of a pass that reads the lanes: RBX's low byte `1`, R15 `8`. -/
-theorem leaf_batch [Kraken.Labels] {S : SState} {E : Env} (h15 : regV S .r15 = .ite gaT3 (.lit 8) (.lit 1))
+theorem leaf_batch [Host] {S : SState} {E : Env} (h15 : regV S .r15 = .ite gaT3 (.lit 8) (.lit 1))
     (htag : tagOk S = true) (ht3 : gaT3.eval E = true) :
     ((regV S .rbx).eval E).toNat % 256 = 1 ∧ (regV S .r15).eval E = 8#64 := by
   have e15 : (regV S .r15).eval E = 8#64 := by
@@ -133,14 +133,14 @@ theorem Call.ghosts461 {g : Nat → BitVec 64} {st : MachineState}
 
 omit [Host] in
 /-- With the tag `3`, a leaf for the replicas does not run. -/
-theorem no_rep [Kraken.Labels] {E : Env} (ht3 : gaT3.eval E = true) (h : SBool.eval E (.not gaT3) = true) : False := by
+theorem no_rep [Host] {E : Env} (ht3 : gaT3.eval E = true) (h : SBool.eval E (.not gaT3) = true) : False := by
   change (!gaT3.eval E) = true at h
   rw [ht3] at h
   cases h
 
 omit [Host] in
 /-- With the tag `3`, a leaf for the source in place does not run. -/
-theorem no_inPl [Kraken.Labels] {E : Env} (hlow : tagLowB.eval E = true) (h : tagLowB.eval E = false) : False := by
+theorem no_inPl [Host] {E : Env} (hlow : tagLowB.eval E = true) (h : tagLowB.eval E = false) : False := by
   rw [hlow] at h
   cases h
 
@@ -235,7 +235,7 @@ theorem Call.s485 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
 
 omit [Host] in
 /-- The two conditions of `w461`, on the window's length `L` and its `num_ntts` `n`. -/
-theorem div_conds [Kraken.Labels] {E : Env} {L n : Nat} (l8 : E.load 1 8 8 = BitVec.ofNat 64 L)
+theorem div_conds [Host] {E : Env} {L n : Nat} (l8 : E.load 1 8 8 = BitVec.ofNat 64 L)
     (l16 : E.load 1 16 8 = BitVec.ofNat 64 n) (hL : L < 2 ^ 64) (hn : n < 2 ^ 64) :
     (CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (E.load 1 16 8) (E.load 1 16 8)) (BitVec.ofNat 64 0) = true →
         n = 0) ∧
@@ -280,7 +280,7 @@ theorem Call.s461 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
 
 omit [Host] in
 /-- **The two tests of the dispatch's head**: fewer than two tasks, one thread or none. -/
-theorem head_tests [Kraken.Labels] {E : Env} {n T perf eff : Nat} (hn : (gaN.eval E).toNat = n)
+theorem head_tests [Host] {E : Env} {n T perf eff : Nat} (hn : (gaN.eval E).toNat = n)
     (t0 : E.load 5 0 8 = BitVec.ofNat 64 perf) (t8 : E.load 5 8 8 = BitVec.ofNat 64 eff) (hT : T = perf + eff)
     (hT60 : T < 2 ^ 60) :
     SBool.eval E (.cmp .ult .W64 gaN (.lit 2)) = decide (n < 2) ∧
@@ -297,7 +297,7 @@ theorem head_tests [Kraken.Labels] {E : Env} {n T perf eff : Nat} (hn : (gaN.eva
 
 omit [Host] in
 /-- `σ87`'s ghosts. -/
-theorem σ87_vals [Kraken.Labels] (E : Env) : gOf σ87 E 87 = gaN.eval E ∧ ∀ j, j ≠ 87 → gOf σ87 E j = E.vars j := by
+theorem σ87_vals [Host] (E : Env) : gOf σ87 E 87 = gaN.eval E ∧ ∀ j, j ≠ 87 → gOf σ87 E j = E.vars j := by
   refine ⟨rfl, fun j hj => gOf_none ?_ E⟩
   have h : (j == 87) = false := by simpa using hj
   simp only [σ87, List.lookup, h]

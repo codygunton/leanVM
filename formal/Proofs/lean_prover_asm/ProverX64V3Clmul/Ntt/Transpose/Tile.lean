@@ -32,13 +32,13 @@ def VG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
     g 43 = BitVec.ofNat 64 x.c.chunk ∧ g 44 = x.c.outAddr (g 30).toNat 0
 
 /-- **At a tile's start** (`.L…_13`, and after `register`): the head's facts (`Ph`) and the values. -/
-def PT [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PT [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Ph x g d ∧ VG x g
 
 end
 
 public section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem tr_mem : (x.c.pTileRows, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
 theorem rw_mem : (x.c.pRowWords, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
@@ -53,10 +53,10 @@ theorem Ok.tile_le (hx : Ok x) {t : Nat} (ht : t < (reg x.m0 .rdx).toNat)
   rw [hx.outLen_eq, ← Nat.mul_succ]
   exact Nat.mul_le_mul_left _ (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem out_mem : (x.c.out, 8 * x.c.outLen) ∈ bodyRegions x.c x.a := by simp [bodyRegions]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tileBytes_length {d : DataMem} {t i : Nat} : (x.c.tileBytes d t i).length = 8 := by
   unfold TCapture.tileBytes
   split <;> simp [NativeRustcX64.bytesOf]

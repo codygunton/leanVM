@@ -52,7 +52,7 @@ def cevB (v : Nat → Option Nat) : SBool → Option Bool
 end
 
 section
-variable [Kraken.Labels] {v : Nat → Option Nat} {env : Env}
+variable [Host] {v : Nat → Option Nat} {env : Env}
 
 mutual
 

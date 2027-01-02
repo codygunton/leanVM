@@ -169,7 +169,7 @@ theorem repl_vals {n L R : Nat} (hn : WordAt st.data.dmem (X.y.pass + BitVec.ofN
 
 omit [Host] in
 /-- A row with a line passes the test for it. -/
-theorem cNoLines_eval [Kraken.Labels] {env : Env} {L : Nat} (h : linesW.eval env = BitVec.ofNat 64 L) (h0 : 0 < L)
+theorem cNoLines_eval [Host] {env : Env} {L : Nat} (h : linesW.eval env = BitVec.ofNat 64 L) (h0 : 0 < L)
     (hL : L < 2 ^ 61) : cNoLinesW.eval env = false := by
   refine Bool.eq_false_iff.mpr fun h' => ?_
   have h' : (low .W64 (linesW.eval env) == low .W64 (BitVec.ofNat 64 0)) = true := h'

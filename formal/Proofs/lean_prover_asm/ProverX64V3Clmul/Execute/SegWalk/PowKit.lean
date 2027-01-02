@@ -42,13 +42,13 @@ open ProverX64V3Clmul.Pool.GPowers (powAcc)
 
 /-- **At the loop's head**: the exponent `e` (ghost 24, its high word 25 zero), the base `b`
 (ghost 26) and the result `r` (ghost 28) with `powAcc r b e = powAcc 1 2 μ`. -/
-def PH [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (R : (Nat → BitVec 64) → Prop)
+def PH [Host] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (R : (Nat → BitVec 64) → Prop)
     (mu e : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr s' (fun _ ↦ True) g m ∧ R g ∧ g 24 = BitVec.ofNat 64 e ∧ g 25 = 0#64 ∧
     powAcc (g 28) (g 26) e = powAcc 1#64 2#64 mu
 
 /-- **At the loop's end**: `g^μ`'s word in ghost 28. -/
-def PD [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (R : (Nat → BitVec 64) → Prop)
+def PD [Host] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (R : (Nat → BitVec 64) → Prop)
     (mu : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr s' (fun _ ↦ True) g m ∧ R g ∧ g 28 = powAcc 1#64 2#64 mu
 
@@ -67,13 +67,13 @@ def PowWalk [Host] (ρ : RunCfg) (k : Nat) (m0 : MachineData) (O : BitVec 64 →
     Eventually ρ.tr R st
 
 /-- At the head in `pow_ind`'s terms: the exponent `e`, the result `r`, the base `b`. -/
-def PI [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (R : (Nat → BitVec 64) → Prop)
+def PI [Host] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (R : (Nat → BitVec 64) → Prop)
     (e : Nat) (r b : BitVec 64) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr s' (fun _ ↦ True) g m ∧ R g ∧ g 24 = BitVec.ofNat 64 e ∧ g 25 = 0#64 ∧ g 28 = r ∧
     g 26 = b
 
 /-- At the end in `pow_ind`'s terms: the result `v`. -/
-def PE [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (R : (Nat → BitVec 64) → Prop)
+def PE [Host] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (R : (Nat → BitVec 64) → Prop)
     (v : BitVec 64) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr s' (fun _ ↦ True) g m ∧ R g ∧ g 28 = v
 

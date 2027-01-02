@@ -28,7 +28,7 @@ open ProverAsm.Model.Hints (GPow)
 public section
 
 /-- A call's checks include its walk's writes in `lim`. -/
-theorem callOk2_lim [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+theorem callOk2_lim [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     {resM : List (Nat × Nat × Nat)} {A B : Cut2} {p : Nat} {S : SState}
     {lim clim cp : List (Nat × Nat × Nat)} (h : callOk2 σ res resM A B p S lim clim cp = true) :
     writesWithin S lim = true := by
@@ -37,7 +37,7 @@ theorem callOk2_lim [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 
 
 /-- **What a call writes outside the cut's regions**: the callees' outer memory, or memory not
 data memory at the piece's entry, in none of the regions of `E`. -/
-@[expose] def RC.Rc [Kraken.Labels] (r : RC) (E : Env) (a : BitVec 64) : Prop :=
+@[expose] def RC.Rc [Host] (r : RC) (E : Env) (a : BitVec 64) : Prop :=
   (r.O a ∨ Unm r.m a) ∧
     ∀ (q : Nat) (b : BitVec 64) (n : Nat), E.regions[q]? = some (b, n) →
       ∀ i < n, b + BitVec.ofNat 64 i ≠ a
@@ -47,7 +47,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {r : RC}
 namespace RC
 
 omit [Host] in
-theorem Rc.apart [Kraken.Labels] {E : Env} {q : Nat} {b : BitVec 64} {n i : Nat}
+theorem Rc.apart [Host] {E : Env} {q : Nat} {b : BitVec 64} {n i : Nat}
     (hb : E.regions[q]? = some (b, n)) (hi : i < n) : ¬ r.Rc E (b + BitVec.ofNat 64 i) :=
   fun h ↦ h.2 q b n hb i hi rfl
 

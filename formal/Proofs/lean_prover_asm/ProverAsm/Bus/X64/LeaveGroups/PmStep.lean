@@ -45,7 +45,7 @@ include I
 omit I in
 /-- `malloc` failed: `handle_error`, a refused allocation. -/
 theorem pm_fail (hp : Placed code k) (hA : AtL k S σ0 m0 pm (PPm rt σ0 m0 ly b) g st) {st' : MachineState}
-    (hm : Match (pm.envAt k g st.data) wPm.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + hErr.i)) :
+    (hm : Match (pm.envAt k g st.data) wPm.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + hErr.i)) (href : Host.refuses) :
     Eventually (step1 Host.exe) (fun st' ↦ Done rt S σ0 ly b m0 st') st' := by
   set E := pm.envAt k g st.data with hE
   have hE' : AtL k S σ0 m0 hErr (fun _ _ ↦ True) (gOf [] E) st' :=
@@ -54,7 +54,7 @@ theorem pm_fail (hp : Placed code k) (hA : AtL k S σ0 m0 pm (PPm rt σ0 m0 ly b
       (fun a h ↦ h.elim (fun h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) h)) .inr)
       trivial
   exact At2.walk hp hE' (cuts := cuts) (jt := jumpTable code) wHErr ⟨rfl, trivial⟩
-    ⟨fun st'' ⟨hm', _, hpc'⟩ ↦ .done _ (.inr (.inr ⟨hpc'.1, by rw [show reg st''.data .rdi = _ from hm'.regs .rdi (.lit 8) rfl]; exact (by decide : BitVec.ofNat 64 8 ≠ 0)⟩)),
+    ⟨fun st'' ⟨hm', _, hpc'⟩ ↦ .done _ (.inr ⟨.inr ⟨hpc'.1, by rw [show reg st''.data .rdi = _ from hm'.regs .rdi (.lit 8) rfl]; exact (by decide : BitVec.ofNat 64 8 ≠ 0)⟩, href⟩),
       trivial⟩
 
 /-- `memset` of the block's first `1536 n - 24` bytes, to `ms`. -/
@@ -229,7 +229,9 @@ theorem Inp.pm_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2
     Eventually (step1 Host.exe) (fun st' ↦ Done rt S σ0 ly b m0 st' ∨
       ∃ g', AtL k S σ0 m0 ms (PMs rt σ0 m0 ly b) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨trivial, rfl, trivial⟩ ?_
-  exact ⟨fun st' ⟨hm, _, hpc⟩ ↦ (pm_fail hp hA hm hpc).mono fun _ h ↦ .inl h,
+  exact ⟨fun st' ⟨hm, hc, hpc⟩ ↦ by
+    obtain ⟨σ1, -, hcase⟩ := hA.p.2.2.2.2
+    exact (pm_fail hp hA hm hpc (ProverAsm.Runtime.cause_of_null hcase ((zero_test (.var 26) hc.1).mp rfl))).mono fun _ h ↦ .inl h,
     fun st1 ⟨hm, hc, hpc⟩ ↦ (I.pm_set hset hSr hA hm hc.1 hpc).mono fun _ h ↦ .inr h, trivial⟩
 end
 

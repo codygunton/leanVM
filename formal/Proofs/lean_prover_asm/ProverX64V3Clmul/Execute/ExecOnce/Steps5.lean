@@ -36,13 +36,13 @@ open ProverAsm.Model.Execute (RHint)
 @[expose] public section
 
 /-- **`IN_TASK`'s `tls_index`**: an area of the entry, its offset word `0`. -/
-structure TlsIdx [Kraken.Labels] (c : Call) : Prop where
+structure TlsIdx [Host] (c : Call) : Prop where
   area : c.fr.Area (addrOf inTaskTlsldLabel) 16
   off : WordAt c.m0.dmem (addrOf inTaskTlsldLabel + 8#64) 8 0
 
 /-- **At `tlsC`** (244, the dispatch's head): `P231`'s facts, ghost 51 (RAX) the thread's block
 `tb` of `IN_TASK`'s module. -/
-structure PTls [Kraken.Labels] (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64)
+structure PTls [Host] (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : BitVec 64)
     (N : Nat) (tb : BitVec 64) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends P231 c nc hs ctrl N g d where
   g51 : g 51 = tb

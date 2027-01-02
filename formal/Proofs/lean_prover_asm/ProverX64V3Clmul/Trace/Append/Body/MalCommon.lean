@@ -9,6 +9,7 @@ public import ProverX64V3Clmul.Trace.Append.Resize
 public import ProverX64V3Clmul.Trace.Append.Leaves
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
+import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # A chunk's allocation in a table's resize, in the body's form, once for every table (x86-64)
@@ -88,7 +89,7 @@ abbrev MalLeaf (T : Tab) (i1 : Nat) (L : Leaf) : Prop :=
 leaf whose condition `R13 + 1 ≠ 0` is false. Each with its writes: chunk `j`'s `Vec` in region 1, the length in region 2; R12
 kept. -/
 abbrev PostLeafOk (T : Tab) (i0 iL : Nat) (lf : Leaf) : Prop :=
-  (lf.stop = .out T.lFail ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
+  (lf.stop = .out T.lFail ∧ (mAcond, true) ∈ lf.conds ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
   (lf.stop = .at i0 ∧ (SBool.not mBcond, true) ∈ lf.conds ∧ (mAcond, false) ∈ lf.conds ∧
     writesIn [1, 2] lf.S = true ∧
     (∀ i < 8, findWrite 1 (0 + i) lf.S.mem = some (.lit 16384, i)) ∧
@@ -112,7 +113,7 @@ abbrev PostLeafOk (T : Tab) (i0 iL : Nat) (lf : Leaf) : Prop :=
 end
 
 /-- The four kinds of `PostLeafOk`, for a concrete leaf. -/
-scoped macro "post_fail" : tactic => `(tactic| exact .inl ⟨rfl, by decide +kernel⟩)
+scoped macro "post_fail" : tactic => `(tactic| exact .inl ⟨rfl, by simp [mAcond], by decide +kernel⟩)
 scoped macro "post_next" : tactic => `(tactic| exact .inr (.inl ⟨rfl, by simp [mAcond, mBcond], by simp [mAcond, mBcond],
   by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
   by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩))
@@ -128,7 +129,7 @@ variable [Host]
 /-- **A table's failed allocation ends at a stop**: from `T.lFail`, RSP the frame. -/
 @[expose] def FailStops (Stp : MachineState → Prop) (T : Tab) : Prop :=
   ∀ {F : BitVec 64} {st : MachineState}, st.pc = Kraken.label! T.lFail → reg st.data .rsp = F →
-    Mapped st.data.dmem (F - 8#64) 176 → NoWrap (F - 8#64) 176 → Eventually (step1 Host.exe) Stp st
+    Mapped st.data.dmem (F - 8#64) 176 → NoWrap (F - 8#64) 176 → Host.refuses → Eventually (step1 Host.exe) Stp st
 
 /-- **A step of a table's allocation loop**, the registers read through `ρ`: `malloc(T.cb)`, chunk `j`'s `Vec` written, to the next chunk or, after the last, the
 length stored and on to `iL`, R12 kept; or, the allocation failing, a stop. -/
@@ -187,6 +188,7 @@ theorem mal_stepR {Stp : MachineState → Prop} [AllocEnds Stp] {ρ : RegRen} (h
     rcases ha.2.1 with ⟨e, -⟩ | ⟨-, -, hal, -⟩
     · exact absurd e h0
     · rwa [hrdi] at hal
+  have hcau : reg st2.data .rax = 0 → Host.refuses := fun h0 ↦ ProverAsm.Runtime.cause_of_null ha.2.1 h0
   have hrsp2' : reg (ρ.view st2.data) .rsp = X.F := by
     rw [ρ.view_rsp]
     show rspOf st2.data = X.F
@@ -198,7 +200,7 @@ theorem mal_stepR {Stp : MachineState → Prop} [AllocEnds Stp] {ρ : RegRen} (h
   have hr14' : reg (ρ.view st2.data) .r14 = (Kraken.label! "malloc").toBitVec :=
     (hρ.view_saved hsv.1 (r := .r14) rfl).trans (hm1.regs .r14 (.label "malloc") hLr14)
   have hpc2' : st2.pc = Host.addrOf (k + i1) := hpc2.trans hret1
-  rw [← hρ.view_reg st2.data (r := .rax) rfl] at hnew hal
+  rw [← hρ.view_reg st2.data (r := .rax) rfl] at hnew hal hcau
   set p := reg (ρ.view st2.data) .rax with hpdef
   -- After `malloc`: chunk `j`'s `Vec` and the chunks' length.
   obtain ⟨hbl, hbm, hbnw⟩ := buf_live hs2.live hcne
@@ -418,13 +420,17 @@ theorem mal_stepR {Stp : MachineState → Prop} [AllocEnds Stp] {ρ : RegRen} (h
     · revert h
       cases lf.stop <;> simp [isAtStop, Stop.RetOk]
   obtain ⟨hm3, hcs, hst3⟩ := hH
-  rcases hLs lf hlf with ⟨hstop, hrsp3⟩ |
+  rcases hLs lf hlf with ⟨hstop, hc0, hrsp3⟩ |
     ⟨hstop, hb, ha, hw1, hw0, hw8, hw16, hn, hs3, hs14, hsbp, hsbx, hs13, hs15, hs12⟩ |
     ⟨hstop, hb, ha, hw1, hw0, hw8, hw16, hwl, hs3, hs14, hsbp, hs13, hs12⟩ | ⟨hd, -⟩
   · -- `malloc` failed.
     rw [hstop] at hst3
+    have hc1 := mem_of_allOf hcs hc0
+    simp only at hc1
+    rw [hA] at hc1
+    have h0 : p = 0 := by simpa using hc1
     exact Eventually.mono (hfail hst3 ((ρ.view_rsp _).symm.trans ((hm3.regs .rsp _ hrsp3).trans (fb_add8 X.F)))
-      (fun i hi ↦ hm3.kept hwf2 _ (hfm2 i hi)) hF.noWrap) fun _ h ↦ .inr h
+      (fun i hi ↦ hm3.kept hwf2 _ (hfm2 i hi)) hF.noWrap (hcau h0)) fun _ h ↦ .inr h
   · -- The next chunk.
     rw [hstop] at hst3
     have hc1 := mem_of_allOf hcs hb
@@ -523,7 +529,7 @@ theorem mal_step_gen {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {i0
     (h : MLoopAt .id i0 k rt S m0 K X j st) {w : BitVec 64} (hw : reg st.data .r12 = w) :
     Eventually (step1 Host.exe) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt .id iL k rt S m0 K X st'
       else MLoopAt .id i0 k rt S m0 K X (j + 1) st') ∧ reg st'.data .r12 = w) ∨ Stp st') st :=
-  mal_stepR (Stp := Stp) RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) hfw rfl ⟨_, rfl, by decide⟩ hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
+  mal_stepR (Stp := Stp) RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 h5 ↦ fail_stop (Stp := Stp) hfw rfl ⟨_, rfl, by decide⟩ hfl hp1 h1 h2 h3 h4 h5) hcb64 hcbPos
     hmal hy hx h hw
 
 /-- `mal_loopR`, no register renamed, from the walks. -/
@@ -538,7 +544,7 @@ theorem mal_loop_gen {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {i0
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, MLoopAt .id i0 k rt S m0 K X j st → ∀ {w : BitVec 64}, reg st.data .r12 = w →
       Eventually (step1 Host.exe) (fun st' ↦ (MEndAt .id iL k rt S m0 K X st' ∧ reg st'.data .r12 = w) ∨ Stp st') st :=
-  mal_loopR (Stp := Stp) RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) hfw rfl ⟨_, rfl, by decide⟩ hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
+  mal_loopR (Stp := Stp) RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 h5 ↦ fail_stop (Stp := Stp) hfw rfl ⟨_, rfl, by decide⟩ hfl hp1 h1 h2 h3 h4 h5) hcb64 hcbPos
     hmal hy hx
 
 end

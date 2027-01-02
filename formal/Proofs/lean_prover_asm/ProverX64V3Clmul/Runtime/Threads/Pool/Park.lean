@@ -177,7 +177,7 @@ def FW (f : PF) (d : DataMem) : Prop :=
 
 /-- **What the parking path keeps** at a state: R14 the pool, RBX and RBP the addresses of `syscall` and
 `__errno_location`, the direction flag clear, the frame mapped, its three words. -/
-structure PK [Kraken.Labels] (f : PF) (st : MachineState) : Prop where
+structure PK [Host] (f : PF) (st : MachineState) : Prop where
   r14 : reg st.data .r14 = f.p
   rbx : reg st.data .rbx = (Kraken.label! "syscall").toBitVec
   rbp : reg st.data .rbp = (Kraken.label! "__errno_location").toBitVec

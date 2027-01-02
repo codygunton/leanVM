@@ -78,7 +78,7 @@ theorem mix_eq (x : K) :
   unfold mix
   rfl
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The home slot** the code computes is the model's, for `n = 2^e` slots. -/
 theorem homeS_eval {env : Env} {n : Nat} {x : K} (hn : env.vars 21 = BitVec.ofNat 64 n)

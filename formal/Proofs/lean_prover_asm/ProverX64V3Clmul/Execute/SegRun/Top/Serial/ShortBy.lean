@@ -56,7 +56,7 @@ theorem ShortBy.pass (hw : Walk (execInterp plan) .first s (.ok (true, y)))
       exact (hy.reaches (h1.trans h2)).congr (Leave.dispatch_keep hd).2
 
 /-- **What the tests before a dispatch take.** -/
-theorem ShortBy.short [Kraken.Labels] {c : Ctx} (hs : ShortBy s) : Short c s :=
+theorem ShortBy.short [Host] {c : Ctx} (hs : ShortBy s) : Short c s :=
   fun _ mk hw _ ↦ hs.reaches hw.reaches mk
 
 end

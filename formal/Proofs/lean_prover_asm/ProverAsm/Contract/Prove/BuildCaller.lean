@@ -19,7 +19,7 @@ open ProverAsm.Model.End (HeapBlock)
 /-- **Where the caller puts the program**, for the entry `m` of `prove_execution`: its 216 bytes are off the GOT slots,
 the run, the lanes' `Vec` and the heap blocks; its blocks are off the run's bytes and the `Vec`'s, and are none of the
 run's blocks. -/
-structure BuildCaller [Kraken.Labels] (bl rbl : List HeapBlock) (m : MachineData) : Prop where
+structure BuildCaller [Host] (bl rbl : List HeapBlock) (m : MachineData) : Prop where
   got : GotApart (reg m .rsi) 216
   exec : Apart (reg m .rsi) 216 (reg m .rdx) 296
   lanes : Apart (reg m .rsi) 216 (reg m .rcx) 24

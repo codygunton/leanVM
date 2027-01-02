@@ -183,7 +183,7 @@ theorem spill_through {m1' m1 st : MachineData} {ex : List Region} {ro : List Na
 
 omit [Host] in
 /-- A `u32` value's truncation. -/
-theorem truncS_eval [Kraken.Labels] {env : Env} {t : Sym} {a : Nat}
+theorem truncS_eval [Host] {env : Env} {t : Sym} {a : Nat}
     (h : t.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
     (Sym.un .trunc .W32 t).eval env = BitVec.ofNat 64 a := by
   apply BitVec.eq_of_toNat_eq
@@ -194,7 +194,7 @@ theorem truncS_eval [Kraken.Labels] {env : Env} {t : Sym} {a : Nat}
 
 omit [Host] in
 /-- A `u32` register's truncation. -/
-theorem trunc_eval [Kraken.Labels] {env : Env} {r : Reg64} {a : Nat}
+theorem trunc_eval [Host] {env : Env} {r : Reg64} {a : Nat}
     (h : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
     (Sym.un .trunc .W32 (.reg r)).eval env = BitVec.ofNat 64 a :=
   truncS_eval (t := .reg r) h ha
@@ -228,7 +228,7 @@ theorem or_ofNat_zero {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
 
 omit [Host] in
 /-- **The `K` test's value**: `(x ∨ y) = 0` of two lanes. -/
-theorem orZero_eval [Kraken.Labels] {env : Env} {a b : Sym} {x y : LeanVM.Parameters.K}
+theorem orZero_eval [Host] {env : Env} {a b : Sym} {x y : LeanVM.Parameters.K}
     (ha : a.eval env = BitVec.ofNat 64 x.lane.toNat) (hb : b.eval env = BitVec.ofNat 64 y.lane.toNat) :
     (SBool.cmp .eq .W64 (.bin .or .W64 a b) (.lit 0)).eval env = decide (x = 0 ∧ y = 0) := by
   show CmpOp.apply .eq .W64 (BinOp.apply .or .W64 (a.eval env) (b.eval env)) (BitVec.ofNat 64 0) = _

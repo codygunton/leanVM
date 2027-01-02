@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.VFold.EnvObjs
+public import ProverAsm.Bus.X64.Products.Closure.KitWrites
 
 /-!
 # `vertical::fold`'s task: the local area
@@ -14,7 +15,7 @@ below the frame (`LocOk`), new at `f`, and the callees' return slot below it. Wh
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Commit.X64 ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees
 
@@ -54,7 +55,7 @@ structure Base [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (ds
   ret : g 24 = g 23 - BitVec.ofNat 64 8
 
 /-- At `f` and `ft`: `Base`, and the environment's words as ghosts. -/
-structure Penv [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Penv [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Base S inputs dst i m0 g d where
   env : ∀ j < 7, g (envG j) = envW m0 j
@@ -348,6 +349,28 @@ theorem g21_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g 
   exact hA.m.labels _ _ hlab
 
 end
+
+/-- **What a walk of the task writes**: the frame, the messages, the local area, the callees' return slot and the regions `ex`. -/
+theorem wr_at [Host] {S : Nat} {inputs : Fin 3 → Vertical.Input} {dst : Fin 3 → BitVec 64} {i : Nat} {m0 : MachineData} {C : WConf}
+    [WIn C (TaskW S (outs inputs dst i m0) m0)] (hst : StackOk m0 S) (hS : 8888 ≤ S) {g : Nat → BitVec 64} {d : MachineData}
+    (hf : Fixed m0 48 g) (hB : Base S inputs dst i m0 g d) {A : Cut2} (ex : List (Nat × Nat) := [])
+    (h : wrIn A.toCut ([(17, 56), (5, 288), (23, 8768), (24, 8)] ++ ex) = true := by decide)
+    (hx : ∀ p ∈ ex, ∀ i < p.2, C.Wr (g p.1 + BitVec.ofNat 64 i) := by exact fun _ h => nomatch h) : A.toCut.WIn C.Wr g := by
+  have h1 := hst.1
+  have h2 := hst.2.1
+  obtain ⟨-, h3, h4⟩ := id hB.loc
+  have t24 : (g 24).toNat = (g 23).toNat - 8 := by rw [hB.ret, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
+  refine wIn_of h fun p hp => ?_
+  rcases List.mem_append.mp hp with hp | hp
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl
+    · exact wIn_frame (outs := outs inputs dst i m0) hf (show 48 ≤ S by omega)
+    · show ∀ j < 288, C.Wr (g 5 + BitVec.ofNat 64 j)
+      rw [show g 5 = reg m0 .rdi from hf.regs .rdi]
+      exact wIn_out (m0 := m0) (S := S) (outs := outs inputs dst i m0) List.mem_cons_self
+    · exact fun j hj => Products.Closure.wIn_rng (b := g 23) (n := 8768) (S := S) (outs := outs inputs dst i m0) hst (by omega) (by omega) (inRange_base_add hj)
+    · exact fun j hj => Products.Closure.wIn_rng (b := g 24) (n := 8) (S := S) (outs := outs inputs dst i m0) hst (by omega) (by omega) (inRange_base_add hj)
+  · exact hx p hp
 
 end
 

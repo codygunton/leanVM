@@ -248,7 +248,7 @@ def roData [Kraken.Labels] : List Region :=
 
 /-- **The walk's own read-only data's bytes**: the product's lookups (16-aligned), the Keccak
 handler's tables and `Mem::link`'s pools. -/
-def WalkConsts [Kraken.Labels] (d : DataMem) : Prop :=
+def WalkConsts [Host] (d : DataMem) : Prop :=
   BytesAt d (addrOf lcpi1Label) Field.Inv.spillBytes ∧ (addrOf lcpi1Label).toNat % 16 = 0 ∧
     BytesAt d (addrOf lcpi0Label) lcpi0Bytes ∧ (addrOf lcpi0Label).toNat % 16 = 0 ∧ KeccakConsts d ∧
     ProverAsm.Runtime.HashTable.PoolsAt d memLinkPools
@@ -377,7 +377,7 @@ kept (`ProgKept`), the bytecode counts as many as the program's ops, the counts 
 (`CountsOk`) and the steps'; on an error (`ErrAt`, owning `eb`; the
 model's, `ErrIs`) the walk has freed the run's taken parts (`RunTaken`), the links' table is empty
 only if it was, at the same group (`LinksKept`), and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
-def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
+def WalkMemRet [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
     (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region)
     (m m' : MachineData) : Prop :=
@@ -405,7 +405,7 @@ def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : R
             bl' = hm.blocks y ++ hk.block lanesBytes)
 
 /-- **`walk::<Mem>`'s postcondition**: its return (`WalkMemRet`), the hole left alone (`HoleKept`). -/
-def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
+def WalkMemPost [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
     (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region)
     (m m' : MachineData) : Prop :=

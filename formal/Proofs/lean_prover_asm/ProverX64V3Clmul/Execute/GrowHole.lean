@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Execute.MemGrow
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {H : BitVec 64 → Prop} {S len : Nat} {σ : RtState} {h : VecHdr}
+variable [Host] {rt : Runtime} {H : BitVec 64 → Prop} {S len : Nat} {σ : RtState} {h : VecHdr}
   {m m' : MachineData}
 
 /-- **`Mem::grow`'s precondition at the runtime that also owns `H`**, unmapped at the entry. -/

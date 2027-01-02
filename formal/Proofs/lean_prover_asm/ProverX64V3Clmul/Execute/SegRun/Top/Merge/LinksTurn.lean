@@ -82,7 +82,7 @@ def nextEnd : Sym := .bin .add .W64 (.lit 18446744073709551104) (.var 71)
 def nextGrp : Sym := .bin .add .W64 (.lit 16) (.var 72)
 
 /-- The items left, at the frame's word `88`. -/
-def LeftW [Kraken.Labels] (c : Ctx) (T : RawTable (List Nat)) (v : Nat) (d : DataMem) : Prop :=
+def LeftW [Host] (c : Ctx) (T : RawTable (List Nat)) (v : Nat) (d : DataMem) : Prop :=
   WordAt d (c.R + 88#64) 8 ((lview T).fullList.length - v)
 
 namespace LoopP

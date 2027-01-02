@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Shim.ProgramNew (tablesRegion)
 /-! ## The read-only data -/
 
 /-- The read-only regions of `StartStatics` besides `Program::new`'s and `KEYS`' `tls_index`. -/
-def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def startRo [Host] : List (BitVec 64 × Nat) :=
   [((Kraken.label! hintsJtLabel).toBitVec, 64), ((Kraken.label! ".LJTI18_0").toBitVec, 64),
     ((Kraken.label! ".LJTI18_1").toBitVec, 64),
     ((Kraken.label! ".LJTI12_0").toBitVec, 64),
@@ -45,7 +45,7 @@ def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
 /-- **Every region of the data `start` and its callees read**: `startRo`, `TABLES`, its
 initializer's vtable slot, `KEYS`' `tls_index` (which `RandomState::new`'s keys read through), `clmul`'s and
 `keccak_f`'s tables. -/
-def staticRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def staticRegions [Host] : List (BitVec 64 × Nat) :=
   startRo ++ [ProgramNew.tablesRegion, (ProverAsm.Runtime.addrOf Build.X64.gPowInitVtableLabel + 32#64, 8),
       (addrOf keysTlsIndexLabel, 16)] ++
     tableRegions Bus.clmulRodata ++ tableRegions Keccak.keccakFTables
@@ -67,7 +67,7 @@ def StaticsContent [Host] (σ : RtState) (d : DataMem) : Prop :=
 
 /-- **The statics `start` and its callees read in memory `d`**: `staticRegions` and `TABLES`'
 buffers (`gPowBlocks`, none until `TABLES` is built). -/
-abbrev staticsIn [Kraken.Labels] (d : DataMem) : List (BitVec 64 × Nat) :=
+abbrev staticsIn [Host] (d : DataMem) : List (BitVec 64 × Nat) :=
   staticRegions ++ Build.X64.gPowBlocks d
 
 /-- **The read-only data `start` and its callees read**, the runtime at `σ`, apart from the stack
@@ -84,11 +84,11 @@ def StartStatics [Host] (σ : RtState) (d : DataMem) (stk : BitVec 64 × Nat)
     ∀ r ∈ staticsIn d, Mapped d r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)
 
 /-- `TABLES`' region is one of `staticRegions`. -/
-theorem tablesRegion_mem [Kraken.Labels] : ProgramNew.tablesRegion ∈ staticRegions := by
+theorem tablesRegion_mem [Host] : ProgramNew.tablesRegion ∈ staticRegions := by
   simp [staticRegions]
 
 /-- **`TABLES`' buffers** in memory that agrees on `TABLES`' 56 bytes: the same. -/
-theorem gPowBlocks_congr [Kraken.Labels] {d d' : DataMem}
+theorem gPowBlocks_congr [Host] {d d' : DataMem}
     (h : ∀ i < 56, d'.get? (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i) =
       d.get? (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i)) :
     Build.X64.gPowBlocks d' = Build.X64.gPowBlocks d := by
@@ -199,7 +199,7 @@ def startWrites [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) := ta
 RSP `8` modulo `16`, the stack off the live blocks, `TABLES` apart from them, from the read-only tables
 `Program::new`'s callees read and from its initializer's vtable slot, and in the statics memory `SM`, which
 `Program::new`'s `g_pow` writes; and the GOT slot of `__errno_location`, which `Once::call` loads. -/
-def TailPre [Kraken.Labels] (SM : BitVec 64 → Prop) (σ : RtState) (m : MachineData) (S : Nat) : Prop :=
+def TailPre [Host] (SM : BitVec 64 → Prop) (σ : RtState) (m : MachineData) (S : Nat) : Prop :=
   (rspOf m).toNat % 16 = 8 ∧
     StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     (∀ b ∈ σ.live, Apart b.1 b.2 ProgramNew.tablesRegion.1 56) ∧
@@ -260,12 +260,13 @@ def StartLeaves [Kraken.Labels] (S : Nat) (tb : BitVec 64) (σ σ' : RtState) (r
 /-- **`start`'s postcondition**: the runtime at some `σ'`, memory changed only in the slot, the output's `length` and
 `fault_pc` (both `0`) and the statics `SM`; the program or the failure's status in the slot (`StartPost`), and what the call
 leaves (`StartLeaves`). A program in the slot has passed `Bytecode::new`'s length check (`StartPost.len`). -/
-def StartPostK [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
+def StartPostK [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
     (tb : BitVec 64) (σ : RtState) (x : Input) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ SM p) m m' ∧
     m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem ∧
-    StartLeaves S tb σ σ' res m m'
+    StartLeaves S tb σ σ' res m m' ∧
+    (fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧ fieldOf m'.dmem res 1 % 2 ^ 32 = ProverAsm.Model.Shim.allocFailed → Host.refuses)
 
 /-- **`start`'s contract**, for a set `SM` that holds the statics it writes: the return, or an allocation failure. The
 entry's call takes it at `SM = InRegions (startWrites tb)`, the exact set. -/
@@ -273,7 +274,7 @@ def StartSpecK [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 6
   ∀ σ x R buf cap, SpecOrAlloc (Kraken.label! startLabel) (StartPreK rt S SM tb σ x R buf cap)
     (StartPostK PR rt S SM tb σ x)
 
-theorem StartPostK.post [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop}
+theorem StartPostK.post [Host] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop}
     {tb : BitVec 64} {σ : RtState} {x : Input} {m m' : MachineData} (h : StartPostK PR rt S SM tb σ x m m') :
     StartPostM PR rt S SM σ x m m' :=
   let ⟨σ', h1, h2, h3, h4, _⟩ := h; ⟨σ', h1, h2, h3, h4⟩

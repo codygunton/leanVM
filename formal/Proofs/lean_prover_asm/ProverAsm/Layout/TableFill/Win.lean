@@ -68,15 +68,15 @@ def cmpH (G : Gh) (j : Nat) : SBool := .cmp .eq .W64 (.var (G.l + j)) (.var G.h)
 /-! ## The ghosts' meaning across an edge -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_inj64 {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : BitVec.ofNat 64 a = BitVec.ofNat 64 b) :
     a = b := by
   have := congrArg BitVec.toNat h
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `WinDone` depends on window `j`'s two ghosts only. -/
 theorem WinDone.congr {G : Gh} {c : Call} {g g' : Nat → BitVec 64} {j : Nat} (h : WinDone G c g j)
     (ht : g' (G.t + j) = g (G.t + j)) (ha : g' (G.a + j) = g (G.a + j)) : WinDone G c g' j := by
@@ -207,7 +207,7 @@ theorem rsH_base {O : Offs} {B : Cut2} (hB : B.rs = rsH O) (g : Nat → BitVec 6
 
 omit [Host] in
 /-- A word of `d` at `a`, `env`'s region `r` at `o`, where `env`'s memory agrees with `d`. -/
-theorem load_usize [Kraken.Labels] {env : Env} {r o : Nat} {a : BitVec 64} {d : DataMem} {v : Nat}
+theorem load_usize [Host] {env : Env} {r o : Nat} {a : BitVec 64} {d : DataMem} {v : Nat}
     (hb : env.base r + BitVec.ofNat 64 o = a) (hmem : ∀ i < 8, env.mem0.get? (a + BitVec.ofNat 64 i) = d.get?
         (a + BitVec.ofNat 64 i))
     (h : UsizeAt d a v) : env.load r o 8 = BitVec.ofNat 64 v :=
@@ -215,7 +215,7 @@ theorem load_usize [Kraken.Labels] {env : Env} {r o : Nat} {a : BitVec 64} {d : 
 
 omit [Host] in
 /-- Two environments' loads agree where their bases and their memories do. -/
-theorem load_congr [Kraken.Labels] {env env' : Env} {r o n : Nat} (hb : env'.base r = env.base r)
+theorem load_congr [Host] {env env' : Env} {r o n : Nat} (hb : env'.base r = env.base r)
     (hmem : ∀ i < n, env'.mem0.get? (env.base r + BitVec.ofNat 64 (o + i)) =
       env.mem0.get? (env.base r + BitVec.ofNat 64 (o + i))) :
     env'.load r o n = env.load r o n := by
@@ -226,7 +226,7 @@ theorem load_congr [Kraken.Labels] {env env' : Env} {r o n : Nat} (hb : env'.bas
 
 omit [Host] in
 /-- **The head's aliases carry over** to an environment with the same bases and the context's words. -/
-theorem alias_carry [Kraken.Labels] {O : Offs} {env env' : Env}
+theorem alias_carry [Host] {O : Offs} {env env' : Env}
     (h1 : env'.base 1 = env.base 1) (h8 : env'.base 8 = env.base 8) (h9 : env'.base 9 = env.base 9)
     (h10 : env'.base 10 = env.base 10) (hld : ∀ o, o + 8 ≤ 96 → env'.load 1 o 8 = env.load 1 o 8)
     (hA : ∀ q ∈ aliasH O, q.1.eval env = env.base q.2.1 + BitVec.ofInt 64 q.2.2) :
@@ -237,7 +237,7 @@ theorem alias_carry [Kraken.Labels] {O : Offs} {env env' : Env}
 
 omit [Host] in
 /-- A state's aliases, those `Match` checks. -/
-theorem aliasH_of_match [Kraken.Labels] {O : Offs} {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem aliasH_of_match [Host] {O : Offs} {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     (hS : S.aliases = aliasH O) : ∀ q ∈ aliasH O, q.1.eval env = env.base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
   refine hm.aliases _ _ _ ?_

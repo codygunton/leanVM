@@ -58,7 +58,7 @@ def NoDeleted {K V : Type} (t : RawTable K V) : Prop := t.count (some ctrlDelete
 /-! ## A function that a claim calls -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The runtime's GOT slots that a claim may read**, as a function finds them at its entry: each holds its function, off the
 function's stack. (`__tls_get_addr`'s is no byte of a claim's: `HeapGot`.) -/

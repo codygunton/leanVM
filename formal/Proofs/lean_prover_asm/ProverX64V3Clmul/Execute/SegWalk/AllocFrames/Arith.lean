@@ -41,9 +41,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env} {size e tail : Nat}
+variable [Host] {env : Env} {size e tail : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low32_ofNat {x : Nat} (hx : x < 2 ^ 64) :
     (low .W32 (BitVec.ofNat 64 x)).toNat = x % 2 ^ 32 := by
   simp only [low, Width.bits, BitVec.toNat_setWidth, toNat_ofNat_lt hx]

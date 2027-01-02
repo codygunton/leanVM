@@ -168,7 +168,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = label! proveProductsLabel ∧ (fun m m' => ∃ w β sp σ' lines g, transcriptRun ((sampleN 16).bind fun w => bind fun β => ret (w, β)) a.ps.sponge = some ((w, β), sp, []) ∧ have leaves := specL
+- Eventually (_root_.step1 exe) (fun st => st.pc = label! proveProductsLabel ∧ (fun m m' => ∃ w β sp σ' lines g, transcriptRun ((sampleN 16).bind fun w => bind fun β => ret (w, β)) a.ps.sponge = some ((w, β), sp, []) ∧ have leaves := specL
 -/
 
 def w3C802 : Row := Row.gid {
@@ -288,7 +288,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 8474) ∧ (fun m m' => rspOf m' = rspOf m ∧ ∃ σ', RtAt rt σ' m'.dmem ∧ ∀ (t : Fin 3), LayerAt m'.dmem ((fun m t => frameAt m (1808 + 104 * ↑t)) m t) 8 0 ((foldAndMessage kernels 
+- Eventually (_root_.step1 exe) (fun st => st.pc = addrOf (k + 8474) ∧ (fun m m' => rspOf m' = rspOf m ∧ ∃ σ', RtAt rt σ' m'.dmem ∧ ∀ (t : Fin 3), LayerAt m'.dmem ((fun m t => frameAt m (1808 + 104 * ↑t)) m t) 8 0 ((foldAndMessage kernels 
 -/
 
 def w3C804Fold : Row := Row.gid {
@@ -448,7 +448,7 @@ def w3C805 : Row := Row.gid {
     .notChecked "pre.ProductsPre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared ++ tlsIndexRegions [addrOf inTaskTl…",
     .notChecked "pre.ProductsPre.Regions" "needs regionsB: Regions σ m S (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskT…",
     .notChecked "pre.ProductsPre.ScratchPre" "needs scratchPreB: ScratchPre T sc (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTas…",
-    .notChecked "pre.ProductsPre.forall#3" "needs a check of this clause: ∀ r ∈ sc.regions T, OffStack m S r.1 r.2",
+    .notChecked "pre.ProductsPre.forall#3" "needs a check of this clause: ∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p",
     sharedPremise "pre.ProductsPre.SharedApart" "entry" 2048 productsAreas productsRo,
     .notChecked "pre.ProductsPre.Mapped#2" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16",
     .notChecked "pre.ProductsPre.WordAt" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0",
@@ -485,7 +485,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = label! tableProveLabel ∧ (fun m m' => have draw := sampled t.sponge; ∃ σ' lines arg, map (fun i => (i.tau, i.cols, i.form.coeffs, i.form.prods, i.form.constant)) (map toInput arg.ts) = map
+- Eventually (_root_.step1 exe) (fun st => st.pc = label! tableProveLabel ∧ (fun m m' => have draw := sampled t.sponge; ∃ σ' lines arg, map (fun i => (i.tau, i.cols, i.form.coeffs, i.form.prods, i.form.constant)) (map toInput arg.ts) = map
 -/
 
 def w3C808 : Row := Row.gid {
@@ -530,7 +530,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 5066) ∧ (fun m m' => ∃ d sp bytes σ' lines sch, transcriptRun (roundScript a) a.ps.sponge = some (d, sp, bytes) ∧ transcriptRun (tableRounds a.zeta (map (fun x => x.tau) a.ts) 
+- Eventually (_root_.step1 exe) (fun st => st.pc = addrOf (k + 5066) ∧ (fun m m' => ∃ d sp bytes σ' lines sch, transcriptRun (roundScript a) a.ps.sponge = some (d, sp, bytes) ∧ transcriptRun (tableRounds a.zeta (map (fun x => x.tau) a.ts) 
 -/
 
 def w3C809 : Row := Row.gid {
@@ -575,7 +575,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = label! mleEvalLabel ∧ (fun x e => ClaimMleArguments a chi t c e ∧ retOf e = addrOf (k + 5288)) m st.data ∨ AtStop st) { data := m, pc := addrOf (k + 5287) }
+- Eventually (_root_.step1 exe) (fun st => st.pc = label! mleEvalLabel ∧ (fun x e => ClaimMleArguments a chi t c e ∧ retOf e = addrOf (k + 5288)) m st.data ∨ AtStop st) { data := m, pc := addrOf (k + 5287) }
 -/
 
 def w3C810Column : Row := Row.gid {
@@ -619,7 +619,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims besides (not premises; the states are not checked):
 
-- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 5293) ∧ (fun m m' => rspOf m' = rspOf caller ∧ TablePost rt S σ T pool wp sc a m m' ∧ KsAt m'.dmem (stack caller) stack ∧ (∀ (p : BitVec 64), InRange (frameAt cal …
+- Eventually (_root_.step1 exe) (fun st => st.pc = addrOf (k + 5293) ∧ (fun m m' => rspOf m' = rspOf caller ∧ TablePost rt S σ T pool wp sc a m m' ∧ KsAt m'.dmem (stack caller) stack ∧ (∀ (p : BitVec 64), InRange (frameAt cal …
 -/
 
 def w3C810 : Row := Row.gid {

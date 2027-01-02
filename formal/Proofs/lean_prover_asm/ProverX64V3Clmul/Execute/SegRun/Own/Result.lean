@@ -90,7 +90,7 @@ theorem word_pair {d : DataMem} {a : BitVec 64} {u v : Nat} (hu : WordAt d a 4 u
   rw [wordOf_8, hu.2, hv.2]
 
 section
-variable [Kraken.Labels] {c : Call A} (he : Entry c)
+variable [Host] {c : Call A} (he : Entry c)
 include he
 
 /-- The prediction's word at `24`: `fp + 2³² next_free`. -/

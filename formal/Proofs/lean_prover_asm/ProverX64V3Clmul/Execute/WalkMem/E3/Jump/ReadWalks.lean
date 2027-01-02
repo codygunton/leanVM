@@ -15,6 +15,9 @@ public meta import ProverX64V3Clmul.Execute.WalkMem.ReadPush
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverX64V3Clmul.Execute.WalkMem.ReadCell
+public meta import ProverX64V3Clmul.Execute.WalkMem.ReadStep
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `Jump` handler (x86-64): the reads' walks
@@ -134,9 +137,9 @@ spilled. -/
   leafRegs [(.rbx, .load 6 8 8), (.r15, .load 6 16 8), (.r12, .load 6 24 4), (.rbp, .reg .rbp)] S &&
     leafSpills [(136, .load 6 0 8)] S
 
-public theorem ensC : ensureLeafB .r15 aC rsC wU1.S0 wG1.S0 wJ1.S0 = true := by decide +kernel
-public theorem ensD : ensureLeafB .r15 aD rsD wU2.S0 wG2.S0 wJ2.S0 = true := by decide +kernel
-public theorem ensF : ensureLeafB .r15 aF rsF wU3.S0 wG3.S0 wJ3.S0 = true := by decide +kernel
+public theorem ensC : ensureLeafB .r15 aC rsC wU1.S0 wG1.S0 wJ1.S0 = true := by heavy_decide
+public theorem ensD : ensureLeafB .r15 aD rsD wU2.S0 wG2.S0 wJ2.S0 = true := by heavy_decide
+public theorem ensF : ensureLeafB .r15 aF rsF wU3.S0 wG3.S0 wJ3.S0 = true := by heavy_decide
 
 public theorem rdC : ∀ lv, run code jt [3841, 3844, 3850, 8083] 3811 (sCell .r15) = some lv →
     lv.all (readLeafB 3850 3844 3841 (.not (pageLt .r15)) .r13 [.rdi] limC cntS maxS) = true ∧
@@ -160,25 +163,25 @@ public theorem rdF : ∀ lv, run code jt [3935, 3938, 3945, 8083] 3905 (sCell .r
   decide +kernel
 
 public theorem pushC : growLeafB .r13 keepC wO1.S0 = true ∧ pushLeafB .r13 keepC [.rdi] aC wP1.S0 = true := by
-  decide +kernel
+  heavy_decide
 public theorem pushD : growLeafB .r14 keepD wO2.S0 = true ∧ pushLeafB .r14 keepD [] aD wP2.S0 = true := by
-  decide +kernel
+  heavy_decide
 public theorem pushF : growLeafB .r14 keepD wO3.S0 = true ∧ pushLeafB .r14 keepD [] taF wP3.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The `K` tests' leaves**: nothing written, RSP `R`; `c`'s RBX kept and RDI the `Mem`; `d`'s
 RBP kept; `f`'s RBP and R12 kept. -/
 public theorem kLeaves : (wK1.S0.mem = [] ∧ leafRegs [(.rsp, .ptr 0 8), (.rbx, .reg .rbx), (.rdi, .ptr 2 0)] wK1.S0 = true) ∧
     (wK2.S0.mem = [] ∧ leafRegs [(.rsp, .ptr 0 8), (.rbp, .reg .rbp)] wK2.S0 = true) ∧
     (wK3.S0.mem = [] ∧ leafRegs [(.rsp, .ptr 0 8), (.rbp, .reg .rbp), (.r12, .reg .r12)] wK3.S0 = true) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The chunk test's leaves**: nothing written, RSP `R`, RBP and R12 kept; at 4023 RBX the
 chunks' count (`1632(%rsp)`), R14 their pointer (`1624(%rsp)`). -/
 public theorem tLeaves : (wT.S0.mem = [] ∧ leafRegs [(.rsp, .ptr 0 8), (.rbp, .reg .rbp), (.r12, .reg .r12)] wT.S0 = true) ∧
     (wT.S1.mem = [] ∧ leafRegs [(.rsp, .ptr 0 8), (.rbp, .reg .rbp), (.r12, .reg .r12),
       (.rbx, .load 0 1640 8), (.r14, .load 0 1632 8)] wT.S1 = true) := by
-  decide +kernel
+  heavy_decide
 
 /-- The `NotInK` errors' frame writes: the return address and the fault (`464(%rsp)`). -/
 @[expose] public def limE : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 472, 520)]

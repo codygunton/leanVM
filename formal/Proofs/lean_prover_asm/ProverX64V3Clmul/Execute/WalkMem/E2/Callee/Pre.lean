@@ -21,7 +21,7 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {n : Nat} {σ : RtState} {ma : BitVec 64} {hm : MemHdrs}
+variable [Host] {rt : Runtime} {n : Nat} {σ : RtState} {ma : BitVec 64} {hm : MemHdrs}
   {x : Mem GPow} {tb : Option GPowHdr} {m : MachineData}
 
 /-- **The g-power table in a call on the `Mem`**: its 648 bytes and its blocks as a `GPow` call

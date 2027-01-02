@@ -60,7 +60,7 @@ def scanCl : List Reg64 := [.rsi, .rdi, .r8, .r9, .r10]
 
 /-- **What the search starts from**: the name of `n` bytes at `b`, readable, none of them zero, and the constant, all
 bytes of `Ok`. -/
-structure Ctx [Kraken.Labels] (Ok : BitVec 64 → Prop) (b n : Nat) (m : MachineData) : Prop where
+structure Ctx [Host] (Ok : BitVec 64 → Prop) (b n : Nat) (m : MachineData) : Prop where
   hb : (reg m .rdx).toNat = b
   hn : (reg m .rcx).toNat = n
   rd : Rd m.dmem (reg m .rdx) n
@@ -92,7 +92,7 @@ end
 
 public section
 
-theorem Ctx.kp [Kraken.Labels] {Ok : BitVec 64 → Prop} {b n : Nat} {m m' : MachineData}
+theorem Ctx.kp [Host] {Ok : BitVec 64 → Prop} {b n : Nat} {m m' : MachineData}
     (h : Ctx Ok b n m) (hk : Kp scanCl m m') :
     Ctx Ok b n m' := by
   have h1 := hk.regs .rdx rfl
@@ -100,7 +100,7 @@ theorem Ctx.kp [Kraken.Labels] {Ok : BitVec 64 → Prop} {b n : Nat} {m m' : Mac
   exact ⟨by rw [h1]; exact h.hb, by rw [h2]; exact h.hn, by rw [h1, hk.mem]; exact h.rd, by rw [hk.mem]; exact h.cs,
     h.al, by rw [h1]; exact h.no, h.co, by rw [h1, hk.mem]; exact h.nz⟩
 
-theorem Ctx.lt [Kraken.Labels] {Ok : BitVec 64 → Prop} {b n : Nat} {m : MachineData} (h : Ctx Ok b n m) :
+theorem Ctx.lt [Host] {Ok : BitVec 64 → Prop} {b n : Nat} {m : MachineData} (h : Ctx Ok b n m) :
     n < 2 ^ 64 ∧ b + n ≤ 2 ^ 64 := by
   have h1 := h.rd.2
   unfold NoWrap at h1
@@ -118,7 +118,7 @@ theorem ok_at {Ok : BitVec 64 → Prop} {a p : BitVec 64} {n o k : Nat} (h : ∀
   exact h _ (by omega)
 
 /-- **A byte of the name that a walk found to be zero**: there is none. -/
-theorem byte_zero [Kraken.Labels] {m : MachineData} {b p : BitVec 64} {n o : Nat} (hrd : Rd m.dmem b n)
+theorem byte_zero [Host] {m : MachineData} {b p : BitVec 64} {n o : Nat} (hrd : Rd m.dmem b n)
     (hnz : m.dmem.get? (b + BitVec.ofNat 64 o) ≠ some 0) (ho : o < n) (hp : p.toNat = b.toNat + o)
     (h : (SBool.cmp .eq .W8 (.load 0 0 1) (.lit 0)).eval (roE m [(p, 1)]) = true) : False := by
   have e : p = b + BitVec.ofNat 64 o := by
@@ -142,7 +142,7 @@ theorem byte_zero [Kraken.Labels] {m : MachineData} {b p : BitVec 64} {n o : Nat
 
 /-- `ro_walk` under a step relation that takes the steps that read `Ok` only. -/
 theorem ro_walkO [Host] {tr : Steps} {Ok : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr s P) {code : List Directive} {k : Nat}
+    (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → Eventually tr P s) {code : List Directive} {k : Nat}
     {jt : List (Nat × Nat)} {cuts : List Nat} (hp : NativeRustcX64.Placed code k) {i : Nat} {sizes : List Nat}
     {labels : List (Label × Nat)} {bounds : List (Sym × Nat)} {aliases : List (Sym × Nat × Int)} {vs : List RegMm}
     {lv : List Leaf} (hw : run code jt cuts i (roS sizes labels bounds aliases vs) = some lv) (hok : roOk lv = true)
@@ -183,7 +183,7 @@ section
 variable [Host] {tr : Steps} {Ok : BitVec 64 → Prop} {k b n : Nat} {st : MachineState}
 
 /-- **The start.** -/
-theorem start (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr s P)
+theorem start (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → Eventually tr P s)
     (hp : NativeRustcX64.Placed code k) (h : Ctx Ok b n st.data) (hpc : st.pc = Host.addrOf (k + 13)) :
     Eventually tr (Nx k b n (16 * n + 33) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
@@ -220,7 +220,7 @@ theorem start (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → t
     have h0 : n ≠ 0 := fun h0 ↦ by simp [h0] at hc
     exact .done _ ⟨hk, .inr ⟨n - 0, by omega, .inl ⟨0, by omega, by rw [e4]; exact nlit (by omega), hs, rfl⟩⟩⟩
 
-theorem step19 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr s P)
+theorem step19 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → Eventually tr P s)
     (hp : NativeRustcX64.Placed code k) (h : Ctx Ok b n st.data) {i : Nat} (hi : i < n)
     (h3 : (reg st.data .rdi).toNat = i)
     (hpc : st.pc = Host.addrOf (k + 19)) : Eventually tr (Nx k b n (n - i) st) st := by
@@ -240,7 +240,7 @@ theorem step19 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → 
   rw [ninc (by omega), hn, h3] at c1
   exact .done _ ⟨hk, .inr ⟨n - (i + 1), by omega, .inl ⟨i + 1, by omega, by rw [e4, ninc (by omega), h3], hs, rfl⟩⟩⟩
 
-theorem step40 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr s P)
+theorem step40 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → Eventually tr P s)
     (hp : NativeRustcX64.Placed code k) (h : Ctx Ok b n st.data) (h16 : 16 ≤ n) {e i : Nat}
     (he : (reg st.data .rsi).toNat = e) (hi : i < e) (he7 : e ≤ 7) (h3 : (reg st.data .rdi).toNat = i)
     (hpc : st.pc = Host.addrOf (k + 40)) : Eventually tr (Nx k b n (16 * n + 32 - i) st) st := by
@@ -270,7 +270,7 @@ theorem step40 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → 
     exact .done _ ⟨hk, .inr ⟨16 * n + 20, by omega, .inr ⟨h16, e, x3,
       .inr (.inl ⟨by omega, by rw [e4, nneg16 (by omega), hn], hs, rfl⟩)⟩⟩⟩
 
-theorem step49 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr s P)
+theorem step49 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → Eventually tr P s)
     (hp : NativeRustcX64.Placed code k) (h : Ctx Ok b n st.data) (h16 : 16 ≤ n) {e : Nat}
     (he : (reg st.data .rsi).toNat = e) (hle : e + 16 ≤ n) (h3 : (reg st.data .rdi).toNat = n - 16)
     (hpc : st.pc = Host.addrOf (k + 49)) : Eventually tr (Nx k b n (16 * n + 20) st) st := by
@@ -290,7 +290,7 @@ theorem step49 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → 
       (congrArg BitVec.toNat (hr .rsi (.reg .rsi) rfl)).trans he, .inr (.inr (.inl ⟨hle,
         (congrArg BitVec.toNat (hr .rdi (.reg .rdi) rfl)).trans h3, hs, rfl⟩))⟩⟩⟩
 
-theorem step53 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr s P)
+theorem step53 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → Eventually tr P s)
     (hp : NativeRustcX64.Placed code k) (h : Ctx Ok b n st.data) (h16 : 16 ≤ n) {e : Nat}
     (he : (reg st.data .rsi).toNat = e) (hle : e + 16 ≤ n) (h3 : (reg st.data .rdi).toNat = n - 16)
     (hpc : st.pc = Host.addrOf (k + 53)) : Eventually tr (Nx k b n (16 * (n - e) + 4) st) st := by
@@ -316,7 +316,7 @@ theorem step53 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → 
   · exact .done _ ⟨hk, .inr ⟨16 * (n - (e + 16)) + 3, by omega, .inr ⟨h16, e + 16, by rw [e3]; exact x0,
       .inr (.inr (.inr (.inl ⟨by omega, hs, rfl⟩)))⟩⟩⟩
 
-theorem step66 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr s P)
+theorem step66 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → Eventually tr P s)
     (hp : NativeRustcX64.Placed code k) (h : Ctx Ok b n st.data) (h16 : 16 ≤ n) {e : Nat}
     (he : (reg st.data .rsi).toNat = e) (hle : e ≤ n) (hpc : st.pc = Host.addrOf (k + 66)) :
     Eventually tr (Nx k b n (16 * (n - e) + 3) st) st := by
@@ -336,7 +336,7 @@ theorem step66 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → 
       by rw [e3]; exact nlit (by omega), by rw [e1, nadd (by omega)]; omega, by rw [e2, nsub (by omega)]; omega, hs,
       rfl⟩)))⟩⟩⟩
 
-theorem step73 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr s P)
+theorem step73 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → Eventually tr P s)
     (hp : NativeRustcX64.Placed code k) (h : Ctx Ok b n st.data) (h16 : 16 ≤ n) {e i : Nat}
     (he : (reg st.data .rsi).toNat = e) (hi : e + i < n) (h3 : (reg st.data .rdi).toNat = i)
     (h4 : (reg st.data .r9).toNat = b + e) (h5 : (reg st.data .r8).toNat = n - e)
@@ -361,7 +361,7 @@ theorem step73 (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → 
       (congrArg BitVec.toNat (hr .r8 (.reg .r8) rfl)).trans h5, hs, rfl⟩)))⟩⟩⟩
 
 /-- **One step of the search.** -/
-theorem step (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr s P)
+theorem step (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → Eventually tr P s)
     (hp : NativeRustcX64.Placed code k) (h : Ctx Ok b n st.data) {μ : Nat} (ha : At k b n μ st) :
     Eventually tr (Nx k b n μ st) st := by
   rcases ha with ⟨i, hi, h3, hpc, rfl⟩ | ⟨h16, e, he, ⟨i, hi, he7, h3, hpc, rfl⟩ | ⟨hle, h3, hpc, rfl⟩ |
@@ -374,7 +374,7 @@ theorem step (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr
   · exact step73 hlift hp h h16 he hi h3 h4 h5 hpc
 
 /-- **The search ends**, with memory as it was. -/
-theorem scan (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → tr s P)
+theorem scan (hlift : ∀ s P, step1Acc Ok (fun _ ↦ False) Host.exe s P → Eventually tr P s)
     (hp : NativeRustcX64.Placed code k) (h : Ctx Ok b n st.data) (hpc : st.pc = Host.addrOf (k + 13)) :
     Eventually tr (fun st' ↦ Kp scanCl st.data st'.data ∧ Done k st') st := by
   refine Eventually.bindR (start hlift hp h hpc) fun s1 ⟨hk1, h1⟩ ↦ ?_

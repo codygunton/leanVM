@@ -118,7 +118,7 @@ theorem trunc8_merge (x y : BitVec 64) :
   exact congrArg (ext .W8) (setWidth_replaceLow x (low .W8 y))
 
 section
-variable [Kraken.Labels] {E : Env} {x y : Sym} {c : SBool} {p : BitVec 64} {m m' t : Nat}
+variable [Host] {E : Env} {x y : Sym} {c : SBool} {p : BitVec 64} {m m' t : Nat}
 
 /-- A step's advance when its test holds: one entry. -/
 theorem step32_one (hc : c.eval E = true) : (step32 x c).eval E = BitVec.ofNat 64 (32 * 1) := by

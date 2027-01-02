@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A 4-byte load is the word `wordOf` reads. -/
-theorem load32 [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load32 [Host] (env : Env) (r off : Nat) :
     env.load r off 4 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 4) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, LibcWitness.wordOf_eq_ofBytes]
   congr 3

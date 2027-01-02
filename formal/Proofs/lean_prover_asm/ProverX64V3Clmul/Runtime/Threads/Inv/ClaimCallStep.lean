@@ -18,13 +18,11 @@ own state after the move.
   at the thread's own state, `short` asked at a null answer only;
 - `moves_dtor`: `__cxa_thread_atexit_impl` (`StartCalls`), EAX `0` or `LibAbort`;
 - `moves_calloc`, `go_calloc`: `calloc`, RAX null or a zeroed `NewBlock`;
-- `moves_memalign`, `go_memalign`: `posix_memalign`, EAX nonzero or the out word holding a `NewBlock` (`hnz`: a block
-  handed out is not at `0`, no source yet).
+- `moves_memalign`, `go_memalign`: `posix_memalign`, EAX nonzero or the out word holding a `NewBlock`.
 
 Their facts of the instance are named premises: the library owns none of the claim's bytes in any state in order
 (`hnot`), nor the thread's `errno` word or the GOT (`herr`, `hgot`); the view maps no byte of the hole (`hhole`); a
-block handed out is below `2 ^ 61` bytes and ends below `2 ^ 64` (`hsz`: Handed's `n < 2 ^ 56` on rebuild2-secs,
-447dc73fba, until that rebuild lands here; the end below `2 ^ 64` has no source yet).
+block handed out ends below `2 ^ 64` (`hsz`: `Handed` gives `NoWrap`, an end at most `2 ^ 64`; no source yet).
 -/
 
 namespace ProverAsm.Threads.Inv
@@ -160,7 +158,7 @@ theorem moves_tls {rt : Runtime} {off : BitVec 64} (hT : TlsCalls rt Call off) {
   · show (d.get? (reg st.data .rdi + BitVec.ofNat 64 i)).isSome
     rw [hag _ (.inl (hidx _ (inRange_of_lt hi)))]
     exact hmap i hi
-  rintro s ⟨hpc', hrsp', hrax, hso, hsv, -, hdf'⟩ es hes
+  rintro s ⟨hpc', hrsp', hrax, hso, hsv, -, hdf'⟩ _ es hes
   have hw : wordOf d (reg st.data .rdi + 8#64) 8 = wordOf st.data.dmem (reg st.data .rdi + 8#64) 8 :=
     wordOf_congr fun i hi ↦ hag _ (.inl (hidx _ (hin i hi)))
   exact ⟨hes.1, rfl, callBack_of (X := fun _ ↦ False) (Wn := fun _ ↦ InRange (tb + off) 4) hh hok hok hnot herr
@@ -174,7 +172,7 @@ library in order, the move ends at `l` with the view after it `l`'s memory, `Cal
 theorem moves_malloc {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
     {K : G → Nat → Prop} {Img : BitVec 64 → Prop} (hA : AllocCalls rt Al Call off B K Img)
     (hlbl : Al.malloc = "malloc")
-    (hsz : ∀ g g' m' p n, Handed Call B (fun _ ↦ False) g g' m' p n → n < 2 ^ 61 ∧ p.toNat + n < 2 ^ 64)
+    (hsz : ∀ g g' m' p n, Handed Call B (fun _ ↦ False) g g' m' p n → p.toNat + n < 2 ^ 64)
     {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {tb : BitVec 64}
     {st : MachineState} (hh : HeapCall rt S S' m st) (hpc : st.pc = Kraken.label! "malloc")
     (hpos : 0 < (reg st.data .rdi).toNat) (hlib : lib st.pc) {g : G} (hok : Call.ok g)
@@ -211,7 +209,7 @@ theorem moves_malloc {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G
     · exact hnot g hok q (hsc q hq)
     · exact hq.elim
     · exact (herr q hq).2
-  rintro g'' s ⟨hpc', hrsp', hso, hsv, hhk, hdf', -, hH⟩ hok'' es hes
+  rintro g'' s ⟨hpc', hrsp', hso, hsv, hhk, hdf', -, hH⟩ hok'' _ es hes
   refine ⟨hes.1, callBack_of hh hok hok'' hnot (fun q h ↦ (herr q h).1) (fun _ h ↦ .inr h) hag hpc' hrsp' hso hsv
     hdf', ?_⟩
   by_cases h0 : reg s.data .rax = 0
@@ -221,8 +219,8 @@ theorem moves_malloc {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G
   have hin : ∀ q, InRange (reg s.data .rax) (reg st.data .rdi).toNat q → Call.own g q := fun q hq ↦ by
     have h := ((hHd.2.2.1 _ hq).1).resolve_right id
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h
-  refine .inr ⟨⟨h0, hpos, hHd.2.2.2.1, hHd.2.2.2.2, (hsz _ _ _ _ _ hHd).2, fun q hq hr ↦ hnot g hok q hr (hin q hq),
-    (hsz _ _ _ _ _ hHd).1, fun q hq hho ↦ ?_, fun x hx i hi hq ↦ hgot x hx i hi (hin _ hq)⟩, hal⟩
+  refine .inr ⟨⟨h0, hpos, hHd.2.2.2.1, hHd.2.2.2.2.1, hsz _ _ _ _ _ hHd, fun q hq hr ↦ hnot g hok q hr (hin q hq),
+    (Nat.lt_of_lt_of_le hHd.2.2.2.2.2.1 (by decide)), fun q hq hho ↦ ?_, fun x hx i hi hq ↦ hgot x hx i hi (hin _ hq)⟩, hal⟩
   have hmq := hHd.2.2.2.1 _ hq
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hmq
   have := hhk q hho (hhole q hho)
@@ -231,13 +229,13 @@ theorem moves_malloc {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G
   exact absurd hmq (by simp)
 
 /-- **After `malloc`'s move the walk goes on at the thread's own state** (`ClaimCall.alloc`'s `malloc` case, with
-`moves_malloc`'s end): with the blocks then held, `short` given at a null answer only (`hshort`; `NullAt` holds of no
-block handed out, `malloc`'s entry being no `posix_memalign`'s). -/
+`moves_malloc`'s end): with the blocks then held, `short` and the host's cause (`Host.refuses`) given at a null answer
+only (`hshort`, `href`; `NullAt` holds of no block handed out, `malloc`'s entry being no `posix_memalign`'s). -/
 theorem go_malloc {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)}
     {st l : MachineState} {short : Prop} {on : Option OnceRun}
     {G : List (BitVec 64 × Nat) → Option OnceRun → MachineState → Prop}
     (back : ∀ st' bs', CallBack S S' R W m bs (fun _ ↦ False) st st' →
-      (reg st'.data .rax = 0 ∧ bs' = bs ∨
+      (reg st'.data .rax = 0 ∧ bs' = bs ∧ Host.refuses ∨
         NewBlock S R W m bs st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat ∧
           MallocAligned (reg st.data .rdi).toNat (reg st'.data .rax) ∧
           bs' = (reg st'.data .rax, (reg st.data .rdi).toNat) :: bs) → (NullAt st st' → short) → G bs' on st')
@@ -245,9 +243,9 @@ theorem go_malloc {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs 
     (hcb : CallBack S S' R W m bs (fun _ ↦ False) st l)
     (hr : reg l.data .rax = 0 ∨ NewBlock S R W m bs l.data.dmem (reg l.data .rax) (reg st.data .rdi).toNat ∧
       MallocAligned (reg st.data .rdi).toNat (reg l.data .rax))
-    (hshort : reg l.data .rax = 0 → short) : ∃ bs', G bs' on l := by
+    (hshort : reg l.data .rax = 0 → short) (href : reg l.data .rax = 0 → Host.refuses) : ∃ bs', G bs' on l := by
   rcases hr with h0 | ⟨hnb, hal⟩
-  · exact ⟨bs, back l bs hcb (.inl ⟨h0, rfl⟩) fun _ ↦ hshort h0⟩
+  · exact ⟨bs, back l bs hcb (.inl ⟨h0, rfl, href h0⟩) fun _ ↦ hshort h0⟩
   · refine ⟨_, back l _ hcb (.inr ⟨hnb, hal, rfl⟩) fun hn ↦ ?_⟩
     rcases hn.2 with ⟨-, h0⟩ | ⟨hp, -⟩
     · exact absurd h0 hnb.ne
@@ -281,7 +279,7 @@ theorem moves_dtor {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat
   refine Call.mono _ _ _ _ _
     (fun g'' s (h : (Call.ok g'' → _) ∧ (Call.ok g → Call.ok g'')) ↦ h.1 (h.2 hok)) ?_
   refine Call.ok_keep _ _ _ _ ((hiff _).2 (.inl ⟨⟨hpc, hok, ⟨hst.1, hst.2.1, fun i hi ↦ ?_⟩, hh.df.2, hh.df.1, ?_,
-    hdso, ?_⟩, fun g'' s _ _ hfs _ _ _ _ _ es hes ↦ ⟨hes.1, .inr hfs.1⟩⟩))
+    hdso, ?_⟩, fun g'' s _ _ hfs _ _ _ _ _ _ es hes ↦ ⟨hes.1, .inr hfs.1⟩⟩))
   · show (d.get? (rspOf st.data - BitVec.ofNat 64 rt.budget + BitVec.ofNat 64 i)).isSome
     rw [hag _ (hsc _ (inRange_of_lt hi))]
     exact hst.2.2 i hi
@@ -289,7 +287,7 @@ theorem moves_dtor {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat
     · exact hnot g hok q (hsc q hq)
     · exact hq.elim
     · exact (herr q hq).2
-  rintro g'' s ⟨hpc', hrsp', hso, hsv, -, hdf', -, hax⟩ hok'' es hes
+  rintro g'' s ⟨hpc', hrsp', hso, hsv, -, hdf', -, hax⟩ hok'' _ es hes
   exact ⟨hes.1, .inl ⟨callBack_of hh hok hok'' hnot (fun q h ↦ (herr q h).1) (fun _ h ↦ .inr h) hag hpc' hrsp' hso
     hsv hdf', hax⟩⟩
 
@@ -298,7 +296,7 @@ aligned as `malloc`'s, all zero. -/
 theorem moves_calloc {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
     {K : G → Nat → Prop} {Img : BitVec 64 → Prop} (hA : AllocCalls rt Al Call off B K Img)
     (hlbl : Al.calloc = "calloc")
-    (hsz : ∀ g g' m' p n, Handed Call B (fun _ ↦ False) g g' m' p n → n < 2 ^ 61 ∧ p.toNat + n < 2 ^ 64)
+    (hsz : ∀ g g' m' p n, Handed Call B (fun _ ↦ False) g g' m' p n → p.toNat + n < 2 ^ 64)
     {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {tb : BitVec 64}
     {st : MachineState} (hh : HeapCall rt S S' m st) (hpc : st.pc = Kraken.label! "calloc")
     (hpos : 0 < (reg st.data .rdi).toNat * (reg st.data .rsi).toNat) (hlib : lib st.pc) {g : G} (hok : Call.ok g)
@@ -340,7 +338,7 @@ theorem moves_calloc {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G
     · exact hnot g hok q (hsc q hq)
     · exact hq.elim
     · exact (herr q hq).2
-  rintro g'' s ⟨hpc', hrsp', hso, hsv, hhk, hdf', -, hH⟩ hok'' es hes
+  rintro g'' s ⟨hpc', hrsp', hso, hsv, hhk, hdf', -, hH⟩ hok'' _ es hes
   refine ⟨hes.1, callBack_of hh hok hok'' hnot (fun q h ↦ (herr q h).1) (fun _ h ↦ .inr h) hag hpc' hrsp' hso hsv
     hdf', ?_⟩
   by_cases h0 : reg s.data .rax = 0
@@ -351,8 +349,8 @@ theorem moves_calloc {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G
       Call.own g q := fun q hq ↦ by
     have h := ((hHd.2.2.1 _ hq).1).resolve_right id
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h
-  refine .inr ⟨⟨h0, hpos, hHd.2.2.2.1, hHd.2.2.2.2, (hsz _ _ _ _ _ hHd).2, fun q hq hr ↦ hnot g hok q hr (hin q hq),
-    (hsz _ _ _ _ _ hHd).1, fun q hq hho ↦ ?_, fun x hx i hi hq ↦ hgot x hx i hi (hin _ hq)⟩, hal,
+  refine .inr ⟨⟨h0, hpos, hHd.2.2.2.1, hHd.2.2.2.2.1, hsz _ _ _ _ _ hHd, fun q hq hr ↦ hnot g hok q hr (hin q hq),
+    (Nat.lt_of_lt_of_le hHd.2.2.2.2.2.1 (by decide)), fun q hq hho ↦ ?_, fun x hx i hi hq ↦ hgot x hx i hi (hin _ hq)⟩, hal,
     fun i hi ↦ by rw [List.getElem_replicate]; exact hz i (by simp only [List.length_replicate] at hi; exact hi)⟩
   have hmq := hHd.2.2.2.1 _ hq
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hmq
@@ -373,9 +371,9 @@ theorem go_calloc {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs 
       NewBlock S R W m bs l.data.dmem (reg l.data .rax) ((reg st.data .rdi).toNat * (reg st.data .rsi).toNat) ∧
       MallocAligned ((reg st.data .rdi).toNat * (reg st.data .rsi).toNat) (reg l.data .rax) ∧
       BytesAt l.data.dmem (reg l.data .rax) (List.replicate ((reg st.data .rdi).toNat * (reg st.data .rsi).toNat) 0))
-    (hshort : reg l.data .rax = 0 → short) : ∃ bs', G bs' on l := by
+    (hshort : reg l.data .rax = 0 → short) (href : reg l.data .rax = 0 → Host.refuses) : ∃ bs', G bs' on l := by
   rcases hr with h0 | ⟨hnb, hal, hz⟩
-  · exact ⟨bs, back l bs ⟨hcb, .inl ⟨h0, rfl⟩⟩ fun _ ↦ hshort h0⟩
+  · exact ⟨bs, back l bs ⟨hcb, .inl ⟨h0, rfl, href h0⟩⟩ fun _ ↦ hshort h0⟩
   · refine ⟨_, back l _ ⟨hcb, .inr ⟨hnb, hal, hz, rfl⟩⟩ fun hn ↦ ?_⟩
     rcases hn.2 with ⟨-, h0⟩ | ⟨hp, -⟩
     · exact absurd h0 hnb.ne
@@ -396,13 +394,12 @@ theorem wordOf_lt_pow (d : DataMem) (a : BitVec 64) : ∀ n, wordOf d a n < 256 
 
 /-- **A claim's `posix_memalign` as a move**: as `moves_malloc`, the out word (the 8 bytes at RDI, the claim's to
 write, data memory apart from the GOT slots) written by the call (`CallBack` with those bytes); EAX nonzero, or EAX
-`0` and the out word holding a `NewBlock` of RDX bytes aligned to RSI. Unlike `malloc`'s, the answer is not RAX, so
-that a block handed out is not at `0` is a named premise (`hnz`: `Handed` does not say it). -/
+`0` and the out word holding a `NewBlock` of RDX bytes aligned to RSI. Unlike `malloc`'s, the answer is not RAX: the
+block is not at `0` by `Handed`. -/
 theorem moves_memalign {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
     {K : G → Nat → Prop} {Img : BitVec 64 → Prop} (hA : AllocCalls rt Al Call off B K Img)
     (hlbl : Al.posixMemalign = "posix_memalign")
-    (hsz : ∀ g g' m' p n, Handed Call B (fun _ ↦ False) g g' m' p n → n < 2 ^ 61 ∧ p.toNat + n < 2 ^ 64)
-    (hnz : ∀ g g' m' p n, Handed Call B (fun _ ↦ False) g g' m' p n → p ≠ 0)
+    (hsz : ∀ g g' m' p n, Handed Call B (fun _ ↦ False) g g' m' p n → p.toNat + n < 2 ^ 64)
     {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {tb : BitVec 64}
     {st : MachineState} (hh : HeapCall rt S S' m st) (hpc : st.pc = Kraken.label! "posix_memalign")
     (halign : ∃ k, 3 ≤ k ∧ (reg st.data .rsi).toNat = 2 ^ k) (hpos : 0 < (reg st.data .rdx).toNat)
@@ -457,7 +454,7 @@ theorem moves_memalign {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B :
   · show (d.get? (reg st.data .rdi + BitVec.ofNat 64 i)).isSome
     rw [hag _ (hwr _ (inRange_of_lt hi))]
     exact hmap i hi
-  rintro g'' s ⟨hpc', hrsp', hso, hsv, hhk, hdf', -, hH⟩ hok'' es hes
+  rintro g'' s ⟨hpc', hrsp', hso, hsv, hhk, hdf', -, hH⟩ hok'' _ es hes
   have hcb : CallBack S S' R W m bs (InRange (reg st.data .rdi) 8) st s :=
     callBack_of hh hok hok'' hnot (fun q h ↦ (herr q h).1) (fun _ h ↦ h) hag hpc' hrsp' hso hsv hdf'
   refine ⟨hes.1, hcb, ?_⟩
@@ -480,8 +477,8 @@ theorem moves_memalign {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B :
     rw [BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt (wordOf_lt_pow _ _ 8)
   refine .inr ⟨h0, _, ⟨fun i hi ↦ hcb.mapped _ (hwr _ (inRange_of_lt hi)) (hmap i hi), hw8.symm⟩,
-    ⟨hnz _ _ _ _ _ hHd, hpos, hHd.2.2.2.1, hHd.2.2.2.2, (hsz _ _ _ _ _ hHd).2,
-      fun q hq hr ↦ hnot g hok q hr (hin q hq), (hsz _ _ _ _ _ hHd).1, fun q hq hho ↦ ?_,
+    ⟨hHd.2.2.2.2.2.2, hpos, hHd.2.2.2.1, hHd.2.2.2.2.1, hsz _ _ _ _ _ hHd,
+      fun q hq hr ↦ hnot g hok q hr (hin q hq), (Nat.lt_of_lt_of_le hHd.2.2.2.2.2.1 (by decide)), fun q hq hho ↦ ?_,
       fun x hx i hi hq ↦ hgot x hx i hi (hin _ hq)⟩, hal⟩
   · have hmq := hHd.2.2.2.1 _ hq
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hmq
@@ -497,7 +494,7 @@ theorem go_memalign {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {b
     {st l : MachineState} {short : Prop} {on : Option OnceRun}
     {G : List (BitVec 64 × Nat) → Option OnceRun → MachineState → Prop}
     (back : ∀ st' bs', CallBack S S' R W m bs (InRange (reg st.data .rdi) 8) st st' →
-      ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ bs' = bs ∨
+      ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ bs' = bs ∧ Host.refuses ∨
         (reg st'.data .rax).setWidth 32 = 0 ∧ ∃ p : BitVec 64, WordAt st'.data.dmem (reg st.data .rdi) 8 p.toNat ∧
           NewBlock S R W m bs st'.data.dmem p (reg st.data .rdx).toNat ∧ p.toNat % (reg st.data .rsi).toNat = 0 ∧
           bs' = (p, (reg st.data .rdx).toNat) :: bs) → (NullAt st st' → short) → G bs' on st')
@@ -509,9 +506,10 @@ theorem go_memalign {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {b
     (hr : (reg l.data .rax).setWidth 32 ≠ 0 ∨ (reg l.data .rax).setWidth 32 = 0 ∧ ∃ p : BitVec 64,
       WordAt l.data.dmem (reg st.data .rdi) 8 p.toNat ∧ NewBlock S R W m bs l.data.dmem p (reg st.data .rdx).toNat ∧
       p.toNat % (reg st.data .rsi).toNat = 0)
-    (hshort : (reg l.data .rax).setWidth 32 ≠ 0 → short) : ∃ bs', G bs' on l := by
+    (hshort : (reg l.data .rax).setWidth 32 ≠ 0 → short) (href : (reg l.data .rax).setWidth 32 ≠ 0 → Host.refuses) :
+    ∃ bs', G bs' on l := by
   rcases hr with h0 | ⟨h0, p, hw, hnb, hal⟩
-  · exact ⟨bs, back l bs hcb (.inl ⟨h0, rfl⟩) fun _ ↦ hshort h0⟩
+  · exact ⟨bs, back l bs hcb (.inl ⟨h0, rfl, href h0⟩) fun _ ↦ hshort h0⟩
   · refine ⟨_, back l _ hcb (.inr ⟨h0, p, hw, hnb, hal, rfl⟩) fun hn ↦ ?_⟩
     rcases hn.2 with ⟨hp | hp | hp, -⟩ | ⟨-, h1⟩
     · exact absurd (hp.symm.trans hpc) hm

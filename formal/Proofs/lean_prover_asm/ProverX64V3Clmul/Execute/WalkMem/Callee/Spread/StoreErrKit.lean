@@ -22,7 +22,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m m' : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m m' : MachineData}
 
 /-- **After a call that hands out an error's block**: see the module's doc. -/
 theorem SInv.callPost (h : SInv c s tmp m) (hP : c.Pre) (hr : rspOf m = c.F) {x' : Mem GPow}

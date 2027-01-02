@@ -49,7 +49,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {cold : Option Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {cold : Option Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {d : DataMem}
 
 /-- The scratches of the workers that exist. -/

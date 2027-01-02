@@ -35,7 +35,7 @@ def leN1 (sa sb x y : Sym) : Sym :=
     (Sort4.bit32 (.not (.cmp .ult .W64 x y)))
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem eval_leN (sa sb x y : Sym) :
     (leN sa sb x y).eval E =

@@ -49,9 +49,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env} {x : Sym} {h c : Nat} {s : String}
+variable [Host] {env : Env} {x : Sym} {h c : Nat} {s : String}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem xor64 (x y : BitVec 64) : BinOp.apply .xor .W64 x y = x ^^^ y := by simp only [BinOp.apply, low_W64, ext_W64]
 
 /-- **`Fold`'s step.** -/
@@ -95,7 +95,7 @@ theorem inS_eval {o : Nat} {a : BitVec 64} {n : Nat} {b : UInt8} (hr : env.regio
   show (BinOp.apply .xor .W64 _ _).toNat = _
   rw [xor64, BitVec.toNat_xor, byte_eval hr hb, hx, Nat.xor_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One more byte. -/
 theorem part_succ {b : UInt8} (hb : s.toUTF8.toList[c]? = some b) : part s (c + 1) = foldStep (part s c) b.toNat := by
   unfold part

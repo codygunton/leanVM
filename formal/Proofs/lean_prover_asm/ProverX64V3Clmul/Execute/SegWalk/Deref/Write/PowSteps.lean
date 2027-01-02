@@ -34,7 +34,7 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **`k`'s parts as the code forms them**: `kHi` and `kLo` are `k / 64` and `k % 64` under the
 kit's ghosts. -/
-structure KSyms [Kraken.Labels] (W : WCtx) (j : Nat) (kHi kLo : Sym) : Prop where
+structure KSyms [Host] (W : WCtx) (j : Nat) (kHi kLo : Sym) : Prop where
   hi : ∀ env : Env, Gh (px W) env.vars → kHi.eval env = BitVec.ofNat 64 (j / 64)
   lo : ∀ env : Env, Gh (px W) env.vars → kLo.eval env = BitVec.ofNat 64 (j % 64)
 

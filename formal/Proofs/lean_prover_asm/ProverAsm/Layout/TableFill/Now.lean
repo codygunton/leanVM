@@ -28,12 +28,12 @@ open ProverAsm.Layout.FnSite (PoolW)
 @[expose] public section
 
 /-- **Where the fill's memory may differ from the entry's.** -/
-def Moved [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+def Moved [Host] (c : Call) (q : BitVec 64) : Prop :=
   scratch c.m0 c.S q ∨ (2 ≤ c.T ∧ PoolW c.σ c.T c.pool c.wp c.sc.tbs q) ∨ RtMem c.σ c.T c.sc.lines c.m0.dmem q ∨
       InRegions c.ws q
 
 /-- **The runtime and the pool since the entry**, in memory `d`. -/
-structure Now [Kraken.Labels] (c : Call) (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
+structure Now [Host] (c : Call) (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
   rt : RtAt c.rt σ1 d
   ready : PoolAtStart c.cold σ1 c.T c.pool c.wp c.cell { c.sc with lines := l1 } d
   live : ∀ b, b ∈ σ1.live ↔ b ∈ c.σ.live
@@ -54,7 +54,7 @@ theorem not_none {d : DataMem} {q : BitVec 64} (h : (d.get? q).isSome) (h' : (d.
   cases h
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- A byte of a worker's `SCRATCH` cell or line. -/
@@ -161,7 +161,7 @@ end
 
 namespace Now
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c) {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {d d' : DataMem}
+variable [Host] {c : Call} (he : Entry c) {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {d d' : DataMem}
 
 /-- **A byte that the fill or its claims read** is as at the entry. -/
 theorem same (N : Now c σ1 l1 d) {q : BitVec 64} (h : c.Usable q) (hw : ¬ InRegions c.ws q) :

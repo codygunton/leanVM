@@ -39,7 +39,7 @@ def Hole2 (sizes xs : List Nat) (i h y : Nat) (m0 d : MachineData) : Prop :=
 
 /-- The facts at `jb`: `x` (ghost 33) stored at the half's word `i`, the word `y` before it (34),
 their sizes' addresses (30, 31). -/
-def PJB [Kraken.Labels] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def PJB [Host] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IBase p m0 sizes xs e c sp g d ∧ Idx2 m0 xs.length p i g ∧ p ≤ i ∧
     i < xs.length - xs.length / 2 ∧
@@ -50,7 +50,7 @@ def PJB [Kraken.Labels] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e 
     Piece m0 d 0 (keySort sizes (W xs 0 (xs.length / 2))) ∧ Piece m0 d (xs.length / 2) (L2 sizes xs i)
 
 /-- The facts at `z2`: the hole at the half's word `0` (ghost 35). -/
-def PZ2 [Kraken.Labels] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def PZ2 [Host] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IBase p m0 sizes xs e c sp g d ∧ Idx2 m0 xs.length p i g ∧ p ≤ i ∧
     i < xs.length - xs.length / 2 ∧ g 33 = BitVec.ofNat 64 (xs.getD (xs.length / 2 + i) 0) ∧
@@ -60,7 +60,7 @@ def PZ2 [Kraken.Labels] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e 
 
 /-- The facts at `jc`: the hole at the half's word `j - 1`; the code's `8 (n / 2 + j - p)` (ghost 36)
 and `8 + 8 p - 8 j` (37), `x`'s size (38), the scratch's word `n / 2 + j - 2` (39). -/
-def PJC [Kraken.Labels] (p i j : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def PJC [Host] (p i j : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IBase p m0 sizes xs e c sp g d ∧ Idx2 m0 xs.length p i g ∧ p ≤ i ∧
     i < xs.length - xs.length / 2 ∧ 2 ≤ j ∧ j ≤ i ∧
@@ -73,7 +73,7 @@ def PJC [Kraken.Labels] (p i j : Nat) (m0 : MachineData) (sizes xs : List Nat) (
     Piece m0 d 0 (keySort sizes (W xs 0 (xs.length / 2)))
 
 /-- The facts at `jd`: `jc`'s, the word `y` before the hole (ghost 40), its size's address (41). -/
-def PJD [Kraken.Labels] (p i j : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def PJD [Host] (p i j : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PJC p i j m0 sizes xs e c sp g d ∧ g 40 = BitVec.ofNat 64 ((L2 sizes xs i).getD (j - 2) 0) ∧
     g 41 = sp + BitVec.ofNat 64 ((L2 sizes xs i).getD (j - 2) 0) * BitVec.ofNat 64 8
@@ -148,7 +148,7 @@ theorem ctr_next {p i : Nat} :
   abel
 
 section
-variable [Kraken.Labels] {E : Env} {n : Nat}
+variable [Host] {E : Env} {n : Nat}
 
 /-- `i + 1 = n - n / 2`. -/
 theorem cond_last2 (h23 : E.vars 23 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) {i : Nat}
@@ -319,7 +319,7 @@ theorem jc_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
     (jc_al hpre hclo e17 hpH h2j e25 e36 e39 hk' rfl) (fun q hq => by cases hq) hP
 
 /-- The outcomes once the second half's word `i` is in place: the next word, the final merge. -/
-abbrev Fin2 [Kraken.Labels] (Stp : MachineState → Prop)
+abbrev Fin2 (Stp : MachineState → Prop)
     (k : Nat) (rt : Runtime) (σ : RtState) (S p i : Nat) (m0 : MachineData)
     (sizes xs : List Nat) (e c sp : BitVec 64) (st : MachineState) : Prop :=
   (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨

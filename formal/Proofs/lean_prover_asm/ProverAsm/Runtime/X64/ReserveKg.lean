@@ -85,7 +85,7 @@ def ncapKgS : Sym := .ite (.not (.cmp .ult .W64 m1S (.lit 5))) m1S (.lit 4)
 end
 
 /-- **The new capacity** is at least `len + additional` (which does not overflow) and 4. -/
-theorem ncapKg_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
+theorem ncapKg_spec [Host] {env : Env} (hov : cOvf.eval env = false) :
     (env.vars 3).toNat + (env.vars 4).toNat ≤ (ncapKgS.eval env).toNat ∧
       4 ≤ (ncapKgS.eval env).toNat := by
   have hs : (sumS.eval env).toNat = (env.vars 3).toNat + (env.vars 4).toNat := by

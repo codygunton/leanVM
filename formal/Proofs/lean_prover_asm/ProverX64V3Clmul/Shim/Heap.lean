@@ -52,10 +52,10 @@ def errIdx {T : Types} : Except (ProveError T) (List UInt8) → Nat
 theorem eval_var [Host] {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : MachineData}
     (j : Nat) : (Sym.var j).eval (A.envAt k g d) = g j := rfl
 
-theorem eval_not [Kraken.Labels] (env : Env) (b : SBool) : (SBool.not b).eval env = !b.eval env :=
+theorem eval_not [Host] (env : Env) (b : SBool) : (SBool.not b).eval env = !b.eval env :=
   rfl
 
-theorem eval_msb_and [Kraken.Labels] (env : Env) (a : Sym) :
+theorem eval_msb_and [Host] (env : Env) (a : Sym) :
     (SBool.msb .W64 (.bin .and .W64 a a)).eval env = (a.eval env).msb := by
   show (low .W64 (BinOp.apply .and .W64 (a.eval env) (a.eval env))).msb = _
   simp [BinOp.apply]

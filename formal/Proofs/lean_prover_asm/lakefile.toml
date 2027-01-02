@@ -75,6 +75,7 @@ defaultTargets = [
   "ProverAsmContractWhir",
   "ProverAsmWhirRingX64",
   "ProverAsmWhirPcsOpenX64",
+  "ProverAsmWhirOpen",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
   "ProverAsmBusBodyKit",
@@ -82,6 +83,7 @@ defaultTargets = [
   "ProverAsmContractLayout",
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
+  "ProverAsmBusLeafFns",
   "ProverAsmBusCoarsen",
   "ProverAsmBusLeaveGroups",
   "ProverAsmBusProductsInto",
@@ -97,10 +99,12 @@ defaultTargets = [
   "ProverAsmMerkleX64",
   "ProverAsmWhirFoldRows",
   "ProverAsmWhirRecDrain",
+  "ProverAsmWhirRec",
   "ProverAsmContractSort",
   "ProverAsmModelSort",
   "ProverAsmBusSort",
   "ProverAsmBusTableInputs",
+  "ProverAsmVerifierX64",
   "ProverAsmP02Src",
   "ProverAsmP03Src",
 ]
@@ -149,7 +153,7 @@ path = "../common"
 [[require]]
 name = "Kraken"
 git = "https://github.com/codygunton/kraken"
-rev = "41c3a69e09d83b608229ec3c0697fa287ef9664c"
+rev = "3a2d969568dfb26dd1fc6ab26dd5eb062a91a9f6"
 
 [[require]]
 name = "mathlib"
@@ -371,6 +375,13 @@ name = "ProverAsmBusLeafFill"
 roots = []
 globs = ["ProverAsm.Bus.X64.LeafFill.+"]
 
+# `leaf::push_terms`, `add_term`, `layout` and `accumulate_form`' machine code against their contracts
+# (`ProverAsm/Bus/X64/LeafFns*`), on the cut kit of `LayoutOf/Fn`.
+[[lean_lib]]
+name = "ProverAsmBusLeafFns"
+roots = []
+globs = ["ProverAsm.Bus.X64.LeafFns.+"]
+
 # `gkr::prove_products_with`'s machine code against its contract (`ProverAsm/Bus/X64/Products*`), through the
 # symbolic executor's cuts, and its callees' contracts (`Products/Defs.lean`).
 [[lean_lib]]
@@ -409,6 +420,12 @@ globs = ["ProverAsm.Whir.X64.FoldRows.+"]
 name = "ProverAsmWhirRecDrain"
 roots = []
 globs = ["ProverAsm.Whir.X64.RecDrain.+"]
+
+# The body of `recursive_prover_with_prepared_basis`, cut to cut (`ProverAsm/Whir/Rec*`): `Kit` has the steps that the stretches share.
+[[lean_lib]]
+name = "ProverAsmWhirRec"
+roots = []
+globs = ["ProverAsm.Whir.Rec.+"]
 
 # `F192`'s product on 64-bit lanes as the clmul kernels compute it, shared by their machine-code proofs
 # (`ProverAsm/Field`).
@@ -875,6 +892,12 @@ name = "ProverAsmWhirPcsOpenX64"
 roots = []
 globs = ["ProverAsm.Whir.X64.PcsOpen.+"]
 
+# `open_batch_mixed_whir_stacked` outside the ring switch: its stretches, cut to cut (`Contract/Whir/OpenCut.lean`).
+[[lean_lib]]
+name = "ProverAsmWhirOpen"
+roots = []
+globs = ["ProverAsm.Whir.Open.+"]
+
 [[lean_lib]]
 name = "ProverAsmContractBus"
 roots = []
@@ -924,6 +947,13 @@ name = "ProverAsmBusScalarClosures"
 roots = []
 globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
 
+# The verifier crate's functions that the prover calls after its table sumcheck (`verifier::keccak::weights_of`),
+# through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmVerifierX64"
+roots = []
+globs = ["ProverAsm.Verifier.X64.+"]
+
 # The callees of `cpu::prove_execution` that form the table sumcheck's inputs against their contracts
 # (`ProverAsm/Contract/Bus/TableInputs`), on one cut kit for functions that allocate their result
 # (`ProverAsm/Bus/X64/Sret`).
@@ -963,4 +993,4 @@ globs = ["ProverAsm.P03.Text", "ProverAsm.P03.Record", "ProverAsm.P03.Loaded", "
 [[lean_lib]]
 name = "ProverAsmP03"
 roots = []
-globs = ["ProverAsm.P03.Cert", "ProverAsm.P03.FixedCert", "ProverAsm.P03.TlsLd", "ProverAsm.P03.DrainEndsEx", "ProverAsm.P03.StartHost", "ProverAsm.P03.TlsLayout", "ProverAsm.P03Rec.+"]
+globs = ["ProverAsm.P03.Cert", "ProverAsm.P03.FixedCert", "ProverAsm.P03.TlsLd", "ProverAsm.P03.DrainEndsEx", "ProverAsm.P03.StartHost", "ProverAsm.P03.TlsLayout", "ProverAsm.P03.StartA1", "ProverAsm.P03.HostImage", "ProverAsm.P03Rec.+"]

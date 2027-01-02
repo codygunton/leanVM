@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What a quiet piece keeps**, from `m` with the runtime at `σ` to `m'` with the runtime at `σ'`, `S` bytes of
 stack
@@ -60,7 +60,7 @@ def Safe (σ : RtState) (m : MachineData) (q : BitVec 64) : Prop := (m.dmem.get?
 
 variable {rt : Runtime} {S : Nat} {σ σ' : RtState} {slots : List (Nat × Nat)} {pv : VecHdr} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Safe.not_new {q : BitVec 64} (h : Safe σ m q) : ¬ (σ.own q ∨ (m.dmem.get? q).isNone) := fun hn =>
   hn.elim h.2 (not_none_of_some h.1)
 
@@ -69,7 +69,7 @@ theorem Quiet.byte (a : Quiet rt S σ slots pv m σ' m') {q : BitVec 64} (h : Sa
     Safe σ' m' q ∧ ¬ InRegions (pv.block 1) q :=
   ⟨⟨a.kept q h.2 h.1, fun ho => h.not_new (a.own q ho)⟩, fun ⟨b, hb, hq⟩ => h.not_new (a.block b hb q hq)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot's bytes are frame bytes. -/
 theorem slots_frag (hnw : NoWrap (rspOf m) 2888) (h8 : 8 ≤ (rspOf m).toNat)
     (hs : ∀ s ∈ slots, s.1 + s.2 ≤ 2888) {q : BitVec 64}

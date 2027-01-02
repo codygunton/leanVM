@@ -77,19 +77,19 @@ def kr0 (m0 : MachineData) : List (Reg64 × BitVec 64) :=
 def krv (v : BitVec 64) (t : Nat) : List (Reg64 × BitVec 64) := [(.r14, v), (.r15, BitVec.ofNat 64 t)]
 
 /-- **A state of the body.** -/
-abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
+abbrev M [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
     (kr : List (Reg64 × BitVec 64)) (m : MachineData) : Prop :=
   Md rt S 224 σ0 [] (wsF (ou m0)) σ0.live m0 pu cs d σ [] (kr0 m0 ++ kr) m
 
 /-- The contract's precondition. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) :
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) :
     Prop where
   io : IoOk rt S σ0 tb [] m0
   out : OutN σ0 S tb m0 (reg m0 .rdi) 16
   src : CallerBytes σ0 S m0 (reg m0 .rsi) (reg m0 .rdx).toNat
 
 /-- The result's words. -/
-def Res [Kraken.Labels] (d : DataMem) (o : BitVec 64) : Prop :=
+def Res [Host] (d : DataMem) (o : BitVec 64) : Prop :=
   (WordAt d o 1 0 ∧ ∃ b ≤ 1, WordAt d (o + 1#64) 1 b) ∨
     (WordAt d o 1 1 ∧ ∃ v, StatErr d v ∧ WordAt d (o + 8#64) 8 v.toNat)
 
@@ -104,7 +104,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
   {kr : List (Reg64 × BitVec 64)} {ret a b v : BitVec 64}
 
 theorem outs (he : Entry rt S σ0 tb m0) : ∀ o ∈ ou m0, OutN σ0 S tb m0 o.1 o.2 := fun o ho ↦ by
@@ -119,7 +119,7 @@ theorem body_ok (hM : M rt S σ0 m0 8 σ kr m) :
     AllOf (fun q ↦ m.regs.get64 q.1 = q.2.eval (EI 224 (ou m0) none none m0 a b ret m)) body :=
   ⟨hM.rsp.trans (ptr_frm 8).symm, hM.kr.1.trans (ptr_frm 216).symm, hM.kr.2.1.trans (BitVec.add_zero _).symm, trivial⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of two bytes, by its bytes. -/
 theorem two {d : DataMem} {o : BitVec 64} {x y w : Nat} (h : WordAt d o 2 w) (hx : x < 256) (hy : y < 256)
     (e0 : some (UInt8.ofNat (w / 256 ^ 0)) = some (byteOf (BitVec.ofNat 64 x) 0))
@@ -256,7 +256,7 @@ theorem target (he : Entry rt S σ0 tb m0) (hS : 224 ≤ S) (hM : M rt S σ0 m0 
   exact Int64.ofBitVec_toBitVec _
 
 /-- `metadata`'s result in the frame. -/
-def Got [Kraken.Labels] (m0 : MachineData) (d : DataMem) : Prop :=
+def Got (m0 : MachineData) (d : DataMem) : Prop :=
   WordAt d (frm 224 m0 + BitVec.ofNat 64 16) 8 0 ∨ WordAt d (frm 224 m0 + BitVec.ofNat 64 16) 8 1 ∨
     (WordAt d (frm 224 m0 + BitVec.ofNat 64 16) 8 2 ∧
       ∃ v, StatErr d v ∧ WordAt d (frm 224 m0 + BitVec.ofNat 64 24) 8 v.toNat)

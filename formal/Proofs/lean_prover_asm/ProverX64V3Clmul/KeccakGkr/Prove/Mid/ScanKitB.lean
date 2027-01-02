@@ -22,7 +22,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d : MachineData} {ex : List Region}
 
 /-- **The test of a slot before the table's last** (`64 + 1 < len >> 6`). -/
 theorem ultLast_eval (hsk : ScanK c ex g d) {t : Nat} (ht : t < 2) (hs : sOf g < nSlots c t)

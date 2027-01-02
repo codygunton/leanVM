@@ -47,14 +47,14 @@ def tbl : List K := (nttTables 1).take 8
 /-- `packed_eq`'s call from `sW`: RSP the frame's base, `160` below, the `Vec` at its offset `72`, the
 point's three scalars at `0x53000`. -/
 def sP : MachineData :=
-  { regs := { rsp := 0x82758, rdi := 0x827A0, rsi := 0x53000, rdx := 3 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := 0x82758, rdi := 0x827A0, rsi := 0x53000, rdx := 3 }, dmem := dm }
 
 /-- The runtime's state with `fold_ladder`'s buffer of one element, `24` bytes at `0x12000`, live. -/
 def σF : RtState := ⟨fun _ ↦ False, [(0x12000, 24)], ProverAsm.Runtime.Witness.oneTls 0x37000, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- `fold_ladder`'s entry on that buffer: the result at `0x64000`, the header at `0x10018`, no coordinate. -/
 def sF : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspW, rdi := 0x64000, rsi := 0x10018, rdx := 0x53000, rcx := 0 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspW, rdi := 0x64000, rsi := 0x10018, rdx := 0x53000, rcx := 0 }, dmem := dm }
 
 /-- The buffer's element: its three words. -/
 def cF : ProverAsm.Mle.Buf E := fun _ ↦
@@ -63,7 +63,7 @@ def cF : ProverAsm.Mle.Buf E := fun _ ↦
 
 /-- `mle_eval`'s entry: the result at `0x64000`, the table at `0x12000`, the point at `0x53000`. -/
 def sW : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspW, rdi := 0x64000, rsi := 0x12000, rdx := 8, rcx := 0x53000, r8 := 3 },
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspW, rdi := 0x64000, rsi := 0x12000, rdx := 8, rcx := 0x53000, r8 := 3 },
     dmem := dm }
 
 end
@@ -139,8 +139,10 @@ theorem mleEval_pre3 : MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0,
     exact sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide +kernel)) (regionsApart_of _ _ (by decide +kernel))
 
 /-- **The dispatch's parts** of that state. -/
-theorem dispParts3 : ∃ rs ts ro, DispParts rt SW σ 1 0x4000 0x5000 0x6000 scr rs ts ro sW :=
-  ⟨_, _, _, mleEval_pre3.parts⟩
+theorem dispParts3 [H : Host] (hl : @instLabelsOfHost H = ProverAsm.Witness.Commit.labels) :
+    ∃ rs ts ro, DispParts rt SW σ 1 0x4000 0x5000 0x6000 scr rs ts ro sW := by
+  have hM : @MleEvalPre instLabelsOfHost rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0, 0] sW := by rw [hl]; exact mleEval_pre3
+  exact ⟨_, _, _, hM.parts⟩
 
 /-- **`mle_eval`'s contract applies**: the state takes the path through `packed_eq` with the stack
 `mleEval_specIn` asks for `Sc = 160`, from a state whose live blocks have a byte. -/
@@ -151,16 +153,18 @@ theorem spec_applies : evalStack 160 ≤ SW ∧ 3 ≤ (reg sW .r8).toNat ∧ Liv
 /-! ## `packed_eq`'s call -/
 
 /-- **`packed_eq`'s precondition** at its call from `sW`, for the dispatcher's worker. -/
-theorem packedEqPre3 : PackedEq.PackedEqPre rt (SW - 160) 160 σ (mleDisp 1 0x4000 0x5000 0x6000 scr σ.thr)
+theorem packedEqPre3 [H : Host] (hl : @instLabelsOfHost H = ProverAsm.Witness.Commit.labels) :
+    PackedEq.PackedEqPre rt (SW - 160) 160 σ (mleDisp 1 0x4000 0x5000 0x6000 scr σ.thr)
     scr.lines ((mleDisp 1 0x4000 0x5000 0x6000 scr σ.thr).W scr.lines dm) [0, 0, 0] sP := by
-  have hP := mleEval_pre3.parts
+  have hM : @MleEvalPre instLabelsOfHost rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0, 0] sW := by rw [hl]; exact mleEval_pre3
+  have hP := hM.parts
   have hc : PackedEq.CallAt sW sP SW (SW - 160) 160 :=
     ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ h, fun _ _ ↦ rfl⟩
   have hpt : HoldsAt dm 0x53000 (z 72) := hold 53 (by decide +kernel)
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
     PackedEq.consts_of_parts hP (fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h))
-      mleEval_pre3.2.2.2.2.2.2.2.2.2.2.1
-  refine PackedEq.pre_of_call (r := [0, 0, 0]) (o := 72) (Sc := 160) hc rtPre_w hP.dispAt
+      hM.2.2.2.2.2.2.2.2.2.2.1
+  refine PackedEq.pre_of_call (r := [0, 0, 0]) (o := 72) (Sc := 160) hc hP.rt hP.dispAt
     (fun q hq ↦ hP.stack q hq) hP.there rfl (by decide +kernel) (by decide +kernel) le_rfl (by decide +kernel) rfl
     (esAt_of_flatMap (noWrap_of (by decide +kernel))
       (by rwa [show z 72 = [(0 : E), 0, 0].flatMap E.toBytes by decide +kernel] at hpt))

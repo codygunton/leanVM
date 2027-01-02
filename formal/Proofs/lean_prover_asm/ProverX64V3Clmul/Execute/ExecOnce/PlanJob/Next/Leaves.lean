@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Execute.ExecutePlanNext (code)
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A word written** by a leaf: its value `v`'s low `n` bytes. -/
 theorem word_write (hm : Match env S m) {r o n : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz)
@@ -61,7 +61,7 @@ theorem leafX (hA : c.x.At k cur A P g st) {mA : List (Nat × Nat)} (hrs : A.rs 
 
 omit [Host] in
 /-- A byte in the range `ex` of a region `(b, sz)`. -/
-theorem inLim_one [Kraken.Labels] {env : Env} {r lo hi : Nat} {b : BitVec 64} {sz : Nat} {q : BitVec 64}
+theorem inLim_one [Host] {env : Env} {r lo hi : Nat} {b : BitVec 64} {sz : Nat} {q : BitVec 64}
     (hb : env.regions[r]? = some (b, sz)) (hle : hi ≤ sz) (h : InLim env [(r, lo, hi)] q) : InRange b sz q := by
   obtain ⟨e, he, b', sz', hb', h1, h2⟩ := h
   rw [List.mem_singleton] at he
@@ -73,7 +73,7 @@ theorem inLim_one [Kraken.Labels] {env : Env} {r lo hi : Nat} {b : BitVec 64} {s
 
 omit [Host] in
 /-- Two of the objects have no common byte, nor has an object one of what is read, of the frame or of a block. -/
-theorem obj_off [Kraken.Labels] (he : c.Entry) {j j' : Nat} {b b' : BitVec 64} {n n' : Nat} (hb : (baseList c)[j]? = some (b, n))
+theorem obj_off [Host] (he : c.Entry) {j j' : Nat} {b b' : BitVec 64} {n n' : Nat} (hb : (baseList c)[j]? = some (b, n))
     (hb' : (baseList c)[j']? = some (b', n')) (hne : j ≠ j') (hro : j ∉ baseRo ∨ j' ∉ baseRo) {q : BitVec 64} (h : InRange b n q) :
     ¬ InRange b' n' q := fun h' ↦ by
   have hap := base_apart he hb hb' hne hro
@@ -111,7 +111,7 @@ theorem iter_next (hA : c.x.At k cur A P g st) {mA : List (Nat × Nat)} (hrs : A
 
 omit [Host] in
 /-- **`NextPost` of a hint.** -/
-theorem ret_some [Kraken.Labels] {i j : Nat} {x : RHint} (hh : HintP c g i j x) {m' : MachineData} {h' : NumHeap} {names' : List (String × Nat)}
+theorem ret_some [Host] {i j : Nat} {x : RHint} (hh : HintP c g i j x) {m' : MachineData} {h' : NumHeap} {names' : List (String × Nat)}
     {pr' : Bool} {id : Nat} (hdf : m'.df = false) (heq : cur.Perm h'.blocks) (hheld : Held c cur m'.dmem)
     (hemp : h'.t.mask = 0 → h'.ctrl = c.h.ctrl ∧ c.h.t.mask = 0)
     (hit : IterAt m'.dmem c.it c.a c.e c.ls c.hp ⟨i, c.p.hi, some (j + 1)⟩)

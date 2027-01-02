@@ -49,7 +49,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {a : Sym} {t : Nat}
+variable [Host] {env : Env} {a : Sym} {t : Nat}
 
 theorem kind (h : (a.eval env).toNat = t) (h6 : 6 ≤ t) (h9 : t ≤ 9) : ((knd a).eval env).toNat = t - 5 := by
   have c := ult_val (env := env) (w := .W64) (a := a) (b := .lit 6) (w64 h) (w64 (lit_toNat (by decide)))
@@ -58,7 +58,7 @@ theorem kind (h : (a.eval env).toNat = t) (h6 : 6 ≤ t) (h9 : t ≤ 9) : ((knd 
   rw [c, ite_eq_right (by simpa using h6), add64, BitVec.toNat_add, h, lit_toNat (by decide)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low_and_self (x : BitVec 64) : low .W32 (BinOp.apply .and .W32 x x) = low .W32 x :=
   (low_ext .W32 _).trans (BitVec.and_self)
 

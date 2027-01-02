@@ -40,7 +40,7 @@ def σE : List (Nat × Sym) :=
   (28, .load 3 8 8) :: (List.range 8).map fun i ↦ (30 + i, .vreg .mm0 i)
 
 /-- **At `disp`**: DF clear, the runtime at the entry's `σ0` and the hole as there, ghost `28` the kind. -/
-def DispP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
+def DispP [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ RtH rt σ0 m0 σ0 d ∧ (g 28).toNat = w m0 1
 
@@ -78,7 +78,7 @@ private theorem lt16_cases {P : Nat → Prop} (h0 : P 0) (h1 : P 1) (h2 : P 2) (
   | 13, _ => h13 | 14, _ => h14 | 15, _ => h15 | _ + 16, h => absurd h (by omega)
 
 /-- An alignment fact of a region from its base's alignment to `16`. -/
-theorem align16 [Kraken.Labels] {env : Env} {r : Nat} (h : (env.base r).toNat % 16 = 0) :
+theorem align16 [Host] {env : Env} {r : Nat} (h : (env.base r).toNat % 16 = 0) :
     ((alignFact r 16).1.eval env).toNat < (alignFact r 16).2 := by
   simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.ofInt_ofNat,
     BitVec.toNat_and, BitVec.toNat_ofNat, Nat.reduceSub]
@@ -113,7 +113,7 @@ theorem arms_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
 
 omit [Host] in
 /-- `disp`'s kind bound: ghost `28` below `16`. -/
-theorem disp_bound [Kraken.Labels] {e : Env} {Sy : SState} {d : MachineData} (hm : Match e Sy d)
+theorem disp_bound [Host] {e : Env} {Sy : SState} {d : MachineData} (hm : Match e Sy d)
     (hb : (Sym.var 28, 16) ∈ Sy.bounds) : (e.vars 28).toNat < 16 :=
   hm.bounds _ _ hb
 

@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Rows
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: the first input group's rows
@@ -18,7 +19,7 @@ to 5632 (`rows_copy`).
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -34,7 +35,7 @@ sym_walk wPd2 := run code jumpTargets cuts pd2.i pd2.S
 
 /-- At the full rows' path `rf2`: `Ph`, `2 g` (ghost 47) not covered, its sixty-four rows within
 the table, region 15 (ghost 44) their 1536 bytes. -/
-structure Prf2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Prf2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d, Runs inputs i m0 g where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
@@ -49,7 +50,7 @@ def PadAt (d : DataMem) (l : BitVec 64) (v : Array E) (n0 : Nat) : Prop :=
 
 /-- After the padded rows' copy `pd2`: `Ph`, `2 g` (ghost 47) not covered, its rows past the table's
 end, padded with the identity at 4096. -/
-structure Ppd2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Ppd2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d, Runs inputs i m0 g where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
@@ -71,6 +72,7 @@ theorem getD_of_lt {v : Array E} {e : Nat} (h : e < v.size) : v.getD e 1 = v.toL
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- **A row's limb's byte** wherever `Mem` holds: byte `t` of limb `c` of row `e`, at
 `24 e + 8 c + t` of the input's data. -/
@@ -91,26 +93,26 @@ theorem row_byte (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 48 ≤ S)
 
 omit [Host] in
 theorem rf2_ok : callOk2 [] [] (resS 5632 400) rf2 g2 15 wRf2.S0 dirtyC [(8, 5632, 5632 + 1536)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem rf2_cv : (rf2.dirty ++ dirtyB ++ [(8, 5632, 5632 + 1536)]).all
     (covered [] (exOf [] (resS 5632 400)) rf2 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
-theorem rf2_rows : rowsW 15 0 wRf2.S0 = true := by decide +kernel
+theorem rf2_rows : rowsW 15 0 wRf2.S0 = true := by heavy_decide
 
 /-- **The full rows** (`rf2`): transposed from region 15 and copied, at `g2`. -/
 theorem rf2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) rf2 (fun g d => Prf2 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X g2 Pg2 st) st := by
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X g2 Pg2 st) st := by
   have hP := hA.p.1
   obtain ⟨ht3, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨v, hd, hsz, h44⟩ := hP.rows
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wRf2 ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRf2 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine rows_copy (B := g2) (P' := Pg2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc (od := 5632) (b := 400) (by decide) (by decide)
     (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl (fun _ _ => rfl) rfl rfl rfl rf2_ok rf2_cv rf2_rows
@@ -123,26 +125,26 @@ theorem rf2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
 
 omit [Host] in
 theorem pd2_ok : callOk2 [] [] (resS 5632 400) pd2 g2 15 wPd2.S0 dirtyC [(8, 5632, 5632 + 1536)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem pd2_cv : (pd2.dirty ++ dirtyB ++ [(8, 5632, 5632 + 1536)]).all
     (covered [] (exOf [] (resS 5632 400)) pd2 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
-theorem pd2_rows : rowsW 8 4096 wPd2.S0 = true := by decide +kernel
+theorem pd2_rows : rowsW 8 4096 wPd2.S0 = true := by heavy_decide
 
 /-- **The padded rows** (`pd2`): transposed from 4096 and copied, at `g2`. -/
 theorem pd2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) pd2 (fun g d => Ppd2 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X g2 Pg2 st) st := by
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X g2 Pg2 st) st := by
   have hP := hA.p.1
   obtain ⟨v, hd, -, hpad⟩ := hP.rows
   obtain ⟨-, -, h8, -⟩ := regions_base (k := k) (c := pd2) rfl g st.data
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wPd2 ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wPd2 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine rows_copy (B := g2) (P' := Pg2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc (od := 5632) (b := 400) (by decide) (by decide)
     (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl (fun _ _ => rfl) rfl rfl rfl pd2_ok pd2_cv pd2_rows

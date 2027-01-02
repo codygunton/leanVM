@@ -26,11 +26,11 @@ open LeanVM LeanVM.Prover ProverAsm.Model.Orch
 @[expose] public section
 
 /-- **`Q` depends on the shared bytes only**: two memories with the same shared bytes both have it, or neither. -/
-def ExecVocab.Keeps [Kraken.Labels] (V : ExecVocab) (Q : DataMem → Prop) : Prop :=
+def ExecVocab.Keeps [Host] (V : ExecVocab) (Q : DataMem → Prop) : Prop :=
   ∀ ⦃σ : RtState⦄ ⦃d d' : DataMem⦄ ⦃H : BitVec 64 → Prop⦄, V.Sh.At σ d H → (∀ p, H p → d'.get? p = d.get? p) → (Q d ↔ Q d')
 
 /-- **The same shared memory, with the fact `Q`.** -/
-def ExecVocab.withFact [Kraken.Labels] (V : ExecVocab) (Q : DataMem → Prop) (hQ : V.Keeps Q) : ExecVocab where
+def ExecVocab.withFact [Host] (V : ExecVocab) (Q : DataMem → Prop) (hQ : V.Keeps Q) : ExecVocab where
   Sh :=
     { At := fun σ d H ↦ V.Sh.At σ d H ∧ Q d
       off := fun h ↦ V.Sh.off h.1
@@ -49,7 +49,7 @@ variable {Trace Block : Type}
 def OnceRel.none (R : OnceRel Trace Block) : OnceRel Trace Block := fun p s o ks ↦ R p s o ks ∧ o = .ok Option.none
 
 /-- **`ExecuteOncePost` with the fact `Q`, or the result is `None`.** -/
-def OnceFactPost [Kraken.Labels] (V : ExecVocab) (Q : DataMem → Prop) (R : OnceRel Trace Block) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop)
+def OnceFactPost [Host] (V : ExecVocab) (Q : DataMem → Prop) (R : OnceRel Trace Block) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop)
     (program : ProverAsm.Model.Shim.Program) (seg : Bool) (m m' : MachineData) : Prop :=
   (ExecuteOncePost V R XR rt S σ H program seg m m' ∧ Q m'.dmem) ∨ ExecuteOncePost V (OnceRel.none R) XR rt S σ H program seg m m'
 
@@ -82,17 +82,17 @@ end
 public section
 
 /-- A true fact is kept. -/
-theorem ExecVocab.Keeps.true [Kraken.Labels] {V : ExecVocab} : V.Keeps fun _ ↦ True := fun _ _ _ _ _ _ ↦ Iff.rfl
+theorem ExecVocab.Keeps.true [Host] {V : ExecVocab} : V.Keeps fun _ ↦ True := fun _ _ _ _ _ _ ↦ Iff.rfl
 
 /-- **That `TOPOLOGY` is detected depends on the shared bytes only.** -/
-theorem ExecVocab.keeps_topology [Kraken.Labels] (V : ExecVocab) : V.Keeps fun d ↦ ∃ T, TopologyAt T d := fun _ _ _ H h hs ↦ by
+theorem ExecVocab.keeps_topology [Host] (V : ExecVocab) : V.Keeps fun d ↦ ∃ T, TopologyAt T d := fun _ _ _ H h hs ↦ by
   have at' : ∀ i < topoBytes, H (addrOf topologyLabel + BitVec.ofNat 64 i) := fun i hi ↦
     V.topology h _ (inRange_add (show i < 24 by unfold topoBytes at hi; omega))
   exact ⟨Exists.imp fun _ ht ↦ ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht fun i hi ↦ hs _ (at' i hi),
     Exists.imp fun _ ht ↦ ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht fun i hi ↦ (hs _ (at' i hi)).symm⟩
 
 section
-variable {Trace Block : Type} [Kraken.Labels] {V : ExecVocab} {Q : DataMem → Prop} {R R' : OnceRel Trace Block} {XR : ExecRepr Trace Block} {rt : Runtime} {S : Nat} {σ : RtState} {H : BitVec 64 → Prop}
+variable {Trace Block : Type} [Host] {V : ExecVocab} {Q : DataMem → Prop} {R R' : OnceRel Trace Block} {XR : ExecRepr Trace Block} {rt : Runtime} {S : Nat} {σ : RtState} {H : BitVec 64 → Prop}
   {program : ProverAsm.Model.Shim.Program} {seg : Bool} {m m' : MachineData}
 
 /-- A return with a result of `R` is one with a result of each wider relation. -/

@@ -48,12 +48,12 @@ theorem moves_end {tb : BitVec 64} {F : BitVec 64 → Prop} {R : DataMem → Dat
     rw [hv, hpc]
     exact stepS.mono (fun st _ ws h cs hcs ↦ ⟨view_entries hcs _, h.1.1⟩) (hs d hR)
   · refine .inl ⟨hpc ▸ hl, ?_⟩
-    show Call.call tb g (view l0 d) fun g' st ↦
+    show Call.call tb g (view l0 d) fun g' st ↦ st.data.fsBase = l0.data.fsBase →
       ∀ es, LibEntries d st.data.dmem (fun q ↦ Call.wr tb g (view l0 d) q ∨ Call.own g q ∨ Call.own g' q)
         (Call.fenced tb g (view l0 d)) es → (A).view d es = st.data.dmem ∧ EndIn R mid st
     rw [hv]
     obtain ⟨-, -, -, -, -, -, hcall⟩ := hs g d hLg hR
-    exact hcall _ fun g' st _ he _ es hes ↦ ⟨hes.1, he⟩
+    exact hcall _ fun g' st _ he _ _ es hes ↦ ⟨hes.1, he⟩
 
 variable (lib Call Spawn) in
 /-- **A claim's state in the invariant**: the thread, at `l` with the pointer `tb` and the view `m`, stands where a

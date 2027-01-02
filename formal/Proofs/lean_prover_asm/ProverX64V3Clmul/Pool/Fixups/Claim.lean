@@ -49,7 +49,7 @@ def savedAt : List (Reg64 × Nat) :=
 
 /-- A run's facts from the entry `m`, `De` the memory after the pushes: the frame, the job's bytes
 outside it, the saved registers and the return address in `De`, the stack. -/
-structure Ctx [Kraken.Labels] (m : MachineData) (F : FixupsLayout)
+structure Ctx [Host] (m : MachineData) (F : FixupsLayout)
     (fx : Nat → List (BitVec 64 × Nat)) (S : Nat) (De : DataMem) : Prop where
   nf : NoWrap (stackBelow m 208) 216
   apart : ∀ p, F.J fx p → ¬ InFrame m p
@@ -61,7 +61,7 @@ structure Ctx [Kraken.Labels] (m : MachineData) (F : FixupsLayout)
 
 /-- The bytes that claim `c`'s run uses are among those a run may use: the frame, what the trampoline reads (`F.Reads`), and the
 words of the segments of the claim's tasks, read and written. -/
-structure ClaimIn [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (m : MachineData) (F : FixupsLayout)
+structure ClaimIn [Host] (Rd Wr : BitVec 64 → Prop) (m : MachineData) (F : FixupsLayout)
     (fx : Nat → List (BitVec 64 × Nat)) (c : Claim) : Prop where
   frame : FrameIn Rd Wr m
   rd : ∀ p, F.Reads p → Rd p
@@ -69,7 +69,7 @@ structure ClaimIn [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (m : MachineData)
     Rd p ∧ Wr p
 
 /-- A loop's head, `D` the logical memory. -/
-structure LoopAt [Kraken.Labels] (m : MachineData) (F : FixupsLayout)
+structure LoopAt [Host] (m : MachineData) (F : FixupsLayout)
     (fx : Nat → List (BitVec 64 × Nat)) (De D : DataMem) (st : MachineData) : Prop where
   rsp : rspOf st = stackBelow m 200
   frame : Mapped st.dmem (stackBelow m 208) 216
@@ -115,7 +115,7 @@ theorem segFix_same (fx : Nat → List (BitVec 64 × Nat)) (e : Nat) (d : DataMe
     SameOutside d (segFix fx e d) (segReg fx e) :=
   (rmws_confined (segReg fx e) (fx e) fun x hx _ hp ↦ ⟨x, hx, hp⟩).1 d
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The counts are outside the frame. -/
 theorem Ctx.counts {m : MachineData} {F : FixupsLayout} {fx : Nat → List (BitVec 64 × Nat)}
@@ -140,7 +140,7 @@ theorem outEq_segs {m : MachineData} {F : FixupsLayout} {fx : Nat → List (BitV
   | nil => exact fun hd ↦ hd
   | cons e es ih => exact fun hd ↦ ih (outEq_seg h e hd)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A memory whose words outside the segments' are `d`'s: each segment keeps that. -/
 theorem same_segs {fx : Nat → List (BitVec 64 × Nat)} {L : Nat} (es : List Nat) :
     ∀ (d : DataMem), SameOutside d (es.foldl (fun d e ↦ taskAt (segFix fx) L e d) d)
@@ -156,7 +156,7 @@ theorem same_segs {fx : Nat → List (BitVec 64 × Nat)} {L : Nat} (es : List Na
     · exact segFix_same fx e d p fun h ↦ hp ⟨e, by assumption, h⟩
     · rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem segsTo_succ (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) {t e : Nat}
     (he : chunkLo F.w t ≤ e) (d : DataMem) :
     segsTo fx F t (e + 1) d = taskAt (segFix fx) F.L e (segsTo fx F t e d) := by
@@ -165,7 +165,7 @@ theorem segsTo_succ (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) {t
     List.foldl_append, show chunkLo F.w t + 1 * (e - chunkLo F.w t) = e by omega]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tasksTo_succ (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) {c : Claim} {t : Nat}
     (ht : c.start ≤ t) (d : DataMem) :
     tasksTo fx F c (t + 1) d =
@@ -175,7 +175,7 @@ theorem tasksTo_succ (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) {
     List.foldl_append, show c.start + 1 * (t - c.start) = t by omega]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A task is its segments. -/
 theorem fixupsTask_eq (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) {t : Nat}
     (ht : t < nTasks F) (d : DataMem) :
@@ -183,12 +183,12 @@ theorem fixupsTask_eq (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) 
   rw [taskAt, ite_eq_left ht]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tasksTo_stop (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) (c : Claim)
     (d : DataMem) : tasksTo fx F c c.stop d = regionsEff (fixupsTask fx F.w F.L) (nTasks F) c d :=
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The claim's tasks write only the segments' words. -/
 theorem tasks_same (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) (ts : List Nat) :
     ∀ (d : DataMem), SameOutside d

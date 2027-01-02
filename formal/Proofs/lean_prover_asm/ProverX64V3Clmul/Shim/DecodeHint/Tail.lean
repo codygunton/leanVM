@@ -45,7 +45,7 @@ public section
 
 /-- **Two runtime calls in a row**, the second's gift in the first's, the entry's runtime memory or
 not data memory at the entry (a gift of the function's allocations), and so is what it releases (`Gr`). -/
-theorem rtPost_trans [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ1 σ2 : RtState}
+theorem rtPost_trans [Host] {rt : Runtime} {S S' : Nat} {σ0 σ1 σ2 : RtState}
     {G G' Gr : BitVec 64 → Prop} {m0 m1 m2 : MachineData} (h1 : RtPost rt S σ0 σ1 G m0 m1)
     (h2 : RtPostGive rt S' σ1 σ2 G' Gr m1 m2) (hrsp : rspOf m1 = rspOf m0) (hS : S' ≤ S)
     (hG : ∀ a, G' a → G a ∨ σ0.own a ∨ (m0.dmem.get? a).isNone) (hS0 : S ≤ (rspOf m0).toNat)
@@ -109,7 +109,7 @@ theorem rtPost_unm [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {
 /-! ## Relative jump tables -/
 
 /-- A 4-byte load is the word `wordOf` reads. -/
-theorem load4 [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load4 [Host] (env : Env) (r off : Nat) :
     env.load r off 4 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 4) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ProverAsm.Runtime.LibcWitness.wordOf_eq_ofBytes]
   congr 3
@@ -118,7 +118,7 @@ theorem load4 [Kraken.Labels] (env : Env) (r off : Nat) :
 
 /-- **A jump through a relative jump table** at `tab` (region `r`), its entry `j` (`x`) read from
 bytes the table's at the entry: the target is entry `j`'s label. -/
-theorem relJt_jump [Kraken.Labels] {env : Env} {r : Nat} {tab : Label} {ts : List Label}
+theorem relJt_jump [Host] {env : Env} {r : Nat} {tab : Label} {ts : List Label}
     {d0 : DataMem} (hjt : RelJtAt d0 tab ts) {j : Nat} (hj : j < ts.length) (hj32 : j < 2 ^ 32)
     (hb : env.base r = (Kraken.label! tab).toBitVec)
     (hkeep : ∀ i < 4, env.mem0.get? ((Kraken.label! tab).toBitVec + BitVec.ofNat 64 (4 * j) +
@@ -403,7 +403,8 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     (hlive : σ1.live = (p, n) :: σ0.live) (hh : Handed S σ0 σ1 (fun _ ↦ False) m0 st.data p n)
     {s : Nat} (hout : StatusRHintAt st'.data.dmem (reg m0 .rdi) (.error s)) {orc : List Bool}
     (hdec : ProverAsm.Model.Shim.Consumes
-      (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) orc (.error s)) :
+      (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) orc (.error s))
+    (hs : s ≠ ProverAsm.Model.Shim.allocFailed := by decide) :
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st' := by
   have hpf := pre_fpre hpre
   obtain ⟨hrsp, hret, hrt', hpost⟩ := tail_post hpre hS hA hH hreg hm hok hL hL' hrt
@@ -500,7 +501,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     · have := hkst _ (hA.kept.getRt (fun ho ↦ he.2 (.inl ho)) he.1)
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
-  · rw [hlive2, hlive, List.erase_cons_head]
+  · exact ⟨by rw [hlive2, hlive, List.erase_cons_head], fun h ↦ absurd h hs⟩
 
 end
 

@@ -52,7 +52,7 @@ def stAv (p : Nat → Bool) (S : SState) : Bool :=
     S.vregs.all (fun q => q.2.all (avS p))
 
 section
-variable [Kraken.Labels] {E : Env} {v : Nat → BitVec 64} {p : Nat → Bool}
+variable [Host] {E : Env} {v : Nat → BitVec 64} {p : Nat → Bool}
 
 mutual
 
@@ -128,7 +128,7 @@ theorem avB_eval (hv : ∀ j, p j = false → v j = E.vars j) :
 
 end
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem findWrite_val {r i : Nat} :
     ∀ {ws : List Write} {x : Sym} {t : Nat}, findWrite r i ws = some (x, t) → ∃ w ∈ ws, w.v = x
   | [], _, _, h => by cases h
@@ -140,7 +140,7 @@ theorem findWrite_val {r i : Nat} :
     · obtain ⟨w', hw', hx⟩ := findWrite_val h
       exact ⟨w', List.mem_cons_of_mem _ hw', hx⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lookup_mem' {α β : Type} [BEq α] [LawfulBEq α] {a : α} {b : β} :
     ∀ {l : List (α × β)}, l.lookup a = some b → (a, b) ∈ l
   | [], h => by cases h

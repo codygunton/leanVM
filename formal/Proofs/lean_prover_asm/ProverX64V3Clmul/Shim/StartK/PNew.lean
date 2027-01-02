@@ -44,8 +44,8 @@ set_option Elab.async false
 /-! ## The stop of `Program::new` -/
 
 /-- **A failed allocation's stop is `AllocAbort`**: `handle_alloc_error`, or `raw_vec::handle_error` with RDI not `0`, so with no capacity overflow. -/
-theorem allocAbort_of_stop [Kraken.Labels] {st : MachineState} (h : AllocStop st) : ProverX64V3Clmul.Runtime.AllocAbort st :=
-  h.elim .of_alloc fun h ↦ .of_raw h.1 h.2
+theorem allocAbort_of_stop [Host] {st : MachineState} (h : AllocStop st) : ProverX64V3Clmul.Runtime.AllocAbort st :=
+  h.1.elim (.of_alloc · h.2) fun h' ↦ .of_raw h'.1 h'.2 h.2
 
 /-! ## The walks past the checks -/
 
@@ -68,7 +68,7 @@ def limPN : List (Nat × Nat × Nat) := [(0, 24, 48), (0, 488, 616)]
 /-! ## What the cuts past `Program::new` hold -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The slot at `608(%rsp)`, `Program::new`'s result. -/
 def SC.slotA (c : SC) : BitVec 64 := c.base + BitVec.ofNat 64 (slot 608)
@@ -139,6 +139,8 @@ theorem h743_final (h : SHyp c) (hp : Placed code c.k) : Ends c h743 (P743 c) :=
       (by decide +kernel) (by decide) hn1 hth (startPost_of h hr)
       (leaves_of h hn1 (hlf1.same (fun _ _ ↦ hsame _ (hno _)) fun _ _ _ _ ↦ hsame _ (hno _)) hag1 hhole1
         fun hne ↦ absurd (hr.niche hcons) hne)
+      fun h4 ↦ absurd (by
+          have := hr; unfold StartRes at this; rw [hcons] at this; exact this.2.symm.trans h4.2 : ProverAsm.Model.Shim.badProgram = ProverAsm.Model.Shim.allocFailed) (by decide)
   unfold StartRes
   rw [hcons]
   refine ⟨?_, ?_⟩
@@ -828,7 +830,8 @@ theorem h694_final (h : SHyp c) (hp : Placed code c.k)
                 unfold startBlocks at hs
                 rw [f27, f28, f29, ← hprog1.2.2] at hs
                 have hs' : b ∈ bl ++ wBlocks s1.data.dmem (g 53).toNat (g 54).toNat (g 52).toNat := hs
-                rwa [hWB] at hs'⟩))
+                rwa [hWB] at hs'⟩)
+          fun h4 ↦ absurd h4.1 (by rw [hf0]; exact hne))
       unfold StartRes
       rw [hcons]
       have h52 : (g 52).toNat = ((Sym.var 52).eval (h694.envAt c.k g s.data)).toNat := rfl

@@ -90,7 +90,7 @@ def rodMasks : List (Label × List Nat) :=
     (".LCPI256_7", mask7)]
 
 /-- **The environment in memory `d`**, in the bytes `R` that a claim reads. -/
-structure TaskEnv.Ok [Kraken.Labels] (v : TaskEnv) (E : BitVec 64) (R : BitVec 64 → Prop) (d : DataMem) : Prop where
+structure TaskEnv.Ok [Host] (v : TaskEnv) (E : BitVec 64) (R : BitVec 64 → Prop) (d : DataMem) : Prop where
   words : ∀ p ∈ v.ws E, WordAt d (p.1 + BitVec.ofNat 64 p.2.1) 8 p.2.2 ∧ p.2.2 < 2 ^ 64
   obj : ∀ r ∈ v.objs E, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2 ∧ ∀ i < r.2, R (r.1 + BitVec.ofNat 64 i)
   cbs : ∀ i < 8 * v.cl, d.get? (v.cp + BitVec.ofNat 64 i) = some (v.cb i)

@@ -56,12 +56,12 @@ public section
 variable {o3 : Nat} {v : LeanVM.Parameters.E}
 
 /-- The zero test of `v`'s lanes 2 and 1, from the ghosts. -/
-theorem lz_eval [Kraken.Labels] {env : Env} (hK : Kp o3 v env.vars) :
+theorem lz_eval [Host] {env : Env} (hK : Kp o3 v env.vars) :
     (SBool.cmp .eq .W64 (.bin .or .W64 (.var 28) (.var 26)) (.lit 0)).eval env = decide (Lz v) :=
   zero2_eval (show (Sym.var 28).eval env = _ from hK.2.2.2)
     (show (Sym.var 26).eval env = _ from hK.2.2.1)
 
-theorem lz_not_eval [Kraken.Labels] {env : Env} (hK : Kp o3 v env.vars) :
+theorem lz_not_eval [Host] {env : Env} (hK : Kp o3 v env.vars) :
     (SBool.not (.cmp .eq .W64 (.bin .or .W64 (.var 28) (.var 26)) (.lit 0))).eval env =
       !decide (Lz v) := by
   show (!(SBool.cmp .eq .W64 (.bin .or .W64 (.var 28) (.var 26)) (.lit 0)).eval env) = _

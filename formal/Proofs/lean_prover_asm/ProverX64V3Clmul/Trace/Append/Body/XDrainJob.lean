@@ -14,7 +14,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 public section
 
 /-- The `XOR` table's job: the environment `F + 96`, the vtable `Tbl.vt .xor`, its tasks. -/
-abbrev xorJob [Kraken.Labels] (C : CallG) : Job :=
+abbrev xorJob [Host] (C : CallG) : Job :=
   appendJob (Tbl.kind .xor) (slot C.F 96) (Tbl.vt .xor) ((C.Q .xor).idx (C.Q .xor).P 0)
 
 end

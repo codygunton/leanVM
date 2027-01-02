@@ -77,7 +77,7 @@ theorem foldl_wordOf (slots : Nat → UInt64) (ws : List Window) :
     LeanVM.Protocol.Verifier.wordOf ws slots = ws.foldl (fun acc w => acc ^^^ pieceV slots w) 0 := rfl
 
 section
-variable [Kraken.Labels] {env : Env} {sl : Nat → Sym} {slots : Nat → UInt64}
+variable [Host] {env : Env} {sl : Nat → Sym} {slots : Nat → UInt64}
 
 theorem pieceOk_eval {w : Window} {e : Sym} (h : pieceOk sl w e = true)
     (hs : (sl w.slot).eval env = (slots w.slot).toBitVec) : e.eval env = (pieceV slots w).toBitVec := by

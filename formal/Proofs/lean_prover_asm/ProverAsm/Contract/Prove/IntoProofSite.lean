@@ -20,7 +20,7 @@ open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The state before the call** (6489), with `S` bytes of stack below RSP and the runtime at `σ`: the frame's 2888
 bytes are data memory, none of the runtime's, off its GOT slots, apart from the state's blocks; the `ProverState` is at

@@ -69,7 +69,8 @@ def twoRet (m : MachineData) (c : BitVec 64) : MachineState :=
 /-- Worker `i` as the call from `m` makes it: at the start routine (RDX), its argument (RCX) in RDI, RSP in the
 middle of its stack. -/
 def twoNew (i : Nat) (m : MachineData) : Thr MachineState :=
-  ⟨⟨{ regs := (({} : MachineData).regs.set64 .rsp ((twoL.stack i).1 + 0x7ff8#64)).set64 .rdi (reg m .rcx) },
+  ⟨⟨{ regs := (({ fsBase := 0 } : MachineData).regs.set64 .rsp ((twoL.stack i).1 + 0x7ff8#64)).set64 .rdi (reg m .rcx),
+      fsBase := ⟨twoL.tb i⟩ },
     Int64.ofBitVec (reg m .rdx)⟩, twoL.tb i, .run⟩
 
 /-- **A successful call of the example's `pthread_create`** from `m` (direction flag clear) making worker `i`. -/
@@ -97,8 +98,8 @@ variable [Host]
 
 /-- Thread 0's state at its call: RSP in its stack, RDX `thread_start`, RCX the first box. -/
 def twoM0 : MachineData :=
-  { regs := ((({} : MachineData).regs.set64 .rsp ((twoL.stack 0).1 + 0x8000#64)).set64 .rdx
-      (Kraken.label! threadStartLabel).toBitVec).set64 .rcx box1 }
+  { regs := ((({ fsBase := 0 } : MachineData).regs.set64 .rsp ((twoL.stack 0).1 + 0x8000#64)).set64 .rdx
+      (Kraken.label! threadStartLabel).toBitVec).set64 .rcx box1, fsBase := ⟨twoL.tb 0⟩ }
 
 /-- Thread 0 at `pc0`, about to spawn. -/
 def twoT0 (pc0 : Int64) : Thr MachineState := ⟨⟨twoM0, pc0⟩, twoL.tb 0, .run⟩
@@ -155,10 +156,10 @@ theorem two_start (lib : Int64 → Prop) (Call : LibCalls (WLib (fun _ ↦ False
   have hdf0 : twoM0.df = false := rfl
   have hst1 : Step (arch lib Call (twoSpawn Call rt)) 0 (twoS0 pc0) (twoS1 pc0) :=
     Step.spawn (t := twoT0 pc0) 1 (by simp [twoS0]) rfl rfl (by simp [twoS0])
-      ⟨twoSpawn_of Call rt (i := 1) (by decide) _ _ hdf0 pc0 box2, rfl⟩
+      ⟨twoSpawn_of Call rt (i := 1) (by decide) _ _ hdf0 pc0 box2, rfl, rfl⟩
   have hst2 : Step (arch lib Call (twoSpawn Call rt)) 0 (twoS1 pc0) (twoS2 pc0) :=
     Step.spawn (t := { twoT0 pc0 with st := twoL1 }) 2 (by simp [twoS1]) rfl rfl (by simp [twoS1, twoS0])
-      ⟨twoSpawn_of Call rt (i := 2) (m := twoL1.data) (by decide) _ _ rfl _ box2, rfl⟩
+      ⟨twoSpawn_of Call rt (i := 2) (m := twoL1.data) (by decide) _ _ rfl _ box2, rfl, rfl⟩
   have hB1 : twoG.B box1 24 := ⟨.inl rfl, rfl⟩
   have hB2 : twoG.B box2 24 := ⟨.inr rfl, rfl⟩
   refine ⟨hst1, hst2, hB1, hB2, ?_, by simp [twoS2], by simp [twoS2]⟩

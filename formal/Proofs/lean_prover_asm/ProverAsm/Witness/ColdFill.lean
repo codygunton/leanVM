@@ -53,12 +53,13 @@ def argsC : FillArgs where
   reads := readC
 
 section
-variable [Kraken.Labels] (G C : Label → Nat)
+variable [Host] (G C : Label → Nat)
 
 /-- The state at the fill's entry. -/
 def mC : MachineData where
   regs := { rsp := 0x40000008, rdi := 0, rsi := 0x20000000, rdx := 0x20000100, rcx := 8 }
   dmem := dC G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **The call**: `SET`'s fill, one worker, no pool, two threads detected; `B` bytes of stack for the C library, `S` for
 the fill. -/
@@ -84,7 +85,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {B S : Nat}
+variable [Host] {G C : Label → Nat} {B S : Nat}
 
 /-! ## The bytes by address -/
 
@@ -106,7 +107,7 @@ theorem scratch_addr (hF : HostFacts G C) : scratchCell tbP (C scratchDtpoffLabe
     C scratchDtpoffLabel + 40 ≤ 160 :=
   ⟨by rw [scratchCell, ← BitVec.ofNat_add], (hF.cell _ proveImageAll_statics.scratch).2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem no_line {q : BitVec 64} : ¬ InRange (lineBlock scratchEmpty).1 (lineBlock scratchEmpty).2 q := Nat.not_lt_zero _
 
 theorem scratchC (hF : HostFacts G C) {q : BitVec 64} (h : InScratch (scratchCell tbP (C scratchDtpoffLabel))
@@ -161,10 +162,10 @@ theorem usableC (hF : HostFacts G C) (hS : S ≤ 0x1000000) {q : BitVec 64} (hg 
 
 /-! ## The arguments -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem arg_pad : ∀ i < 64, (argWs.flatMap w).getD (384 + i) 0 = 0 := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pad_zero : ∀ i < 64, (TableKind.set.padding.toList.flatMap K.toBytes).getD i 0 = 0 := by decide
 
 /-- The fill's context, in each memory that agrees on the arguments' bytes. -/
@@ -230,7 +231,7 @@ theorem ctxC {d : DataMem} (hd : ∀ q, readC q → d.get? q = (dC G C).get? q) 
     refine (hz i hi').trans (congrArg some ?_)
     exact ((List.getD_eq_getElem _ 0 _).symm.trans (pad_zero i hi')).symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem win_words : ∀ i < 8, argWs.getD (2 * i) 0 = 0x21000000 + 0x1000 * i ∧ argWs.getD (2 * i + 1) 0 = 64 := by decide
 
 /-- The windows' slices. -/
@@ -274,10 +275,10 @@ theorem wsC (hF : HostFacts G C) {q : BitVec 64} (h : InRegions (callC G C B S).
 
 /-! ## The image -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inTask_tls : inTaskTlsIndexLabel ∈ proveImageAll.tls := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The fills' tables are of the image. -/
 theorem rodata_tables {t : Label × List UInt8} (ht : t ∈ tableFillTables ++ unwrittenCellTables ++
     ProverAsm.Statement.Keccak.keccakFTables) :
@@ -289,7 +290,7 @@ theorem rodata_tables {t : Label × List UInt8} (ht : t ∈ tableFillTables ++ u
     rcases ht with h | h <;> simp only [h, true_or, or_true]
   · exact keccakFTables_sub ht
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot of a vtable is in the vtable. -/
 theorem slot_in {a q : BitVec 64} {k : Nat} (h : InRange (a + BitVec.ofNat 64 k) 8 q) : InRange a (k + 8) q := by
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists h
@@ -340,7 +341,7 @@ theorem src_ok (hF : HostFacts G C) (hS : S ≤ 0x1000000) {q : BitVec 64} (h : 
           ¬ InRegions (callC G C B S).ws q := fun hg h ↦ by
     unfold readC at h
     exact ⟨usableC hF hS hg (by omega), fun hx ↦ by have := wsC hF hx; omega⟩
-  have hi : 648 ≤ q.toNat → GotApart q 1 := WarmProve.got_byte hF
+  have hi : 4744 ≤ q.toNat → GotApart q 1 := WarmProve.got_byte hF
   rcases srcC hF h with h | ⟨r, hr, h⟩ | h | h | h
   · exact fin (hi (by unfold readC at h; omega)) (.inr (.inr (.inr h)))
   · exact fin (got_one ((link_ok hF).got r (List.mem_append_left _ hr)) h) (.inl (low (List.mem_append_left _ hr) h))
@@ -422,17 +423,17 @@ theorem sub_regions {q : BitVec 64} (h : InRegions (imageRegions proveImage tbP)
   exact ⟨r, (List.mem_append.mp hr).elim (fun h ↦ List.mem_append_left _ (prove_sub_all.all h)) (fun h ↦
       List.mem_append_right _ (prove_sub_all.cells _ h)), hq⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem cold_statics : ∀ o ∈ coldObjs, o ≠ .static (topologyLabel, 24) ∧ o ≠ .static (gPowTablesLabel, 56) :=
     by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem pool_statics : ∀ o ∈ poolObjs, o ∈ setupObjs ∧ o ≠ .static (gPowTablesLabel, 56) := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem cold_sub : coldObjs ⊆ setupObjs := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem setup_all : setupImage.Sub proveImageAll := setup_sub_prove.trans prove_sub_all
 
 /-- The first entry's process. -/
@@ -542,7 +543,7 @@ theorem cold_fill (hF : HostFacts G C) (hS : S ≤ 0x1000000) : ColdFill (callC 
     · omega
     · omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem dispatch_statics : ((poolLabel, 16) : Label × Nat) ∈ proveImageAll.statics ∧
     ((globalPanicCountLabel, 8) : Label × Nat) ∈ proveImageAll.statics := by
   decide +kernel
@@ -588,7 +589,7 @@ theorem taskC (hF : HostFacts G C) : tbP + addrOf inTaskDtpoffLabel = BitVec.ofN
     C inTaskDtpoffLabel + 1 ≤ 160 ∧ ProverAsm.Runtime.WordAt (dC G C) (tbP + addrOf inTaskDtpoffLabel) 1 0 := by
   have hit : C inTaskDtpoffLabel + 1 ≤ 160 := (hF.cell _ proveImageAll_statics.inTask).2
   have eit : tbP + addrOf inTaskDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C inTaskDtpoffLabel) :=
-      cell_addr hF proveImageAll_statics.inTask
+      (cell_addr hF proveImageAll_statics.inTask :)
   refine ⟨eit, hit, (first_state hF).inTask.of_agree fun i hi ↦ ?_⟩
   rw [eit]
   exact dC_high hF (by rw [nat_add (by omega)]; omega)
@@ -598,7 +599,7 @@ theorem readyC (hF : HostFacts G C) : PoolAtStart (some 2) σC 1 0 0 (tbP + addr
   have hc := coldC (B := B) hF
   have h1 : C workerIdDtpoffLabel + 8 ≤ 160 := (hF.cell _ proveImageAll_statics.worker).2
   have e : tbP + addrOf workerIdDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C workerIdDtpoffLabel) :=
-      cell_addr hF proveImageAll_statics.worker
+      (cell_addr hF proveImageAll_statics.worker :)
   have a1 : NoWrap (tbP + addrOf workerIdDtpoffLabel) 8 := by
     unfold NoWrap
     rw [e, nat_ofNat (by omega)]
@@ -621,8 +622,8 @@ theorem readyC (hF : HostFacts G C) : PoolAtStart (some 2) σC 1 0 0 (tbP + addr
 theorem sharedC (hF : HostFacts G C) (hS : S ≤ 0x1000000) :
     SharedApart σC S 0 0 1 (tbP + addrOf workerIdDtpoffLabel) (callC G C B S).sc [] (mC G C) [] := by
   refine ⟨fun q hq ↦ absurd hq.1 (by decide), Nat.le_trans (Nat.add_le_add_left (by decide) _)
-      (static_nw hF two_statics.1),
-    Nat.le_trans (Nat.add_le_add_left (by decide) _) (static_nw hF dispatch_statics.1), fun q hq ↦ ?_, fun h ↦
+      (static_nw hF two_statics.1 :),
+    Nat.le_trans (Nat.add_le_add_left (by decide) _) (static_nw hF dispatch_statics.1 :), fun q hq ↦ ?_, fun h ↦
         absurd h (by decide), fun h ↦ absurd h (by decide)⟩
   have h2 : (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 + C workerIdDtpoffLabel ≤ q.toNat ∧
       q.toNat < 0x30000000 + C workerIdDtpoffLabel + 8) :=
@@ -678,7 +679,7 @@ theorem wsUseC (hF : HostFacts G C) (hS : S ≤ 0x1000000) : ∀ q, InRegions (c
         fun q hq ↦ by
   obtain ⟨-, hit, -⟩ := taskC hF
   have h := wsC hF hq
-  have hq6 : 648 ≤ q.toNat := by omega
+  have hq6 : 4744 ≤ q.toNat := by omega
   have ha := locals_apart hF
   have nr : ¬ InRange (tbP + addrOf workerIdDtpoffLabel) 8 q := fun hx ↦ by
     have := localC hF proveImageAll_statics.worker hx
@@ -824,7 +825,7 @@ theorem entry (hF : HostFacts G C) (hS : S ≤ 0x1000000) : Entry (callC G C B S
 theorem cold_fill_entry (hF : HostFacts G C) (hS : S ≤ 0x1000000) : Entry (callC G C B S) ∧ ColdFill (callC G C B S) 2 ∧
     2 ≤ (callC G C B S).a.height / 32 := ⟨entry hF hS, cold_fill hF hS, show 2 ≤ 64 / 32 by decide⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stack that `cold_fills_spec` asks for, with `0x10000` bytes for each callee, is one of these. -/
 theorem cold_stack : ∃ S ≤ 0x1000000, 0x10000 + 72464 ≤ S ∧ 72464 + 0x10000 + drainFrame ≤ S ∧ 72464 + 0x10000 + 8 ≤
     S := ⟨0x100000, by decide⟩

@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Witness.TableFill3 (code)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The trace's ghosts** from the head on: the table's rows' count (`61`), the table's rows' address (`62`, the
 closure's first word), the context's words at `32` (the memory, `65`), `56` and `64` (the instructions' slice, `66`
@@ -48,11 +48,11 @@ def GT (c : Call) (g : Nat → BitVec 64) : Prop :=
 def TP (c : Call) (Sr : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   AfterTls c Sr 63 g d ∧ WinsP W.G c 14 none g ∧ GX c g ∧ GT c g
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sv_J_pad {j : Nat} (hj : j < 14) : sv σJ (160 + j) = .load 9 (8 * j) 8 := by
   interval_cases j <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sv_J_other {j : Nat} (h : j < 160 ∨ 174 ≤ j) : sv σJ j = .var j := by
   unfold sv
   rw [lookup_none fun q hq => ?_]

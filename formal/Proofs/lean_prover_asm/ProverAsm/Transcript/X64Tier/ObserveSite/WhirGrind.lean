@@ -34,9 +34,9 @@ theorem whir_limG : LimOk whirSite limG := by
   decide
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem saved_keep : ∀ q ∈ savedG, q.1 ∈ whirSite.keep := by simp [savedG, whirSite]
 
 theorem saved_ghost {env : Env} {m : MachineData} {x : E} {ps : BitVec 64}

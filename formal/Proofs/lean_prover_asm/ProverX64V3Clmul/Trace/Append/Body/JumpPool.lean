@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.DrowPoolFree
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Append.Body.DrowPool
+import ProverAsm.Heavy
 
 /-!
 # The `JUMP` table's pooled path (x86-64)
@@ -80,27 +81,27 @@ public section
 
 /-- The window's labels are the code's. -/
 theorem jumpDP_labs : jumpDP.labs.all (fun x ↦ decide (Execute.RowSetAppend.code[x.2]? = some (.label x.1))) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The check accepts the window's certificate. -/
 theorem jumpDP_check : Open.check jumpDP.cert jumpDP.fin Execute.RowSetAppend.code jumpDP.head 60 (jumpDP.oWin + 8)
     (Open.openSt .r13 [] jumpDP.cert) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The registers at `drain`'s call: the certificate's fixed ones kept, R13 the pool, R12 the frame's word at `F + 8`, RBP
 kept. -/
 theorem jumpDP_fin : jumpDP.fin.fixed jumpDP.cert = true ∧ jumpDP.fin.regs.lookup .r13 = some (.var 1) ∧
     jumpDP.fin.regs.lookup .r12 = some (.var 108) ∧ jumpDP.fin.regs.lookup .rbp = some (.var 27) := by
-  decide +kernel
+  heavy_decide
 
 /-- `QuietKit`'s check accepts the wait. -/
 theorem jumpDP_wait : Quiet.check .r13 [8, 24] jumpDP.waitCode 18 (Quiet.start []) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- At the wait's end it is over, and the registers are as at the call. -/
 theorem jumpDP_waitRegs : jumpDP.waitTable.all (fun x ↦ decide (x.1 ≤ 18) && (decide (x.1 ≠ 18) ||
     (decide (x.2.ph = .waited) && xwaitRegs.all fun y ↦ decide (Quiet.getR x.2.regs y.1 = some y.2)))) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The `JUMP` table's code is what `DrowPool.Ok` says**, by its own walks. -/
 theorem jumpDP_ok : jumpDP.Ok where
@@ -135,7 +136,7 @@ theorem jumpDP_ok : jumpDP.Ok where
   finBp := jumpDP_fin.2.2.2
   waitCheck := jumpDP_wait
   waitRegs := jumpDP_waitRegs
-  waitLast := by decide +kernel
+  waitLast := by heavy_decide
 
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}

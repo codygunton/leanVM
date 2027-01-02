@@ -36,7 +36,7 @@ abbrev frB (F : Nat) (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 6
 /-- **The facts at a cut**: the direction flag clear, the ghosts `P`, the blocks `pad` the code is filling nonzero
 and 8-aligned, and the runtime at some `σ` whose live blocks are `pad`, the records' and the entry's, each handed out
 during the call; the records `r` on the frame. -/
-def Held [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : Nat) (P : (Nat → BitVec 64) → Prop)
+def Held [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : Nat) (P : (Nat → BitVec 64) → Prop)
     (r : GRecs) (pad : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ P g ∧ PadOk pad ∧ ∃ σ s, RtOk rt σ0 m0 σ d ∧ σ.live.Perm (pad ++ s.blocks r ++ σ0.live) ∧
     (∀ x ∈ pad ++ s.blocks r, NewBlk σ0 m0 σ d x.1 x.2) ∧ GAt r d.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s
@@ -48,13 +48,13 @@ def BlkIn (N : Nat) (c : Cut2) (g : Nat → BitVec 64) (L : List (BitVec 64 × N
 
 /-- **A cut's regions below `N`**: region 0 the frame of `F` bytes, the others not born the function's to read
 (`Mine`); a standard cut's (`StdCut.regsOk`), or one with born regions among them (phase G's result buffer). -/
-structure RegsOk [Kraken.Labels] (F N : Nat) (σ0 : RtState) (S : Nat) (m0 : MachineData) (c : Cut2)
+structure RegsOk [Host] (F N : Nat) (σ0 : RtState) (S : Nat) (m0 : MachineData) (c : Cut2)
     (g : Nat → BitVec 64) : Prop where
   frame : (c.regions g)[0]? = some (rspOf m0 - BitVec.ofNat 64 F, F + 8)
   mine : ∀ i b n, 0 < i → i < N → i ∉ c.born → (c.regions g)[i]? = some (b, n) →
     ∀ j < n, Mine [] σ0 S m0 (b + BitVec.ofNat 64 j)
 
-theorem _root_.ProverAsm.Bus.X64.LayoutTables.Term.StdCut.regsOk [Kraken.Labels] {F N : Nat} {W : List Nat}
+theorem _root_.ProverAsm.Bus.X64.LayoutTables.Term.StdCut.regsOk [Host] {F N : Nat} {W : List Nat}
     {σ0 : RtState} {S : Nat}
     {m0 : MachineData} {c : Cut2} {g : Nat → BitVec 64} (h : StdCut F N W [] σ0 S m0 c g) :
     RegsOk F N σ0 S m0 c g :=

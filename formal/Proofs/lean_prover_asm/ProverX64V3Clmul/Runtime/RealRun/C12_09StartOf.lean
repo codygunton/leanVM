@@ -20,7 +20,7 @@ theorem not_in_box {b q : BitVec 64} {r : BitVec 64 × Nat} (hb : b.toNat + 24 �
   unfold InRange at *
   bv_omega
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `StartImage`'s bytes are in the regions of `startImageR`. -/
 theorem startImage_mem {q : BitVec 64} (h : StartImage q) : ∃ r ∈ startImageR, InRange r.1 r.2 q := by

@@ -25,7 +25,7 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The value `ood_sample` sends: the multilinear at the challenges of the stack padded with zeros to `2^logN`
 words. -/

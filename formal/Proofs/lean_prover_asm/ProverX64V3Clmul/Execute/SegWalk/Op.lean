@@ -138,7 +138,7 @@ structure OpRegs (c : OpCtx) : Prop where
 /-- **An opcode handler's precondition** at its entry `c.m0`: a hint handler's
 (`HandlerPre`) but the hint, the op's registers (the handler reads the op from them, not from
 memory), the loop's locals and the rows. -/
-structure OpPre [Kraken.Labels] (c : OpCtx) : Prop extends HCore c.toHCtx where
+structure OpPre [Host] (c : OpCtx) : Prop extends HCore c.toHCtx where
   regs : OpRegs c
   opLocals : OpLocals c.m0.dmem c.R c.pc c.fp c.cnt
   rows : RowsAt c.σ c.m0.dmem c.R c.s.seg c.rs
@@ -171,7 +171,7 @@ structure OpEnd (c : OpCtx) (fw : BitVec 64 → Prop) (m : MachineData) : Prop w
 
 /-- **A run on the segment's machine and the rows** from `m` to `m'`: a `SegStep` whose writes
 also take the rows' blocks `rb`, which the run may swap for `rb'` as the segment's blocks. -/
-structure OpStep [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
+structure OpStep [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
     (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (tb : Option GPowHdr) (W : BitVec 64 → Prop) (rb : List Region)
     (σ' : RtState) (h' : SegHdrs) (s' : SegMem GPow) (tb' : Option GPowHdr) (rb' : List Region)
@@ -196,7 +196,7 @@ structure OpStep [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : B
 
 /-- **At the back edge**: the handler's end, EBP the next pc `pc'`, `124(%rsp)` the next `fp`,
 the machine stepped to `s'`, the rows' tables in place, one row of fields `fs` pushed on table `t`. -/
-structure OpNext [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (s' : SegMem GPow)
+structure OpNext [Host] (c : OpCtx) (fw : BitVec 64 → Prop) (s' : SegMem GPow)
     (pc' fp' t : Nat) (fs : List (Nat × Nat × Nat)) (m : MachineData) : Prop extends OpEnd c fw m where
   pc : (reg m .rbp).toNat % 2 ^ 32 = pc'
   fp : WordAt m.dmem (c.R + 124#64) 4 fp'
@@ -286,7 +286,7 @@ some `s'` with the entry's own ranges (an error ends the walk, which drops the m
 blocks), the rows' tables in place, the error at `192(%rsp)` (`ErrAt`) with the fault's tag `tag`,
 owning the new blocks `eb`, which the step hands out as it does the rows', none of them the
 machine's, the rows' or `TABLE`'s new blocks; the registers the exit copies from (`ErrExitRegs`). -/
-structure OpErrOut [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (tag : Nat) (e : Nat)
+structure OpErrOut [Host] (c : OpCtx) (fw : BitVec 64 → Prop) (tag : Nat) (e : Nat)
     (m : MachineData) : Prop extends OpEnd c fw m where
   err : ∃ σ' h' s' tb' rs' eb, OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh
       c.tb c.W (rowBlocks c.rs) σ' h' s' tb' (rowBlocks rs' ++ eb) c.m0 m ∧

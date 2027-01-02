@@ -56,10 +56,10 @@ theorem ok_dOnce : doneOk poolInitLabel initKr 3131 262 (lvOf (run code jt iCuts
   rw [dOnce]; decide +kernel
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {σs : RtState} {ms : MachineData} {r : RtState} {H M : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {σs : RtState} {ms : MachineData} {r : RtState} {H M : BitVec 64 → Prop}
   {d : MachineData} {t : Option GPowHdr} {line : BitVec 64 × Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem table_in : Obj.In proveImage (.static (gPowTablesLabel, 56)) ∧ Obj.In proveImage (.static (tableLabel, tableBytes)) := by decide +kernel
 
 /-- **The process's cold state** at a point of the walk with no pool. -/
@@ -186,6 +186,7 @@ theorem enter_topo_cold {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb
         · exact .inl hb'
         · exact .inr fun q hq ↦ .inl (.inl (.inr (.inr ⟨b, hb, hb', hq⟩)))
       topoS := fun hc ↦ absurd ht hc
+      words := fun _ hT ↦ absurd ht (not_topoCold hT)
       frame := fun o h1 h2 ↦ by
         obtain ⟨a1, a2, a3, a4⟩ := frame_hi (rt := rt) (X := eoX tb off 0) he hS h1 h2
         have hs := (kit_stk (rt := rt) (X := eoX tb off 0) he hS).1 ((kit_frame he hS).frame_stk a1)
@@ -296,6 +297,7 @@ theorem enter_pool_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hs
     exact
       { lt := hlt
         topo := hT.inv.pub.topo
+        words := fun _ ht' ↦ ⟨topologyAt_unique ht ht' ▸ hT.inv.pub.topo, fun _ _ _ hp ↦ absurd hcold.once hp.not_uninit⟩
         mv := mv
         real := real
         names := by

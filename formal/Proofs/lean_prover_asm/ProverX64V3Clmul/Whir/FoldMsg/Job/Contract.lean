@@ -58,7 +58,7 @@ variable (E : FoldEnv)
 def slot (w : Nat) : BitVec 64 := E.slots + BitVec.ofNat 64 (128 * w)
 
 /-- What the job only reads. -/
-def objs [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def objs [Host] : List (BitVec 64 × Nat) :=
   [(E.data, 16), (E.view, 24), (E.clo, 24), (E.pair, 16), (E.ec, 8), (E.env, 48), (E.cks, 48), (E.rp, 24), (E.fl, 1), (E.fp, 24 * (2 * E.half)), (E.bp, 24 * (2 * E.half)),
     (addrOf workerIdTlsIndexLabel, 16), (addrOf tab4L, 32), (addrOf tab2L, 16), (addrOf dotsOne, 8)]
 
@@ -83,7 +83,7 @@ def K (F G : ℕ → F192) (r : F192) : ProverAsm.Runtime.Slots where
   I w ks d := (full d (E.slot w) ↔ ks ≠ []) ∧ (ks ≠ [] → wordOf d (E.slot w) 8 = 1) ∧ slotVal d (E.slot w) = total (fold F G r false) (fold F G r true) E.half ks
 
 /-- **The job's tasks.** -/
-def tasksOf [Kraken.Labels] (F G : ℕ → F192) (r : F192) : SlotTasks where
+def tasksOf [Host] (F G : ℕ → F192) (r : F192) : SlotTasks where
   R := InRegions E.objs
   K := E.K F G r
   P := E.P
@@ -92,7 +92,7 @@ def tasksOf [Kraken.Labels] (F G : ℕ → F192) (r : F192) : SlotTasks where
 end FoldEnv
 
 /-- **What memory holds at the dispatch's start.** -/
-structure FoldIn [Kraken.Labels] (E : FoldEnv) (F G : ℕ → F192) (r : F192) (e : DataMem) : Prop where
+structure FoldIn [Host] (E : FoldEnv) (F G : ℕ → F192) (r : F192) (e : DataMem) : Prop where
   data : WordAt e E.data 8 E.view.toNat ∧ WordAt e (E.data + 8#64) 8 E.clo.toNat
   /-- The slots, one a worker. -/
   view : WordAt e E.view 8 E.slots.toNat ∧ WordAt e (E.view + 8#64) 8 1 ∧ WordAt e (E.view + 16#64) 8 E.T
@@ -120,7 +120,7 @@ structure FoldIn [Kraken.Labels] (E : FoldEnv) (F G : ℕ → F192) (r : F192) (
   empty : ∀ w < E.T, ¬ full e (E.slot w)
 
 /-- **Where the job's bytes are**, `B` all of them: the slots and the buffers are apart from each other, from what the job reads and from the runtime's GOT slots. -/
-structure FoldPlaces [Kraken.Labels] (E : FoldEnv) (B : BitVec 64 → Prop) : Prop where
+structure FoldPlaces [Host] (E : FoldEnv) (B : BitVec 64 → Prop) : Prop where
   read : ∀ q, InRegions E.objs q → B q
   slot : ∀ w < E.T, ∀ q, E.slotV w q → B q ∧ ¬ HeapGot q ∧ ¬ InRegions E.objs q
   buf : ∀ h q, InRange (E.buf h) (24 * E.half) q → B q ∧ ¬ HeapGot q ∧ ¬ InRegions E.objs q ∧ ∀ w < E.T, ¬ E.slotV w q
@@ -137,9 +137,9 @@ theorem foldF_chunk (F : ℕ → F192) (r : F192) (t : Nat) : foldF F r (4096 * 
   rw [show 4096 * t + 2 * i = 0 + 2 * (2048 * t + i) by omega]
 
 section
-variable [Kraken.Labels] {E : FoldEnv} {F G : ℕ → F192} {r : F192} {e : DataMem} {B : BitVec 64 → Prop} {b : Bool}
+variable [Host] {E : FoldEnv} {F G : ℕ → F192} {r : F192} {e : DataMem} {B : BitVec 64 → Prop} {b : Bool}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Slots of different workers are apart. -/
 theorem slotV_inj (h : NoWrap E.slots (128 * E.T)) {w w' : Nat} (h1 : w < E.T) (h3 : w' < E.T) {q : BitVec 64} (hq : E.slotV w q) (hq' : E.slotV w' q) : w = w' := by
   unfold NoWrap at h
@@ -151,11 +151,11 @@ theorem slotV_inj (h : NoWrap E.slots (128 * E.T)) {w w' : Nat} (h1 : w < E.T) (
   have := a w' h3 hq'
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A task has elements. -/
 theorem part_pos {n t : Nat} (ht : t < tasksN n) : 2048 * t < n := by unfold tasksN at ht; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A task's chunk in its buffer.** -/
 theorem chunk_num (h : NoWrap (E.buf b) (24 * E.half)) {t : Nat} (ht : t < tasksN E.half) : (E.chunk b t).toNat = (E.buf b).toNat + 49152 * t ∧
     (E.buf b).toNat + 49152 * t + 24 * E.part t ≤ (E.buf b).toNat + 24 * E.half ∧ 0 < E.part t ∧ (E.buf b).toNat + 24 * E.half ≤ 2 ^ 64 ∧
@@ -167,7 +167,7 @@ theorem chunk_num (h : NoWrap (E.buf b) (24 * E.half)) {t : Nat} (ht : t < tasks
   refine ⟨e, by omega, h2.2, h, fun q ↦ ?_⟩
   rw [Sym.inRange_iff (by rw [e]; omega), e]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem chunk_sub (h : NoWrap (E.buf b) (24 * E.half)) {t : Nat} (ht : t < tasksN E.half) {q : BitVec 64} (hq : InRange (E.chunk b t) (24 * E.part t) q) :
     InRange (E.buf b) (24 * E.half) q := by
   obtain ⟨-, h2, -, h4, h5⟩ := chunk_num h ht
@@ -205,7 +205,7 @@ theorem ok (h : FoldIn E F G r e) (hp : FoldPlaces E B) : (E.tasksOf F G r).Ok E
   init w hw := ⟨⟨fun hf ↦ absurd hf (h.empty w hw), fun hn ↦ absurd rfl hn⟩, fun hn ↦ absurd rfl hn, RoundMsg.slotVal_empty (h.empty w hw)⟩
   idx := ⟨h.noWrap (addrOf workerIdTlsIndexLabel, 16) (by simp [FoldEnv.objs]), fun q hq ↦ ⟨(addrOf workerIdTlsIndexLabel, 16), by simp [FoldEnv.objs], hq⟩, h.idx⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **After all tasks the buffers hold the folds.** -/
 theorem new_all {d : DataMem} (h : ∀ t < tasksN E.half, E.New F G r t d) (b : Bool) : F192sAt d (E.buf b) E.half (fold F G r b) := fun j hj i hi ↦ by
   have ht : j / 2048 < tasksN E.half := by unfold tasksN; omega

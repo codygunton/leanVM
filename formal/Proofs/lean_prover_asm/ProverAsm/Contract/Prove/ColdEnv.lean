@@ -210,15 +210,14 @@ theorem Cx.nest_untie {c : Cx} {G : MachineState → Prop} {s : MachineState}
       hz.1.imp_right fun ⟨q1, qE, q2⟩ ↦ ⟨q1, qE, q2.mono fun _ ⟨r1, y1, y2, y3, y4, y5, y6, y7, y8, St, r2⟩ ↦
         ⟨r1, y1, y2, y3, y4, y5, y6, y7, y8, St.stops G, r2⟩⟩⟩⟩
 
-/-- **The premises of the arms but for the fills, for the prover's build**, for stops `G` that hold a failed allocation (`hF`) and the ends of the setup of `POOL` (`hup`). `K`: the placed code. `F`: the start's facts with no pool; `hl`, `hreads`, `hi`, `hc`: the image, the dispatcher's scratch and the process with no pool. -/
-theorem coldCxS_env {G : MachineState → Prop} {K : Prop} (hF : ∀ e, FailStop e → G e) (hup : PoolUpAt (holeRt rt m.dmem) Si tb off (Disp.PlAt tb off) G) (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m)
+/-- **The premises of the arms but for the fills, for the prover's build**, for stops `G` that hold the ends of the setup of `POOL` (`hup`) and of `block_lanes_into` (`hbl`). `K`: the placed code. `F`: the start's facts with no pool; `hl`, `hreads`, `hi`, `hc`: the image, the dispatcher's scratch and the process with no pool. -/
+theorem coldCxS_envP {G : MachineState → Prop} {K : Prop} (hbl : BlockLanesS G (holeRt rt m.dmem) (max Sr ProverAsm.Statement.Keccak.linearStack + 1400)) (hup : PoolUpAt (holeRt rt m.dmem) Si tb off (Disp.PlAt tb off) G) (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m)
     (hL : a.LanesHeld)
     (hspan : a.run.span < 2 ^ 60) (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb)
         (buildReads proveBuildLoc m))
     (hi : ImageOffFrame S tb m) (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64)
-    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : K)
-    (hcs : Callees1856 kr kf kb kl kn) :
-    (coldCxS G rt S Si off n cd σ tb pool wp line prog img steps a m).EnvOf K
+    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : K) :
+    (coldCxS G rt S Si off n cd σ tb pool wp line prog img steps a m).EnvP K
         (max Sr ProverAsm.Statement.Keccak.linearStack + 1400)
       Sd S2 Sm := by
   have hf := stopFacts_of_run F.rows F.layout F.admitted hspan
@@ -231,7 +230,6 @@ theorem coldCxS_env {G : MachineState → Prop} {K : Prop} (hF : ∀ e, FailStop
   have h0 := C.pad
   have h3 := C.fillD
   have hle : Sr ≤ max Sr ProverAsm.Statement.Keccak.linearStack + 1400 := by omega
-  have hle1 : Sr ≤ max Sr ProverAsm.Statement.Keccak.linearStack := by omega
   exact {
     code := hcode
     start := F.hole_owned
@@ -244,7 +242,7 @@ theorem coldCxS_env {G : MachineState → Prop} {K : Prop} (hF : ∀ e, FailStop
     threads := hn
     memLen := hf.memLen
     taus := hτ
-    stopOk := fun i ↦ ⟨hF, .inl ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt,
+    panicOk := fun i ↦ ⟨.inl ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt,
         hf.window, hf.memory, hf.ops⟩⟩
     si8 := C.si8
     si := C.si
@@ -259,13 +257,20 @@ theorem coldCxS_env {G : MachineState → Prop} {K : Prop} (hF : ∀ e, FailStop
     memcpy := (memcpy_hole C.memcpy).up hle
     memcpyM := memcpy_hole C.memcpyM
     free := (free_hole C.free).up hle
-    blockLanes := fun s d m' hm ↦ (BlockLanesS.of_placed hcs.blockLanes hcs.lanes hcs.linear
-        ((malloc_hole C.malloc).up hle1)
-      ((calloc_hole C.calloc).up hle1) ((free_hole C.free).up hle1) (Nat.le_refl _) (by omega)
-          (by omega) s d m' hm).mono
-        fun _ hx ↦ hx.imp_right (hF _)
+    blockLanes := hbl
     drain := drainSpec_hole C.drain
     lone := loneLib_hole C.lone }
+
+/-- **The premises of the arms but for the fills, for the prover's build**, for stops `G` that hold a failed allocation (`hF`) and the ends of the setup of `POOL` (`hup`): `coldCxS_envP`. -/
+theorem coldCxS_env {G : MachineState → Prop} {K : Prop} (hF : ∀ e, FailStop e → G e) (hup : PoolUpAt (holeRt rt m.dmem) Si tb off (Disp.PlAt tb off) G) (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m)
+    (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60) (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m))
+    (hi : ImageOffFrame S tb m) (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : K) (hcs : Callees1856 kr kf kb kl kn) :
+    (coldCxS G rt S Si off n cd σ tb pool wp line prog img steps a m).EnvOf K (max Sr ProverAsm.Statement.Keccak.linearStack + 1400) Sd S2 Sm := by
+  have e1 : ProverAsm.Statement.Keccak.linearStack = 40984 := rfl
+  have hle1 : Sr ≤ max Sr ProverAsm.Statement.Keccak.linearStack := by omega
+  have hbl : BlockLanesS G (holeRt rt m.dmem) (max Sr ProverAsm.Statement.Keccak.linearStack + 1400) := fun s d m' hm ↦ (BlockLanesS.of_placed hcs.blockLanes hcs.lanes hcs.linear ((malloc_hole C.malloc).up hle1)
+    ((calloc_hole C.calloc).up hle1) ((free_hole C.free).up hle1) (Nat.le_refl _) (by omega) (by omega) s d m' hm).mono fun _ hx ↦ hx.imp_right (hF _)
+  exact { coldCxS_envP hbl hup F hL hspan hl hreads hi hc hn C hcode with fail := hF }
 
 /-- **The premises of the arms, for the prover's build.** `F`: the start's facts with no pool; `hl`, `hreads`, `hi`,
 `hc`: the image, the
@@ -408,6 +413,7 @@ end
 #guard_axioms PoolStopIn.run
 #guard_axioms coldCx_env
 #guard_axioms coldCxS_env
+#guard_axioms coldCxS_envP
 #guard_axioms coldCx_head
 #guard_axioms Cx.nest_untie
 #guard_axioms coldCx_fills_named_ends

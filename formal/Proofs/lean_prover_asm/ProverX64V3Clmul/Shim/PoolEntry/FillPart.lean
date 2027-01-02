@@ -21,7 +21,7 @@ open ProverAsm.Layout.TableFill
 public section
 
 /-- **What a dispatch reads and the threads use is data memory.** -/
-theorem fill_use_mapped [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {rs ro : List (BitVec 64 × Nat)} {m : MachineData} {q : BitVec 64}
+theorem fill_use_mapped [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {rs ro : List (BitVec 64 × Nat)} {m : MachineData} {q : BitVec 64}
     (hr : RtPre rt S σ m) (h : PoolReady σ T p wp cell sc m.dmem) (hs : SharedApart σ S p wp T cell sc rs m ro)
     (hpn : Mapped m.dmem (addrOf globalPanicCountLabel) 8)
     (hq : DispatchReads p wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q) : (m.dmem.get? q).isSome := by

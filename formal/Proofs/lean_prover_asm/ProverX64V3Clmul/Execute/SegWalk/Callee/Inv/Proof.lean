@@ -23,7 +23,7 @@ theorem invE [Host] {ρ : RunCfg} (hR : ρ.Ok) {k kf : Nat} (hp : Placed F64Inv.
   have hin' : Field.Inv.InvIn (fun q ↦ ∀ d, ρ.Rd d q) (fun q ↦ ∀ d, ρ.Wr d q) m :=
     ⟨fun i hi ↦ ⟨fun d ↦ (hR.stk d _ (hin.stk _ (ProverAsm.Runtime.inRange_at _ hi))).1, fun d ↦ (hR.stk d _ (hin.stk _ (ProverAsm.Runtime.inRange_at _ hi))).2⟩,
       fun i hi d ↦ hin.frob d _ (ProverAsm.Runtime.inRange_at _ hi), fun i hi d ↦ hin.spill d _ (ProverAsm.Runtime.inRange_at _ hi)⟩
-  exact hR.run _ _ ((Field.Inv.inv_specR (fun _ _ h ↦ h) hp hpF m ⟨hpre, hin'⟩).of_imp fun _ _ h ↦
+  exact hR.run _ _ ((Field.Inv.inv_specR (fun _ _ h ↦ .single h) hp hpF m ⟨hpre, hin'⟩).of_imp fun _ _ h ↦
     Kraken.Effects.AllAcc.mono (fun _ h ↦ h _) (fun _ h ↦ h _) h)
 
 end

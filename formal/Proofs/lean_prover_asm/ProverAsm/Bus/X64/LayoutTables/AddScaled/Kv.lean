@@ -229,8 +229,8 @@ theorem kv_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr :
       show (BinOp.apply .mul .W64 ((Sym.loadx 6 24 ixS 8).eval env) (BitVec.ofNat 64 8)).toNat = _
       rw [e29, h8]
     have g38 : g'' 38 = kb.ptr := by rw [hg 38 (by decide)]; exact e38
-    rcases hal.2 with ⟨h0, -⟩ | ⟨hp0, hH, halign, hlive⟩
-    · exact ⟨t, h, kk, kb, m, c, hG, g38, g29, g37, by omega, .inl ⟨by rw [g39]; exact h0, rfl⟩⟩
+    rcases hal.2 with ⟨h0, -, hr⟩ | ⟨hp0, hH, halign, hlive⟩
+    · exact ⟨t, h, kk, kb, m, c, hG, g38, g29, g37, by omega, .inl ⟨by rw [g39]; exact h0, rfl, hr⟩⟩
     · -- the new block: spare
       rw [hrdi] at hH halign hlive
       have hnb : NewBlk σ0 m0 σ' st2.data (reg st2.data .rax) (8 * m.length) :=

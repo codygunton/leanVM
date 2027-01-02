@@ -52,7 +52,7 @@ theorem m8_neg (b : Nat) : BitVec.ofNat 64 18446744073709551608 + -BitVec.ofNat 
   ring
 
 /-- `(L >> 1) & -8`, the vector swaps' words: `8 (L / 16)`. -/
-theorem v8_eval [Kraken.Labels] {E : Env} {L : Nat} (h : E.vars 35 = BitVec.ofNat 64 L) (hL : L < 2 ^ 62) :
+theorem v8_eval [Host] {E : Env} {L : Nat} (h : E.vars 35 = BitVec.ofNat 64 L) (hL : L < 2 ^ 62) :
     v8S.eval E = BitVec.ofNat 64 (8 * (L / 16)) := by
   show BinOp.apply .and .W64 (BinOp.apply .shr .W64 (E.vars 35) (BitVec.ofNat 64 1))
     (BitVec.ofNat 64 18446744073709551608) = _

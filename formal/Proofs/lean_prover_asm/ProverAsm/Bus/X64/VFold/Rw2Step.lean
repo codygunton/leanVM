@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Rw2
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: the rows' path
@@ -17,7 +18,7 @@ group's sixty-four rows within the table go to `rf2` (`rw2_full`); else the rows
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -45,7 +46,7 @@ theorem padW_get {Sy : SState} (h : padW Sy = true) {q t : Nat} (hq : q < 192) (
   have := List.all_eq_true.mp (List.all_eq_true.mp h q (List.mem_range.mpr hq)) t (List.mem_range.mpr ht)
   exact beq_iff_eq.mp this
 
-theorem rw2_pad_ok : padW wRw2.S2 = true := by decide +kernel
+theorem rw2_pad_ok : padW wRw2.S2 = true := by heavy_decide
 
 theorem rw2_rf_ok : edgeOk2 σRf rw2 rf2 15 wRw2.S0 dirtyB = true ∧
     (rw2.dirty ++ dirtyB).all (covered σRf [] rw2 rf2) = true :=
@@ -103,6 +104,7 @@ theorem row_addr (p : BitVec 64) (a : Nat) :
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- **The rows' bytes from `o`** (`o + n` within the table): not wrapping, data memory, the task's
 input. -/
@@ -171,11 +173,12 @@ def rsiS (m : Sym) : Sym := .bin .add .W64 (.var 48) (.bin .mul .W64 (.bin .add 
 theorem rw2_regs : wRw2.S2.reg .rdi = some (.ptr 8 4096) ∧ wRw2.S2.reg .rsp = some (.ptr 8 (-8)) ∧
     wRw2.S2.reg .rdx = some (rdxS (minS (.bin .shl .W64 (.var 31) (.lit 7)))) ∧
     wRw2.S2.reg .rsi = some (rsiS (minS (.bin .shl .W64 (.var 31) (.lit 7)))) := by
-  decide +kernel
+  heavy_decide
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- Group `g` of rows' output: its second input group's first row `64 (2 g + 1)` at most 63 past
 the rows. -/
@@ -236,7 +239,7 @@ theorem rw2_full (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
 from `m = min n n0`, `n < n0 + 64`, over the identity a cut `A`'s walk staged, `padW`): at the loop's
 cut `B` with `P'`, given `Ph` and the padded rows. -/
 theorem pad_copy (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat}
-    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {A B : Cut2}
+    (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hAc : A.rs.take 10 = baseRs) (hAb : A.born = [8, 9])
     (hAl : A.S.labels.lookup ".LCPI400_1" = some 6) (hAo : A.S.labels.lookup oneL = some 7)
     (hA14 : A.rs[14]? = some (29, 40)) {g : Nat → BitVec 64}
@@ -256,7 +259,7 @@ theorem pad_copy (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) (hx : X g st.data)
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ d, Ph S inputs dst i m0 g d → PadAt d.dmem (g 23) v n0 → P' g d) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ G, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B
+    Eventually C.tr (fun st2 => ∃ G, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B
       (fun G d => P' G d ∧ X G d) G st2) st' := by
   obtain ⟨ht3, h31, h21, h17, h5, h30, -, hk, -⟩ := stage_ctx hpre hS hAc hAl hA14 hA hP
   let env := A.envAt k g st.data
@@ -274,7 +277,7 @@ theorem pad_copy (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
     exact h.1.1.1.1.2
   have hM1 := mem_dirtyC hpre hS hAc hA hP.toBase hm nil_W hw
   obtain ⟨o1, o2⟩ := one_words hpre hP.mem (env := env) rfl (hA.m.labels _ _ hAo)
-  refine Eventually.mono (copy_call hpre hS hcpy hSm (A := A) (B := B) (P' := fun G d => P' G d ∧ X G d)
+  refine Eventually.monoR (copy_call hpre hS hcpy hSm (A := A) (B := B) (P' := fun G d => P' G d ∧ X G d)
     hAc hAb hA hP.toBase hm hpc
     (o := 4096) (n := 24 * (v.size - m)) (N := 1536) (by decide) (by omega)
     (by rw [show reg st'.data .rdi = _ from hm.regs .rdi _ hrdi]
@@ -327,10 +330,10 @@ theorem pad_copy (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
 /-- **The rows' path** (`rw2`): the group's sixty-four rows within the table to `rf2`, else the rows
 left padded with the identity at 4096 to `pd2`. -/
 theorem rw2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) rw2 (fun g d => Prw2 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X rf2 Prf2 st ∨
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X rf2 Prf2 st ∨
       AtCX k S inputs dst i m0 X pd2 Ppd2 st) st := by
   have hP := hA.p.1
   obtain ⟨ht3, h31, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
@@ -356,7 +359,7 @@ theorem rw2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
       !CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (g 49) (minV g)) (BitVec.ofNat 64 64)) =
       decide (64 < v.size - min v.size (128 * (g 31).toNat)) := by
     rw [hsub, gt_eval (by omega) (by omega)]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wRw2 ⟨trivial, trivial, rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wRw2 ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have c := hc.1
     change (CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (x128 g) (BitVec.ofNat 64 64)) (g 49) ||
@@ -377,7 +380,7 @@ theorem rw2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
       CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (x128 g) (BitVec.ofNat 64 64)) (g 49)) = false at c2
     rw [hC, decide_eq_false_iff_not] at c2
     obtain ⟨rdi, rsp, rdx, rsi⟩ := rw2_regs
-    exact Eventually.mono (pad_copy (B := pd2) (P' := Ppd2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl rfl
+    exact Eventually.monoR (pad_copy (B := pd2) (P' := Ppd2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl rfl
       hA hP.toPh hm hpc rfl rfl rfl rw2_pd_ok.1 rw2_pd_ok.2 rw2_pad_ok rdi rsp rdx rsi hd h48 h49 hmV (by omega) hX hA.p.2
       fun d hPh hpad => ⟨hPh, hP.toRuns, hP.g47, hP.nc, v, hd, by omega, hpad⟩) fun _ h => .inr h
 

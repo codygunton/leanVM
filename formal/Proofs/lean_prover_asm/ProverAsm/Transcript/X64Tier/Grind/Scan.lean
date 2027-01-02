@@ -44,22 +44,22 @@ theorem posOf_lt {s : Sponge} (h : s.pending.length ≤ 4) : posOf s < 25 := by
   · rw [nonced_length (by omega)]; omega
 
 /-- Task `i` of window `n` hits. -/
-def winPred [Kraken.Labels] (c : Call) (n : Nat) : Nat → Bool :=
+def winPred [Host] (c : Call) (n : Nat) : Nat → Bool :=
   windowPred (tmplOf c.sponge) (posOf c.sponge) LeanVM.Parameters.Whir.queryGrindingBits (512 * n)
 
 /-- At the scan's head (`scan`), task `i` (ghost 36) of window `n`: `Pl`, no task before it hit. -/
-def Ps [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Ps [Host] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Pl c n g d ∧ (g 36).toNat ≤ 512 ∧ ∀ j < (g 36).toNat, winPred c n j = false
 
 /-- After the scan's `first_nonce` (`afterScan`) on task `i < 512` (ghost 36): `Pl`, no task before
 it hit, the tag (ghost 37) `1` exactly when it hits. -/
-def Pa [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pa [Host] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Pl c n g d ∧ (g 36).toNat < 512 ∧ (∀ j < (g 36).toNat, winPred c n j = false) ∧
     (g 37 = 1#64 ↔ winPred c n (g 36).toNat = true)
 
 /-- **At the window's join** (`joinW`): `Pl`, `best` (the frame's offset 88) the window's first
 hit, `usize::MAX` for none. -/
-def Pj [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pj [Host] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Pl c n g d ∧
     WordAt d.dmem (g 17 + BitVec.ofNat 64 88) 8 (((List.range 512).find? (winPred c n)).getD usizeMax)
 
@@ -79,7 +79,7 @@ variable [Host] {k : Nat} {c : Call} (he : Entry c)
 include he
 
 /-- `first_nonce`'s result on batch `b` in RAX and RDX (`FirstNoncePost`'s). -/
-def FnOut [Kraken.Labels] (c : Call) (b : Nat) (d : MachineData) : Prop :=
+def FnOut (c : Call) (b : Nat) (d : MachineData) : Prop :=
   match firstPassing (tmplOf c.sponge) (posOf c.sponge) ⟨BitVec.ofNat 64 (b * 64)⟩
       ⟨BitVec.ofNat 64 (b * 64 + 64)⟩ (grindMask Whir.queryGrindingBits) with
   | none => reg d .rax = 0

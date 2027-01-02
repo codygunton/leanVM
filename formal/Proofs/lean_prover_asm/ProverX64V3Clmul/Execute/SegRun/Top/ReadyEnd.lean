@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The ready state but for the pool, `TOPOLOGY`, the count of panics and `IN_TASK`**: what a setup of the pool and a dispatch keep. The parts are `VocabSt`'s. -/
 structure ReadyBase (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (σ : RtState) (d : DataMem) (M : BitVec 64 → Prop)
@@ -65,7 +65,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {c : Ctx} {M : BitVec 64 → Prop} {σ : RtState} {lv : List Region}
+variable [Host] {cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {c : Ctx} {M : BitVec 64 → Prop} {σ : RtState} {lv : List Region}
   {t : Option GPowHdr} {d : DataMem} {q : BitVec 64}
 
 section

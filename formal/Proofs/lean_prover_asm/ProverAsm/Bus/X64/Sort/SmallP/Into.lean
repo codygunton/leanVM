@@ -30,8 +30,6 @@ theorem ofInt24 : BitVec.ofInt 64 24 = BitVec.ofNat 64 24 := rfl
 
 theorem ofInt48 : BitVec.ofInt 64 48 = BitVec.ofNat 64 48 := rfl
 
-theorem z0 (x : BitVec 64) : x + BitVec.ofInt 64 0 = x := BitVec.add_zero x
-
 /-- The element after `j`. -/
 theorem el_succ (b : BitVec 64) (j : Nat) : el b j + BitVec.ofNat 64 24 = el b (j + 1) := by
   rw [addr_add]; congr 2
@@ -49,7 +47,7 @@ theorem ofNat_pred {j : Nat} (hj : 1 ≤ j) :
   exact this
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `24 i`, as `x24` computes it from `i`. -/
 theorem ev_x24n {x : Sym} {i : Nat} (h : x.eval E = BitVec.ofNat 64 i) : (x24 x).eval E = BitVec.ofNat 64 (24 * i) := by
@@ -90,17 +88,6 @@ theorem fresh_parts (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {g'
     exact ⟨_, List.mem_singleton_self _, 24 * i, hi, rfl⟩
   · obtain ⟨o, ho, rfl⟩ := h2 h
     exact ⟨S - 1192 + 24 * o, by omega, by rw [hsp]; exact addr_add _ _ _⟩
-
-omit [Host] in
-theorem regions_of {B : Cut2} {g' : Nat → BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
-    (h : (B.regions g')[r]? = some (b, n)) : ∃ p, B.rs[r]? = some p ∧ g' p.1 = b ∧ p.2 = n := by
-  rw [Cut.regions_get] at h
-  cases hp : B.rs[r]? with
-  | none => rw [hp] at h; cases h
-  | some p =>
-    rw [hp] at h
-    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
-    exact ⟨p, rfl, h.1, h.2⟩
 
 /-- **An insertion cut's regions are new**: `v[i]` (region 1), the scratch's `[o, o + n2 / 24)` (region 2, born). -/
 theorem fresh_ins (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData}
@@ -214,7 +201,7 @@ theorem fresh_od (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {g' : 
 /-! ## Leaves -/
 
 /-- A leaf's range in a region of the scratch is outer memory. -/
-theorem rest_sp (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {r o n lo hi : Nat}
+theorem rest_sp (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {E : Env} {r o n lo hi : Nat}
     (hr : E.regions[r]? = some (el (sp m0) o, n)) (hhi : 24 * o + hi ≤ 1152) {a : BitVec 64}
     (h : InLim E [(r, lo, hi)] a) : Out S 40 m0 a := by
   obtain ⟨q, hq, b, n', hb, h1, h2⟩ := h
@@ -227,7 +214,7 @@ theorem rest_sp (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E
   exact out_of_sp hpre hSt (by omega) (by omega)
 
 /-- A leaf's range in a region of the slice is the heap part. -/
-theorem rest_sl (hpre : Pre rt S σ xs m0) [Kraken.Labels] {E : Env} {r i n lo hi : Nat}
+theorem rest_sl (hpre : Pre rt S σ xs m0) {E : Env} {r i n lo hi : Nat}
     (hr : E.regions[r]? = some (el (reg m0 .rdi) i, n)) (hhi : 24 * i + hi ≤ 24 * xs.length) {a : BitVec 64}
     (h : InLim E [(r, lo, hi)] a) (g : Nat → BitVec 64) : Hs m0 24 xs.length g a := by
   obtain ⟨q, hq, b, n', hb, h1, h2⟩ := h
@@ -307,7 +294,7 @@ theorem to_ins (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A B : Cut2}
 end
 
 section
-variable [Kraken.Labels] {E : Env} {m0 : MachineData}
+variable [Host] {E : Env} {m0 : MachineData}
 
 /-- `la`'s aliases: `v[i]`, the scratch's `[i]` past its `[i - 1]`. -/
 theorem al_la {i : Nat} (hi : 1 ≤ i) (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48))
@@ -402,7 +389,7 @@ end
 /-! ## The ghosts each edge sets -/
 
 section
-variable [Kraken.Labels] {E : Env} {Sy : SState}
+variable [Host] {E : Env} {Sy : SState}
 
 theorem gLa {p0 i i24 : Sym} (hr : toLa Sy p0 i i24 = true) :
     gOf (σLa Sy) E 21 = p0.eval E ∧ gOf (σLa Sy) E 22 = i.eval E ∧ gOf (σLa Sy) E 29 = i24.eval E ∧

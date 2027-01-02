@@ -79,7 +79,7 @@ theorem apart_newBlk {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
   · exact ho h
   · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
-variable [Kraken.Labels] {σ : List (Nat × Sym)} {ex : List Nat} {A B : Cut2}
+variable [Host] {σ : List (Nat × Sym)} {ex : List Nat} {A B : Cut2}
   {g g' : Nat → BitVec 64} {d d' : MachineData} {ret ret' : BitVec 64}
 
 /-- **An edge's frame** whose ranges off region `r` are covered and whose ranges on region `r`, a

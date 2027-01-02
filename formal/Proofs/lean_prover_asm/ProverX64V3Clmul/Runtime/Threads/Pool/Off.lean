@@ -7,6 +7,7 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.Joins
 import ProverX64V3Clmul.Runtime.Threads.Pool.Foot
 import ProverX64V3Clmul.Runtime.BodyOff
 import ProverAsm.Runtime.AtomicLoad
+import ProverAsm.Heavy
 
 /-!
 # A worker off its loop: its start and its parking (threads, step 2, POOL-SPLIT part 6)
@@ -445,7 +446,7 @@ theorem futex_moves {rt : Runtime} {off : BitVec 64} (hsys : lib (Kraken.label! 
   exact h2 (fun g'' (le : MachineState × List Ent) ↦ g'' = g ∧
       FutRet (Call := Call) rt off tb g (view st d).data le.1 ∧ le.2.foldl Ent.apply d = le.1.data.dmem)
     (.inl ⟨hpc ▸ hsys, (hiff _).2 ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.1, hw.2.2.2.2.2.1,
-      hw.2.2.2.2.2.2.1, fun g'' st' hr es' hes ↦ by
+      hw.2.2.2.2.2.2.1, fun g'' st' hr _ es' hes ↦ by
         obtain rfl := hr.2.2.2.2.2.2.1
         exact ⟨rfl, hr, hes.1⟩⟩⟩)
 
@@ -1212,10 +1213,10 @@ theorem quietAt_anti {r : Run (arch lib Call Spawn)} {i j : Nat} {F F' : BitVec 
 
 omit [Host] in
 open Kraken.X64 in
-theorem code83 : Closure0Closure1Closure12.code[83]? = some ⸨dir| lock incq -16(%r12) ⸩ := by decide +kernel
+theorem code83 : Closure0Closure1Closure12.code[83]? = some ⸨dir| lock incq -16(%r12) ⸩ := by heavy_decide
 omit [Host] in
 open Kraken.X64 in
-theorem code89 : Closure0Closure1Closure12.code[89]? = some ⸨dir| lock decq (%r12) ⸩ := by decide +kernel
+theorem code89 : Closure0Closure1Closure12.code[89]? = some ⸨dir| lock decq (%r12) ⸩ := by heavy_decide
 
 omit [Host] in
 /-- The parking path's `lock incq` of the count (83): its value one more, its flags those `cnt_inc` reads. -/
@@ -2236,7 +2237,7 @@ theorem startEnd_ends {r : Run (arch lib Call Spawn)} {i : Nat} {sp0 tb p wp t :
 omit [Host] in
 /-- **The start's functions other than the loop are apart from it** (neither text has the other's entry label). -/
 theorem startCodes_apart : ∀ c ∈ Start.startCodes, NativeRustcX64.apart Closure0Closure1Closure12.code c = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **A place of the start is no place of the way back**: a place of the library, a directive of a start function
 apart from the loop, or the loop's head (`HeadPath`). -/

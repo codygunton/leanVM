@@ -76,7 +76,7 @@ theorem ScratchF.regrow {d d' : DataMem} {c : BitVec 64} {l l' : BitVec 64 × Na
     ⟨s, h32.of_sameOutside hs (off 32 1 (by decide) (by decide)), hs32⟩, hal, hnw, hmap, hcm, hcnw⟩
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **No block live at the entry but its lines is a scratch's lines now**: the lines' bytes were
 the runtime's, unmapped or the entry's lines. -/
@@ -100,7 +100,7 @@ theorem old_not_entry (hx : Ok x) {σ : RtState} {l : BitVec 64 × Nat} (hF : Rt
     exact not_inRange_of_apart' (hla.2.2 _ hb).2.1 (hla.2.2 _ hli).2.1
       (apart_of_pairwise hla.2.1 hb hli (hne i hi)) hp h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `RawVecInner`'s bytes are the cell's. -/
 theorem cell8_sub {c p : BitVec 64} (hnw : NoWrap c scratchCellBytes) (h : InRange (c + 8#64) 16 p) :
     InRange c scratchCellBytes p := by
@@ -121,7 +121,7 @@ theorem cell8_sub {c p : BitVec 64} (hnw : NoWrap c scratchCellBytes) (h : InRan
       Nat.mod_eq_of_lt (by omega)]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The cell's flag, length and state byte are not the `RawVecInner`'s. -/
 theorem not_cell8 {c : BitVec 64} (hnw : NoWrap c scratchCellBytes) {i : Nat} (hi : i < scratchCellBytes)
     (h : i < 8 ∨ 24 ≤ i) : ¬ InRange (c + 8#64) 16 (c + BitVec.ofNat 64 i) := fun h' ↦ by

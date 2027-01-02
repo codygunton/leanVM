@@ -3,6 +3,7 @@ import ProverAsm.Witness.ColdFill
 import ProverAsm.Contract.Prove.ImageTables
 import ProverAsm.Bus.X64.Kit
 import NativeProver.Transcript.Bytes
+import ProverAsm.Heavy
 
 /-!
 # The preconditions of the C2 and C3 rows hold at states on the joint host
@@ -185,10 +186,10 @@ theorem not_own_table {t : Label × List UInt8} (ht : t ∈ proveImageAll.tables
   omega
 
 /-- The `n` bytes from `A`, above the GOT slots, hold none of them. -/
-theorem gotApart {A n : Nat} (h0 : 648 ≤ A) (h1 : A + n < 2 ^ 64) : GotApart (BitVec.ofNat 64 A) n := by
+theorem gotApart {A n : Nat} (h0 : 4744 ≤ A) (h1 : A + n < 2 ^ 64) : GotApart (BitVec.ofNat 64 A) n := by
   intro l hl i hi hin
   obtain ⟨e, -, h2⟩ := factsS.slot l (List.mem_append_right _ hl)
-  have hp : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+  have hp : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
     rw [e, EntryLoaded.nat_add (by omega)]
     omega
   have := rgN hin (by omega)
@@ -218,6 +219,7 @@ theorem gotAtOne {m : MachineData} (h : AtP m) {S A n : Nat} (hS : S ≤ 0x10000
 def mKeccakF : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20001000 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atKeccakF : AtP mKeccakF := ⟨rfl, rfl⟩
 
@@ -232,6 +234,7 @@ theorem keccakF_pre : Keccak.KeccakFPre mKeccakF :=
 def mFirstNonce : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20001000, rsi := 0, rdx := 0, rcx := 64, r8 := 0xf }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atFirstNonce : AtP mFirstNonce := ⟨rfl, rfl⟩
 
@@ -244,6 +247,7 @@ theorem firstNonce_pre : Keccak.FirstNoncePre mFirstNonce :=
 def mLinear : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20100000, rsi := 0x20200000 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atLinear : AtP mLinear := ⟨rfl, rfl⟩
 
@@ -261,6 +265,7 @@ def mHashMany : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x2000A000, rsi := 8, rdx := 8, rcx := 0x20001000, r8 := 0x2000B000,
             r9 := 32 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atHashMany : AtP mHashMany := ⟨rfl, rfl⟩
 
@@ -284,6 +289,7 @@ bytes at `0x2000C000`, one digest at `0x2000D000`. -/
 def mLeafHash : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20009000, rsi := 0x2000C000, rdx := 0, rcx := 0x2000D000, r8 := 1 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atLeafHash : AtP mLeafHash := ⟨rfl, rfl⟩
 
@@ -323,7 +329,7 @@ theorem stateV_stateBytes : StateBytes stateV sponge0 :=
 theorem length_stateV : stateV.length = 240 :=
   NativeProver.Transcript.length_stateBytes stateV_stateBytes
 
-theorem stateV_zero : ∀ i < stateV.length, stateV.getD i 0 = 0 := by decide +kernel
+theorem stateV_zero : ∀ i < stateV.length, stateV.getD i 0 = 0 := by heavy_decide
 
 /-- The zero sponge's state at `A`. -/
 theorem fsAt {A : Nat} (h0 : 0x200002C0 ≤ A) (h1 : A + 240 ≤ 0x28000000) : FsAt dP (BitVec.ofNat 64 A) sponge0 :=
@@ -391,6 +397,7 @@ theorem disjoint4 {m : MachineData} (h : AtP m) {n A k B j : Nat} (hn : n ≤ 0x
 def mDuplex : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20005000, rsi := 0x20003000 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atDuplex : AtP mDuplex := ⟨rfl, rfl⟩
 
@@ -407,6 +414,7 @@ theorem duplex_pre : DuplexPre sponge0 mDuplex := by
 def mObserve : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20003000, rsi := 0x20004000 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atObserve : AtP mObserve := ⟨rfl, rfl⟩
 
@@ -462,6 +470,7 @@ theorem notOwned {rs : List Region} (hrs : ∀ r ∈ rs, r = (ProverAsm.Statemen
 def mAddScalar : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20006000, rsi := 0x20004000 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atAddScalar : AtP mAddScalar := ⟨rfl, rfl⟩
 
@@ -487,6 +496,7 @@ def root0 : Digest256 := Vector.replicate 4 0
 def mAddRoot : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20006000, rsi := 0x20002000 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atAddRoot : AtP mAddRoot := ⟨rfl, rfl⟩
 
@@ -509,6 +519,7 @@ theorem addRoot_pre : AddRootPre (wrt 64) 144 ColdFill.σC sponge0 [] [] h00 roo
 def mIntoProof : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20008000, rsi := 0x20006000 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atIntoProof : AtP mIntoProof := ⟨rfl, rfl⟩
 

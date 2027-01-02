@@ -16,7 +16,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S F S' j : Nat} {σ0 σ σ' : RtState} {take ws rs wins L L' R tk gv : List Blk}
+variable [Host] {rt : Runtime} {S F S' j : Nat} {σ0 σ σ' : RtState} {take ws rs wins L L' R tk gv : List Blk}
   {m0 m m1 m2 : MachineData} {vars : Nat → BitVec 64} {ret a : BitVec 64} {o n N v : Nat} {G W : BitVec 64 → Prop} {Sy : SState}
 
 /-- The held blocks are pairwise apart. -/

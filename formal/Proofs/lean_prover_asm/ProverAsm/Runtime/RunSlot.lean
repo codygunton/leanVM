@@ -24,7 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- **One step inside a segment**, with a call's return address among the bytes that the segment writes. -/
-def RunStepW [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState) (post : MachineState → Prop) : Prop :=
+def RunStepW [Host] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState) (post : MachineState → Prop) : Prop :=
   step1In exe Rd Wr st post ∨ (MemCallIn rt Rd Wr st post ∧ ∀ q, InRange (rspOf st.data) 8 q → Wr q)
 
 section
@@ -95,7 +95,7 @@ theorem quiet_runW (hM : MemSpecs rt rt.budget) (h : Eventually (RunStepW Host.e
     have next : ∀ {d : DataMem}, SameOutside s.data.dmem d Wr → rt.DataOk Wr d := fun hs p b hp ↦
       ⟨(hs p (hd p b hp).2).trans (hd p b hp).1, (hd p b hp).2⟩
     rcases h with h | ⟨h, hs⟩
-    · exact .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (step1In_writes h))) fun s1 hm ↦ ih s1 hm.1 (next hm.2)
+    · exact NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes h))) fun s1 hm ↦ ih s1 hm.1 (next hm.2)
     · exact (memCall_step1 hM (memCall_data h hs hd)).bindR fun s1 hm ↦ ih s1 hm.1 (next hm.2)
 
 end

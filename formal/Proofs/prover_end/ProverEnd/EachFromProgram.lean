@@ -72,11 +72,11 @@ theorem each_execution_from_program_on (shape : CallShape)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩) :
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩) :
     ∃ n, Met e (@ProgramCallEnd shape _ Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n := by
   let := shape
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hT hSw
-  exact program_call_trace hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv ht h0 fun hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
+  exact program_call_trace hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv ht hbase h0 fun hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
 
 /-- **The same for a program with function ranges and source lines.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
@@ -92,9 +92,9 @@ theorem each_execution_from_caller
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩) :
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩) :
     ∃ n, Met e (@ProgramCallEnd callerShape _ Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n :=
-  each_execution_from_program_on callerShape hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv ht h0
+  each_execution_from_program_on callerShape hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv ht hbase h0
 
 /-- **The same for the program that the C entry makes.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
@@ -110,9 +110,9 @@ theorem each_execution_from_program
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shimShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩) :
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩) :
     ∃ n, Met e (@ProgramCallEnd shimShape _ Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n :=
-  each_execution_from_program_on shimShape hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv ht h0
+  each_execution_from_program_on shimShape hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv ht hbase h0
 
 end
 

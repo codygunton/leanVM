@@ -1,6 +1,10 @@
 module
 
 public import ProverAsm.Model.Layout.Verifier.Tables
+public meta import ProverAsm.Model.Layout.Verifier.Form
+public meta import ProverAsm.Model.Layout.Verifier.Tables
+public meta import Spec.Verifier.Layout
+import ProverAsm.Heavy
 
 /-!
 # The verifier's tables and words are the specification's
@@ -31,23 +35,23 @@ namespace ProverAsm.Model.Layout.Verifier
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 
 theorem flushesXorRs_eq : flushesArithRs opXorRs false = FlushesRs.ofFlushes (flushesArith opXor false) := by
-  decide +kernel
+  heavy_decide
 
 theorem flushesMulRs_eq : flushesArithRs opMulRs true = FlushesRs.ofFlushes (flushesArith opMul true) := by
-  decide +kernel
+  heavy_decide
 
-theorem flushesSetRs_eq : flushesSetRs = FlushesRs.ofFlushes flushesSet := by decide +kernel
+theorem flushesSetRs_eq : flushesSetRs = FlushesRs.ofFlushes flushesSet := by heavy_decide
 
-theorem flushesDerefRs_eq : flushesDerefRs = FlushesRs.ofFlushes flushesDeref := by decide +kernel
+theorem flushesDerefRs_eq : flushesDerefRs = FlushesRs.ofFlushes flushesDeref := by heavy_decide
 
-theorem flushesJumpRs_eq : flushesJumpRs = FlushesRs.ofFlushes flushesJump := by decide +kernel
+theorem flushesJumpRs_eq : flushesJumpRs = FlushesRs.ofFlushes flushesJump := by heavy_decide
 
-theorem keccakColumnsRs_eq : keccakColumnsRs = keccakColumns := by decide +kernel
+theorem keccakColumnsRs_eq : keccakColumnsRs = keccakColumns := by heavy_decide
 
 /-- The `KECCAK` padding row: the output words of the zero state permuted, from `KECCAK_OUT`. -/
 theorem keccakPaddingRs_eq :
     keccakPaddingRs = Table.padding ⟨opKeccak, keccakColumns, flushesKeccak⟩ := by
-  decide +kernel
+  heavy_decide
 
 /-- The other tables' padding rows are zero. -/
 theorem paddingRs_eq :
@@ -59,15 +63,15 @@ theorem paddingRs_eq :
       Table.padding ⟨opSet, setColumns, flushesSet⟩,
       Table.padding ⟨opDeref, derefColumns, flushesDeref⟩,
       Table.padding ⟨opJump, jumpColumns, flushesJump⟩] := by
-  decide +kernel
+  heavy_decide
 
 /-- `TABLE_WIDTHS` is `tableWidths`. -/
 theorem tableWidthsRs_eq : tableWidthsRs = tableWidths := by
-  decide +kernel
+  heavy_decide
 
 /-- **`GLOBAL_COLUMN_BASES` is `globalColumnBases`.** -/
 theorem globalColumnBasesRs_eq : globalColumnBasesRs = globalColumnBases := by
-  decide +kernel
+  heavy_decide
 
 end ProverAsm.Model.Layout.Verifier
 

@@ -152,13 +152,13 @@ theorem program_words_on [shape : ProverAsm.Model.End.Repr.CallShape] {y : WalkS
     -- The serial run halts in `y`, with the instructions `es`.
     (hcomp : Completed x program y es)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
     -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep) :
     PublishedCall PagesOf r Et Ep (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 H false y es :=
-  publishedCall_of_ends (b := progCtx kp rt T σ m) (fun h ↦ h.1) hl hkp hke ht hp hv hM I.pre hcomp (program_ends_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN)
+  publishedCall_of_ends (b := progCtx kp rt T σ m) (fun h ↦ h.1) hl hkp hke ht hp hv hM I.pre hcomp (program_ends_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr hbase h0 hN)
 
 /-- **P.08 for one given execution of a Rust caller's call of `cpu::prove`**, for a program that halts (`hcomp`). `T`: the stack below the call. The premises are those of `program_ends`, `hcomp`, and the kind of the setups' ends (`ht`, `hp`).  The C entry's layout (`shimShape`): `program_words_on`. -/
 theorem program_words {y : WalkState GPow} {es : List Emit}
@@ -177,13 +177,13 @@ theorem program_words {y : WalkState GPow} {es : List Emit}
     -- The serial run halts in `y`, with the instructions `es`.
     (hcomp : Completed x program y es)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
     -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep) :
     PublishedCall PagesOf r Et Ep (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 H false y es :=
-  program_words_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr h0 hN ht hp
+  program_words_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr hbase h0 hN ht hp
 
 
 end

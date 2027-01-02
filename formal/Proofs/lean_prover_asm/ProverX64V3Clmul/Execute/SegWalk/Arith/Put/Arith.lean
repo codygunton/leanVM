@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (toNat_ofNat_lt)
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A `u32` ghost as the code reads it, its low 4 bytes. -/
 theorem u32v_eval {j x : Nat} (h : env.vars j = BitVec.ofNat 64 x) (hx : x < 2 ^ 32) :
@@ -31,7 +31,7 @@ theorem u32v_eval {j x : Nat} (h : env.vars j = BitVec.ofNat 64 x) (hx : x < 2 ^
   rw [h, toNat_ofNat_lt (by omega), Nat.mul_zero, Nat.pow_zero, Nat.div_one,
     Nat.mod_eq_of_lt (show x < 2 ^ (8 * 4) by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A 32-bit unsigned comparison** of two `u32`s. -/
 theorem ult32 {x y : Nat} (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) :
     CmpOp.apply .ult .W32 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y) = decide (x < y) := by
@@ -39,7 +39,7 @@ theorem ult32 {x y : Nat} (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) :
     toNat_ofNat_lt (show x < 2 ^ 64 by omega), toNat_ofNat_lt (show y < 2 ^ 64 by omega),
     Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A 32-bit equality** of two `u32`s. -/
 theorem eq32 {x y : Nat} (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) :
     CmpOp.apply .eq .W32 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y) = decide (x = y) := by
@@ -52,13 +52,13 @@ theorem eq32 {x y : Nat} (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) :
       rwa [Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at this)
     simp [hne, hxy]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `SETcc` byte's low byte. -/
 theorem low8_ite (b : Bool) :
     low .W8 (if b then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = if b then 1#8 else 0#8 := by
   cases b <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low8_merge (x y : BitVec 64) : low .W8 (BinOp.apply .merge .W8 x y) = low .W8 y := by
   show (BinOp.apply .merge .W8 x y).setWidth 8 = y.setWidth 8
   apply BitVec.eq_of_getLsbD_eq

@@ -61,7 +61,7 @@ theorem slot_ret {m : MachineData} {S : Nat} (h : StackOk m S) {p : BitVec 64} (
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
 /-- The runtime's state across a write to bytes that are neither its own nor its GOT slots'. -/
-theorem _root_.ProverAsm.Runtime.RtAt.off [Kraken.Labels] {rt : Runtime} {σ : RtState} {d d' : DataMem}
+theorem _root_.ProverAsm.Runtime.RtAt.off [Host] {rt : Runtime} {σ : RtState} {d d' : DataMem}
     {R : BitVec 64 → Prop} (h : RtAt rt σ d) (hs : SameOutside d d' R) (hk : Kept d d') (ho : ∀ p, R p → ¬ σ.own p)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ R (gotAddr l + BitVec.ofNat 64 i)) : RtAt rt σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun p hp ↦ hs p fun hR ↦ ho p hR hp, LiveApart.of_kept h.2.1 hk,
@@ -78,7 +78,7 @@ theorem TlsGetAddrWeak.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} (h :
   Spec.plt hplt (by decide) (h σ) fun _ h ↦ h.1
 
 /-- **The state after the linker's move meets the weaker contract's return**, from the state at the callee's entry. -/
-theorem movRax_weak [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData} {A : BitVec 64}
+theorem movRax_weak [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData} {A : BitVec 64}
     {ret : Int64} (hpre : RtPre rt (S + 8) σ m) (hdf : m.df = false) (tb : BitVec 64)
     (h0 : wordOf (called m A ret).dmem (A + 8#64) 8 = 0) :
     SlotAny (called m A ret) (TlsPost rt S σ tb (called m A ret)) (movRax m tb) := by
@@ -151,7 +151,7 @@ theorem exists_patch (d e : DataMem) (b : BitVec 64) : ∀ {n : Nat}, n ≤ 2 ^ 
 
 /-- **The weaker contract's return as a call to which the slot is given**: the runtime's postcondition with the 8 bytes
 as bytes that the call may write. The runtime does not take them. -/
-theorem SlotAny.rtPost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} {m m' : MachineData}
+theorem SlotAny.rtPost [Host] {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} {m m' : MachineData}
     (hpre : RtPre rt S σ m) (h : SlotAny m (TlsPost rt S σ tb m) m') :
     ∃ σ', RtPost rt S σ σ' (InRange (rspOf m) 8) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m' ∧ m'.df = false ∧
@@ -178,7 +178,7 @@ theorem SlotAny.rtPost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {
 
 /-- **The weaker contract's return as the contract's from another memory at the call**: the call's own but for the slot,
 which holds what the return leaves there. -/
-theorem SlotAny.before [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} {m m' : MachineData}
+theorem SlotAny.before [Host] {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} {m m' : MachineData}
     (hpre : RtPre rt S σ m) (h : SlotAny m (TlsPost rt S σ tb m) m') :
     ∃ d1 σ', SameOutside m.dmem d1 (InRange (rspOf m) 8) ∧ Kept m.dmem d1 ∧
       RtPost rt S σ σ' (fun _ ↦ False) { m with dmem := d1 } m' ∧ σ'.live = σ.live ∧ HoleKept { m with dmem := d1 } m' := by

@@ -24,7 +24,7 @@ open ProverAsm.Model.Segments
 
 /-- **Iteration `k`'s check next at `u`** in a pass from `t` that predicts `p`: every result of the checks from `k` on is
 one of the pass's; after a check of this part (`3 < k`) the stream's cursor is `k - 1`. -/
-structure Rest [Kraken.Labels] (c : Ctx) (t : WalkState GPow) (p : Prediction Arg) (n k : Nat) (u : WalkState GPow) :
+structure Rest [Host] (c : Ctx) (t : WalkState GPow) (p : Prediction Arg) (n k : Nat) (u : WalkState GPow) :
     Prop where
   rest : ∀ q, checks (execDriver c.plan) p (kReady (execDriver c.plan) c.threads n p) (List.range' k (firstIter + 1 -
       k)) u q →
@@ -35,9 +35,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {t u w : WalkState GPow} {p : Prediction Arg} {n k : Nat}
+variable [Host] {c : Ctx} {t u w : WalkState GPow} {p : Prediction Arg} {n k : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The checks left are iteration `k`'s and the later ones. -/
 theorem range_split (hk : k ≤ firstIter) :
     List.range' k (firstIter + 1 - k) = k :: List.range' (k + 1) (firstIter + 1 - (k + 1)) := by

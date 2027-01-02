@@ -6,8 +6,9 @@ public import Bridge.ProverX64V3Clmul.Code.Pool.ParallelPoolClosure02
 /-!
 # The ends of the thread pool's setup that are no return
 
-`PoolInitSpec` (`Setup.lean`) says that the setup returns with the pool ready, or comes to an end of `PoolInitEnd`. Each end has a name and, but for `start`, its cause. For a cause
-in the C library that is a call that a possible run from the setup's entry makes, with the value that it returned (`Answered`).
+`PoolInitSpec` (`Setup.lean`) says that the setup returns with the pool ready, or comes to an end of `PoolInitEnd`. Each end has a name. `thread`, `attr`, `ids` and `capacity` have their cause too. For a cause
+in the C library that is a call that a possible run from the setup's entry makes, with the value that it returned (`Answered`). `alloc` and `dtor` name `Host.refuses`, which is a cause only at a host whose `refuses`
+is a fact of the run. `start` has no cause.
 
 A place in the pinned code is a number of a directive: the closure of `pool()` that makes the threads is `Pool.ParallelPoolClosure02`, its first directive at `k`.
 -/
@@ -45,7 +46,7 @@ def Spawn.zeroKeyMessageLabel : Label := ".Lanon.d74135bdccc798679365a46b1d65ca2
 
 /-- **A new thread could not make or set its thread-local key**: its start is at the function that reports a failed `pthread_setspecific` or `pthread_key_delete`, or at the
 one that prints a message, called with one of the two messages on keys (its address in RSI). So the same function with another message is not meant.
-**Or the C library had no memory to record a destructor of the thread** and ended the process (`LibAbort`). That memory was refused is not
+**Or the process is at `abort`** (`LibAbort`): the library answers so in a call that records a destructor of the thread (glibc does so when it gets no memory for the record). Neither the call nor a refused request is
 part of this end: it says only that the process is at `abort`, and does not exclude that std aborted first. -/
 def Spawn.StartRefused [Kraken.Labels] (st : MachineState) : Prop :=
   st.pc = Kraken.label! keyFailLabel ∨
@@ -53,11 +54,11 @@ def Spawn.StartRefused [Kraken.Labels] (st : MachineState) : Prop :=
     LibAbort st
 
 /-- **One step can lead from `a` to `b`**: `b` is in each set that the step surely reaches. -/
-def _root_.ProverX64V3Clmul.DispKit.StepTo (exe : Executable) (a b : MachineState) : Prop := ∀ Q : MachineState → Prop, step1 exe a Q → Q b
+def _root_.ProverX64V3Clmul.DispKit.StepTo [Host] (exe : Executable) (a b : MachineState) : Prop := ∀ Q : MachineState → Prop, Host.stepOn exe a Q → Q b
 
 /-- **One modeled execution**: from each state that can step, the next one is one of its next states; a state that can not step stays. -/
 def _root_.ProverX64V3Clmul.DispKit.Trace [Host] (t : Nat → MachineState) : Prop :=
-  ∀ n, ((∃ Q, step1 Host.exe (t n) Q) ∧ ProverX64V3Clmul.DispKit.StepTo Host.exe (t n) (t (n + 1))) ∨ ((¬ ∃ Q, step1 Host.exe (t n) Q) ∧ t (n + 1) = t n)
+  ∀ n, ((∃ Q, Host.step (t n) Q) ∧ ProverX64V3Clmul.DispKit.StepTo Host.exe (t n) (t (n + 1))) ∨ ((¬ ∃ Q, Host.step (t n) Q) ∧ t (n + 1) = t n)
 
 /-- **`r` is a return of the call entered with `c`**: at its return address, with RSP 8 above. -/
 def _root_.ProverX64V3Clmul.DispKit.BackFrom (c : MachineData) (r : MachineState) : Prop := r.pc = retOf c ∧ rspOf r.data = rspOf c + 8#64
@@ -73,21 +74,22 @@ def Answered [Host] (s0 : MachineState) (l : Label) (e : Int64) (C : BitVec 32 �
 
 /-- **The ends of `POOL`'s setup that are no return**, for the setup entered at `s0`:
 
-- `alloc`: a failed allocation;
+- `alloc`: the code is at a handler for a failed allocation. The end names `Host.refuses`; it does not show the request;
 - `thread`: no thread was made: `pthread_create` returned an error, or `pthread_attr_setstacksize` did so again for the rounded stack size;
 - `attr`: std's assertion on `pthread_attr_init`, on `pthread_attr_setstacksize` (an error other than `EINVAL`, 22) or on `pthread_attr_destroy` failed;
 - `ids`: std has no thread id left: its counter is `2 ^ 64 - 1`;
-- `start`: a new thread could not make or set its thread-local key, or the C library had no memory to record a destructor of that thread;
-- `dtor`: the C library had no memory to record a destructor of the calling thread, at a call of `__cxa_thread_atexit_impl` on the run;
+- `start`: a new thread could not make or set its thread-local key, or the process is at `abort` (glibc ends it there when it gets no memory to record a destructor of that thread);
+- `dtor`: at a call of `__cxa_thread_atexit_impl` on the run, for a destructor of the calling thread, the library answered with `abort` in this call (glibc does so when it gets no memory for the record);
 - `capacity`: `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 
 In `thread`, `attr` and `ids` the state is where the code has just seen it, and nothing is said of what follows. **Not proved, by reading**: after `thread` the closure prints a message and
 calls `std::process::abort` (`pool` in `crates/prover/parallel/src/lib.rs`), after `attr` and `ids` std panics, and after `start` std aborts. So the setup does not return to its caller after any of
 them. If another thread of the process holds `stderr`'s lock, the message waits for it.
 
-`start` is the only end without its cause: the calls of the new thread are no steps of the run from `s0`. The state is one that the contract of `pthread_create` allows as an end for the call at `c`. -/
+`alloc` and `dtor` name `Host.refuses`: it is a cause only at a host whose `refuses` is a fact of the run. `start` names no cause at all: the calls of the new thread are no steps of the run from `s0`. The state is one that the
+contract of `pthread_create` allows as an end for the call at `c`. -/
 inductive PoolInitEnd [Host] (s0 st : MachineState) : Prop
-  | alloc (at_ : st.pc = Kraken.label! handleAllocErrorLabel ∨ (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0))
+  | alloc (at_ : (st.pc = Kraken.label! handleAllocErrorLabel ∨ (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0)) ∧ Host.refuses)
   | thread {k : Nat} (code : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code k)
       (at_ : (st.pc = Host.addrOf (k + 675) ∧ Answered s0 "pthread_create" (Host.addrOf (k + 491)) (· ≠ 0#32) st) ∨
         (st.pc = Host.addrOf (k + 700) ∧ Answered s0 "pthread_attr_setstacksize" (Host.addrOf (k + 482)) (· ≠ 0#32) st))

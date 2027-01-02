@@ -34,7 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The allocations' blocks and the pairs' block (`24` bytes a pair of the capacity, ghosts 166 and 167). -/
 def blksPairs (a : BuildArgs) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
@@ -54,12 +54,12 @@ def X919 (σs : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 
   X907 σs m0 a g σ d ∧ Blks σs m0 (gbOf g) (blksPairs a g ++ [(g 173, 3360)]) σ d ∧
     (g 26 = 0 ∨ (g 173, 3360) ≠ (g 22, 8 * (g 26).toNat))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of no byte is apart from every block. -/
 theorem blockApart_zero (x : BitVec 64 × Nat) (b : BitVec 64) : BlockApart x (b, 0) :=
   fun _ _ h => by unfold InRange at h; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The allocations' blocks and the pairs' block** at the join. -/
 theorem X907.blksPL {σs : RtState} {m0 : MachineData} {a : BuildArgs}
     {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hx : X907 σs m0 a g σ d) :
@@ -134,7 +134,7 @@ theorem pairs_call (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBu
 
 omit [Host] in
 /-- `.LCPI325_1`'s bytes at the start: `8` and `0`. -/
-theorem lcpi1_bytes [Kraken.Labels] (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) :
+theorem lcpi1_bytes [Host] (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) :
     BytesAt m0.dmem (addrOf ".LCPI325_1") (LeanVM.Protocol.KeccakHash.wordBytes 8 ++ List.replicate 8 0) :=
   (h.tables _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _
@@ -198,9 +198,9 @@ end
 /-! ## The join's facts across a step -/
 
 section
-variable [Kraken.Labels] {σs : RtState} {m0 : MachineData} {a : BuildArgs}
+variable [Host] {σs : RtState} {m0 : MachineData} {a : BuildArgs}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `PairsAt` reads no ghost from 169 on. -/
 theorem PairsAt.congr {ps : List (Nat × Placement)} {g g' : Nat → BitVec 64} {σ : RtState} {d : MachineData}
     (hp : PairsAt σs m0 a ps g σ d) (he : ∀ j < 169, g' j = g j) : PairsAt σs m0 a ps g' σ d := by
@@ -209,14 +209,14 @@ theorem PairsAt.congr {ps : List (Nat × Placement)} {g g' : Nat → BitVec 64} 
     LU_congr_lt fun i hi => he i (by omega), gbOf_lt he (by omega)]
   exact hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `X907` reads no ghost from 172 on. -/
 theorem X907.congr {g g' : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hx : X907 σs m0 a g σ d)
     (he : ∀ j < 172, g' j = g j) : X907 σs m0 a g' σ d :=
   ⟨hx.1.congr fun j hj => he j (by omega), by rw [he 171 (by omega), he 40 (by omega)]; exact hx.2.1,
     hx.2.2.congr fun j hj => he j (by omega)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The join's facts across a step** that keeps the blocks handed out and `TABLES`' buffers, and the pairs. -/
 theorem X907.keep {g : Nat → BitVec 64} {σ σ' : RtState} {d d' : MachineData} (hx : X907 σs m0 a g σ d)
     (hkb : KeepsB σs m0 σ σ' d d') (hl : ∀ y ∈ σ.live, y ∈ σ'.live)
@@ -276,7 +276,7 @@ theorem c907_stepR (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
     (hal : ∀ σ, Spec (Kraken.label! rustAllocLabel)
       (fun m ↦ RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
       (fun m m' ↦ ((∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-        (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false) ∧ E m m'))
+        (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) Host.refuses) ∧ m'.df = false) ∧ E m m'))
     {R : MachineState → Prop}
     (hw : walkOkBG c907 tgt907 f907 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907 (X907 σs m0 a) g st) :
@@ -375,7 +375,7 @@ theorem c907_stepR (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
       exact NewB.of_malloc (X907.blksPL hx) hnew
     · rw [show g2 22 = g 22 from hlow 22 (by decide), show g2 26 = g 26 from hlow 26 (by decide), h173]
       rcases hnew with h0 | ⟨-, hnl⟩
-      · exact .inl h0
+      · exact .inl h0.1
       · rcases hbuf with h0 | hf
         · exact .inr (.inl h0)
         · exact .inr (.inr fun he' => hnl (he' ▸ hf.1))
@@ -401,7 +401,7 @@ theorem c916_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (X919 σs m0 a) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ g 173 = 0)) st := by
-  obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
+  obtain ⟨⟨hB, -, -, h87⟩, -, _, -, -, hx0⟩ := id hA.p
   have hb : ∀ σ, X916 σs m0 a g σ st.data → BlksB σs m0 (c916.envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1.1
   have h165 : g 165 = addrOf ".LCPI325_1" := by
@@ -415,7 +415,8 @@ theorem c916_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
   · obtain ⟨hs, hC⟩ := Bool.and_eq_true _ _ |>.mp hs
     have h0 : g 173 = 0 := zeroC_true (cond_of hc hC)
-    exact (fail_leafB_raw hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr (.inr ⟨h, h0⟩)
+    exact (fail_leafB_raw hp hA (by rfl) hl hs hm hpc (hx0.2.1.cause hx0.2.2.1 h0)).mono
+      fun _ h => .inr (.inr ⟨h, h0⟩)
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hC⟩ := hf
     unfold edgeTo atI at hE
@@ -443,7 +444,7 @@ theorem c916_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
       have hblk : Blk σs m0 (gbOf g) (g 173, 3360) σ st1.data ∧
           ∀ y ∈ blksPairs a g, 0 < y.2 → y ≠ (g 173, 3360) := by
         rcases hx.2.1 with h0 | ⟨hb1, hn1⟩
-        · exact absurd h0 hne
+        · exact absurd h0.1 hne
         · exact ⟨hb1.keep hkb hb1.1.1.1, hn1⟩
       have hla : LiveApart σ st1.data.dmem := LiveApart.keep hx.2.2.1 hk1
       have hPL := X907.blksPL hx.1

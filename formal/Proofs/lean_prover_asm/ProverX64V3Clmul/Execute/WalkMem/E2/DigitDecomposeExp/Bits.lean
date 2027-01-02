@@ -50,7 +50,7 @@ def BitsOutD [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (h 
     (∃ f, bitsBase s.mem s.r.fp dst nd = .error f ∧ EndAt c k s L m (.error f) st) ∨ AllocAbort st
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem stackD_eval {t : Nat} (ht : env.load 5 24 4 = BitVec.ofNat 64 t)
     (htl : t < 2 ^ 32) : stackD.eval env = !decide (t = 1) := by

@@ -105,7 +105,7 @@ theorem rhintFree_congr {d d' : DataMem} {e : BitVec 64}
   rw [rhintFree_eq, rhintFree_eq, u32_0, u32_0, ht, hv 8 (by decide), hv 16 (by decide)]
 
 /-- A jump table, from its bytes. -/
-theorem relJt_congr [Kraken.Labels] {d d' : DataMem} {jt : Label} {tg : List Label}
+theorem relJt_congr [Host] {d d' : DataMem} {jt : Label} {tg : List Label}
     (h : ∀ j < 4 * tg.length, d'.get? ((Kraken.label! jt).toBitVec + BitVec.ofNat 64 j) =
       d.get? ((Kraken.label! jt).toBitVec + BitVec.ofNat 64 j)) (hj : RelJtAt d jt tg) :
     RelJtAt d' jt tg := by
@@ -153,7 +153,7 @@ abbrev bn (d : DataMem) (a : BitVec 64) : Nat := fieldOf d a 2
 /-- **What the loop needs of the value at `a`**: the buffer's elements' and the buffer's blocks `bl`,
 the elements' tags below 16, the length within the capacity, the reads inside a block of `bl`, the
 jump table placed. -/
-structure VOk [Kraken.Labels] (m0 : MachineData) (a : BitVec 64) (bl : List Blk) : Prop where
+structure VOk [Host] (m0 : MachineData) (a : BitVec 64) (bl : List Blk) : Prop where
   addrs : bl.map (·.1) = pre m0.dmem (bp m0.dmem a) (bn m0.dmem a) ++ vecFree m0.dmem a
   len : DropGlue.VecOk m0.dmem a
   tags : RHintTagsOk m0.dmem a
@@ -295,7 +295,7 @@ theorem m_nV [Kraken.Labels] {m0 m : MachineData} (hr : rspOf m = rspOf m0 - Bit
   match_ofMachine ⟨rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial trivial trivial
 
 /-- `gS` at a state with RSP the frame's and `free`'s GOT slot holding its address. -/
-theorem m_gV [Kraken.Labels] {m0 m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 vF.P)
+theorem m_gV [Host] {m0 m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 vF.P)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :
     Match (FE vF m0 m [RHintDrop.got] 0) gS m :=

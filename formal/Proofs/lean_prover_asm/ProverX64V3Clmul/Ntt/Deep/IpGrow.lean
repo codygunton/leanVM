@@ -55,9 +55,9 @@ public section
 /-! ## The numbers of the lines -/
 
 section
-variable [Kraken.Labels] {env : Env} {n len cap : Nat}
+variable [Host] {env : Env} {n len cap : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and7V (a : BitVec 64) : (BinOp.apply .and .W32 a (BitVec.ofNat 64 7)).toNat = a.toNat % 8 := by
   have a7 : ∀ a : Nat, a &&& 7 = a % 8 := fun a => Nat.and_two_pow_sub_one_eq_mod a 3
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat,

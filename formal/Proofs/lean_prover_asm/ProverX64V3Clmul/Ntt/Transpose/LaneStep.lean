@@ -31,7 +31,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem not_eval {env : Env} {b : SBool} : (SBool.not b).eval env = !b.eval env := rfl
 
@@ -48,7 +48,7 @@ theorem addLit_eval {env : Env} {a : Sym} {u n c : Nat} (ha : a.eval env = BitVe
 theorem cond {env : Env} {c : SBool} {b : Bool} (h : (fun p : SBool × Bool ↦ p.1.eval env = p.2) (c, b)) :
     c.eval env = b := h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A difference of numbers below `2^64`. -/
 theorem ofNat_sub_ofNat {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64) :
     BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
@@ -56,7 +56,7 @@ theorem ofNat_sub_ofNat {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64) :
   rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, toNat_ofNat_lt ha, toNat_ofNat_lt (by omega)]; exact hb),
     toNat_ofNat_lt ha, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two words of a block that does not wrap. -/
 theorem words_ne {b : BitVec 64} {N i j : Nat} (hnw : b.toNat + 8 * N ≤ 2 ^ 64) (hi : i < N) (hj : j < N)
     (hij : i ≠ j) : b + BitVec.ofNat 64 (8 * i) ≠ b + BitVec.ofNat 64 (8 * j) := fun h ↦ by

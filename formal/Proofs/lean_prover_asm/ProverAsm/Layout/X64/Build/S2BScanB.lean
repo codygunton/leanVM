@@ -72,7 +72,7 @@ theorem pairsUpTo_length (pl : List (Option Placement)) : pairsUpTo pl pl.length
   (placedCols_eq_range pl).symm
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The pairs `ps` in a block** at ghost 166 of capacity ghost 167, `24` bytes a pair: handed out along the
 fragment, apart from the allocations' blocks, below `2^63` bytes, not `g_powers`' buffer (ghosts 22, 26). -/
@@ -137,38 +137,38 @@ end
 /-! ## The step from `cA n` -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cA_dirty (n : Nat) : (cA n).dirty = dirtyS2 true true ++ [] := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem dirtyIn_eq {A B : Cut2} (hd : A.dirty = B.dirty) (hr : A.rs = B.rs) : dirtyIn A = dirtyIn B := by
   unfold dirtyIn sizeAt
   rw [hd, show A.toCut.rs = B.toCut.rs from hr]
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cA_dirtyIn (n : Nat) : dirtyIn (cA n) = true :=
   (dirtyIn_eq (B := cA 0) rfl rfl).trans (by decide +kernel)
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cA_labels (n : Nat) : (cA n).labels = labs1 := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cA_alookup (n : Nat) : (cA n).aliases.lookup inTaskS = some (4, 0) := aliasD_lookup []
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cM1_rs (n : Nat) : (cM1 n).rs = rsB rsP := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cM1_bounds (n : Nat) : (cM1 n).bounds = boundsD ++ [] := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cM1_aliases (n : Nat) : (cM1 n).aliases = aliasD ++ [] := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem c907b_rs : c907b.rs = rsB rsC := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem c907b_ro : c907b.ro = roD ++ [rD + 2] := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem c907b_born : rD + 2 ∉ c907b.born := by
   show rD + 2 ∉ [rD, rD + 1] ++ []
   decide
-omit [Kraken.Labels] in
+omit [Host] in
 theorem c907b_bounds : c907b.bounds = boundsD ++ [] := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem c907b_aliases : c907b.aliases = aliasD ++ alC := rfl
 
 /-- A condition among a leaf's, its value. -/
@@ -370,7 +370,7 @@ theorem cA_stepC (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt
         exact NewB.of_malloc hx.1.2.2 hnew
       · rw [he 22 (by omega), he 26 (by omega), h166]
         rcases hnew with h0 | ⟨-, hnl⟩
-        · exact .inl h0
+        · exact .inl h0.1
         · rcases hbuf with h0 | hf
           · exact .inr (.inl h0)
           · exact .inr (.inr fun he' => hnl (he' ▸ hf.1))

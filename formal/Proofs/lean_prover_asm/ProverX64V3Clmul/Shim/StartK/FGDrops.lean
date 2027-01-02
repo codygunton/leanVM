@@ -50,7 +50,7 @@ theorem statics_leaf (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : N
   sBase_agree_step h hag fun a hne ↦
     .inl (writable_lim h h.got hrs hfx hlim (Classical.byContradiction fun hl ↦ hne (hsame a hl)))
 
-theorem rhintJt_static [Kraken.Labels] : rhintJt ∈ staticRegions := by
+theorem rhintJt_static : rhintJt ∈ staticRegions := by
   simp [staticRegions, startRo, rhintJt]
 
 /-- **`drop_glue::<RHint>`'s jump table** in memory that keeps the statics. -/

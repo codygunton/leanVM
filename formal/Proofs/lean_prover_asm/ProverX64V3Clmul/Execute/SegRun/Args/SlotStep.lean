@@ -30,7 +30,7 @@ variable {c : Call}
 abbrev slotJs : List Nat := [22, 23, 24, 25, 34, 35, 36, 37, 40, 41, 42, 43, 44, 45, 46, 62]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A control byte, read through a window at it. -/
 theorem load_byte {r o : Nat} {a : BitVec 64} {b : UInt8} (h7 : E.base r + BitVec.ofNat 64 o = a)
@@ -262,7 +262,7 @@ theorem fixup_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat 
 
 omit [Host] in
 /-- The key's `h2`, the byte an insert stores. -/
-theorem h2B_byte [Kraken.Labels] {E : Env} {h : Nat} (h41 : E.vars 41 = BitVec.ofNat 64 h) (hlt : h < 2 ^ 64) :
+theorem h2B_byte [Host] {E : Env} {h : Nat} (h41 : E.vars 41 = BitVec.ofNat 64 h) (hlt : h < 2 ^ 64) :
     Sym.byteOf (h2B.eval E) 0 = HashTable.h2 h := by
   apply UInt8.toNat_inj.mp
   rw [Sym.byteOf, Nat.mul_zero, Nat.pow_zero, Nat.div_one, UInt8.toNat_ofNat']

@@ -21,7 +21,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {X : XFacts}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {X : XFacts}
     {σ : RtState} {L : List (BitVec 64 × Nat)}
   {g : Nat → BitVec 64}
 
@@ -46,20 +46,21 @@ theorem input_byte (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hp : a.inp
   exact ⟨hmp, hno, hsc⟩
 
 /-- **The state's facts across a leaf** that writes `LimOk` ranges; the blocks' bytes outside them kept. -/
-theorem StateOk.leaf [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {E : List Nat}
+theorem StateOk.leaf {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {E : List Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st' : MachineState}
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel σ0.own))
     (hreg : RegOk σ0 S m0 A E g L) (hs : StateOk rt S σ0 m0 a X σ L g st.data)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk A E lim = true) {g' : Nat → BitVec 64}
     (hg : ∀ j, XGhost j → g' j = g j) : StateOk rt S σ0 m0 a X σ L g' st'.data := by
-  obtain ⟨hrt, hk0, hsn, hB, hin⟩ := hs
+  obtain ⟨hrt, hk0, hsn, hB, hin, hfh⟩ := hs
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf hw
   refine ⟨leaf_rt h hS hA hreg hrt hB hm hw hl, hk0.trans hk,
     hsn.step hg (fun b hb => hb) (Kept.toRel hk) (fun p hp => .inl hp) (fun p hp => ?_) (fun p hp => .inl hp),
     hB.step (fun b hb => hb) (Kept.toRel hk) fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2,
-    leaf_inputs h hS hA hreg hB hin hm hw hl⟩
+    leaf_inputs h hS hA hreg hB hin hm hw hl,
+    hfh.1.trans (leaf_hole hm hA.wf rfl), hfh.2⟩
   by_cases hp' : InLim (A.envAt k g st.data) lim p
   · rcases lim_byte h hS hreg hl hp' with ⟨hb, -⟩ | hb
     · exact .inr (.inr (.inl hb))
@@ -70,16 +71,16 @@ theorem StateOk.leaf [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 →
 out the block of `n` bytes at `p` or fails (`p = 0`); the old blocks' bytes kept. -/
 theorem StateOk.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d1 d2 : MachineData}
     (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) (hs : StateOk rt S σ0 m0 a X σ L g d1) {σ1 : RtState}
-    (hpost : RtPost rt Sr σ σ1 (fun _ ↦ False) d1 d2) {p : BitVec 64} {n : Nat} (hn : 0 < n)
-    (hal : (p = 0 ∧ σ1.live = σ.live) ∨
+    (hpost : RtPost rt Sr σ σ1 (fun _ ↦ False) d1 d2) (hhole : HoleKept d1 d2) {p : BitVec 64} {n : Nat} (hn : 0 < n)
+    (hal : (p = 0 ∧ σ1.live = σ.live ∧ Host.refuses) ∨
       (p ≠ 0 ∧ Handed Sr σ σ1 (fun _ ↦ False) d1 d2 p n ∧ σ1.live = (p, n) :: σ.live))
     {g' : Nat → BitVec 64} (hg : ∀ j, XGhost j → g' j = g j) :
     StateOk rt S σ0 m0 a X σ1 (got p n ++ L) g' d2 ∧ ∀ q, InBlk L q → d2.dmem.get? q = d1.dmem.get? q := by
-  obtain ⟨hrt, hk0, hsn, hB, hin⟩ := hs
+  obtain ⟨hrt, hk0, hsn, hB, hin, hfh⟩ := hs
   have hfr := hpost.2.2.2.1
   have hk := hpost.keep
   have hkl : KeepsLive σ σ1 := fun b hb => by
-    rcases hal with ⟨-, he⟩ | ⟨-, -, he⟩ <;> rw [he]
+    rcases hal with ⟨-, he, -⟩ | ⟨-, -, he⟩ <;> rw [he]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hown1 : ∀ q, σ1.own q → σ.own q ∨ d1.dmem.get? q = none := fun q hq => by
@@ -103,7 +104,7 @@ theorem StateOk.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
     · exact hno h
     · rw [h] at hmq; cases hmq
   refine ⟨⟨⟨hpost.2.1, ⟨hpost.2.2.1, hrt.call hpost⟩, fun q hq => ?_⟩, hk0.trans_rt hk (fun _ h => h) hrt.2.2, ?_, ?_,
-      ?_⟩, hblk⟩
+      ?_, hfh.1.trans hhole, fun b hb hb0 x hx => ?_⟩, hblk⟩
   · rcases hown1 q hq with h | h
     · exact hrt.2.2 q h
     · exact hk0.isNoneRt (by rw [h]; rfl)
@@ -154,6 +155,16 @@ theorem StateOk.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
     · have := hk0.getRt hnq hmq
       rw [Option.isNone_iff_eq_none.mp hc] at this
       cases this
+  · rcases hal with ⟨-, he, -⟩ | ⟨-, hH, he⟩ <;> rw [he] at hb
+    · exact hfh.2 b hb hb0 x hx
+    · rcases List.mem_cons.mp hb with rfl | hb
+      · have hr := (inRange_iff hH.2.1).mp hx
+        obtain ⟨i, hi, rfl⟩ := addr_of_range hr.1 hr.2
+        rcases (hH.2.2 i hi).1 with h | h | h
+        · exact hrt.2.2 _ h
+        · exact hk0.isNoneRt h
+        · exact h.elim
+      · exact hfh.2 b hb hb0 x hx
 
 /-- **The state's facts across `memset`** of `n` bytes at `p`, within the blocks, entered at the frame's base with
 `Sr` bytes of stack: the range holds the value; the blocks' other bytes kept. -/
@@ -165,7 +176,7 @@ theorem StateOk.memset (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) 
     StateOk rt S σ0 m0 a X σ L g' d2 ∧
       BytesAt d2.dmem (reg d1 .rdi) (List.replicate (reg d1 .rdx).toNat (UInt8.ofNat (reg d1 .rsi).toNat)) ∧
       ∀ q, InBlk L q → ¬InRange (reg d1 .rdi) (reg d1 .rdx).toNat q → d2.dmem.get? q = d1.dmem.get? q := by
-  obtain ⟨hrt, hk0, hsn, hB, hinp⟩ := hs
+  obtain ⟨hrt, hk0, hsn, hB, hinp, hfh⟩ := hs
   obtain ⟨⟨dm, ⟨-, hby, hso, -⟩, hsc⟩, hk⟩ := hpost
   have hfr : SameOutside d1.dmem d2.dmem (fun q => InRange (reg d1 .rdi) (reg d1 .rdx).toNat q ∨ scratch d1 Sr q) :=
     fun q hq => (hsc q fun h => hq (.inr h)).trans (hso q fun h => hq (.inl h))
@@ -175,8 +186,8 @@ theorem StateOk.memset (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) 
   have hpre := pre_rt h.toBalanceEntry
   refine ⟨⟨hrt.frame hfr hk (fun q hq => ?_) fun l hl i hi hq => ?_, hk0.trans hk,
     hsn.step hg (fun b hb => hb) (Kept.toRel hk) (fun q hq => .inl hq) (fun q hq => ?_) (fun q hq => .inl hq),
-    hB.step (fun b hb => hb) (Kept.toRel hk) fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2, fun q hq => ?_⟩,
-    fun i hi => ?_, fun q hq hr => hfr q fun hc => hc.elim hr (hnsc q hq)⟩
+    hB.step (fun b hb => hb) (Kept.toRel hk) fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2, fun q hq => ?_,
+    hfh.1.trans fun q _ hn => ?_, hfh.2⟩, fun i hi => ?_, fun q hq hr => hfr q fun hc => hc.elim hr (hnsc q hq)⟩
   · rcases hq with hq | hq
     · exact (blk_byte hB (hin q hq)).2.1
     · obtain ⟨-, hs⟩ := scratch_byte h hSr hd hq
@@ -196,6 +207,13 @@ theorem StateOk.memset (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) 
     rcases hc with hc | hc
     · exact not_src hmq hnq (blk_byte hB (hin q hc)).1
     · exact hsq (scratch_byte h hSr hd hc).2
+  · rw [hfr q fun hc => ?_]
+    · exact hn
+    have hm : (d1.dmem.get? q).isSome := hc.elim (fun hc => (blk_byte hB (hin q hc)).2.2) fun hc =>
+      have hs := stack_entry h (scratch_byte h hSr hd hc).2
+      hk0.getRt hs.2 hs.1
+    rw [Option.isNone_iff_eq_none.mp hn] at hm
+    cases hm
   · have hi' : i < (reg d1 .rdx).toNat := by simpa using hi
     rw [hsc _ fun hc => ?_]
     · exact hby i hi

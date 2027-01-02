@@ -5,6 +5,7 @@ public meta import ProverAsm.FieldE.F64
 public meta import ProverAsm.Field.Reduce
 public meta import Common.Clmul.Rust
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import ProverAsm.Heavy
 
 /-!
 # The words of `FROBENIUS`
@@ -160,13 +161,13 @@ def frobeniusLit6 : List (BitVec 64) := [
 /-- The 6 squarings of each basis word, evaluated once. -/
 theorem frobeniusBasis_6 :
     ∀ i : Fin 64, frobeniusBasis 6 i = frobeniusBasisLit6.getD i 0#64 := by
-  decide +kernel
+  heavy_decide
 
 /-- The 256 words from the basis words, by `xor` alone. -/
 theorem frobeniusEntryOf_6 : ∀ i : Fin 256,
     frobeniusEntryOf (fun j ↦ frobeniusBasisLit6.getD j 0#64) (i.val / 16) (i.val % 16) =
       frobeniusLit6.getD i 0#64 := by
-  decide +kernel
+  heavy_decide
 
 /-- **`FROBENIUS[0]` holds these words.** -/
 theorem frobeniusTable_6 (i : Fin 256) : frobeniusTable 6 i = frobeniusLit6.getD i 0#64 :=
@@ -263,7 +264,7 @@ def frobeniusLit12 : List (BitVec 64) := [
 theorem frobeniusLookup_12 : ∀ i : Fin 64,
     frobenius64 (frobeniusBasisLit6.getD i 0#64) (fun j ↦ frobeniusLit6.getD j 0#64) =
       frobeniusBasisLit12.getD i 0#64 := by
-  decide +kernel
+  heavy_decide
 
 /-- The 12 squarings of each basis word. -/
 theorem frobeniusBasis_12 (i : Fin 64) :
@@ -274,7 +275,7 @@ theorem frobeniusBasis_12 (i : Fin 64) :
 theorem frobeniusEntryOf_12 : ∀ i : Fin 256,
     frobeniusEntryOf (fun j ↦ frobeniusBasisLit12.getD j 0#64) (i.val / 16) (i.val % 16) =
       frobeniusLit12.getD i 0#64 := by
-  decide +kernel
+  heavy_decide
 
 /-- **`FROBENIUS[1]` holds these words.** -/
 theorem frobeniusTable_12 (i : Fin 256) : frobeniusTable 12 i = frobeniusLit12.getD i 0#64 :=
@@ -371,7 +372,7 @@ def frobeniusLit24 : List (BitVec 64) := [
 theorem frobeniusLookup_24 : ∀ i : Fin 64,
     frobenius64 (frobeniusBasisLit12.getD i 0#64) (fun j ↦ frobeniusLit12.getD j 0#64) =
       frobeniusBasisLit24.getD i 0#64 := by
-  decide +kernel
+  heavy_decide
 
 /-- The 24 squarings of each basis word. -/
 theorem frobeniusBasis_24 (i : Fin 64) :
@@ -382,7 +383,7 @@ theorem frobeniusBasis_24 (i : Fin 64) :
 theorem frobeniusEntryOf_24 : ∀ i : Fin 256,
     frobeniusEntryOf (fun j ↦ frobeniusBasisLit24.getD j 0#64) (i.val / 16) (i.val % 16) =
       frobeniusLit24.getD i 0#64 := by
-  decide +kernel
+  heavy_decide
 
 /-- **`FROBENIUS[2]` holds these words.** -/
 theorem frobeniusTable_24 (i : Fin 256) : frobeniusTable 24 i = frobeniusLit24.getD i 0#64 :=

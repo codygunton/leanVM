@@ -16,7 +16,7 @@ namespace NativeRustcX64.Sym.Test.Raw
 abbrev ins {w : Width} (op : Operation w) : Directive := .instr (.regular .W64 w op)
 
 abbrev got (l : Label) : AddrExpr :=
-  ⟨some .rip, none, .sub (.label (l ++ "@GOTPCREL")) .after_current_instruction⟩
+  ⟨some .rip, none, .sub (.label (l ++ "@GOTPCREL")) .after_current_instruction, none⟩
 
 def start : SState :=
   (init [32, 8] [(.rsp, .ptr 0 32)] [] [] [(.label "f@GOTPCREL", 1, 0)]).withKnownBytes
@@ -55,16 +55,16 @@ example : (exec [ins (.bt (.reg (.low .rax .W64)) (.imm (.int64 1))),
 example : exec [ins (.bt (.reg (.low .rax .W64)) (.imm (.int64 1))),
     ins (.jcc .o "unknown" : Operation .W64)] (init []) = none := by decide +kernel
 
-example : (stepOp (.lea (.low .rax .W64) ⟨none, some ⟨.rcx, .W64⟩, .int64 16⟩)
+example : (stepOp (.lea (.low .rax .W64) ⟨none, some ⟨.rcx, .W64⟩, .int64 16, none⟩)
     (init [] [(.rcx, .lit 3)])).map (fun x => x.1.reg .rax) =
     some (some (.lit 40)) := by decide +kernel
 
-example : (stepOp (.lea (.low .rax .W64) ⟨none, none, .int64 (-8)⟩)
+example : (stepOp (.lea (.low .rax .W64) ⟨none, none, .int64 (-8), none⟩)
     (init [])).map (fun x => x.1.reg .rax) =
     some (some (.lit (2 ^ 64 - 8))) := by decide +kernel
 
 example : (stepOp (.lea (.low .r15 .W64)
-    ⟨some .rip, none, .sub (.add (.label "tables") (.int64 16)) .after_current_instruction⟩)
+    ⟨some .rip, none, .sub (.add (.label "tables") (.int64 16)) .after_current_instruction, none⟩)
     (init [])).map (fun x => x.1.reg .r15) =
     some (some (.bin .add .W64 (.label "tables") (.lit 16))) := by decide +kernel
 
@@ -99,7 +99,7 @@ example : (exec [ins (.mov (.mem (got "f")) (.regOrMem (.reg (.low .rax .W64))))
     (start.setReg .rax (some (.label "g")))).map Prod.snd = some (.jump "g") := by decide +kernel
 
 /-- A call reads its indirect target before overwriting that stack slot with its return address. -/
-example : (stepOp (.call (.mem ⟨some (.reg .rsp), none, .int64 (-8)⟩) : Operation .W64)
+example : (stepOp (.call (.mem ⟨some (.reg .rsp), none, .int64 (-8), none⟩) : Operation .W64)
     ((init [32] [(.rsp, .ptr 0 32)]).withKnownBytes 0 24 8 (.label "f"))).map
     (fun x => (x.2, x.1.loadOne (.ptr 0 24) 8)) =
     some (.call "f", some .retAddr) := by decide +kernel

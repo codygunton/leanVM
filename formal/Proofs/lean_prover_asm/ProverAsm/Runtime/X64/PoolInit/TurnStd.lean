@@ -41,7 +41,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i ph : Nat}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i ph : Nat}
   {tbs : Nat → BitVec 64} {m d d' : MachineData} {Bs R Us : List Topo.Blk}
   {env : Env} {Rs : List (BitVec 64 × Nat)} {Sy : SState}
 

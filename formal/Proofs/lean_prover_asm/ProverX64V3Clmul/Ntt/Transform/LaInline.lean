@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The dispatch of one worker** for the pass's claim entered at `e`, `S` bytes of stack for it. -/
-abbrev Call.gldisp [Kraken.Labels] (c : Call) (Stp : MachineState → Prop) (S : Nat) (σ : RtState) (e : MachineData) : Disp :=
+abbrev Call.gldisp [Host] (c : Call) (Stp : MachineState → Prop) (S : Nat) (σ : RtState) (e : MachineData) : Disp :=
   loneDisp c.rt S c.sc.tbs c.sc.off c.passJob c.cell σ c.sc.lines e Stp
 
 /-- **After the closure's return** (729), `s` the state at 728 and `e` the closure's entry: what the call keeps, the

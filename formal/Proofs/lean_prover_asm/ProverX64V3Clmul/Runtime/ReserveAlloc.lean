@@ -40,7 +40,7 @@ theorem reserve_core_alloc [Host] {k kf : Nat} (hp : NativeRustcX64.Placed Reser
         split <;> omega
       have h2 := Nat.mul_le_mul h4 h1
       have h3 := Nat.le_of_dvd (by decide) hdvd
-      omega)).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2
+      omega)).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2.1 h.2.2
 
 end
 

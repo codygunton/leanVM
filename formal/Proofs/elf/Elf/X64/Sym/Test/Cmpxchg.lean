@@ -18,7 +18,7 @@ namespace NativeRustcX64.Sym.Test.Cmpxchg
 set_option Elab.async false
 
 /-- `536(%r13)`. -/
-abbrev lockw : AddrExpr := ⟨some (.reg .r13), none, .int64 536⟩
+abbrev lockw : AddrExpr := ⟨some (.reg .r13), none, .int64 536, none⟩
 
 def code : List Directive := [
   .instr (.regular .W64 .W32 (.mov (.reg (.low .rcx .W32)) (.imm (.int64 1)))),

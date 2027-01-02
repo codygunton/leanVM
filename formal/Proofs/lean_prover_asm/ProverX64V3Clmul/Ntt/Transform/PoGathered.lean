@@ -72,7 +72,7 @@ theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
     (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 640 ≤ S) (hN : c.rt.budget + N ≤ S)
-    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hT : LoopCalls kg N)
+    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hT : ∀ short : Prop, @LoopCalls (Host.because short) kg N)
     (hmsg : c.a.msgPtr ≠ 0#64) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
     Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ ev tb stream σ m,

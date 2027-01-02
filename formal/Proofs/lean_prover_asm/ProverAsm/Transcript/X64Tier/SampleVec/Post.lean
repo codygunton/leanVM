@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Runtime (inRange_iff)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
   {os : List (List UInt8)} {ph : PsHeap} {m0 : MachineData}
 
 /-! ## The precondition's parts -/
@@ -82,7 +82,7 @@ theorem Pre.apart (h : CallPre rt N σ sp pf os ph m0) {i j : Nat} {a b : Region
   exact hp i j hi hj hij
 
 /-- The numbers of the precondition's ranges. -/
-structure Nums (N : Nat) (m0 : MachineData) [Kraken.Labels] : Prop where
+structure Nums (N : Nat) (m0 : MachineData) [Host] : Prop where
   r8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64
   hN : N ≤ (rspOf m0).toNat
   out : (reg m0 .rdi).toNat + 24 ≤ (rspOf m0).toNat - N ∨ (rspOf m0).toNat + 8 ≤ (reg m0 .rdi).toNat
@@ -125,7 +125,7 @@ theorem Pre.own_rc (h : CallPre rt N σ sp pf os ph m0) {p : BitVec 64}
     (hp : InRange ProverAsm.Statement.TranscriptTier.rcAddr rcSize p) : ¬ σ.own p :=
   Pre.own h p ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), hp⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame and the callees' stack are the call's scratch stack. -/
 theorem frame_scratch {a : BitVec 64} (hN : frameSize ≤ N) (h : Frame m0 a ∨ Below N m0 a) :
     scratch m0 N a := by
@@ -159,7 +159,7 @@ theorem Pre.fs_map (h : CallPre rt N σ sp pf os ph m0) {p : BitVec 64}
 
 /-! ## The runtime's postcondition -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The call's scratch stack, with the return address. -/
 theorem scratchRet_of {S : Nat} {a : BitVec 64} (h : scratch m0 S a) : scratchRet m0 S a :=
   InRange.mono h (by omega)
@@ -240,7 +240,7 @@ theorem rtPost_alloc {Sm : Nat} (h : CallPre rt N σ sp pf os ph m0)
 
 /-! ## The `ProverState` and the `Vec` -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `ProverState`'s 288 bytes are data memory. -/
 theorem ps_mapped {d : DataMem} {a : BitVec 64} {s : Sponge}
     (hps : ProverStateAt σ d a s pf os ph) : Mapped d a psSize := by
@@ -267,7 +267,7 @@ theorem ps_mapped {d : DataMem} {a : BitVec 64} {s : Sponge}
   · have := hv 264 ho (i - 264) (by omega)
     rwa [show 264 + (i - 264) = i by omega] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `ProverState`'s blocks: live, data memory, not wrapping. -/
 theorem blocks_live {d : DataMem} {a : BitVec 64} {s : Sponge}
     (hps : ProverStateAt σ d a s pf os ph) :
@@ -303,7 +303,7 @@ theorem notW_of_solid {Sm : Nat} (h : CallPre rt N σ sp pf os ph m0) (hN : fram
   · exact not_inRange_of_apart (ProverAsm.Commit.X64.Apart.symm (buf_apart hmal hne hs)) hs.2.1
       (hmal.handed hne).1 hi hw
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of a word a walk wrote. -/
 theorem bytes_byteOf {d : DataMem} {a w : BitVec 64}
     (h : BytesAt d a ((List.range 8).map (byteOf w))) :
@@ -311,7 +311,7 @@ theorem bytes_byteOf {d : DataMem} {a w : BitVec 64}
   have := h i (by simpa using hi)
   simpa using this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word's 8 bytes, as `NatAt`. -/
 theorem natAt_of_byteOf {d : DataMem} {a w : BitVec 64}
     (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf w i)) :
@@ -326,7 +326,7 @@ theorem natAt_of_byteOf {d : DataMem} {a w : BitVec 64}
     rw [show (256 : Nat) = 2 ^ 8 from rfl, ← Nat.pow_mul]]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The `Vec` of the challenges**: its words `(n, ptr, n)` at `out`, its elements' bytes at
 `ptr`, nonzero, 8-aligned and not wrapping. -/
 theorem vecEAt_of {d : DataMem} {out ptr : BitVec 64} {xs : List E}
@@ -350,7 +350,7 @@ theorem vecEAt_of {d : DataMem} {out ptr : BitVec 64} {xs : List E}
     rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact hel j hj
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a range apart from another is not one of the other's. -/
 theorem apart_notIn {a b p : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha : NoWrap a n)
     (hb : NoWrap b m) (hp : InRange a n p) : ¬ InRange b m p := by

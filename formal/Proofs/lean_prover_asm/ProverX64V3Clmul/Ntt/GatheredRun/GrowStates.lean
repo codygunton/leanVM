@@ -48,7 +48,7 @@ def gbase (m0 : MachineData) : BitVec 64 := fr m0 0 - 128#64
 
 /-- **What holds at every boundary from the borrow on**: the claim's entry, the claim's bytes as at the dispatch, and
 the frame. -/
-structure Still [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData) (d : DataMem) :
+structure Still [Host] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData) (d : DataMem) :
     Prop where
   pre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0
   stk : rspOf m0 = D.stk c.worker
@@ -112,7 +112,7 @@ def Rest3 [Host] (k ka kf : Nat) (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Cl
     (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   Still D y c m0 st.data.dmem ∧ ∃ line len, (tk = lineTok line ∧ Ready k y m0 (cellOf D c) line len st) ∨
     ∃ sv nc, Asked k ka kf y m0 (cellOf D c) line len sv nc st ∧
-      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32) ∨
+      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32 ∧ Host.refuses) ∨
         ∃ q, tk = (q, 64 * nc.toNat) :: lineTok line ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧
           ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q ∧ q.toNat % 64 = 0)
 
@@ -249,7 +249,7 @@ end
 /-! ## Stability -/
 
 section
-variable [Kraken.Labels] {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData}
+variable [Host] {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData}
 
 /-- What is still, stays so where the claim's bytes and its frame agree. -/
 theorem Still.move {d d' : DataMem} (h : Still D y c m0 d) (hs : ∀ q, y.R q ∨ y.W c q → d'.get? q = d.get? q)

@@ -68,7 +68,7 @@ theorem apart_stack {m : MachineData} {S F : Nat} (hs : StackOk m S) (hle : F �
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`InvTablesPre` gives `InvPre`.** -/
 theorem invPre_of {S : Nat} {m : MachineData} (h : InvTablesPre S m) : InvPre m := by
@@ -109,7 +109,7 @@ within `Rd` and `Wr`, its tables within `Rd`. -/
 `Rd`
 and `Wr`, placed with `frobenius`. -/
 theorem inv_tables_specR {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, NativeRustcX64.Sym.step1Acc Rd Wr Host.exe s P → tr s P) {k kf S : Nat}
+    (hlift : ∀ s P, NativeRustcX64.Sym.step1Acc Rd Wr Host.exe s P → Eventually tr P s) {k kf S : Nat}
     (hp : Placed F64Inv.code k) (hpF : Placed Gf264Frobenius.code kf) : InvTablesSpecR tr Rd Wr S := by
   intro m ⟨hm, hstk, hro⟩
   have hl := ProverAsm.Contract.Commit.Standard.length_frobeniusBytes
@@ -142,7 +142,7 @@ end
 #guard_axioms inv_tables_specR
 
 /-- **The fills' tables hold `F64::inv`'s.** -/
-theorem TablesAt.invTables [Kraken.Labels] {m : MachineData} {S : Nat} (h : TablesAt m S tableFillTables) :
+theorem TablesAt.invTables [Host] {m : MachineData} {S : Nat} (h : TablesAt m S tableFillTables) :
     TablesAt m S invTables := by
   intro t ht
   refine h t ?_

@@ -14,7 +14,7 @@ stack of at most `2 ^ 20` bytes, and its own number in the word of `WORKER_ID`. 
 The job: two groups of one block each (height `2 ^ 4`, sixteen real rows, no terms, not `onto`), the blocks on the sides `0` and `1`. Its records are in `0x1000` bytes from `0x20010000`, its
 level buffers from `0x20020000`. Its constants are the image's.
 
-`leaves_two_run`: where the code is placed too, each of the two claims has its confined walk (`leavesRun`). So the theorem applies to this state.
+`leaves_two_run`: where the code is placed too, each of the two claims has its confined walk (`leavesRunAt`). So the theorem applies to this state.
 -/
 
 namespace ProverAsm.Witness.LeavesTwo
@@ -28,7 +28,7 @@ open ProverAsm.Witness.Commit (Ent w z storeAll LayOk holdsAt_storeAll)
 open ProverAsm.Statement (TableDataAt)
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.BalanceCallees ProverAsm.Model.Bus.Leaves ProverX64V3Clmul.Pool.Leaves
-open ProverAsm.Bus.X64.Balance.Leaves (leavesRun leafCalls)
+open ProverAsm.Bus.X64.Balance.Leaves (leavesRunAt leafCalls)
 
 @[expose] public section
 
@@ -80,7 +80,7 @@ def y0 : LeavesJob where
   ins := []
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The job: its inputs are the records' `0x1000` bytes and the constants. -/
 def yL : LeavesJob := { y0 with ins := (0x20010000, 0x1000) :: (tabParts leavesRodata).map partOf }
@@ -94,6 +94,7 @@ def dL (G C : Label → Nat) (i : Nat) : DataMem := storeAll (dT G C esL) [(cell
 def mL (G C : Label → Nat) (i : Nat) : MachineData where
   regs := { rdi := 0x20010000, rsi := ⟨BitVec.ofNat 64 i⟩, rdx := ⟨BitVec.ofNat 64 (i + 1)⟩, rsp := ⟨BitVec.ofNat 64 (0x24000008 + 0x2000000 * i)⟩ }
   dmem := dL G C i
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
@@ -114,13 +115,13 @@ theorem one_rodata : (oneLabel, (1 : E).toBytes) ∈ leavesRodata := by decide +
 
 theorem rodata_len : ∀ t ∈ leavesRodata, t.2.length ≤ 0x4000 := by decide +kernel
 
-theorem leaves_filled [Kraken.Labels] : LeavesFilled yL := by
+theorem leaves_filled [Host] : LeavesFilled yL := by
   intro grp hg b hb
   simp only [yL, y0, List.mem_cons, List.not_mem_nil, or_false] at hg
   rcases hg with rfl | rfl <;> (simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hb; subst hb; rfl)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem rec_in {q : BitVec 64} (h1 : 0x20010000 ≤ q.toNat) (h2 : q.toNat < 0x20011000) : yL.inputs q :=
   ⟨(0x20010000, 0x1000), List.mem_cons_self, (NativeRustcX64.Sym.inRange_iff (by decide)).mpr ⟨h1, h2⟩⟩
@@ -171,7 +172,7 @@ theorem reads_0 {d : DataMem} (hI : ∀ e ∈ esL, HoldsAt d e.1 e.2.2) (hT : �
         b (bs := (0 : E).toBytes) (by decide +kernel), b (bs := [0]) (by decide +kernel)⟩
   · interval_cases l <;> interval_cases s <;> exact u (by decide +kernel) (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Task `i` copies its one chunk, rows `0 .. 16`, into the sixteen leaves of side `i`. -/
 theorem tasks_fit : TasksFit y0.tasks y0.groups y0.lens := by
   intro t ht blk hb z0 hz
@@ -385,7 +386,7 @@ theorem leaves_two_run [Host] [End] {G C : Label → Nat} (hF : HostFacts G C) (
       AllocGo (wrt 64) 0x100000 (tbE i) (RdNum False (tbE i) yL.inputs) (leavesW yL (cl i)) (mL G C i) (fun _ _ ↦ True) (ClaimNull (leafCalls kf))
         (fun bs st ↦ bs = [] ∧ ProverAsm.Runtime.ClaimEnd (leavesEff yL) (leavesW yL) (cl i) (mL G C i) st) (N (cl i)) [] ⟨mL G C i, (leavesJob yL vt).entry⟩ := by
   obtain ⟨-, ⟨h1, h2, h3, h4⟩, -, h5, -⟩ := leaves_two hF hT (S := 0x100000) (Nat.le_refl _) vt
-  obtain ⟨N, hN⟩ := leavesRun (rt := wrt 64) (S := 0x100000) (S' := 4096) (Sr := 64) hp hpf hpp hpk (Nat.le_refl _) (by decide) (by decide) (by decide) cellW 2 tbE yL vt h1 h2 h3 h4
+  obtain ⟨N, hN⟩ := leavesRunAt (rt := wrt 64) (S := 0x100000) (S' := 4096) (Sr := 64) hp hpf hpp hpk (Nat.le_refl _) (by decide) (by decide) (by decide) cellW 2 tbE yL vt h1 h2 h3 h4
   exact ⟨N, fun i hi ↦ hN (cl i) (h5 i hi).1 _ (h5 i hi).2.1 (h5 i hi).2.2.1 (fun h ↦ h.elim) (h5 i hi).2.2.2⟩
 
 #guard_axioms leaves_two

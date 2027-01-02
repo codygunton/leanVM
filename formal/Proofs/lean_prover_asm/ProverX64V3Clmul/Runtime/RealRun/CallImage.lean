@@ -71,7 +71,7 @@ def formatObjs : ObjImage where
 def callImg : ObjImage := proveImageAll.add execObjs
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- An entry of a jump table at `a`: the 4 bytes hold the distance of `target` from the table's address `t`. -/
 def relWordB (s : Stop) (t a target : BitVec 64) : Bool :=

@@ -74,7 +74,7 @@ theorem Call.PlanT.congr {c : Call} {g g' : Nat → BitVec 64} (h : c.PlanT g)
   noLanes := h.noLanes
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At directive 291**: the direction flag clear, the plan's numbers, the closure's values, RAX's ghost the thread's
 block `tb`, memory and the runtime after the call. -/

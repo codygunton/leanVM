@@ -83,7 +83,7 @@ theorem AtP.memW (h : AtP c X A o a σ g st) {hm : WalkMem.MemHdrs}
 
 omit [Host] in
 /-- The test `used ≤ k`. -/
-theorem ev_used [Kraken.Labels] {E : Env} {u k : Nat} (hu : (E.vars 153).toNat = u)
+theorem ev_used [Host] {E : Env} {u k : Nat} (hu : (E.vars 153).toNat = u)
     (hk : c2S.eval E = BitVec.ofNat 64 k) (hlt : k < 2 ^ 32) :
     (SBool.or (.cmp .ult .W64 (.var 153) c2S) (.cmp .eq .W64 (.var 153) c2S)).eval E = decide (u ≤ k) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, hk]
@@ -104,7 +104,7 @@ theorem ev_used [Kraken.Labels] {E : Env} {u k : Nat} (hu : (E.vars 153).toNat =
 
 omit [Host] in
 /-- The page's bounds test. -/
-theorem ev_page [Kraken.Labels] {E : Env} {p k : Nat} (hp : (E.vars 155).toNat = p)
+theorem ev_page [Host] {E : Env} {p k : Nat} (hp : (E.vars 155).toNat = p)
     (hk : c2S.eval E = BitVec.ofNat 64 k) (hlt : k < 2 ^ 32) :
     (SBool.not (.cmp .ult .W64 (.bin .shr .W32 c2S (.lit 16)) (.var 155))).eval E = !decide (k / pageCells < p) := by
   show (!BitVec.ult (BinOp.apply .shr .W32 (c2S.eval E) (BitVec.ofNat 64 16)) (E.vars 155)) = _

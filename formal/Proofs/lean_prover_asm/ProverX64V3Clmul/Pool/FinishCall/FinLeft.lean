@@ -25,7 +25,7 @@ namespace FinG
 array; a byte that is
 not `Mine` stays mapped, is not the runtime's and is in no new live block; memory is the same but at `Wrote` bytes; `steps`' header, `IN_TASK` and the
 `RowSet`'s header stay data memory in no live block, `IN_TASK` clear; the kept bytes of `run`'s frame hold what they held, but the outputs' count. -/
-structure FinLeft [Kraken.Labels] (F : FinG) (σE : RtState) (d : DataMem) : Prop where
+structure FinLeft [Host] (F : FinG) (σE : RtState) (d : DataMem) : Prop where
   live0 : ∀ b ∈ F.σ.live, b ∉ F.rs0 → b ∈ σE.live
   arr : (F.base, 584 * F.L) ∈ σE.live
   off : ∀ q, ¬ F.Mine q → (d.get? q).isSome ∧ ¬ σE.own q ∧ ∀ b ∈ σE.live, InRange b.1 b.2 q → b ∈ F.σ.live
@@ -44,10 +44,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ : RtState} {l1 l2 l : Nat → BitVec 64 × Nat}
+variable [Host] {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ : RtState} {l1 l2 l : Nat → BitVec 64 × Nat}
   {m1 m2 d1 dS d : DataMem} {hh : VecHdr} {pp b : BitVec 64} {m : MachineData} {obl : Nat → List (BitVec 64 × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem finKept_lt {o : Nat} (h : FinKept o) : o < 2448 := by
   unfold FinKept at h
   omega
@@ -146,7 +146,7 @@ theorem LeftOff.finLeft (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (hF : F.FixO
     rw [BitVec.toNat_sub, e1, e2] at hc
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem own_unhole {σ0 : RtState} {d0 : DataMem} {q : BitVec 64} (h : ¬ (withHole σ0 d0).own q) : ¬ σ0.own q := fun h1 ↦ h (.inl h1)
 
 theorem mine_hole {q : BitVec 64} (h : (F.holed F.d).Mine q) : F.Mine q := by
@@ -155,7 +155,7 @@ theorem mine_hole {q : BitVec 64} (h : (F.holed F.d).Mine q) : F.Mine q := by
   · exact .inr (.inl h)
   · exact .inr (.inr h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem loose_hole {rs : List (BitVec 64 × Nat)} {q : BitVec 64} (h : Loose (withHole F.σ F.d) F.T F.lines rs F.d q) : Loose F.σ F.T F.lines rs F.d q := by
   rcases h with (h | h | h) | h
   · exact h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inl (.inr (.inl h.2))

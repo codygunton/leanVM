@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Keccak
 open ProverAsm.Keccak.X64 (HashManySpecIn)
-open ProverAsm.Contract.Commit (SinkStepsRealizedOnceTo SinkWrites dispatchRo)
+open ProverAsm.Contract.Commit (SinkStepsRealizedAt SinkWrites dispatchRo)
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 
 @[expose] public section
@@ -80,7 +80,7 @@ theorem sinkStepsRealizedOnce_read (hs : RunSite rt S Ss σ0 T pool wp cell sc m
     (hSx : Sx + Absorb.fsz ≤ Ss) {Sl : Nat} (hbl : rt.budget ≤ Sl) (hleaf : LeafHash.LeafHashSpecIn Sl)
     (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hb0 : rt.budget ≤ S0) (hHM : HashManySpecIn S0)
     (hS0 : Complete.fsz + hashManyStack S0 ≤ Sx) (hnull : ∀ st, ClaimNull (Once.boxCalls kk) st → Stp st) :
-    SinkStepsRealizedOnceTo Stp InHole (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a)
+    SinkStepsRealizedAt Stp InHole (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a)
       (readJ m0 4 pin) (readHeap 4 m0 pin) T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (keepArgs m0 msg pin.b w pin.buf).firstRow cx.sh.b
       (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane)

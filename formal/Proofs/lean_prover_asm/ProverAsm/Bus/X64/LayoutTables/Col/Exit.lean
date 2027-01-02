@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Col.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutCol
+import ProverAsm.Heavy
 
 /-!
 # `col` meets its contract
@@ -198,8 +199,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutTables.Col.col_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms col_spec
+#guard_axioms col_spec
 
 end ProverAsm.Bus.X64.LayoutTables.Col

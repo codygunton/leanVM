@@ -87,7 +87,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem vecOk_atoms {m : MachineData} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} (r : RegMm) : VecOk (Env.ofMachine m rs vs ret) (atoms r) (m.zmms.get512 r) := by
@@ -117,7 +117,7 @@ theorem Vecs.keep {gw : BitVec 64} {m m' : MachineData} {rs : List (BitVec 64 ×
   exact ⟨(e _ hv.1 0 (by decide)).trans h.giant, (e _ hv.2.1 0 (by decide)).trans h.t27,
     (e _ hv.2.2 0 (by decide)).trans h.sp0, (e _ hv.2.2 1 (by decide)).trans h.sp1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem DRegs.keep {c : Co} {sp out G s gw : BitVec 64} {m m' : MachineData}
     (h : DRegs c sp out G s gw m) (hk : ∀ r ∈ dfixed, reg m' r = reg m r) (hv : Vecs gw m') :
     DRegs c sp out G s gw m' where
@@ -138,10 +138,10 @@ theorem DRegs.keep {c : Co} {sp out G s gw : BitVec 64} {m m' : MachineData}
 theorem match_loop (m : MachineData) : Match (Env.ofMachine m []) loopS m :=
   match_vec (match_ofMachine trivial trivial trivial trivial trivial)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wf_loop (m : MachineData) : (Env.ofMachine m []).WF := Env.wf_of trivial .nil
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The fixed registers are the loop's, but none of `l`. -/
 theorem dfixed_sub {l : List Reg64} (h : dfixed.all (fun r ↦ !(l.elem r)) = true) :
     ∀ r ∈ dfixed, r ∈ loopRegs.removeAll l := by
@@ -151,7 +151,7 @@ theorem dfixed_sub {l : List Reg64} (h : dfixed.all (fun r ↦ !(l.elem r)) = tr
   simp only [dfixed, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [loopRegs]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem dfixed_loop : ∀ r ∈ dfixed, r ∈ loopRegs := by
   intro r hr
   simp only [dfixed, List.mem_cons, List.not_mem_nil, or_false] at hr

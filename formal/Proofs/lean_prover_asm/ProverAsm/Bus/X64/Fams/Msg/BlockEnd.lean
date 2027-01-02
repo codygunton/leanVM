@@ -22,7 +22,7 @@ them past the block.
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_low edgeOk2_low flag)
@@ -40,7 +40,7 @@ set_option Elab.async false
 
 /-- **A run in the blocks' loop** from the block at `p`, its run `j'`, totals `T` and run's sums `S`
 named (`RunF` but its totals' and run's sums' words, as `Rms.RunCore`). -/
-structure RunC [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+structure RunC [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p j' : Nat) (T S : Msg) (g : Nat → BitVec 64) : Prop where
   lf : LF identityPairs eq m0 g
   fst : 16 * index ≤ p
@@ -53,7 +53,7 @@ structure RunC [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat))
       (openSum (g 32).toNat (fR eq V) (g 42).toNat (identityPairs.drop j'))
 
 /-- **The block's end** from `p0` to `e`, with the facts `F`: `hi[block]` (region 17, ghost 105). -/
-def QX4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def QX4 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p0 e j' : Nat) (T Sr : Msg) (F : List (Nat × Fact RB))
     (g : Nat → BitVec 64) (_ : MachineData) : Prop :=
   RunC pairs identityPairs eq V index m0 p0 j' T Sr g ∧ BlkW 52 eq p0 g ∧ (g 52).toNat = e ∧
@@ -84,7 +84,7 @@ end
 /-! ## The invariants -/
 
 public section
-variable [Kraken.Labels] {pairs : Nat} {identityPairs : List (Nat × Nat)} {eq : SplitEq} {V : Array E}
+variable [Host] {pairs : Nat} {identityPairs : List (Nat × Nat)} {eq : SplitEq} {V : Array E}
   {index : Nat} {m0 : MachineData} {g g' : Nat → BitVec 64} {d : MachineData}
 
 theorem RunF.core {p : Nat} (hR : RunF pairs identityPairs eq V index m0 p g d) :
@@ -108,10 +108,11 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 omit [Host] in
 /-- `hi[block]`'s address, as the code computes it. -/
-theorem hiAt4_val [Kraken.Labels] {env : Env} {p0 : Nat} (h40 : env.vars 40 = eqHi m0)
+theorem hiAt4_val [Host] {env : Env} {p0 : Nat} (h40 : env.vars 40 = eqHi m0)
     (h45 : (env.vars 45).toNat = p0 / 2 ^ eq.loBits) :
     hiAt.eval env = eqHi m0 + BitVec.ofNat 64 (24 * (p0 / 2 ^ eq.loBits)) :=
   ProverAsm.Bus.X64.Rms.hiAt_val h40 h45
@@ -165,6 +166,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- **The block's end**: `hi`'s length checked, the block's sums reduced,
 `hi[block]` read. -/
@@ -172,7 +174,7 @@ theorem e1034_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
     (hS : 3840 ≤ S) (V : Array E) {p0 : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 e1034
       (QE4 pairs identityPairs eq V index m0 p0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g' j' T Sr,
+    Eventually C.tr (fun st' => ∃ g' j' T Sr,
       AtM pairs rows identity values r identityPairs eq dst index S k m0 x1121
         (QX4 pairs identityPairs eq V index m0 p0 (g 52).toNat j' T Sr Fx802) g' st' ∧ g' 42 = g 42) st := by
   obtain ⟨hB, tq, mq, hR, hW, hacc⟩ := hA.p
@@ -184,7 +186,7 @@ theorem e1034_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
     have := hR.pe; have := hR.eW; have := tq.1
     omega
   have c := (hpre.2.2.2.2.2.2.2.2.2.2.1 p0 hpp).2
-  refine At2.walk hp hA (cuts := [x1121.i, 1358]) (jt := jumpTargets) we0 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [x1121.i, 1358]) (jt := jumpTargets) we0 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- the block past `hi`'s length: excluded
     have c' : (!CmpOp.apply .ult .W64 (g 45) (g 57)) = true := hc.1
@@ -240,14 +242,15 @@ theorem xstep (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity valu
     (hf : factsOk EX (σE lf.S B 18 fresh) F F' (fun _ _ _ => []) = true)
     {V : Array E} {p0 e j' : Nat} {T Sr : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 A
-      (QX4 pairs identityPairs eq V index m0 p0 e j' T Sr F) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 B
+      (QX4 pairs identityPairs eq V index m0 p0 e j' T Sr F) g st)
+    (hAw : wrIn A.toCut ([(17, 56), (5, 96), (22, 712), (22, 3784), (23, 8)] ++ []) = true := by decide) :
+    Eventually C.tr (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 B
       (QX4 pairs identityPairs eq V index m0 p0 e j' T Sr F') g' st' ∧ g' 42 = g 42) st := by
   obtain ⟨hB, tq, mq, hC, hW, h52, hb, h105, hF⟩ := hA.p
   have hfx := hA.fixed
   have hA17 : A.rs.take 17 = baseRs 712 := by rw [hAr]; rfl
   have hB17 : B.rs.take 17 = baseRs 712 := by rw [hBr]; rfl
-  refine At2.walk hp hA hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hfx hB [] hAw) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   set σ := σE lf.S B 18 fresh
@@ -277,7 +280,7 @@ theorem x1121_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
     (hS : 3840 ≤ S) {V : Array E} {p0 e j' : Nat} {T Sr : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 x1121
       (QX4 pairs identityPairs eq V index m0 p0 e j' T Sr Fx802) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 c1153
+    Eventually C.tr (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 c1153
       (QX4 pairs identityPairs eq V index m0 p0 e j' T Sr Fc1153) g' st' ∧ g' 42 = g 42) st :=
   xstep hp hpre hS rfl rfl rfl rfl rfl rfl (by decide) we1 rfl edgeE1 factsE1 hA
 
@@ -286,7 +289,7 @@ theorem c1153_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
     (hS : 3840 ≤ S) {V : Array E} {p0 e j' : Nat} {T Sr : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 c1153
       (QX4 pairs identityPairs eq V index m0 p0 e j' T Sr Fc1153) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 c1194
+    Eventually C.tr (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 c1194
       (QX4 pairs identityPairs eq V index m0 p0 e j' T Sr Fc1194) g' st' ∧ g' 42 = g 42) st :=
   xstep hp hpre hS rfl rfl rfl rfl rfl rfl (by decide) we2 rfl edgeE2 factsE2 hA
 
@@ -307,7 +310,7 @@ theorem c1194_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
     (hS : 3840 ≤ S) {V : Array E} {p0 e j' : Nat} {T Sr : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 c1194
       (QX4 pairs identityPairs eq V index m0 p0 e j' T Sr Fc1194) g st) :
-    Eventually (step1 Host.exe) (BNext4 pairs rows identity values r identityPairs eq dst index S k m0 V p0 g) st := by
+    Eventually C.tr (BNext4 pairs rows identity values r identityPairs eq dst index S k m0 V p0 g) st := by
   obtain ⟨hB, tq, mq, hC, hW, h52, hb, h105, hF⟩ := hA.p
   have hfx := hA.fixed
   have hL := hC.lf
@@ -320,7 +323,7 @@ theorem c1194_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
   have hld := hi_loads (k := k) (V := V) (e := e) (T := T) (Sr := Sr) hpre (by omega) (A := c1194) rfl hB hb h105
   have h3 : ∀ {σ : List (Nat × Sym)} {Sy : SState} {B : Cut2}, edgeOk2 σ c1194 B 17 Sy limM = true →
       gOf σ env 3 = g 3 := fun hok => by rw [gOf_low (edgeOk2_low hok) (show 3 < 18 by decide)]; rfl
-  refine At2.walk hp hA (cuts := [k459.i, r427.i, f1243.i]) (jt := jumpTargets) we3 ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [k459.i, r427.i, f1243.i]) (jt := jumpTargets) we3 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the block ended before the run's end: the next block
     have c := hc.1

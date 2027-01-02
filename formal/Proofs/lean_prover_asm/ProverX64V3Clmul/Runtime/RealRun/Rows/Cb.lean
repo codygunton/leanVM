@@ -49,7 +49,7 @@ def offRuntimeB (R : Rec) (s : Stop) (a : BitVec 64) (n : Nat) : Bool :=
   decide (n < 2 ^ 64) && regionsApartB [(a, n)] (s.ownRanges R)
 
 /-- `GotApart a n` at the stop. -/
-def gotApartC [Kraken.Labels] (a : BitVec 64) (n : Nat) : Bool := regionsApartB [(a, n)] runtimeGotRanges
+def gotApartC [Host] (a : BitVec 64) (n : Nat) : Bool := regionsApartB [(a, n)] runtimeGotRanges
 
 /-- The symbol that a pinned function's code starts with. -/
 def symOfCode (F : List Directive) : String :=
@@ -67,7 +67,7 @@ theorem offRuntime_of {R : Rec} {s : Stop} {a : BitVec 64} {n : Nat} (h : offRun
   intro i hi ho
   exact regionsApart_of h.2 _ ⟨_, List.mem_singleton_self _, inRange_add h.1 hi⟩ ho.1
 
-theorem gotApartC_of [Kraken.Labels] {a : BitVec 64} {n : Nat} (h : gotApartC a n = true) : GotApart a n := by
+theorem gotApartC_of [Host] {a : BitVec 64} {n : Nat} (h : gotApartC a n = true) : GotApart a n := by
   intro l hl i hi hin
   exact regionsApart_of h _ ⟨_, List.mem_singleton_self _, hin⟩
     ⟨(gotAddr l, 8), List.mem_map.mpr ⟨l, hl, rfl⟩, inRange_add (by omega) hi⟩

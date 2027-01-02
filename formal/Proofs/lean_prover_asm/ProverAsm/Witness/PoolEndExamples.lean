@@ -285,8 +285,8 @@ theorem post_noPool (h : RtPostRel rt S σ σ' G Rel m m') (ht : σ.tls 1 = 0) :
   let ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
   ⟨h1, ⟨h2, by rw [h7.1]; exact ht⟩, h3, h4, h5, h6, h7⟩
 
-theorem allocated_noPool {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n al) (ht : σ.tls 1 = 0) :
-    Allocated (noPool rt) S σ σ' m m' p n al := ⟨post_noPool h.1 ht, h.2⟩
+theorem allocated_noPool {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop} {why : Prop} (h : Allocated rt S σ σ' m m' p n al why) (ht : σ.tls 1 = 0) :
+    Allocated (noPool rt) S σ σ' m m' p n al why := ⟨post_noPool h.1 ht, h.2⟩
 
 theorem malloc_noPool (h : MallocSpec rt S) : MallocSpec (noPool rt) S := fun σ m ⟨hp, h1⟩ ↦
   have ⟨hp, ht⟩ := pre_of hp

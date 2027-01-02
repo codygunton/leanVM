@@ -49,7 +49,7 @@ none of which reads the frame. -/
 abbrev y : Ctx := x.loopCtx x.m0.dmem
 
 /-- The job. -/
-def job [Kraken.Labels] : Job :=
+def job [Host] : Job :=
   ⟨x.env, addrOf handOverVtableLabel, x.held / 2 ^ x.lr, vtEntry handOverVtableLabel⟩
 
 end CCtx

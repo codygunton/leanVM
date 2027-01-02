@@ -30,14 +30,14 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The dispatcher's `IN_TASK` byte. -/
-abbrev Call.inTask [Kraken.Labels] (c : Call) : BitVec 64 := c.sc.tbs 0 + addrOf inTaskDtpoffLabel
+abbrev Call.inTask [Host] (c : Call) : BitVec 64 := c.sc.tbs 0 + addrOf inTaskDtpoffLabel
 
 /-- `CallerMem` of the call `c`. -/
-abbrev Call.Mem [Kraken.Labels] (c : Call) : Prop :=
+abbrev Call.Mem [Host] (c : Call) : Prop :=
   CallerMem c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.inTask c.m0
 
 /-- **What the parts of `transform` take of the entry**, `it` the dispatcher's `IN_TASK` byte. -/
-structure Call.Entry [Kraken.Labels] (c : Call) (it : BitVec 64) : Prop where
+structure Call.Entry [Host] (c : Call) (it : BitVec 64) : Prop where
   pre : Pre c
   itOk : c.ItOk it
   arg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q

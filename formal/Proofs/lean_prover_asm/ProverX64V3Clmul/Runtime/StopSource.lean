@@ -62,7 +62,7 @@ def observedGotReturn [Host] (tr : List MachineState) (l : Label) (i j : Nat)
   i + 1 < j ∧ tr[i + 1]? = some enter ∧ tr[j]? = some ret ∧
   ∃ k call, tr[i]? = some call ∧ call.pc = Host.addrOf k ∧
     (Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))) ∨
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))) ∨
       l = "getrandom" ∧ ∃ r : Reg64,
         Host.prog[k]? = some (.instr (.regular .W64 .W64 (.call (.reg (.low r .W64))))) ∧
         reg call.data r = addrOf l) ∧

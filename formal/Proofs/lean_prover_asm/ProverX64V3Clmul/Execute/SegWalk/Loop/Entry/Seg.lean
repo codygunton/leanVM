@@ -58,7 +58,7 @@ theorem pages_disj {pg : Nat → BitVec 64} {pgt : BitVec 64} {n : Nat} (hpt : N
       hap _ (List.mem_range.1 hi) _ (List.mem_range.1 hj) (Nat.ne_of_lt hlt)
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : ProverAsm.Model.Segments.Stop}
   {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
   (E : Opened K LK S σ plan x pg pgt ga n bl m)

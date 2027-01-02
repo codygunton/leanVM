@@ -43,7 +43,7 @@ def SBool.freeOf (p : Nat → Bool) : SBool → Bool
 
 end
 
-variable [Kraken.Labels] {p : Nat → Bool} {env : Env} {v : Nat → BitVec 64}
+variable [Host] {p : Nat → Bool} {env : Env} {v : Nat → BitVec 64}
 
 mutual
 
@@ -126,7 +126,7 @@ def Sym.SState.freeOf (p : Nat → Bool) (S : SState) : Bool :=
     S.mem.all (·.v.freeOf p) && S.bounds.all (·.1.freeOf p) && S.aliases.all (·.1.freeOf p) &&
     S.known.all (·.v.freeOf p) && S.vregs.all (fun e => e.2.all (·.freeOf p))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem findWrite_freeOf {r i : Nat} : ∀ {ws : List Write} {x : Sym} {t : Nat},
     (∀ w ∈ ws, w.v.freeOf p = true) → findWrite r i ws = some (x, t) → x.freeOf p = true
   | [], _, _, _, h => by cases h
@@ -136,7 +136,7 @@ theorem findWrite_freeOf {r i : Nat} : ∀ {ws : List Write} {x : Sym} {t : Nat}
     · cases h; exact hws w List.mem_cons_self
     · exact findWrite_freeOf (fun w hw => hws w (List.mem_cons_of_mem _ hw)) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlaneAt_freeOf {ls : List Sym} (h : ls.all (·.freeOf p) = true) (j : Nat) :
     (vlaneAt ls j).freeOf p = true := by
   unfold vlaneAt
@@ -145,7 +145,7 @@ theorem vlaneAt_freeOf {ls : List Sym} (h : ls.all (·.freeOf p) = true) (j : Na
   | none => rfl
   | some x => exact List.all_eq_true.mp h x (List.mem_of_getElem? hj)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lookup_mem {α : Type} [BEq α] [LawfulBEq α] {β : Type} {l : List (α × β)} {a : α} {b : β}
     (h : l.lookup a = some b) : (a, b) ∈ l := by
   induction l with

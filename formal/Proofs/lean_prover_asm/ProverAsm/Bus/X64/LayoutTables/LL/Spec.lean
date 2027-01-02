@@ -90,7 +90,7 @@ theorem optIs_tag {t v : BitVec 64} {x : Option Nat} (h : OptIs t v x) : t = if 
   cases x <;> simp [OptIs] at h ⊢ <;> first | exact h | exact h.1
 
 omit [Host] in
-theorem aV_eval [Kraken.Labels] {env : Env} (he : OptIs (env.vars 4) (env.vars 3) e)
+theorem aV_eval [Host] {env : Env} (he : OptIs (env.vars 4) (env.vars 3) e)
     (hm : OptIs (env.vars 23) (env.vars 24) miss) : ∀ x, e.or miss = some x → (aV.eval env).toNat = x := by
   intro x hx
   show (if (SBool.cmp .eq .W8 (.bin .and .W8 (.var 4) (.lit 1)) (.lit 0)).eval env then env.vars 24
@@ -118,7 +118,7 @@ theorem aV_eval [Kraken.Labels] {env : Env} (he : OptIs (env.vars 4) (env.vars 3
         exact absurd hc (by decide)
 
 omit [Host] in
-theorem bV_eval [Kraken.Labels] {env : Env} (ho : OptIs (env.vars 2) (env.vars 8) o)
+theorem bV_eval [Host] {env : Env} (ho : OptIs (env.vars 2) (env.vars 8) o)
     (hm : OptIs (env.vars 23) (env.vars 24) miss) : ∀ x, o.or miss = some x → (bV.eval env).toNat = x := by
   intro x hx
   show (if (SBool.cmp .eq .W8 (.bin .and .W8 (.var 2) (.lit 1)) (.lit 0)).eval env then env.vars 24
@@ -154,7 +154,7 @@ theorem or_isNone (x y : Option Nat) : (x.or y).isNone = !(x.isSome || y.isSome)
   cases x <;> cases y <;> rfl
 
 omit [Host] in
-theorem cB_eval [Kraken.Labels] {env : Env} (ho : OptIs (env.vars 2) (env.vars 8) o)
+theorem cB_eval [Host] {env : Env} (ho : OptIs (env.vars 2) (env.vars 8) o)
     (hm : OptIs (env.vars 23) (env.vars 24) miss) : cB.eval env = (o.or miss).isNone := by
   show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .or .W64 (env.vars 23) (env.vars 2))
     (BinOp.apply .or .W64 (env.vars 23) (env.vars 2))) (BitVec.ofNat 64 0) = _
@@ -164,7 +164,7 @@ theorem cB_eval [Kraken.Labels] {env : Env} (ho : OptIs (env.vars 2) (env.vars 8
   cases a <;> cases b <;> decide
 
 omit [Host] in
-theorem cA_eval [Kraken.Labels] {env : Env} (he : OptIs (env.vars 4) (env.vars 3) e)
+theorem cA_eval [Host] {env : Env} (he : OptIs (env.vars 4) (env.vars 3) e)
     (hm : OptIs (env.vars 23) (env.vars 24) miss) : cA.eval env = (e.or miss).isNone := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .or .W32 (env.vars 4) (env.vars 23))
     (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = _
@@ -174,7 +174,7 @@ theorem cA_eval [Kraken.Labels] {env : Env} (he : OptIs (env.vars 4) (env.vars 3
   cases a <;> cases b <;> decide
 
 omit [Host] in
-theorem cE_eval [Kraken.Labels] {env : Env} (ho : OptIs (env.vars 2) (env.vars 8) o)
+theorem cE_eval [Host] {env : Env} (ho : OptIs (env.vars 2) (env.vars 8) o)
     (hm : OptIs (env.vars 23) (env.vars 24) miss) :
     cE.eval env = ((o.or miss).isSome && (aV.eval env == bV.eval env)) := by
   show (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .or .W64 (env.vars 23) (env.vars 2))
@@ -190,7 +190,7 @@ theorem cE_eval [Kraken.Labels] {env : Env} (ho : OptIs (env.vars 2) (env.vars 8
 
 omit [Host] in
 /-- **`V` at ghosts the entry's edges give** (ghosts 25 to 28 by `σE`, 9 kept). -/
-theorem V_of [Kraken.Labels] {env : Env} {g' : Nat → BitVec 64} {flag : Nat}
+theorem V_of [Host] {env : Env} {g' : Nat → BitVec 64} {flag : Nat}
     (he : OptIs (env.vars 4) (env.vars 3) e) (ho : OptIs (env.vars 2) (env.vars 8) o)
     (hm : OptIs (env.vars 23) (env.vars 24) miss) (h25 : g' 25 = aV.eval env) (h26 : g' 26 = bV.eval env)
     (h27 : g' 27 = BinOp.apply .or .W64 (env.vars 23) (env.vars 2))
@@ -309,7 +309,7 @@ theorem entry_step (hp : Placed code k) {Sm : Nat} (hmal : MallocSpec rt Sm) (hS
 /-! ## `prod(flag, x, 0)`'s key: the ghosts `min` and `max` -/
 
 omit [Host] in
-theorem minS_eval [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem minS_eval [Host] (env : Env) (x y : Sym) :
     ((minS x y).eval env).toNat = min (x.eval env).toNat (y.eval env).toNat := by
   show (if (CmpOp.apply .ult .W64 (x.eval env) (y.eval env)) = true then x.eval env else y.eval env).toNat = _
   generalize x.eval env = a
@@ -318,7 +318,7 @@ theorem minS_eval [Kraken.Labels] (env : Env) (x y : Sym) :
   by_cases h1 : a.toNat < b.toNat <;> simp [h1] <;> omega
 
 omit [Host] in
-theorem maxB_eval [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem maxB_eval [Host] (env : Env) (x y : Sym) :
     ((maxB x y).eval env).toNat = max (x.eval env).toNat (y.eval env).toNat := by
   show (if (CmpOp.apply .ult .W64 (x.eval env) (y.eval env) || CmpOp.apply .eq .W64 (x.eval env) (y.eval env)) = true
     then y.eval env else x.eval env).toNat = _
@@ -333,7 +333,7 @@ theorem maxB_eval [Kraken.Labels] (env : Env) (x y : Sym) :
     by_cases h1 : a.toNat < b.toNat <;> simp [h1, h2] <;> omega
 
 omit [Host] in
-theorem maxS_eval [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem maxS_eval [Host] (env : Env) (x y : Sym) :
     ((maxS x y).eval env).toNat = max (x.eval env).toNat (y.eval env).toNat := by
   show (if (!(CmpOp.apply .ult .W64 (x.eval env) (y.eval env)) && !(CmpOp.apply .eq .W64 (x.eval env) (y.eval env)))
     = true then x.eval env else y.eval env).toNat = _

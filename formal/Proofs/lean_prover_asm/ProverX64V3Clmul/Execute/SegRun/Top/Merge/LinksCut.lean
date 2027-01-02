@@ -78,7 +78,7 @@ public section
 
 section
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem Vec2.of_match {S : SState} {m : MachineData} (hm : Match E S m) {r : RegMm} {a b : Sym}
     (h : S.vreg r = some [a, b]) : Vec2 (m.zmms.get512 r) (a.eval E) (b.eval E) := fun j hj ↦ by

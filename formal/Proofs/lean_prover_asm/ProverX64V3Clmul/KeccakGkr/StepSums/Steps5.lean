@@ -17,7 +17,7 @@ open LeanVM.Parameters (E)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Before the XORs. -/
 def P170 (L : Lay) (x : Ctx) (t G b : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

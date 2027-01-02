@@ -23,7 +23,7 @@ open NativeRustcX64 ProverAsm.Runtime
 def TopologySet [Kraken.Labels] (d : DataMem) : Prop := ∃ T, TopologyAt T d
 
 /-- **`TOPOLOGY` and `POOL` are set up.** -/
-structure SetupsSet [Kraken.Labels] (d : DataMem) : Prop where
+structure SetupsSet [Host] (d : DataMem) : Prop where
   /-- The number of threads is there. -/
   topo : TopologySet d
   /-- The pool's cell has no first setup before it. -/

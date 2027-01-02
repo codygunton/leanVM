@@ -525,9 +525,8 @@ theorem AtO.ret (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.envAt
   obtain ⟨h1, h2, h3⟩ := hA.fixed.exit hm hpc hex
   exact ⟨h1, h2, σ, H'.eff C h3, H'⟩
 
-omit [Host] in
 /-- At a call the first 184 bytes of the frame are there, above the return address. -/
-theorem HeldO.frameOk [Kraken.Labels] {z : Pm} {bl op : List Blk} {Q : DataMem → Prop} {σ : RtState} {d : MachineData} (C : z.Ok)
+theorem HeldO.frameOk {z : Pm} {bl op : List Blk} {Q : DataMem → Prop} {σ : RtState} {d : MachineData} (C : z.Ok)
     (H : HeldO z bl op Q σ d) (hsp : rspOf d = z.base) (hF : 184 ≤ z.F) : FrameOk σ d := by
   obtain ⟨h1, h2, h3, h4⟩ := C.stack
   refine ⟨by rw [hsp, h4]; omega, fun i hi ↦ ?_⟩
@@ -546,14 +545,14 @@ theorem AtO.allocTo (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineSt
     (hmal : ∀ σ, SpecTo Stp (Kraken.label! "malloc")
       (fun m ↦ (RtPre z.rt Sc σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ R σ m)
       fun m m' ↦ ((∃ σ', Allocated z.rt Sc σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-        (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) ∧ N (reg m' .rax))
+        (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false) ∧ N (reg m' .rax))
     (hR : ∀ σ, HeldO z (bl g) (blks nb A g) (P g) σ st1.data → rspOf st1.data = z.base → R σ st1.data) (hSc : Sc + z.F ≤ z.S) {j sz : Nat}
     (hok : callOk2 σs [(.rax, j)] [] A B B.rs.length Sy lim [] [] = true)
     (hck : callCk z.F nb wr A B σs [(.rax, j)] [] Sy lim [] = true) (hrdi : (reg st1.data .rdi).toNat = sz)
     (hsz : 8 ≤ sz) (hbl : ∀ d2, bl' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) =
       mal (reg d2 .rax) sz ++ bl g)
     (hP : ∀ d2 d, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
-      N (g' j) → (g' j ≠ 0 → Al8 (g' j)) → P g d → P' g' d) :
+      N (g' j) → ((g' j = 0 → Host.refuses) ∧ (g' j ≠ 0 → Al8 (g' j))) → P g d → P' g' d) :
     Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k nb wr B bl' P' g' st2) ∨ Stp st2) st1 := by
   refine AtO.call (Stp := Stp) C hA hm hpc hmal hok hck hSc (rest := bl g)
     (fun a h ↦ by obtain ⟨-, σ, H⟩ := hA.p; exact H.op_byte h) (fun σ H hrt hsp ↦ ⟨⟨hrt, by omega, .of (by rw [hsp]; exact C.al) H.df⟩, hR σ H hsp⟩)
@@ -568,7 +567,7 @@ theorem AtO.allocTo (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineSt
       Eff z.rt Sc σ σ2 (InLim (A.envAt k g st.data) []) [] came st1.data d2 := fun came h1 h2 ↦
     ⟨frame_eff hpost, hpost.1.1, hdf, hhole, ⟨σ.live, .rfl, h1⟩, fun b hb a ha ↦ (h2 b hb a ha).imp_right .inl⟩
   have hPd : (∀ a, InRegions (bl g) a → ¬ InLim (A.envAt k g st.data) [] a → d2.dmem.get? a = st1.data.dmem.get? a) →
-      (reg d2 .rax ≠ 0 → Al8 (reg d2 .rax)) →
+      ((reg d2 .rax = 0 → Host.refuses) ∧ (reg d2 .rax ≠ 0 → Al8 (reg d2 .rax))) →
       ∀ d' : DataMem, (∀ a, InRegions (bl' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) a →
         ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) →
         P' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) d' := fun hs hal d' hd' ↦ by
@@ -576,12 +575,12 @@ theorem AtO.allocTo (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineSt
     refine (hd' a ?_ hn).trans (hs a ha fun ⟨_, h, _⟩ ↦ nomatch h)
     rw [hbl]
     exact inRegions_append.mpr (.inr ha)
-  rcases hres with ⟨h0, hl⟩ | ⟨h0, hh, hal, hl⟩
-  · refine ⟨σ2, [], [], hE [] (by rw [hl]; exact .rfl) (fun _ h ↦ nomatch h), .rfl, ?_, fun hs ↦ hPd hs fun h ↦
-        absurd h0 h⟩
+  rcases hres with ⟨h0, hl, hr'⟩ | ⟨h0, hh, hal, hl⟩
+  · refine ⟨σ2, [], [], hE [] (by rw [hl]; exact .rfl) (fun _ h ↦ nomatch h), .rfl, ?_, fun hs ↦ hPd hs
+        ⟨fun _ ↦ hr', fun h ↦ absurd h0 h⟩⟩
     rw [hbl, h0, mal, ite_eq_left rfl]
   · refine ⟨σ2, [], [(reg d2 .rax, sz)], hE _ (by rw [hl]; exact .rfl) (fun b hb a ha ↦ ?_), .rfl, ?_,
-      fun hs ↦ hPd hs fun _ ↦ hal 3 (by decide) (by omega)⟩
+      fun hs ↦ hPd hs ⟨fun h ↦ absurd h h0, fun _ ↦ hal 3 (by decide) (by omega)⟩⟩
     · rw [List.mem_singleton] at hb
       subst hb
       obtain ⟨i, hi, rfl⟩ := range_offset ha
@@ -597,7 +596,7 @@ theorem AtO.alloc (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineStat
     (hsz : 8 ≤ sz) (hbl : ∀ d2, bl' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) =
       mal (reg d2 .rax) sz ++ bl g)
     (hP : ∀ d2 d, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
-      (g' j ≠ 0 → Al8 (g' j)) → P g d → P' g' d) :
+      ((g' j = 0 → Host.refuses) ∧ (g' j ≠ 0 → Al8 (g' j))) → P g d → P' g' d) :
     Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtO z k nb wr B bl' P' g' st2) st1 :=
   (AtO.allocTo (Stp := fun _ ↦ False) (R := fun _ _ ↦ True) (N := fun _ ↦ True) C hA hm hpc
     (fun σ ↦ Spec.to fun m h ↦ (hmal σ m h.1).mono fun _ ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3, trivial⟩) (fun _ _ _ ↦ trivial) hSc hok hck hrdi hsz
@@ -615,7 +614,7 @@ theorem AtO.allocAt (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineSt
     (hP : ∀ d2 d, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
       (g' j ≠ 0 ∧ Al8 (g' j)) → P g d → P' g' d) :
     Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k nb wr B bl' P' g' st2) ∨ Stp st2) st1 :=
-  AtO.allocTo (N := (· ≠ 0)) C hA hm hpc hmal (fun _ H hsp ↦ ⟨H.frameOk C hsp hF, _, hi, hpc.2⟩) hSc hok hck hrdi hsz hbl fun d2 d h1 h2 ↦ hP d2 d ⟨h1, h2 h1⟩
+  AtO.allocTo (N := (· ≠ 0)) C hA hm hpc hmal (fun _ H hsp ↦ ⟨H.frameOk C hsp hF, _, hi, hpc.2⟩) hSc hok hck hrdi hsz hbl fun d2 d h1 h2 ↦ hP d2 d ⟨h1, h2.2 h1⟩
 
 end
 

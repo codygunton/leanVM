@@ -37,7 +37,7 @@ variable [Host] {code : List Directive} {k S Sf i kt : Nat} {l : Label} {rt : Ru
 
 /-- **A direct call** (`callq f`), from a state whose stack has `S + 8` bytes. -/
 theorem dir_edge (hp : NativeRustcX64.Placed code k) (hok : callOk code i (init [8] [(.rsp, .ptr 0 8)]) l = true) (hs : StackOk st.data (S + 8))
-    (hpc : st.pc = Host.addrOf (k + i)) : step1 Host.exe st (Edge k i l st.data) := by
+    (hpc : st.pc = Host.addrOf (k + i)) : _root_.step1 Host.exe st (Edge k i l st.data) := by
   obtain ⟨m, pc⟩ := st
   subst hpc
   refine callOk_step hp hok (rs := []) (wf_of_list (fun x hx => ?_) (List.pairwise_singleton _ _)) ?_
@@ -85,7 +85,7 @@ theorem trace_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.P
     unfold Apart at ha
     omega
   -- the call
-  refine .step _ _ (dir_edge (S := S) hp dropCall_ok hrt1.1 hpc1) fun c e => ?_
+  refine Eventually.bind (.one (dir_edge (S := S) hp dropCall_ok hrt1.1 hpc1)) fun c e => ?_
   have edi : reg c.data .rdi = T := (e.args .rdi (by simp)).trans hdi1
   have hag : ∀ q, InRange T 224 q ∨ InRegions (traceBlocks st.data.dmem T) q → c.data.dmem.get? q = st.data.dmem.get? q := fun q hq => by
     have : ¬ scratchRet st.data (S + 8) q := by

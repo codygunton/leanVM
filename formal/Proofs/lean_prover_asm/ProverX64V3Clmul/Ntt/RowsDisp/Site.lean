@@ -70,7 +70,7 @@ abbrev Call.fbase (c : Call) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 608
 def Call.fr (c : Call) (o : Nat) : BitVec 64 := c.fbase + BitVec.ofNat 64 o
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The byte of the dispatcher's `IN_TASK`. -/
 def Call.it (c : Call) : BitVec 64 := c.sc.tbs 0 + addrOf inTaskDtpoffLabel

@@ -74,10 +74,10 @@ theorem scan_getD : ∀ (cs : List Nat) (tot j : Nat), j < cs.length →
 
 namespace FinG
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ1 σ2 : RtState} {l1 l2 : Nat → BitVec 64 × Nat} {m1 m2 : DataMem}
+variable [Host] {F : FinG} {rt : Runtime} {σ1 σ2 : RtState} {l1 l2 : Nat → BitVec 64 × Nat} {m1 m2 : DataMem}
   {b rs : BitVec 64} {sb : BitVec 64 → Prop} {obl : Nat → List (BitVec 64 × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A count's place and a row's size are multiples of `4`. -/
 theorem countOff_mod (t i : Nat) : countOff t i % 4 = 0 ∧ rowSize t % 4 = 0 := by
   unfold countOff rowSize

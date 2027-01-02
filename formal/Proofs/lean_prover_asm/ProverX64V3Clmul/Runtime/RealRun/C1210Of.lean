@@ -16,7 +16,7 @@ public section
 theorem skipN_site : skipN.head = skipK.head ∧ skipN.back = skipK.back ∧ skipN.fsz = skipK.fsz ∧ skipN.data = skipK.data ∧ skipN.itO = skipK.itO ∧ skipN.vt = skipK.vt ∧ skipN.tramp = skipK.tramp :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem skipN_un [Kraken.Labels] : skipN.un = skipD.un := rfl
+theorem skipN_un [Host] : skipN.un = skipD.un := rfl
 
 end
 

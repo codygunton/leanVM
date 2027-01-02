@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A base and `32` times a count, as the code computes it. -/
 theorem base_shl5 {a i : Sym} {p : BitVec 64} {n : Nat} (ha : a.eval E = p) (hi : (i.eval E).toNat = n)

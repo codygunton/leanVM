@@ -68,7 +68,7 @@ set_option linter.unusedSimpArgs false in
 set_option linter.unreachableTactic false in
 set_option linter.unusedTactic false in
 /-- `quadSquare` on three limbs in the stack's frame: RSI, RDI and RCX hold the square's limbs. -/
-theorem quad_spec [Kraken.Labels] (n : Fin 61 → Nat) (s : MachineData) (pc : Int64)
+theorem quad_spec [Host] (n : Fin 61 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (i0 i1 i2 iv : Int)
     (hl0 : Mem.loadInt s.dmem (s.regs.get64 .rsp + (1680 : BitVec 64)) 8 = some i0)
     (hl1 : Mem.loadInt s.dmem (s.regs.get64 .rsp + (1688 : BitVec 64)) 8 = some i1)

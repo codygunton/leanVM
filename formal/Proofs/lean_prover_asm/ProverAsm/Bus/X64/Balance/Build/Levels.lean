@@ -104,7 +104,7 @@ theorem QV.keep (hM : BufInv M) {σ σ' : RtState} {L L' : List (BitVec 64 × Na
     (hg 1083 (by simp)).trans h83, (hg 1002 (by simp)).trans h02⟩
 
 /-- A ghost that `keysOk` states. -/
-theorem gOf_key [Kraken.Labels] {σ ks : List (Nat × Sym)} (h : keysOk σ ks = true) (env : Env) {j : Nat}
+theorem gOf_key [Host] {σ ks : List (Nat × Sym)} (h : keysOk σ ks = true) (env : Env) {j : Nat}
     {s : Sym} (hj : (j, s) ∈ ks) : gOf σ env j = s.eval env := by
   have := List.all_eq_true.mp h _ hj
   simp only [beq_iff_eq] at this
@@ -112,13 +112,13 @@ theorem gOf_key [Kraken.Labels] {σ ks : List (Nat × Sym)} (h : keysOk σ ks = 
   rw [this]
 
 /-- The `Vec`'s ghosts, kept as `vecKeys` says. -/
-theorem vec_kept [Kraken.Labels] {σ : List (Nat × Sym)} (h : keysOk σ vecKeys = true) (env : Env) :
+theorem vec_kept [Host] {σ : List (Nat × Sym)} (h : keysOk σ vecKeys = true) (env : Env) :
     ∀ j ∈ [1082, 1083, 1002], gOf σ env j = env.vars j := by
   simp only [List.mem_cons, List.not_mem_nil, or_false]
   rintro j (rfl | rfl | rfl) <;> exact gOf_key h env (s := .var _) (by simp [vecKeys])
 
 /-- A value the conditions tested nonzero (`nzIn`) is nonzero. -/
-theorem ne_of_nzIn [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (hc : CondsOk env cs) {R : Sym}
+theorem ne_of_nzIn [Host] {env : Env} {cs : List (SBool × Bool)} (hc : CondsOk env cs) {R : Sym}
     (h : nzIn cs R = true) : R.eval env ≠ 0 := by
   have hc' := mem_of_allOf hc (List.contains_iff_mem.mp h)
   simp only [SBool.eval, Sym.eval, cmp_eq, ProverAsm.Bus.X64.LayoutOf.DyingNext.and_self] at hc'
@@ -309,7 +309,7 @@ theorem lev_leaf (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hM : BufInv 
         (by rw [hbdB, List.append_nil])
         (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ ProverAsm.Runtime.CallRule m)
         (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-          (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
+          (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) Host.refuses) ∧ m'.df = false)
         hral (fun σ h1 h2 => ⟨h1, by rw [hrdi']; exact hpos', by rw [hrsi']; exact ⟨3, rfl⟩, h2⟩)
         (n := (g j).toNat) hpos' (al := fun p => p.toNat % 8 = 0)
         (fun σ d2 hq => by rw [hrdi', hrsi'] at hq; exact hq) ?_).mono

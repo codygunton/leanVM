@@ -39,7 +39,7 @@ def claimOf (m : MachineData) : BitVec 64 := BitVec.ofNat 64 (frameWord m 104)
 
 /-- The ghosts at the start `m`: the fixed ones, the GOT slots, the claim and its words, the `ProverState` and its
 words. -/
-def startG [Kraken.Labels] (m : MachineData) (j : Nat) : BitVec 64 :=
+def startG [Host] (m : MachineData) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG m 8 j else
   match j with
   | 18 => gotAddr "malloc"
@@ -59,11 +59,11 @@ def startG [Kraken.Labels] (m : MachineData) (j : Nat) : BitVec 64 :=
 
 /-- The regions of the cuts up to the states' buffer, at the start `m`: the frame from RSP − 8, the GOT slots,
 the claim, the sponge. -/
-def ringRegions [Kraken.Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
+def ringRegions [Host] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(rspOf m - BitVec.ofNat 64 8, 18016), (gotAddr "malloc", 8), (gotAddr "memcpy", 8), (claimOf m, 48),
     (openRingLoc.ps m, 240)]
 
-theorem c0_regions [Kraken.Labels] (m : MachineData) : c0.regions (startG m) = ringRegions m := rfl
+theorem c0_regions [Host] (m : MachineData) : c0.regions (startG m) = ringRegions m := rfl
 
 /-! ## Ranges -/
 
@@ -75,12 +75,12 @@ theorem apart_symm {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) : Apart b k
   unfold Apart at h ⊢; omega
 
 section
-variable [Kraken.Labels] {σ : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {S size : Nat}
-  {rs : List (BitVec 64 × Nat)} {m : MachineData}
+variable [Host] {σ : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {S size : Nat}
+  {rs ix : List (BitVec 64 × Nat)} {m : MachineData}
 
 /-- **A region off the stack and apart from the frame's bytes above RSP is apart from the frame with its return
 slot.** -/
-theorem frame_apart (hF : FragmentFrame σ pool wp cell T sc S size rs m []) (hstk : StackOk m S) (hS : 8 ≤ S)
+theorem frame_apart (hF : FragmentFrame σ pool wp cell T sc S size rs m ix) (hstk : StackOk m S) (hS : 8 ≤ S)
     {b : BitVec 64} {n : Nat} (hn : 0 < n) (hoff : OffStack m S b n)
     (hap : RegionsApart [(rspOf m, size)] [(b, n)]) : Apart (rspOf m - BitVec.ofNat 64 8) (size + 8) b n := by
   have hnw : (rspOf m).toNat + size ≤ 2 ^ 64 := hF.2.1
@@ -100,7 +100,7 @@ end
 /-! ## The start's facts -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tlsIndex : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tlsIndex : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {b : RingBufs} {offset : Nat} {point sHat : List E} {m : MachineData}
 
 /-- The claim at the start is the `RingSwitchOpen`'s. -/

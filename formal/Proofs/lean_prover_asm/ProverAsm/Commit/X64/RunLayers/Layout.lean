@@ -34,7 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **A closure's layout**: what its precondition `pre` gives the proofs of its cuts. -/
-class Layout [Kraken.Labels] {α : Type} (pre : Nat → α → MachineData → Prop) (tab : outParam Label)
+class Layout [Host] {α : Type} (pre : Nat → α → MachineData → Prop) (tab : outParam Label)
     (env self blk : outParam (α → BitVec 64)) (N be b : outParam (α → Nat))
     (cells : outParam (α → List (BitVec 64 × BitVec 64)))
     (cellRegions offs : outParam (α → List (BitVec 64 × Nat))) : Prop where
@@ -83,7 +83,7 @@ theorem RegOk.cases {fsz : Nat} {m0 : MachineData}
 
 /-- **A region list of the shape every closure's is**: the pushes' frame, the captures, `memcpy`'s
 slot, the table, the frame, then regions off the stack. -/
-theorem regOk_of [Kraken.Labels] {fsz : Nat} {m0 : MachineData} {os rest : List (BitVec 64 × Nat)}
+theorem regOk_of [Host] {fsz : Nat} {m0 : MachineData} {os rest : List (BitVec 64 × Nat)}
     {e t : BitVec 64} (he : (e, 72) ∈ os) (hg : (gotAddr "memcpy", 8) ∈ os) (ht : (t, 32) ∈ os)
     (hrest : ∀ x ∈ rest, x ∈ os) :
     RegOk fsz m0 os ([(rspOf m0 - BitVec.ofNat 64 48, 56), (e, 72), (gotAddr "memcpy", 8), (t, 32),
@@ -100,7 +100,7 @@ theorem regOk_of [Kraken.Labels] {fsz : Nat} {m0 : MachineData} {os rest : List 
     exact .inr (.inr ⟨by omega, by omega, hrest x (List.mem_of_getElem? hr)⟩)
 
 /-- The entry's region list: the pushes' frame, the captures, `memcpy`'s slot, the table. -/
-theorem regOk_entry [Kraken.Labels] {fsz : Nat} {m0 : MachineData} {os : List (BitVec 64 × Nat)} {e t : BitVec 64}
+theorem regOk_entry [Host] {fsz : Nat} {m0 : MachineData} {os : List (BitVec 64 × Nat)} {e t : BitVec 64}
     (he : (e, 72) ∈ os) (hg : (gotAddr "memcpy", 8) ∈ os) (ht : (t, 32) ∈ os) :
     RegOk fsz m0 os [(rspOf m0 - BitVec.ofNat 64 48, 56), (e, 72), (gotAddr "memcpy", 8), (t, 32)] := by
   intro r x hr
@@ -112,7 +112,7 @@ theorem regOk_entry [Kraken.Labels] {fsz : Nat} {m0 : MachineData} {os : List (B
   | _ + 4, hr => cases hr
 
 /-- A load of a captured word, at an alias: its region's base. -/
-theorem alias_load [Kraken.Labels] {B : Cut} {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64}
+theorem alias_load [Host] {B : Cut} {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64}
     {L : List (BitVec 64 × Nat)} (hR : B.regions g = L) {r1 r off : Nat} {p1 v : BitVec 64}
     (h1 : (L[r1]?).map (·.1) = some p1) (hr : (L[r]?).map (·.1) = some v)
     (hw : wordOf d.dmem (p1 + BitVec.ofNat 64 off) 8 = v.toNat) :
@@ -166,7 +166,7 @@ theorem gC_ne [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {d : MachineD
   rw [this]
   rfl
 
-theorem gC_res [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j : Nat} :
+theorem gC_res [Host] {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j : Nat} :
     gC σ [(.rax, j)] [] env d j = d.regs.get64 .rax := by
   unfold gC
   simp

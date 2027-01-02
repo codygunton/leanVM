@@ -2,6 +2,9 @@ module
 
 public import ProverAsm.Bus.X64.Table.Jobs.Tabs
 public import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageClosure0Closure1
+public meta import ProverAsm.Bus.X64.Table.Jobs.Tabs
+public meta import ProverX64V3Clmul.Whir.Slots.Seg
+import ProverAsm.Heavy
 
 /-!
 # The job of `table_sumcheck::fold_and_message`: one vector folded
@@ -46,7 +49,7 @@ def vecChain : Option Tab := (vp.segT code 860 951 [] vecV1 vecL1 vecT0).bind (v
 
 end
 
-theorem vecChain_ok : vecChain.any (sameT · vecT1) = true := by decide +kernel
+theorem vecChain_ok : vecChain.any (sameT · vecT1) = true := by heavy_decide
 
 public section
 

@@ -90,13 +90,13 @@ private theorem progress_warm {Ep : MachineState → Prop} {rt : Runtime} {S Sr 
     hcb.counters hcb.memory K.fills B.pad B.malloc B.calloc B.realloc B.aligned B.free B.memset B.tls B.plt B.drain B.budget
     B.claim B.copyM B.linear (htb.symm ▸ B.lone) B.memcpy B.memcpyM B.mem B.fillB B.fillS B.fillD B.fillL).bind fun cut hx ↦ ?_
   rcases hx with hx | ⟨-, -, hx⟩
-  · exact .done _ (.inr hx.failure)
+  · exact .done _ (.inr ⟨hx.failure.1, hx.2.2, hx.failure.2⟩)
   refine hx.bind fun joined hx ↦ ?_
   rcases hx with hx | ⟨-, -, hx⟩
-  · exact .done _ (.inr hx.failure)
+  · exact .done _ (.inr ⟨hx.failure.1, hx.2.2, hx.failure.2⟩)
   refine hx.bind fun mid hx ↦ ?_
   rcases hx with hx | ⟨-, -, hx⟩
-  · exact .done _ (.inr hx.failure)
+  · exact .done _ (.inr ⟨hx.failure.1, hx.2.2, hx.failure.2⟩)
   refine hx.mono fun stop ⟨hpc, hE, _⟩ ↦ .inl ⟨hpc, ?_⟩
   obtain ⟨σ', lines, _, -, -, -, -, -, hD, -, hit, -, hs, -⟩ := BuildPostRtTabs.toEnd hE.1
   have h := ProverAsm.Layout.X64.Build.Back.placed_of_build W.buildPre hp hD hs

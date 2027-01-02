@@ -113,7 +113,7 @@ def DispP (m0 : MachineData) (g : Nat → BitVec 64) (_ : MachineData) : Prop :=
 
 omit [Host] in
 /-- A 4-byte load is the word `wordOf` reads. -/
-theorem load4 [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load4 [Host] (env : Env) (r off : Nat) :
     env.load r off 4 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 4) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ProverAsm.Runtime.LibcWitness.wordOf_eq_ofBytes]
   congr 3

@@ -75,7 +75,7 @@ theorem foldArgs_of (hN : N ∈ chunkCounts) (h1 : (s.reg .rsp).toNat + 24 ≤ 2
   · exact ⟨by rw [hl]; exact h4 rfl, (arr (by decide)).1, (arr (by decide)).2, w8, by rw [show foldOut s 64 = BitVec.ofNat 64 (foldWord s (s.reg .rsp) 16) from rfl, out]; exact w16⟩
 
 /-- **`FoldGroupPre N S`** from `foldParts`. -/
-theorem foldGroupPre_of [Kraken.Labels] {S : Nat} (h : (foldParts N S s).all (·.2 ()) = true) : FoldGroupPre N S (foldWs s N) (foldCs s) (s.reg .rcx).toNat (foldSlots s N) (foldStart s N) (foldOut s N) s.data := by
+theorem foldGroupPre_of [Host] {S : Nat} (h : (foldParts N S s).all (·.2 ()) = true) : FoldGroupPre N S (foldWs s N) (foldCs s) (s.reg .rcx).toNat (foldSlots s N) (foldStart s N) (foldOut s N) s.data := by
   simp only [foldParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   obtain ⟨a0, a1, a2, ⟨⟨⟨⟨a3, a4⟩, a5⟩, a6⟩, a7⟩, a8, ⟨a9, b0⟩, ⟨⟨⟨b1, b2⟩, b3⟩, b4⟩, b5, b6, ⟨b7, b8⟩, ⟨⟨b9, c0⟩, c1⟩, ⟨c2, c3⟩, c4, c5⟩ := h
   have hN : N ∈ chunkCounts := List.contains_iff_mem.mp a0

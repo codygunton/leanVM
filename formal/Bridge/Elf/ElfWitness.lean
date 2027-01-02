@@ -197,6 +197,11 @@ def flatSecsOk {Instr Const : Type} (l : Sizes) :
     decide (s₁.vaddr + s₁.byteLen ≤ s₂.vaddr) &&
     flatSecsOk l (s₂ :: rest) (k + s₁.prog.length + 1)
 
+/-- **The sections' ranges**: the address and the byte length of each section that has a byte. `flattenProg`'s
+`.word` fillers are no section, so they are in none. -/
+def flatSecRanges {Instr Const : Type} (secs : List (FlatSec Instr Const)) : List (Nat × Nat) :=
+  (secs.filter fun s => 0 < s.byteLen).map fun s => (s.vaddr, s.byteLen)
+
 end
 
 public section
@@ -495,6 +500,76 @@ theorem flatSecsOk_addrOf {Instr Const : Type} (l : Sizes) (zeroConst : Const)
       rw [← BitVec.ofNat_add]
     rw [hadd]
     exact congrArg Int64.ofNat hpref
+
+private theorem flatSecsOk_byteLen {Instr Const : Type} (l : Sizes) :
+    ∀ (secs : List (FlatSec Instr Const)) (k m : Nat) (hm : m < secs.length),
+      flatSecsOk l secs k = true → progByteSize l secs[m].prog (k + flatOffsetOf secs m) = secs[m].byteLen
+  | [], _, _, hm, _ => by simp at hm
+  | [s], k, 0, _, hok => by
+    simp only [flatSecsOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+    simpa [flatOffsetOf] using hok.1
+  | [s], _, _ + 1, hm, _ => by simp at hm
+  | s₁ :: s₂ :: rest, k, 0, _, hok => by
+    simp only [flatSecsOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+    simpa [flatOffsetOf] using hok.1.1
+  | s₁ :: s₂ :: rest, k, m + 1, hm, hok => by
+    simp only [flatSecsOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+    have hm' : m < (s₂ :: rest).length := by simp at hm; omega
+    have ih := flatSecsOk_byteLen l (s₂ :: rest) (k + s₁.prog.length + 1) m hm' hok.2
+    simp only [flatOffsetOf, List.getElem_cons_succ]
+    rw [show k + (s₁.prog.length + 1 + flatOffsetOf (s₂ :: rest) m) =
+      k + s₁.prog.length + 1 + flatOffsetOf (s₂ :: rest) m by omega]
+    exact ih
+
+private theorem flatOffsetOf_le {Instr Const : Type} (zeroConst : Const) :
+    ∀ (secs : List (FlatSec Instr Const)) (m : Nat) (hm : m < secs.length),
+      flatOffsetOf secs m + secs[m].prog.length ≤ (flattenProg zeroConst secs).length
+  | [], _, hm => by simp at hm
+  | [s], 0, _ => by simp [flatOffsetOf, flattenProg]
+  | [s], _ + 1, hm => by simp at hm
+  | s₁ :: s₂ :: rest, 0, _ => by simp [flatOffsetOf, flattenProg]
+  | s₁ :: s₂ :: rest, m + 1, hm => by
+    have ih := flatOffsetOf_le zeroConst (s₂ :: rest) m (by simp at hm ⊢; omega)
+    simp only [flatOffsetOf, flattenProg, List.getElem_cons_succ, List.length_append,
+      List.length_singleton] at ih ⊢
+    omega
+
+/-- **Each section's range is the bytes of its directives** in the flattened `Executable`: section `m` is the
+directives from `flatOffsetOf secs m` on, the first at the section's address, and their sizes add up to its byte
+length. -/
+theorem flatSecsOk_range {Instr Const : Type} (l : Sizes) (zeroConst : Const)
+    (secs : List (FlatSec Instr Const)) (hstart : l.start = flatStartAddr secs)
+    (hok : flatSecsOk l secs 0 = true) {m : Nat} (hm : m < secs.length) :
+    flatOffsetOf secs m + secs[m].prog.length ≤ (flattenProg zeroConst secs).length ∧
+      (l.apply (flattenProg zeroConst secs)).addrOf (flatOffsetOf secs m) = Int64.ofNat secs[m].vaddr ∧
+      (l.apply (flattenProg zeroConst secs)).sizeBefore (flatOffsetOf secs m + secs[m].prog.length) =
+        (l.apply (flattenProg zeroConst secs)).sizeBefore (flatOffsetOf secs m) + secs[m].byteLen := by
+  obtain ⟨t, ht⟩ := flat_isInfixAt zeroConst secs m hm
+  have hle := flatOffsetOf_le zeroConst secs m hm
+  refine ⟨hle, flatSecsOk_addrOf l zeroConst secs hstart hok hm, ?_⟩
+  have htake : (flattenProg zeroConst secs).take (flatOffsetOf secs m + secs[m].prog.length) =
+      (flattenProg zeroConst secs).take (flatOffsetOf secs m) ++ secs[m].prog := by
+    rw [List.take_add, ← ht, List.take_left' rfl]
+  have hb := flatSecsOk_byteLen l secs 0 m hm hok
+  rw [Nat.zero_add, progByteSize_eq_spanSize] at hb
+  rw [sizeBefore_apply_eq_spanSize, sizeBefore_apply_eq_spanSize, htake, spanSize_append,
+    List.length_take, Nat.min_eq_left (by omega), Nat.zero_add, hb]
+
+/-- **The law of `flatSecRanges`**: each range has a byte and is the bytes of consecutive directives of the
+flattened `Executable`, the first at its start, their sizes adding up to its length. -/
+theorem flatSecRanges_law {Instr Const : Type} (l : Sizes) (zeroConst : Const)
+    (secs : List (FlatSec Instr Const)) (hstart : l.start = flatStartAddr secs)
+    (hok : flatSecsOk l secs 0 = true) :
+    ∀ s ∈ flatSecRanges secs, 0 < s.2 ∧ ∃ k n, k + n ≤ (flattenProg zeroConst secs).length ∧
+      (l.apply (flattenProg zeroConst secs)).addrOf k = Int64.ofNat s.1 ∧
+      (l.apply (flattenProg zeroConst secs)).sizeBefore (k + n) =
+        (l.apply (flattenProg zeroConst secs)).sizeBefore k + s.2 := by
+  intro s hs
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hs
+  obtain ⟨hx, hpos⟩ := List.mem_filter.mp hx
+  obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hx
+  obtain ⟨h1, h2, h3⟩ := flatSecsOk_range l zeroConst secs hstart hok hm
+  exact ⟨of_decide_eq_true hpos, _, _, h1, h2, h3⟩
 
 /-- If all labels in `prog` are distinct (`Nodup`), then `.label l` at index `idx` is the first
 occurrence of `.label l` in `prog` (`findIdx? = some idx`). -/

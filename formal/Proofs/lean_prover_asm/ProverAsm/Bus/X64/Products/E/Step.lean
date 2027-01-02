@@ -337,7 +337,7 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     hlv1.keep hpre hpost.2.2.2.1 fun x ⟨r, hr, hx⟩ => hmiss x ⟨r, List.mem_append_left _ hr, hx⟩
   have hkl : ∀ b ∈ σ0.live, b ∈ σ'.live := by
     intro b hb
-    rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb]
+    rcases hal.2 with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb]
   refine ⟨hce, fresh2_none (by
       show (baseRs ++ constRs ++ []).length ≤ 24; rw [List.append_nil, baseRs_constRs_length]),
     fun q hq => by simp [cut2] at hq,

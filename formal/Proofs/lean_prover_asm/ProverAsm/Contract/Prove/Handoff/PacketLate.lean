@@ -38,7 +38,7 @@ open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 public section
 
 section
-variable [Kraken.Labels] {S T tlsOff : Nat} {σ : RtState} {pool wp cell tb : BitVec 64} {sc : Scratches} {d : DataMem} {m : MachineData} {M : BitVec 64 → Prop} {q : BitVec 64}
+variable [Host] {S T tlsOff : Nat} {σ : RtState} {pool wp cell tb : BitVec 64} {sc : Scratches} {d : DataMem} {m : MachineData} {M : BitVec 64 → Prop} {q : BitVec 64}
 
 /-- **A byte that a dispatch and the pool's threads do not use**: it is none of the pool's memory and of what the threads write late, not in the dispatcher's `WORKER_ID` and in none
 of the statics whose values a call reads. -/
@@ -59,7 +59,7 @@ theorem not_shared_of (hP : PoolReady σ T pool wp cell sc d) (h1 : ¬ PoolLate 
     · exact h1 (.inr ⟨by omega, .inr ⟨i, h0, hi, hx⟩⟩)
   · exact h1 (.inr ⟨hT, .inl hx⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The callees' stack and the frame of 2888 bytes with its return slot are in one region. -/
 theorem code_region (h : StackOk m S) (h8 : 8 ≤ S) (hnw : NoWrap (rspOf m) 2888) (hq : scratchRet m S q ∨ Fragment.InFrag m 2888 q) :
     InRange (rspOf m - BitVec.ofNat 64 S) (S + 2888) q := by
@@ -164,7 +164,7 @@ open ProverAsm.Commit.X64.Keep (ImageSource)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat}
   {img : MemoryImage κ} {steps : Array Step} {hold freed : List (BitVec 64 × Nat)} {a : BuildArgs} {m cut m' : MachineData} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {w : ProverAsm.Model.Witness.Columns.StackWitness}
 

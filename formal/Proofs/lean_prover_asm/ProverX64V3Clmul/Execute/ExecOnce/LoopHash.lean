@@ -54,7 +54,7 @@ structure HshG (g1 : Nat → BitVec 64) (e p : BitVec 64) (n : Nat) (g : Nat →
   ptr : g 96 = p
 
 /-- **At 647**: `j` bytes hashed, `j` even, two more there. -/
-structure P647 [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure P647 [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (e p : BitVec 64) (s : String) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 bl M g d where
   gh : HshG g1 e p s.utf8ByteSize g
@@ -65,7 +65,7 @@ structure P647 [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List
   left : g 93 = BitVec.ofNat 64 (s.utf8ByteSize / 2 * 2 - j)
 
 /-- **At 662**: the last byte of an odd count. -/
-structure P662 [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure P662 [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (e p : BitVec 64) (s : String) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 bl M g d where
   gh : HshG g1 e p s.utf8ByteSize g
@@ -74,7 +74,7 @@ structure P662 [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List
   st : g 92 = BitVec.ofNat 64 (bytesHash s (s.utf8ByteSize - 1))
 
 /-- **At 670**: the bytes hashed. -/
-structure P670 [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure P670 [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (e p : BitVec 64) (s : String) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 bl M g d where
   gh : HshG g1 e p s.utf8ByteSize g
@@ -176,7 +176,7 @@ theorem zext8 {b : Nat} (hb : b < 256) :
   omega
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The low bit of a count, tested on a byte. -/
 theorem even8 {j n : Nat} (h : E.vars j = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :

@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.Stop
 public import ProverX64V3Clmul.Pool.Fixups.Common
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
+import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), `row(5)`: the drain's end to the last chunk
@@ -80,7 +81,7 @@ end
 
 /-- **After `push_mut`**: table `5` before the row's push (`PreOk`), the new chunk among its
 chunks. -/
-def qPm [Kraken.Labels] (r : DC) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
+def qPm [Host] (r : DC) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ b σc y, r.PreOk d b σc y
 
 end
@@ -292,7 +293,8 @@ theorem drained_mret (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (
     ⟨⟨hRP, by rw [hrdi1]; exact r.cb_pos, .of_push P.align hr1 (hm.df.trans hdf)⟩, hU.hin.onStk hr1⟩ (fun m2 hq ↦ ?_) (by simpa using hcov)
     hborn (by decide) rfl
     fun st2 hq ↦ ⟨fresh2_none (by simp [mretCut, mkCut, rs0]),
-      fun q hq ↦ by simp [mretCut, mkCut] at hq, hmod, fun hp0 ↦ ?_⟩
+      fun q hq ↦ by simp [mretCut, mkCut] at hq, hmod,
+      fun h0 ↦ let ⟨⟨_, hal⟩, _⟩ := hq; ProverAsm.Runtime.cause_of_null hal.2.1 h0, fun hp0 ↦ ?_⟩
   · obtain ⟨⟨σ', hal⟩, hdf2⟩ := hq
     refine ⟨hdf2, ⟨hal.1.1.1, hU.hin.kept hU.full hRP hal.1⟩, fun a ha ↦ ?_⟩
     rcases Push.chg hb H0 hr1 hal.1 (X := fun _ ↦ False) (fun _ h ↦ h.elim) ha with h | h | h
@@ -319,15 +321,16 @@ theorem drained_mret (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (
 theorem mret_stop (hU : Under ρ k r.ctx)
     {st' : MachineState} (hA : r.At k (mretCut keccakT) r.qMret g st)
     (hm : Match ((mretCut keccakT).envAt k g st.data) wMret.S0 st'.data)
+    (hc : CondsOk ((mretCut keccakT).envAt k g st.data) [(nullC, true)])
     (hpc : st'.pc = Host.addrOf (k + 10706)) :
     Eventually ρ.tr ρ.Stp st' := by
-  obtain ⟨hg, -⟩ := hA.p
+  obtain ⟨hg, -, -, hnull, -⟩ := hA.p
   have hrs : (mretCut keccakT).rs = rs0 ++ [] := rfl
   obtain ⟨h0, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)
   obtain ⟨d', pc'⟩ := st'
   simp only at hpc hm
   subst hpc
-  exact RC.stop_at hU.hin hA h0 hm mem_drained.2.2.2.1 fun m h1 h2 h3 ↦ Placed.Cells.stop_alloc hU.ok hU.code allocErrK_walk h1 h2 h3
+  exact RC.stop_at hU.hin hA h0 hm mem_drained.2.2.2.1 fun m h1 h2 h3 ↦ Placed.Cells.stop_alloc hU.ok hU.code allocErrK_walk h1 h2 h3 (hnull (nullC_true hc.1))
 
 end
 

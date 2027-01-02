@@ -21,7 +21,7 @@ the open runs after it.
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup gOf_low edgeOk2_low endsL flag flag_lit)
@@ -38,7 +38,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The peeked run `j`**, read at `q440` (region 17, ghost 104). -/
-def Q440 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def Q440 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF identityPairs eq m0 g ∧ 16 * index ≤ (g 102).toNat ∧ (g 102).toNat < (g 32).toNat ∧
     ∃ T, j < identityPairs.length ∧ g 104 = pairsP m0 + BitVec.ofNat 64 (16 * j) ∧
@@ -49,7 +49,7 @@ def Q440 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq :
         add4 T (openSum (g 32).toNat (fR eq V) (g 102).toNat (identityPairs.drop j)) ∧ QF T g d
 
 /-- **A run in the blocks' loop**, from the block at `p`. -/
-structure RunF [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+structure RunF [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   lf : LF identityPairs eq m0 g
   fst : 16 * index ≤ p
@@ -64,7 +64,7 @@ structure RunF [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat))
     QF T g d ∧ RS S g
 
 /-- The blocks' head: the block at the pair in R13 (ghost 54). -/
-def QK4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def QK4 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   RunF pairs identityPairs eq V index m0 (g 54).toNat g d
 
@@ -76,10 +76,11 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 omit [Host] in
 /-- The loops' words kept by an edge that keeps their ghosts. -/
-theorem lf_keep [Kraken.Labels] {g : Nat → BitVec 64} (hL : LF identityPairs eq m0 g) {σ : List (Nat × Sym)}
+theorem lf_keep [Host] {g : Nat → BitVec 64} (hL : LF identityPairs eq m0 g) {σ : List (Nat × Sym)}
     {env : Env} (hv : env.vars = g) (hk : keeps σ lfG = true) (h3 : gOf σ env 3 = g 3) :
     LF identityPairs eq m0 (gOf σ env) := by
   have kv : ∀ j ∈ lfG, gOf σ env j = g j := fun j hj => by rw [keeps_eval hk hj, hv]
@@ -159,7 +160,7 @@ theorem r427_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     (hS : 3840 ≤ S) (V : Array E) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 r427
       (fun g d => QR4 pairs identityPairs eq V index m0 j g d) g st) :
-    Eventually (step1 Host.exe)
+    Eventually C.tr
       (Head4 pairs rows identity values r identityPairs eq dst index S k m0 V (g 102).toNat j) st := by
   obtain ⟨hB, tq, mq, hL, hfst, hpos, T, hit, hpast, hmsg, hT⟩ := hA.p
   have hfx := hA.fixed
@@ -171,7 +172,7 @@ theorem r427_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
       decide (peekV 56 g = 0#64) := by rw [and64, eq64]; rfl
   have h3 : ∀ {σ : List (Nat × Sym)} {Sy : SState} {B : Cut2}, edgeOk2 σ r427 B 17 Sy limM = true →
       gOf σ env 3 = g 3 := fun hok => by rw [gOf_low (edgeOk2_low hok) (show 3 < 18 by decide)]; rfl
-  refine At2.walk hp hA (cuts := [r427.i, q440.i, k459.i, f1243.i]) (jt := jumpTargets) w427
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [r427.i, q440.i, k459.i, f1243.i]) (jt := jumpTargets) w427
     ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -285,7 +286,7 @@ theorem q440_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     (hS : 3840 ≤ S) (V : Array E) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 q440
       (Q440 pairs identityPairs eq V index m0 j) g st) :
-    Eventually (step1 Host.exe)
+    Eventually C.tr
       (Peeked4 pairs rows identity values r identityPairs eq dst index S k m0 V (g 102).toNat j) st := by
   obtain ⟨hB, tq, mq, hL, hfst, hpos, T, hj, g104, c0, c1, g48, hpast, hmsg, hT⟩ := hA.p
   have hfx := hA.fixed
@@ -309,7 +310,7 @@ theorem q440_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
         simp [h, this]
     · have : BitVec.ofNat 64 identityPairs[j].1 ≠ g 102 := fun h' => h (by rw [← h', toNat_ofNat_lt hst])
       simp [h, show ¬identityPairs[j].1 < (g 102).toNat by omega, this]
-  refine At2.walk hp hA (cuts := [r427.i, k459.i, f1243.i]) (jt := jumpTargets) w440
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [r427.i, k459.i, f1243.i]) (jt := jumpTargets) w440
     ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

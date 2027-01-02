@@ -39,7 +39,7 @@ of 16 bytes, the value's
 address `ps` and its formatter's: the value a `String` (its pointer `q` at `8`, its length `sl` at
 `16`, below `2^63`), formatted by `stringDisplayLabel`; RDI the 24 bytes of the returned `String`
 (`OutOk`); `format_inner`'s two constants (`FmtConstsAt`); every byte the call reads `ReadOk`. -/
-def TwiceFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def TwiceFormatPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let a := reg m .rdx
   ∃ ps q sl : Nat, RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ a.toNat % 2 = 0 ∧
     reg m .rsi = addrOf twiceTemplateLabel ∧ BytesAt m.dmem (reg m .rsi) twiceTemplateBytes ∧

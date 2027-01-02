@@ -101,7 +101,7 @@ theorem onlyIn_spec {S : SState} {r sz : Nat} {ok : List (Nat × Nat)} (h : only
 /-! ## Bytes at a leaf -/
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-- A byte the leaf did not write: the cut's. -/
 theorem byte_kept (hm : Match env S m) {r : Nat} {b : BitVec 64} {n : Nat}

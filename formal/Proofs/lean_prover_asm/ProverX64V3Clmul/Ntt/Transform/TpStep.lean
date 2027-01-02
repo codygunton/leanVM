@@ -34,7 +34,7 @@ set_option Elab.async false
 /-! ## The facts from 291 on -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The facts from 291 on**: memory and the runtime after the call, the plan's numbers, the closure's values, and
 `IN_TASK`'s address the thread's block and the byte's offset. -/
@@ -56,7 +56,7 @@ def Call.InlT (c : Call) (Sc : Nat) (it : BitVec 64) (g : Nat → BitVec 64) (d 
 def Call.PoolT (c : Call) (Sc : Nat) (it : BitVec 64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   c.TpAt Sc it g d ∧ 2 ≤ c.tpTasks ∧ 2 ≤ c.T
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- There is a task: a tile has at most the message's rows. -/
 theorem Call.tpTasks_pos (c : Call) : 0 < c.tpTasks := by
   have h0 : 0 < ProverAsm.Model.Ntt.tileRows c.a.numNtts (2 ^ (c.a.N - c.a.start)) :=
@@ -128,7 +128,7 @@ theorem Call.knowByte {A : Cut2} (h7 : A.rs[7]? = some (81, 1)) {P : (Nat → Bi
 
 omit [Host] in
 /-- `σ291`'s ghosts. -/
-theorem σ291_vals [Kraken.Labels] (E : Env) :
+theorem σ291_vals [Host] (E : Env) :
     gOf σ291 E 81 = BinOp.apply .add .W64 (E.vars 30) (addrOf inTaskDtpoffLabel) ∧
       ∀ j, j ≠ 81 → gOf σ291 E j = E.vars j := by
   refine ⟨rfl, fun j hj => gOf_none ?_ E⟩
@@ -193,7 +193,7 @@ theorem Call.tpLeaf (hp : Pre c) (hit : c.ItOk it) {A B : Cut2} (hAr : A.rs = ga
 omit [Host] in
 /-- **The two tests of the dispatch's head**: fewer than two tasks, one thread or none. The second is the passes' own
 (`head_tests`): the same code adds `TOPOLOGY`'s counts. -/
-theorem tp_tests [Kraken.Labels] {E : Env} {n T perf eff : Nat} (hn : (E.vars 31).toNat = n)
+theorem tp_tests [Host] {E : Env} {n T perf eff : Nat} (hn : (E.vars 31).toNat = n)
     (t0 : E.load 5 0 8 = BitVec.ofNat 64 perf) (t8 : E.load 5 8 8 = BitVec.ofNat 64 eff) (hT : T = perf + eff)
     (hT60 : T < 2 ^ 60) :
     SBool.eval E (.cmp .ult .W64 (.var 31) (.lit 2)) = decide (n < 2) ∧

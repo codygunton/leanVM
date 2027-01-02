@@ -37,7 +37,7 @@ open ProverAsm.Threads.X64 (TextOk)
 
 /-- **`RunStepOff` has no step at a place of the library that is no entry of a memory call** (`__tls_get_addr`'s
 body, where the PLT jump lands; `malloc`; `__cxa_thread_atexit_impl`). -/
-theorem runStepOff_none [Kraken.Labels] {lib : Int64 → Prop} {exe : Executable} {rt : Runtime}
+theorem runStepOff_none [Host] {lib : Int64 → Prop} {exe : Executable} {rt : Runtime}
     {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : MachineState → Prop} (hl : lib st.pc)
     (h1 : st.pc ≠ Kraken.label! "memcpy") (h2 : st.pc ≠ Kraken.label! "memmove")
     (h3 : st.pc ≠ Kraken.label! "memset") (h4 : st.pc ≠ Kraken.label! "bcmp") :
@@ -52,7 +52,7 @@ theorem runStepOff_none [Kraken.Labels] {lib : Int64 → Prop} {exe : Executable
 /-- **An old-form claim run from such a place is at its end there**: its end `Q` (a return to the trampoline, or a
 stop label, neither a place of the library) must hold of the library's state, so no tls, allocating or
 destructor-registering claim has an old-form run. -/
-theorem eventually_off_lib [Kraken.Labels] {lib : Int64 → Prop} {exe : Executable} {rt : Runtime}
+theorem eventually_off_lib [Host] {lib : Int64 → Prop} {exe : Executable} {rt : Runtime}
     {Rd Wr : BitVec 64 → Prop} {Q : MachineState → Prop} {st : MachineState} (hl : lib st.pc)
     (h1 : st.pc ≠ Kraken.label! "memcpy") (h2 : st.pc ≠ Kraken.label! "memmove")
     (h3 : st.pc ≠ Kraken.label! "memset") (h4 : st.pc ≠ Kraken.label! "bcmp")
@@ -66,14 +66,14 @@ theorem eventually_off_lib [Kraken.Labels] {lib : Int64 → Prop} {exe : Executa
 /-- **One step inside a claim's segment**, its accesses within `Rd` and `Wr`: an instruction at no place of the
 library, a call of `memcpy`, `memmove`, `memset`, `bcmp` or `calloc` (`LeafCallIn`), or of `Once::call`
 (`OnceCallIn`), each taken as one step. -/
-def ClaimStep [Kraken.Labels] (lib : Int64 → Prop) (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
+def ClaimStep [Host] (lib : Int64 → Prop) (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   (¬ lib st.pc ∧ step1In exe Rd Wr st post) ∨ LeafCallIn rt Rd Wr st post ∨ OnceCallIn exe rt Rd Wr st post
 
 /-- **The allocator's call at `st` came back at `st'` with none** (the cause of a stop for want of memory, lane B's
 `short`): a return (RSP up by `8`, which a `pause` of `AllocCall` is not) from `malloc`, `calloc` or `realloc` with
 RAX `0`, or from `posix_memalign` with a nonzero EAX. -/
-def NullAt [Kraken.Labels] (st st' : MachineState) : Prop :=
+def NullAt [Host] (st st' : MachineState) : Prop :=
   rspOf st'.data = rspOf st.data + 8#64 ∧
     ((st.pc = Kraken.label! "malloc" ∨ st.pc = Kraken.label! "calloc" ∨ st.pc = Kraken.label! "realloc") ∧
         reg st'.data .rax = 0 ∨

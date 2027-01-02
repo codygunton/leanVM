@@ -31,18 +31,18 @@ variable {Trace Block : Type}
 
 /-- At the jump: the result an error, RAX (ghost 47) its variant's index, R15 (48) its first word
 `xor` `2^63`. -/
-def QDispatch [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input)
+def QDispatch [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input)
     (r : Run) (dp : DataMem) (rb : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PF C c x r dp rb rb 0 0 g d ∧ (∀ bs, r.cpu C x ≠ .ok bs) ∧
     g 47 = BitVec.ofNat 64 (errIdx (r.cpu C x)) ∧ g 48 = BitVec.ofNat 64 (2 ^ 63) ^^^ g 70
 
 /-- At `.LBB32_27`: the result a proof. -/
-def QOk [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
+def QOk [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (dp : DataMem) (rb : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PF C c x r dp rb rb 0 0 g d ∧ ∃ bs, r.cpu C x = .ok bs
 
 /-- A 4-byte load is the word `wordOf` reads. -/
-theorem load4 [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load4 [Host] (env : Env) (r off : Nat) :
     env.load r off 4 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 4) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, LibcWitness.wordOf_eq_ofBytes]
   congr 3

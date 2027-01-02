@@ -36,12 +36,12 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
 
 /-- What the run from the entry `m0` may write: the stack, the result, the dispatch's bytes, and
 bytes the runtime owned or that were unmapped at the entry (`Born`: `malloc`'s blocks). -/
-def WC [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (L0 : Nat → BitVec 64 × Nat) (m0 : MachineData)
+def WC [Host] (S : Nat) (σ : RtState) (X : Disp) (L0 : Nat → BitVec 64 × Nat) (m0 : MachineData)
     (q : BitVec 64) : Prop :=
   scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q ∨ X.W L0 m0.dmem q ∨ Born σ m0 q
 
 /-- **The run's state at `m`** from the entry `m0`, the runtime at `σc`, the scratches' lines `Lc`. -/
-structure CRun [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+structure CRun [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (L0 : Nat → BitVec 64 × Nat) (m0 : MachineData) (σc : RtState) (Lc : Nat → BitVec 64 × Nat)
     (m : MachineData) : Prop where
   frame : Frame rt σ σc (WC S σ X L0 m0) (Gf σ X L0 m0) m0 m
@@ -56,7 +56,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc σc' : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc σc' : RtState} {X : Disp}
   {L0 Lc : Nat → BitVec 64 × Nat} {m0 m m' : MachineData}
 
 /-- The workers' entries at `m`, in terms of `m0`'s. -/
@@ -233,7 +233,7 @@ theorem CRun.walk (C : CRun rt S σ X L0 m0 σc Lc m) (hrt : RtPre rt S σ m0)
     (fun q hq ↦ ⟨fun hw ↦ C.shared_off hrt hsh0 hq (FillTab.scratchRet_of_scratch (hWr q hw)), id⟩)
     C.live (fun i hi hpos ↦ (C.disp.tls i hi).2.1 hpos) (fun _ _ _ _ h ↦ h) fun _ hb ↦ .inl hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The weights read only their block. -/
 theorem weightsAt_congr {d d' : DataMem} {wp : BitVec 64} {W8 : Nat}
     (hd : ∀ i < 192 * W8, d'.get? (wp + BitVec.ofNat 64 i) = d.get? (wp + BitVec.ofNat 64 i)) :

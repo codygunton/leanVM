@@ -54,7 +54,7 @@ theorem and_mask16 {n : Nat} (hn : n < 2 ^ 64) :
   rfl
 
 /-- **The code's `live`**: the block's rows past `z0`, to a multiple of `16`, at most `len`. -/
-theorem liveOf_eval [Kraken.Labels] {env : Env} {rb : Sym} {rows z L : Nat}
+theorem liveOf_eval [Host] {env : Env} {rb : Sym} {rows z L : Nat}
     (hrb : rb.eval env = BitVec.ofNat 64 rows) (h29 : env.vars 29 = BitVec.ofNat 64 z)
     (h33 : env.vars 33 = BitVec.ofNat 64 L) (hr : rows + 15 < 2 ^ 64) (hz : z < 2 ^ 64) (hL : L < 2 ^ 64) :
     (liveOf rb).eval env = BitVec.ofNat 64 (min (roundUp16 (rows - z)) L) := by

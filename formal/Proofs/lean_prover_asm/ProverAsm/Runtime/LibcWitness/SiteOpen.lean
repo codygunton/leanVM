@@ -123,7 +123,7 @@ theorem open_from (hfx : ∀ S', rt.budget ≤ S' → FutexWakeSpec S') (hstk : 
   suffices key : ∀ n st, μ st = n → J st → Kept o.data.dmem st.data.dmem → WordAt st.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0 →
       SameOutside o.data.dmem st.data.dmem (fun q ↦ SiteW S T wp priv o.data.dmem m q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q) →
       Eventually (step1 Host.exe) (Opens S T wp priv o m J) st from
-    .step _ _ (step1In_fr hq.opens) fun st ⟨⟨h1, h2⟩, hf⟩ =>
+    NativeRustcX64.Eventually.bind (.one (step1In_fr hq.opens)) fun st ⟨⟨h1, h2⟩, hf⟩ =>
       key _ st rfl h2 hf.2 h1 fun q hq => hf.1 q fun h => hq (.inr h)
   intro n
   induction n using Nat.strongRecOn with
@@ -135,12 +135,12 @@ theorem open_from (hfx : ∀ S', rt.budget ≤ S' → FutexWakeSpec S') (hstk : 
         fun q h => (hf.1 q fun h' => h (.inl (hW q h'))).trans (hs q h)
     rcases hq.quiet st hJ with ⟨h1, h2, h3⟩ | ⟨a, -, h⟩ | ⟨a, ha, -, h⟩ | ⟨S', hbu, hS, hr, hpc, hpre, hdf, hpost⟩
     · exact .done _ ⟨hJ, h1, h2, h3, hk, hw, hs⟩
-    · refine .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ => go _ st' ?_ h1 h2
+    · refine NativeRustcX64.Eventually.bind (.one (step1In_fr h)) fun st' ⟨h1, h2⟩ => go _ st' ?_ h1 h2
       rintro q (h | h)
       · exact .inl h
       · obtain ⟨i, hi, rfl⟩ := InRange.offset h
         exact .inr (.inl (slot_scratchRet hstk hi))
-    · refine .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ => go _ st' (fun q h => ?_) h1 h2
+    · refine NativeRustcX64.Eventually.bind (.one (step1In_fr h)) fun st' ⟨h1, h2⟩ => go _ st' (fun q h => ?_) h1 h2
       rcases ha with rfl | ⟨i, h0, hi, hon, rfl⟩
       · exact .inr (.inr (.inl h))
       · obtain ⟨e1, e2⟩ := started_congr (d := st.data.dmem) (d' := o.data.dmem) hT
@@ -160,7 +160,7 @@ theorem open_run (hfx : ∀ S, FutexWakeSpec S) (hstk : StackOk m (S + drainFram
   open_from (fun S' _ => hfx S') hstk hrt P hpv hq
 
 /-- **The memory at the call is `m`'s**, but on `drain`'s stack and the started workers' parker words. -/
-theorem Opens.eq {st : MachineState} (h : Opens S T wp priv o m J st) (hq : QuietOpen Host.exe rt S T wp σ slot priv o m J μ)
+theorem Opens.eq {st : MachineState} {e : Executable} (h : Opens S T wp priv o m J st) (hq : QuietOpen e rt S T wp σ slot priv o m J μ)
     (hen : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0) (hstk : StackOk m (S + drainFrame)) {q : BitVec 64}
     (h1 : ¬ scratch m (S + drainFrame) q) (h2 : ¬ Prk T wp o.data.dmem q) : st.data.dmem.get? q = m.dmem.get? q := by
   have hl := (hq.last st h.j h.pc h.rsp h.rdi).2

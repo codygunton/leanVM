@@ -51,7 +51,7 @@ open LeanVM.Prover (Exec.BitsDest)
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem tagD_eval {t : Nat} (h : env.load 2 24 4 = BitVec.ofNat 64 t) (ht : t < 2 ^ 32) :
     tagD.eval env = !decide (t = 1) := by

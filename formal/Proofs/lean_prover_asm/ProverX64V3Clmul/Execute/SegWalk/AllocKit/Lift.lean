@@ -26,10 +26,10 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-variable [Kraken.Labels] {c : HCtx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
+variable [Host] {c : HCtx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
   {tb1 : Option GPowHdr} {m1 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A later piece writes what the handler writes**, RSP the same. -/
 theorem W_at (hr : rspOf m1 = rspOf c.m0) : (c.at σ1 h1 s1 tb1 m1).W = c.W := by
   funext p

@@ -63,7 +63,7 @@ theorem m8_table : ∀ m < 256, CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVe
   decide +kernel
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `m8B` tests `num_ntts` modulo `8`. -/
 theorem m8_eval {n : Nat} (h29 : env.vars 29 = BitVec.ofNat 64 n) :
@@ -128,7 +128,7 @@ theorem w180_0r : edgeOk2 [(28, .var 54), (39, .load 1 8 8)] c180 c196r 7 (after
 /-! ## The facts at `c180`, `c196` and `c430` -/
 
 section
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 /-- **The plan computed**: the facts at `c157`, and `max_g` (ghost `27`), the L2 budget's layers. -/
 def Call.PPlan (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

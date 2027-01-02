@@ -69,7 +69,7 @@ abbrev tBlocks (cc : Fin 8) (cp pp : BitVec 64) (hv : VecHdr) : List Region :=
 holding the three blocks; the frees' words, the words' capacity and pointer at `512`, `160`; the
 cells and the words in their blocks; RAX the word `j`'s address, RCX the words left in bytes,
 R13 `4 j`, RBP `4 n`, RBX the segment; the row's words `v`. -/
-structure HeadW [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
+structure HeadW [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (ws : List (K × K))
     (v : RowV) (sj : SegMem GPow) (j : Nat) (σ1 : RtState) (h1 : SegHdrs) (tb1 : Option GPowHdr)
     (hk' : VecHdr) (cp pp : BitVec 64) (hv : VecHdr) (m : MachineData) : Prop where
@@ -165,7 +165,7 @@ theorem loopGh {X : PCtx} {j n : Nat} {cp pp : BitVec 64} {hv : VecHdr}
 
 omit [Host] in
 /-- `4 j` as the code forms it, `j < 2^62`. -/
-theorem r13_eval [Kraken.Labels] {env : Env} {j : Nat} (h50 : env.vars 50 = BitVec.ofNat 64 j) :
+theorem r13_eval [Host] {env : Env} {j : Nat} (h50 : env.vars 50 = BitVec.ofNat 64 j) :
     r13S.eval env = BitVec.ofNat 64 (4 * j) := by
   show BinOp.apply .mul .W64 (env.vars 50) (BitVec.ofNat 64 4) = _
   rw [h50]
@@ -327,7 +327,7 @@ theorem head_at (W : HeadW c la hk ks lanes cc base ws v sj j σ1 h1 tb1 hk' cp 
 
 omit [Host] in
 /-- A loaded `u64` of a known word, a lane's bits. -/
-theorem lane_load [Kraken.Labels] {env : Env} {r o : Nat} {b : BitVec 64} (hb : env.base r = b)
+theorem lane_load [Host] {env : Env} {r o : Nat} {b : BitVec 64} (hb : env.base r = b)
     {x : UInt64} (h : WordAt env.mem0 (b + BitVec.ofNat 64 o) 8 x.toNat) :
     (Sym.load r o 8).eval env = x.toBitVec :=
   (ProverX64V3Clmul.Execute.SegWalk.Arith.Put.load_word hb h).trans
@@ -335,7 +335,7 @@ theorem lane_load [Kraken.Labels] {env : Env} {r o : Nat} {b : BitVec 64} (hb : 
 
 omit [Host] in
 /-- **The cell `j`** as the head loads it, the `u32` at `4 j` in the cells' block. -/
-theorem cellX_eval [Kraken.Labels] {env : Env} {b : BitVec 64} (hb : env.base 2 = b) {j v : Nat}
+theorem cellX_eval [Host] {env : Env} {b : BitVec 64} (hb : env.base 2 = b) {j v : Nat}
     (h50 : env.vars 50 = BitVec.ofNat 64 j) (hj : j < 4)
     (hw : WordAt env.mem0 (b + BitVec.ofNat 64 (4 * j)) 4 v) :
     cellX.eval env = BitVec.ofNat 64 v := by

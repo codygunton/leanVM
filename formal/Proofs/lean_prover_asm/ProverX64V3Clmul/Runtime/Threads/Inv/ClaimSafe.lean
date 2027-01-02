@@ -40,7 +40,8 @@ reached from every post the call guarantees, leaves the library owning every byt
 clause, without the rely). -/
 def NoTakeEnd (tb : BitVec 64) (g : G) (st : MachineState) : Prop :=
   Call.call tb g st (fun _ _ ↦ True) ∧
-    ∃ g' st', (∀ q, Call.own g q → Call.own g' q) ∧ ∀ P, Call.call tb g st P → P g' st'
+    ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ (∀ q, Call.own g q → Call.own g' q) ∧
+      ∀ P, Call.call tb g st P → P g' st'
 
 /-- **A running thread with an empty buffer at a call with an end that takes no byte steps**: the end is a successor
 (`Moves`), and no entry of another buffer is on a byte it takes (`gives`). -/
@@ -48,7 +49,7 @@ theorem step_of_noTake {S : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr M
     (ht : S.thr i = some t) (hr : t.mode = .run) (hb : S.buf i = []) (hl : lib t.st.pc)
     (hns : t.st.pc ≠ Kraken.label! "syscall") (h : NoTakeEnd Call t.tb S.lib (view t.st S.mem)) :
     ∃ S', Step A i S S' := by
-  obtain ⟨hdef, g', st', hown, hend⟩ := h
+  obtain ⟨hdef, g', st', hfs, hown, hend⟩ := h
   obtain ⟨es, hes⟩ := libEntries_of
     (W := fun q ↦ Call.wr t.tb S.lib (view t.st S.mem) q ∨ Call.own S.lib q ∨ Call.own g' q)
     (fd := Call.fenced t.tb S.lib (view t.st S.mem)) (m := S.mem) (m' := st'.data.dmem)
@@ -56,9 +57,9 @@ theorem step_of_noTake {S : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr M
     List.mem_map.mpr ⟨a.toNat, List.mem_range.mpr a.isLt, by simp⟩
   have hv : S.view A i = S.mem := by simp [Sys.view, Arch.view, hb]
   have hm : Moves A t.tb S.lib (t.st, S.mem) g' (st', es) :=
-    ⟨.inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ _ _ _ ↦ trivial) hdef⟩, fun P hP ↦ by
+    ⟨.inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ _ _ _ _ ↦ trivial) hdef⟩, fun P hP ↦ by
       rcases hP with ⟨-, hP⟩ | ⟨hl', -⟩
-      · exact hend _ hP es hes
+      · exact hend _ hP hfs es hes
       · exact absurd hl hl'⟩
   have hwk : (A).wake t.st = none := by simp [arch, hns]
   have hwt : (A).wait t.st = none := by simp [arch, hns]
@@ -122,9 +123,8 @@ theorem alloc_end12 {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G 
   · exact absurd h.1 hre
   · exact h.2.2.2.2.2.2.2 g _ (callRet_ret st 12#64 ⟨⟨fun _ _ h _ ↦ h, fun _ h ↦ h⟩, fun h ↦ absurd h hr⟩)
 
-omit [Host] in
 /-- **The allocator's and the start calls' entries are distinct** (`StartApart`), as the ends above need them. -/
-theorem apart_labels [Kraken.Labels] (h : StartApart glibcAlloc) :
+theorem apart_labels (h : StartApart glibcAlloc) :
     let l := fun s ↦ Kraken.label! s
     l "malloc" ≠ l "free" ∧ l "malloc" ≠ l "posix_memalign" ∧ l "calloc" ≠ l "free" ∧
       l "calloc" ≠ l "posix_memalign" ∧ l "realloc" ≠ l "free" ∧ l "realloc" ≠ l "posix_memalign" ∧
@@ -183,7 +183,7 @@ theorem noTake_malloc (hpc : st.pc = Kraken.label! "malloc") (hpos : 0 < (reg st
   obtain ⟨-, -, hiff, -⟩ := hA.2.2 tb g (view st d) (.inl (.inl hpc))
   exact ⟨(hiff _).2 (.inr (.inl ⟨hpc, hok, hv1, hv2, hv3, fun q h ↦
       h.elim (fun h ↦ hnot q (hsc q h)) (Or.elim · False.elim (herr q)), hpos, fun _ _ _ ↦ trivial⟩)),
-    g, _, fun _ h ↦ h, alloc_end0 hA (.inl (.inl hpc)) (hpc ▸ hl.1) (hpc ▸ hl.2.1)⟩
+    g, callRet (view st d) 0, rfl, fun _ h ↦ h, alloc_end0 hA (.inl (.inl hpc)) (hpc ▸ hl.1) (hpc ▸ hl.2.1)⟩
 
 /-- **A claim's `calloc` at the thread's view has an end that takes no byte**: its null return. -/
 theorem noTake_calloc (hpc : st.pc = Kraken.label! "calloc")
@@ -193,7 +193,7 @@ theorem noTake_calloc (hpc : st.pc = Kraken.label! "calloc")
   obtain ⟨-, -, hiff, -⟩ := hA.2.2 tb g (view st d) (.inl (.inr (.inl hpc)))
   exact ⟨(hiff _).2 (.inr (.inr (.inl ⟨hpc, hok, hv1, hv2, hv3, fun q h ↦
       h.elim (fun h ↦ hnot q (hsc q h)) (Or.elim · False.elim (herr q)), hpos, fun _ _ _ ↦ trivial⟩))),
-    g, _, fun _ h ↦ h, alloc_end0 hA (.inl (.inr (.inl hpc))) (hpc ▸ hl.2.2.1) (hpc ▸ hl.2.2.2.1)⟩
+    g, callRet (view st d) 0, rfl, fun _ h ↦ h, alloc_end0 hA (.inl (.inr (.inl hpc))) (hpc ▸ hl.2.2.1) (hpc ▸ hl.2.2.2.1)⟩
 
 /-- **A claim's `posix_memalign` at the thread's view has an end that takes no byte**: its `ENOMEM` return. -/
 theorem noTake_memalign (hpc : st.pc = Kraken.label! "posix_memalign")
@@ -212,7 +212,7 @@ theorem noTake_memalign (hpc : st.pc = Kraken.label! "posix_memalign")
   obtain ⟨-, -, hiff, -⟩ := hA.2.2 tb g (view st d) (.inl (.inr (.inr (.inr hpc))))
   refine ⟨(hiff _).2 (.inr (.inr (.inr (.inr ⟨hpc, hok, hv1, hv2, hv3, ?_, ⟨halign, fun i hi ↦ ?_, hnw,
       fun q hq hs ↦ (hout q hq).2 ((Site.stackOk_scr hh.stack hh.budget).2 q hs), hga, hpos⟩,
-      fun _ _ _ ↦ trivial⟩)))), g, _, fun _ h ↦ h,
+      fun _ _ _ ↦ trivial⟩)))), g, callRet (view st d) 12#64, rfl, fun _ h ↦ h,
     alloc_end12 hA (.inl (.inr (.inr (.inr hpc)))) (hpc ▸ hl.2.2.2.2.2.2.1) (hpc ▸ hl.2.2.2.2.2.2.2.1)
       (hpc ▸ hl.2.2.2.2.2.2.2.2.1) (hpc ▸ hl.2.2.2.2.2.2.2.2.2.1)⟩
   · rintro q (h | h | h)
@@ -237,7 +237,7 @@ theorem noTake_realloc (hpc : st.pc = Kraken.label! "realloc") {b : BitVec 64 ×
   refine ⟨(hiff _).2 (.inr (.inr (.inr (.inl ⟨hpc, hok, hv1, hv2, hv3, ?_, ⟨hpos, b.2, hrdi ▸ hlive,
       fun i hi ↦ ?_, hrdi ▸ hnw, fun i hi hs ↦ hoff _ (inRange_of_lt hi)
         (hh.sub _ ((Site.stackOk_scr hh.stack hh.budget).2 _ (by rw [← hrdi]; exact hs)))⟩,
-      fun _ _ _ ↦ trivial⟩)))), g, _, fun _ h ↦ h,
+      fun _ _ _ ↦ trivial⟩)))), g, callRet (view st d) 0, rfl, fun _ h ↦ h,
     alloc_end0 hA (.inl (.inr (.inr (.inl hpc)))) (hpc ▸ hl.2.2.2.2.1) (hpc ▸ hl.2.2.2.2.2.1)⟩
   · rintro q (h | h | h | h)
     · exact hnot q (hsc q h)
@@ -274,7 +274,7 @@ theorem noTake_free (hpc : st.pc = Kraken.label! "free") {b : BitVec 64 × Nat} 
       exact hmap i hi
   have hdef := hcall _ fun _ _ _ ↦ trivial
   obtain ⟨g', st', hend⟩ := hret hdef
-  exact ⟨hdef, g', st', hend _ (hcall _ fun _ _ h ↦ h), hend⟩
+  exact ⟨hdef, g', st', hend.1, hend.2 _ (hcall _ fun _ _ h ↦ h), hend.2⟩
 
 end
 
@@ -295,7 +295,7 @@ theorem noTake_dtor {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Na
   have hk : LiveKept B K (fun _ ↦ False) g g ∧ ∀ q, Call.own g q → Call.own g q :=
     ⟨⟨fun _ _ h ↦ h, fun _ h _ ↦ h⟩, fun _ h ↦ h⟩
   refine ⟨(hiff _).2 (.inl ⟨⟨hpc, hok, hv1, hv2, hv3, ?_, hdso, fun _ _ _ ↦ trivial⟩,
-      fun _ _ _ _ _ _ _ _ _ ↦ trivial⟩), g, callRet (view st d) 0, fun _ h ↦ h, fun P hP ↦ ?_⟩
+      fun _ _ _ _ _ _ _ _ _ ↦ trivial⟩), g, callRet (view st d) 0, rfl, fun _ h ↦ h, fun P hP ↦ ?_⟩
   · rintro q (h | h | h)
     · exact hnot q (hsc q h)
     · exact h.elim
@@ -310,10 +310,9 @@ theorem noTake_dtor {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Na
 
 /-! ## At a segment's end -/
 
-omit [Host] in
 /-- **A stop of the walk's state is one of the thread's**, the two with the same registers and place (`view`) and
 the return slot read alike (`FatalStop` reads it). -/
-theorem endStop_view [Kraken.Labels] {s t : MachineState} {d : DataMem} (h : EndStop lib s) (hv : view t d = view s d)
+theorem endStop_view {s t : MachineState} {d : DataMem} (h : EndStop lib s) (hv : view t d = view s d)
     (hret : ∀ j < 8, t.data.dmem.get? (rspOf s.data + BitVec.ofNat 64 j) =
       s.data.dmem.get? (rspOf s.data + BitVec.ofNat 64 j)) : EndStop lib t := by
   have hpc : t.pc = s.pc := congrArg (·.pc) hv

@@ -23,7 +23,7 @@ set_option Elab.async false
 
 @[expose] public section
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `cmpq $v, x` with `jb`: the branch is taken when `x` is below `v`. -/
 theorem ult_test (x : Sym) (v : Nat) (hv : v < 2 ^ 64) {b : Bool}

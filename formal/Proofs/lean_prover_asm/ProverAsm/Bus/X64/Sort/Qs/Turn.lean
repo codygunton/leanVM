@@ -49,7 +49,7 @@ theorem ElemsAt.cyc {α : Type} [Inhabited α] {At : DataMem → BitVec 64 → �
       exact hm _ _ _ _ _ (h r hr') fun t ht => by simp only [off, addr_add]; exact hrest r hr' hrg hrk t ht
 
 section
-variable [Kraken.Labels] {E : Env} {Sy : SState} {d' : DataMem}
+variable [Host] {E : Env} {Sy : SState} {d' : DataMem}
 
 /-- **Bytes copied by a leaf**: region `r`'s `sz` bytes from `o` that the writes take from region `r'` from `o'`, word
 by word, hold region `r'`'s bytes before the leaf. -/

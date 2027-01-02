@@ -225,7 +225,7 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
       G (fun _ ↦ False) on' s') :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr)
       (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh Stp st₁ G) st := by
-  rcases h4 with hP | ⟨o, hon, hJ, hop, hoc, hbk, hbx, hdf, hup, hgb⟩
+  rcases h4 with hP | ⟨o, hon, hJ, hop, hoc, hbk, hbx, hdf, hup, hnul, hgb⟩
   · exact .done _ (.inr (.inl (hG on st s (.inl ⟨rfl, hP.shut⟩) hP
       claimMove_refl fun h ↦ absurd hP.shut h)))
   subst hon
@@ -258,8 +258,8 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     fun q hq ↦ (callee_in n1 n2 hSc hI.rsp hq).1
   have hbox20 : ∀ q, InRange (lockAt m0) 16 q → InRange (lockAt m0) 20 q := fun q hq ↦ Nat.lt_trans hq (by decide)
   have hboxJ : ∀ q, InRange (lockAt m0) 20 q → readJ m0 lanes pin q := fun q hq ↦ lockBox_job (by decide) hq
-  refine (Once.closure_toRet hpk hcl hbk (fun q hq ↦ hRd q (hback q hq)) fun q hq ↦
-    hWr q (hback q hq)).monoR fun z hz ↦ ?_
+  refine (Once.closure_toRet hpk hcl hbk (fun q hq ↦ hRd q (hback q hq)) (fun q hq ↦
+    hWr q (hback q hq)) hnul).monoR fun z hz ↦ ?_
   rcases hz with hz | hz
   swap
   · exact .inl (hnull _ hz)

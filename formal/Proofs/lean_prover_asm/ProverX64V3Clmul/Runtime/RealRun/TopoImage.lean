@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Runtime
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `RandomStatics` at the stop. -/
 def randomStaticsB (s : Stop) : Bool :=
@@ -126,7 +126,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem randomStatics_of {s : Stop} (h : randomStaticsB s = true) : RandomStatics s.data.dmem := by
   simp only [randomStaticsB, Bool.and_eq_true, Bool.or_eq_true] at h
@@ -158,7 +158,7 @@ theorem randomInit_of {R : Rec} {s : Stop} {tl : List (BitVec 64 × Nat)} {S : N
   obtain ⟨⟨hn, hl⟩, ho⟩ := h8 r hr
   exact ⟨noWrap_of hn, fun i hi ↦ let t := ownedOffT_of ho _ (inRange_add hl hi); ⟨t.2, t.1⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem byteIs_of {s : Stop} {a : BitVec 64} {v : UInt8} (h : byteIsB s a v = true) : s.data.dmem.get? a = some v := by
   simp only [byteIsB, Bool.and_eq_true, beq_iff_eq] at h
   rw [Stop.dmem_data, toMem_get? h.1, h.2]

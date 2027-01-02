@@ -53,7 +53,7 @@ sym_walk k3Head := run code jt (sCuts [1558, 1420]) 1406 kitK3.headS
 sym_walk k3Open := run code jt (sCuts [1449]) 1420 (lockS 2016)
 sym_walk k3Un := run code jt cuts3 1481 (unS 2016 48 32 .r15)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The head's walk. -/
 @[expose] def kitH3 : HeadCode code kitK3 kitRs3 where
@@ -83,33 +83,33 @@ variable [Kraken.Labels]
     rw [hx, ProverX64V3Clmul.Trace.ult_apply (Nat.mod_lt _ (by decide)) (by decide)]
   ok := by heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The locks' release, from the end of the wait (`1481`). -/
 theorem release3 : run code jt cuts3 1481 (unS 2016 48 32 .r15) = some (lvOf (run code jt cuts3 1481 (unS 2016 48 32 .r15))) :=
   k3Un.trans (by rw [k3Un]; rfl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem release3_ok : ProverX64V3Clmul.DispKit.leavesOk (ProverX64V3Clmul.DispKit.unlockGood kitK3.kit []) ProverX64V3Clmul.DispKit.unlockBad
     (lvOf (run code jt cuts3 1481 (unS 2016 48 32 .r15))) = true := by
   rw [k3Un]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem kitK3_n : ProverX64V3Clmul.DispKit.nOk kitK3.kit kitRs3 = true := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem kitK3_slots : ProverX64V3Clmul.DispKit.slotsOk kitK3.kit = true := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem kitK3_data : ProverX64V3Clmul.DispKit.dataOk kitK3.kit = true := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem kitK3_it : ProverX64V3Clmul.DispKit.itOk kitK3.kit [] = true := by decide
 
 /-- **The lock's walk to the opening** (directive `1449`): the job's words written, `Pool::entry` unwritten. -/
 theorem open3 : run code jt (sCuts [1449]) kitH3.pool (lockS 2016) = some (lvOf (run code jt (sCuts [1449]) 1420 (lockS 2016))) :=
   k3Open.trans (by rw [k3Open]; rfl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem open3_ok : ProverX64V3Clmul.DispKit.leavesOk (fun lf ↦ ProverX64V3Clmul.DispKit.lockCore kitK3.kit kitRs3 .r15 1449 lf &&
     ProverX64V3Clmul.DispKit.openRest lf) ProverX64V3Clmul.DispKit.lockBad (lvOf (run code jt (sCuts [1449]) 1420 (lockS 2016))) = true := by
   rw [k3Open]; heavy_decide

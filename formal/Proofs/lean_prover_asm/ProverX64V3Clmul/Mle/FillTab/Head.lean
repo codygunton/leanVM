@@ -59,7 +59,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add apart_of_out toNat_sub_of Mapped.s
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- The entry's geometry: the stack, the frame's region. -/
@@ -299,7 +299,7 @@ theorem not_written {env : Env} {S' : SState} (hb : env.regions[0]? = some (fb m
 reaches `malloc` for `low` (`AtLow`). -/
 theorem headR (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
     (hpre : FillTabPre rt S Sc σ X lines r m0) {R : MachineState → Prop}
-    (hEnd : ∀ st, st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillTabPost rt S σ X lines r m0 st.data → R st)
+    (hEnd : r.length < 16 → ∀ st, st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillTabPost rt S σ X lines r m0 st.data → R st)
     (cont : 16 ≤ r.length → ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Kraken.label! entryLabel⟩ := by
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
@@ -407,6 +407,15 @@ theorem headR (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling
       kept := hk }
   · -- Below `2^16` entries: `fill_eq_doubling`.
     obtain ⟨hm, hc, hpc⟩ := h
+    have hlt16 : r.length < 16 := by
+      simp only [CondsOk, AllOf, and_true] at hc
+      replace hc := hc.1
+      change (!CmpOp.apply .ult .W64 (reg m0 .rcx) (BitVec.ofNat 64 65536)) = false at hc
+      rw [hpre.rcx, ProverX64V3Clmul.Trace.ult_apply hpow0 (by decide)] at hc
+      simp only [Bool.not_eq_false', decide_eq_true_eq] at hc
+      by_contra hge
+      have : 2 ^ 16 ≤ 2 ^ r.length := Nat.pow_le_pow_right (by decide) (by omega)
+      omega
     obtain ⟨hmem, hsp, hkeep⟩ := entryTail
     have hk := hm.kept_ro hwf0
     have hsame : SameOutside m0.dmem st.data.dmem (InRange (fb m0) 240) := fun q hq ↦
@@ -462,7 +471,7 @@ theorem headR (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling
     simp only at hpc
     subst hpc
     refine Eventually.bind (FillDbl.fill_eq_doubling_df hpF r d hfill)
-      fun st' ⟨hpc', hrsp', hpost, hdf'⟩ ↦ .done _ (hEnd _ ⟨?_, ?_, ?_⟩)
+      fun st' ⟨hpc', hrsp', hpost, hdf'⟩ ↦ .done _ (hEnd hlt16 _ ⟨?_, ?_, ?_⟩)
     · rw [hpc']
       exact retOf_congr hrsp fun j hj ↦ hsame _ fun hin ↦ by
         rw [Runtime.inRange_iff (by rw [hfb]; omega), hfb, toNat_add (by omega)] at hin
@@ -486,7 +495,7 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
     (hpre : FillTabPre rt S Sc σ X lines r m0)
     (cont : ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) st) :
     Eventually (step1 Host.exe) (Goal Stp rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ :=
-  headR hp hpF hpre (fun _ ↦ .inl) fun _ ↦ cont
+  headR hp hpF hpre (fun _ _ ↦ .inl) fun _ ↦ cont
 
 end
 

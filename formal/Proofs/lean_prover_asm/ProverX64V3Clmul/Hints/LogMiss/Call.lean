@@ -89,9 +89,9 @@ theorem LiveSwap.step {σ0 σ1 σ2 : RtState} {O C X Y C' : List Region} (h1 : L
     · exact .inl ⟨.inr hb, hx⟩
     · exact .inr hb
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `HandedAll` at a later state that keeps the mapped bytes. -/
 theorem HandedAll.kept {S : Nat} {σ σ' : RtState} {m m1 m2 : MachineData} {bs : List Region}
     (h : HandedAll S σ σ' m m1 bs) (hk : Kept m1.dmem m2.dmem) : HandedAll S σ σ' m m2 bs :=
@@ -108,7 +108,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {σ : RtState} {h : GPowHdr} {t : GPow} {tb : Option GPowHdr}
+variable [Host] {c : Call} {σ : RtState} {h : GPowHdr} {t : GPow} {tb : Option GPowHdr}
   {d : MachineData}
 
 namespace Ctx
@@ -351,7 +351,7 @@ theorem Gg_mono {tb tb' : Option GPowHdr} (h : TableStep tb tb') {q : BitVec 64}
     Gg c tb' q :=
   hq.imp_right fun hq ↦ hq.imp_right (TableMem.mono h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block the table gained is one of its blocks now. -/
 theorem mem_tableNew {tb0 tb : Option GPowHdr} {b : Region} (hb : b ∈ tableNew tb0 tb) :
     ∃ g, tb = some g ∧ b ∈ g.blocks babyTable := by

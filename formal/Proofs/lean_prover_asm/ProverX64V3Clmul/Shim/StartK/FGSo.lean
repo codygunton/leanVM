@@ -114,7 +114,7 @@ theorem name5_so (h : SHyp c) (hso : StringOfSpec c.rt c.S) {g : Nat → BitVec 
   obtain ⟨hb6, hb7⟩ := name5_bases hA
   have hb6' : (name5.envAt c.k g s.data).base 6 = BitVec.ofNat 64 (c.pS + 16 * k) := hb6.trans h84
   -- The name's index and its `&str`.
-  obtain ⟨h32, h30, hle, hcap, hNA, hNR⟩ := hG.names
+  obtain ⟨h32, h30, hle, hcap, hNA, hNR, hNB⟩ := hG.names
   have hlt64 : (c.A.streams[k]!).1 < 2 ^ 64 := by omega
   have g86 : g 86 = BitVec.ofNat 64 (c.A.streams[k]!).1 := by
     apply BitVec.eq_of_toNat_eq; rw [h86, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt64]
@@ -221,7 +221,7 @@ theorem name5_so (h : SHyp c) (hso : StringOfSpec c.rt c.S) {g : Nat → BitVec 
         rw [hrdi, inRange_iff (by omega), hx] at ha
         exact ⟨by simp only; omega, by simp only; omega⟩
       · unfold soNew
-        rcases hres with ⟨f0, -, hlv⟩ | ⟨f0, -, ⟨hn0, -, hlv⟩ | ⟨hn0, hq0, hn63, hhand, -, hlv⟩⟩
+        rcases hres with ⟨f0, -, hlv, -⟩ | ⟨f0, -, ⟨hn0, -, hlv⟩ | ⟨hn0, hq0, hn63, hhand, -, hlv⟩⟩
         · rw [ite_eq_left f0, hlv]
           exact ⟨rfl, List.nodup_nil, fun _ hb ↦ (List.not_mem_nil hb).elim⟩
         · rw [ite_eq_right (by rw [f0]; omega), f0, hn0]
@@ -285,8 +285,8 @@ theorem name5_so (h : SHyp c) (hso : StringOfSpec c.rt c.S) {g : Nat → BitVec 
       have := (srec_word h hk (t := 1) (by decide)).2.1
       simp only [show (1 : Nat) ≠ 0 by decide, ↓reduceIte] at this
       rw [← this]; exact LibcWitness.wordOf_lt _ _
-    · rcases hres with ⟨f0, f8, hlv⟩ | ⟨f0, f2, hcase⟩
-      · refine .inl ⟨by rw [g89, f0], ?_, hcore [] ?_⟩
+    · rcases hres with ⟨f0, f8, hlv, hrf⟩ | ⟨f0, f2, hcase⟩
+      · refine .inl ⟨by rw [g89, f0], ?_, hrf (by rw [hbsl]; exact hNB _ (List.getElem_mem hidx)), hcore [] ?_⟩
         · rw [g90]
           unfold fieldOf
           rw [wordOf8_mod32]

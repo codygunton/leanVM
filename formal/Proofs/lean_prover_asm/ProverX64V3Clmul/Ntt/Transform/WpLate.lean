@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The runtime, the pool and memory between two passes.** -/
 structure Call.LateP (c : Call) (it : BitVec 64) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
@@ -82,7 +82,7 @@ variable [Host] {c : Call} {it : BitVec 64} {σ : RtState} {ls : Nat → BitVec 
 
 omit [Host] in
 /-- A byte that the pool's threads may write is one of the pool's bytes. -/
-theorem late_poolBytes [Kraken.Labels] (hT : 2 ≤ c.T) {q : BitVec 64} (h : LateMem c.σ c.T c.sc.tbs q) :
+theorem late_poolBytes [Host] (hT : 2 ≤ c.T) {q : BitVec 64} (h : LateMem c.σ c.T c.sc.tbs q) :
     PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q := by
   rcases h with h | ⟨i, -, hi, h⟩
   · exact .inr (.inr ⟨hT, h⟩)

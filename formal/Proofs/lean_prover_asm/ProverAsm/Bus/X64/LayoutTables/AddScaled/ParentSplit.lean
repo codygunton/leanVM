@@ -53,7 +53,7 @@ theorem ownKids_in {n : Node} (hsz : Node.size n.edges = 640) {q : BitVec 64} (h
   · exact ⟨x, by rw [Clone.blocks_mk]; exact List.mem_cons_of_mem _ (List.mem_append_right _ hx), hr⟩
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- **The full parent splitting**: the climb at `d1` below the full parent `p` (100), its right half's block
@@ -192,7 +192,7 @@ end
 /-! ## The new node -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- `us3`: the new node's header written (no parent, the length `10 - mid`), the parent intact; three times the
@@ -233,10 +233,10 @@ theorem us1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         μ (.us 2) g'' < μ (.us 1) g') st := by
   have hc : Std0 us1 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUs1 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g' 130, hc, hA.p))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h130 : g' 130 ≠ 0 := fun h0 => by have := (zero_test (.var 130) hcd.1).mpr h0; cases this
-  obtain ⟨-, p, i, cx, l, kup, r, hU, g100, g101, g102, hK, hlen, g111, hSI⟩ := hA.p.resolve_left h130
+  obtain ⟨-, p, i, cx, l, kup, r, hU, g100, g101, g102, hK, hlen, g111, hSI⟩ := hA.p.resolve_left fun h => h130 h.1
   have hmem := mem_same hm hA.wf (by decide +kernel)
   have hk' : Kept st.data.dmem st'.data.dmem := fun a h => by rw [hmem]; exact h
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc

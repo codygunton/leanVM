@@ -5,6 +5,8 @@ public import ProverAsm.Contract.Prove.ImageObjectsAll
 public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Runtime.GPowersSite
 import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Prove.ImageObjects
+public meta import ProverAsm.Contract.Prove.ImageObjectsAll
 
 /-!
 # The objects of the assembly that the entries read, with all that the proofs of the build ask
@@ -130,17 +132,17 @@ theorem Image.Sub.add {I J I' J' : Image} (h : I.Sub I') (h' : J.Sub J') : (I.ad
   locals := append_sub h.locals h'.locals
   groups := append_sub h.groups h'.groups
 
-theorem runTables_all : ∀ t ∈ runTables, t ∈ runAllTables := by decide +kernel
+theorem runTables_all : ∀ t ∈ runTables, t ∈ runAllTables := by heavy_decide
 
-theorem runAligns_all : ∀ a ∈ runAligns, a ∈ runAllAligns := by decide +kernel
+theorem runAligns_all : ∀ a ∈ runAligns, a ∈ runAllAligns := by heavy_decide
 
-theorem runJumps_all : ∀ j ∈ runJumps, j ∈ runAllJumps := by decide +kernel
+theorem runJumps_all : ∀ j ∈ runJumps, j ∈ runAllJumps := by heavy_decide
 
-theorem proveTables_all : ∀ t ∈ proveTables, t ∈ proveAllTables := by decide +kernel
+theorem proveTables_all : ∀ t ∈ proveTables, t ∈ proveAllTables := by heavy_decide
 
-theorem proveAligns_all : ∀ a ∈ proveAligns, a ∈ proveAllAligns := by decide +kernel
+theorem proveAligns_all : ∀ a ∈ proveAligns, a ∈ proveAllAligns := by heavy_decide
 
-theorem proveJumps_all : ∀ j ∈ proveJumps, j ∈ proveAllJumps := by decide +kernel
+theorem proveJumps_all : ∀ j ∈ proveJumps, j ∈ proveAllJumps := by heavy_decide
 
 theorem run_sub_all : runImage.Sub runImageAll where
   tables := append_sub (List.Subset.refl _) runTables_all

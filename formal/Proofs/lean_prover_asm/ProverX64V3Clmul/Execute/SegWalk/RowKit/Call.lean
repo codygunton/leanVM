@@ -33,7 +33,7 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **What a callee may write off a cut's regions**: the callees' outer memory or what was not
 data memory at the piece's entry, in none of the environment's regions. -/
-def Rc [Kraken.Labels] (r : RC) (E : Env) (a : BitVec 64) : Prop :=
+def Rc [Host] (r : RC) (E : Env) (a : BitVec 64) : Prop :=
   (r.O a ∨ Unm r.m a) ∧ ∀ (j : Nat) (b : BitVec 64) (n : Nat), E.regions[j]? = some (b, n) →
     ∀ i < n, b + BitVec.ofNat 64 i ≠ a
 

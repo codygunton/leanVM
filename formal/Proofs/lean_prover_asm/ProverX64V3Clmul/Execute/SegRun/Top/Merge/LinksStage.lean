@@ -89,7 +89,7 @@ theorem wTake_words : TakeFw wTake.S8 (.bin .sub .W64 (.load 13 464 8) (.lit 1))
   decide +kernel
 
 /-- `ptrS` and `sizeS` of a table that has a block. -/
-theorem eval_ptrS [Kraken.Labels] {E : Env} {ctrl : BitVec 64} {m : Nat}
+theorem eval_ptrS [Host] {E : Env} {ctrl : BitVec 64} {m : Nat}
     (h1 : (Sym.load 13 440 8).eval E = ctrl) (h2 : (Sym.load 13 448 8).eval E = BitVec.ofNat 64 m)
     (hm : 33 * (m + 1) + 16 < 2 ^ 64) :
     ptrS.eval E = ctrl - BitVec.ofNat 64 (32 * (m + 1)) ∧ (sizeS.eval E).toNat = 33 * (m + 1) + 16 := by

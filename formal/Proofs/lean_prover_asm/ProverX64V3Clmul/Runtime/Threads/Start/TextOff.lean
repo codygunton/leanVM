@@ -206,12 +206,17 @@ theorem not_lib_codePc (hT : TextOk lib) (_hR : RegTail lib) {pc : Int64} (h : C
   simp only [startCodes, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first
-    | exact not_lib_code hT hp (by decide +kernel) hj
     | exact not_lib_reg hT _hR hp hj
+    | exact not_lib_code hT hp (by decide +kernel) hj
 
 /-- A directive of `lazy_init` is at no place of the library. -/
 theorem not_lib_lz (hT : TextOk lib) {pc : Int64} (h : LzPc pc) : ¬ lib pc := by
   obtain ⟨k, j, hp, hj, rfl⟩ := h
+  exact not_lib_code hT hp (by decide +kernel) hj
+
+/-- A directive of `thread_start` before the box's `free` is at no place of the library. -/
+theorem TsBox.not_lib (hT : TextOk lib) {pc : Int64} (h : TsBox pc) : ¬ lib pc := by
+  obtain ⟨k, j, hp, hj, -, rfl⟩ := h
   exact not_lib_code hT hp (by decide +kernel) hj
 
 /-- The stub `__tls_get_addr@PLT` is at no place of the library. -/

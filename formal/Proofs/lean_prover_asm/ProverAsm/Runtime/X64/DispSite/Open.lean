@@ -27,17 +27,20 @@ open ProverX64V3Clmul.Trace.Append.Body (stack_since)
 
 /-- What a dispatch reads and nobody writes: the statics, the words of the threads' code, the entry in the job's
 vtable, `GLOBAL_PANIC_COUNT`. -/
-def ReadOnly [Kraken.Labels] (cell : BitVec 64) (vt : Label) (q : BitVec 64) : Prop :=
+def ReadOnly [Host] (cell : BitVec 64) (vt : Label) (q : BitVec 64) : Prop :=
   DispatchStatics cell q ∨ ThreadRo q ∨ InRange (addrOf vt + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange
       (addrOf globalPanicCountLabel) 8 q
 
 /-- A byte of the frame's words that the publication writes. -/
 def FrW (C : SiteC) (F : BitVec 64) (q : BitVec 64) : Prop := ∃ s ∈ C.frW, InRange (F + BitVec.ofNat 64 s.1) s.2 q
 
+/-- A byte of the frame's words that the window writes. -/
+def PrivW (C : SiteC) (F : BitVec 64) (q : BitVec 64) : Prop := ∃ o ∈ C.cert.wr, InRange (F + BitVec.ofNat 64 o) 8 q
+
 /-- **Before the publication**, at the state `s` of a function entered at `mE` with `S` bytes of stack: the frame is at
 `F`, `drain` gets `Sd` bytes,
 and the function gives back the blocks `rs` of its entry. -/
-structure Pt [Kraken.Labels] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+structure Pt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches)
     (mE : MachineData) (F : BitVec 64) (Sd : Nat) (l : Nat → BitVec 64 × Nat) (σ : RtState) (s : MachineData)
     (rs : List (BitVec 64 × Nat) := []) : Prop where
@@ -85,13 +88,20 @@ theorem in_iff {x q : BitVec 64} {c w : Nat} (h : x.toNat + c + w ≤ 2 ^ 64) (h
   have e : (x + BitVec.ofNat 64 c).toNat = x.toNat + c := toNat_add_ofNat _ _ (by omega)
   rw [Sym.inRange_iff (by rw [e]; exact h), e]
 
+/-- They are among those that the site writes. -/
+theorem PrivW.frW {C : SiteC} (hC : C.Ok) {F q : BitVec 64} (h : PrivW C F q) : FrW C F q := by
+  obtain ⟨o, ho, hq⟩ := h
+  rw [hC.cert.1] at ho
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.1 ho
+  exact ⟨_, hC.cert.2.2.2.1 x hx, hq⟩
+
 /-- Ranges with no byte in common are apart. -/
 theorem apart_of {x y : BitVec 64} {u v : Nat} (h1 : 0 < u) (h2 : 0 < v) (h : ∀ q,
     InRange x u q → ¬ InRange y v q) : Apart x u y v :=
   ProverX64V3Clmul.Trace.apart_of_not_inRange h1 h2 fun _ hi hin ↦ h _ hin (inRange_ofLt hi)
 
 section
-variable [Kraken.Labels] {C : SiteC} {rt : Runtime} {S Sd : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell F : BitVec
+variable [Host] {C : SiteC} {rt : Runtime} {S Sd : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell F : BitVec
     64} {sc : Scratches}
   {mE s : MachineData} {rs : List (BitVec 64 × Nat)} {l : Nat → BitVec 64 × Nat} {q : BitVec 64}
 
@@ -154,7 +164,7 @@ theorem Pt.frame (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs) (hq : I
   have := (Sym.inRange_iff P.top).1 hq
   exact ⟨P.stk q (by omega) this.2, this⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem frW_frame (hC : C.Ok) (hq : FrW C F q) : InRange F C.N q := by
   obtain ⟨x, hx, hin⟩ := hq
   exact BarFix.sub hin (hC.frW x hx).1 hC.size

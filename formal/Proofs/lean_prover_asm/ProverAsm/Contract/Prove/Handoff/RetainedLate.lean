@@ -30,7 +30,7 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 
 /-- **What the commitment and `ood_sample` need of the state `m`**, for the message `msg` and the start `m0` of the build: the message, the pool, the scratches, the stack, the frame
 and the image (`state`), what the transcript's start needs (`start`), and the image as the callees read it (`image`). -/
-structure LateFacts [Kraken.Labels] (rt : Runtime) (S : Nat) (m0 : MachineData) (σ : RtState) (tb : BitVec 64) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+structure LateFacts [Host] (rt : Runtime) (S : Nat) (m0 : MachineData) (σ : RtState) (tb : BitVec 64) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
     (msg : List LeanVM.Parameters.K) (m : MachineData) : Prop where
   state : LateState rt (imageM m0) S σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc msg msg.length m
   start : OodStart S σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc msg m
@@ -91,7 +91,7 @@ theorem PacketAt.late (P : PacketAt rt S σ' tb tlsOff x pi a hold freed m cut T
 /-- `LateFacts` at 2656 and at 2658. -/
 theorem RetainedCut.late {stop : MachineState} (h : RetainedCut rt S k σ M tb tlsOff x pi hold a m cut stop) (F : Entry rt S σ tb tlsOff x pi img steps hold a m)
     (R : BuildRest S σ tb tlsOff a m) (h8 : 8 ≤ S) : LateCut rt S k σ M tb tlsOff x pi hold a m cut stop := by
-  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, -, -, P, -, -, -, -, K, hf, -, h⟩ := h
+  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, -, -, P, -, -, -, -, K, hf, -, -, h⟩ := h
   have hb : ∃ chunk, 0 < chunk ∧ ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w := ⟨chunk, h1, h2⟩
   exact ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, P, K, P.late K F R h8 hb hf, h.mono
     fun _ ⟨hpc, σd, _, P', _, hp, _, _, _, _, K', hf', Y'⟩ ↦ .inr ⟨hpc, σd, P', hp, K', P'.late K' F R h8 hb hf', hf', Y'⟩⟩

@@ -25,7 +25,7 @@ set_option Elab.async false
 def srcσ (σ : List (Nat × Sym)) (m j h t : Nat) : Sym := sv σ (gh 200 m j h t)
 
 /-- The half-rows an edge's ghosts are, as its words. -/
-theorem lanes_src [Kraken.Labels] {sh : Shape} {d0 : DataMem} {i c lim : Nat} {σ : List (Nat × Sym)} {E : Env}
+theorem lanes_src [Host] {sh : Shape} {d0 : DataMem} {i c lim : Nat} {σ : List (Nat × Sym)} {E : Env}
     {L : List (Nat × Nat × Nat)} (h : LanesG sh d0 i c lim 200 (gOf σ E) L) :
     LanesAt sh d0 i c lim (srcσ σ) E L := h
 

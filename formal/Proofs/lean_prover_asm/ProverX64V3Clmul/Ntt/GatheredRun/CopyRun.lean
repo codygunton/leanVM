@@ -53,7 +53,7 @@ structure BlockOut [Host] (k : Nat) (d0 : DataMem) (dst : Nat → BitVec 64) (s 
   mem : Drained d0 st.data.dmem dst s (8 * R) W
 
 /-- **Where a copy with `memcpy` works**, from the memory `d0`. -/
-structure CopyEnv [Kraken.Labels] (d0 : DataMem) (dst : Nat → BitVec 64) (s pass b : BitVec 64) (R J S : Nat)
+structure CopyEnv [Host] (d0 : DataMem) (dst : Nat → BitVec 64) (s pass b : BitVec 64) (R J S : Nat)
     (Stk Rd Wr : BitVec 64 → Prop) : Prop where
   lines : Lines d0 dst s pass (8 * R) J Stk Rd Wr
   src : ∀ q, InRange s (64 * (8 * R)) q ∨ InRange pass 193 q → ¬ Stk q
@@ -104,7 +104,7 @@ structure CRow (c : Copy) (d0 : DataMem) (dst : Nat → BitVec 64) (s pass base 
 def envHC (b : BitVec 64) (d : MachineData) : Env := { Env.ofMachine d [(b, 520)] with roRegions := [] }
 
 /-- The environment of a line: the frame, and the GOT slot of `memcpy`. -/
-def envLC [Kraken.Labels] (b : BitVec 64) (d : MachineData) (ret : BitVec 64) : Env :=
+def envLC [Host] (b : BitVec 64) (d : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine d [(b, 520), (gotAddr "memcpy", 8)] (ret := ret) with roRegions := [1] }
 
 end
@@ -133,7 +133,7 @@ theorem stk_frame (b : BitVec 64) (S : Nat) {o : Nat} (ho : o < 520) :
   exact ProverAsm.Runtime.inRange_ofLt (by omega)
 
 /-- The frame is on the stack. -/
-theorem CopyEnv.frame_stk [Kraken.Labels] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {q : BitVec 64}
+theorem CopyEnv.frame_stk [Host] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {q : BitVec 64}
     (hq : InRange b 520 q) : Stk q := by
   rw [← BarFix.at_off b q]
   exact E.stk _ (stk_frame b S hq)
@@ -152,7 +152,7 @@ theorem frame_iff (hb : b.toNat + 520 ≤ 2 ^ 64) {o o' n : Nat} (ho : o < 520) 
   omega
 
 /-- The frame's byte `o`, from 8 on, is neither the callee's nor its return address. -/
-theorem CopyEnv.above [Kraken.Labels] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {o : Nat} (h8 : 8 ≤ o)
+theorem CopyEnv.above [Host] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {o : Nat} (h8 : 8 ≤ o)
     (ho : o < 520) : ¬ InRange (b - BitVec.ofNat 64 S) (S + 8) (b + BitVec.ofNat 64 o) := by
   have h1 := E.low
   have h2 := E.high
@@ -162,7 +162,7 @@ theorem CopyEnv.above [Kraken.Labels] (E : CopyEnv d0 dst s pass b R J S Stk Rd 
   omega
 
 /-- What a copy writes besides the lines is on the stack. -/
-theorem CopyEnv.mem_stk [Kraken.Labels] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {q : BitVec 64}
+theorem CopyEnv.mem_stk [Host] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {q : BitVec 64}
     (h : CopyMem b S q) : Stk q := by
   rcases h with h | ⟨o, ho, h⟩
   · exact E.stk q (call_in h)
@@ -172,7 +172,7 @@ theorem CopyEnv.mem_stk [Kraken.Labels] (E : CopyEnv d0 dst s pass b R J S Stk R
     exact E.stk _ (stk_frame b S (by omega))
 
 /-- A byte that a copy reads is as at the start: no line and no byte of the stack holds it. -/
-theorem Drained.off [Kraken.Labels] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {d : DataMem} {c : Nat}
+theorem Drained.off [Host] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {d : DataMem} {c : Nat}
     (h : Drained d0 d dst s c (CopyMem b S)) (hc : c ≤ 8 * R) {q : BitVec 64}
     (hq : InRange s (64 * (8 * R)) q ∨ InRange (gotAddr "memcpy") 8 q) : d.get? q = d0.get? q :=
   h.same q fun h' => by
@@ -181,7 +181,7 @@ theorem Drained.off [Kraken.Labels] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr
     · exact hq.elim (fun hq => E.src q (.inl hq) (E.mem_stk hw)) fun hg => (E.goff q hg).1 (E.mem_stk hw)
 
 /-- **One line more.** -/
-theorem Drained.next [Kraken.Labels] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {d d' : DataMem} {c : Nat}
+theorem Drained.next [Host] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {d d' : DataMem} {c : Nat}
     (hc : c < 8 * R) (h : Drained d0 d dst s c (CopyMem b S))
     (hb : ∀ j < 64, d'.get? (dst c + BitVec.ofNat 64 j) = d.get? (s + BitVec.ofNat 64 (64 * c + j)))
     (hs : SameOutside d d' fun q => InRange (dst c) 64 q ∨ CopyMem b S q) (hk : Kept d d') :
@@ -200,7 +200,7 @@ theorem Drained.next [Kraken.Labels] (E : CopyEnv d0 dst s pass b R J S Stk Rd W
     · exact h'.elim (fun ⟨c', hc', h'⟩ => .inl ⟨c', Nat.lt_succ_of_lt hc', h'⟩) .inr
 
 /-- Writes to the copy's own slots change nothing of what is copied. -/
-theorem Drained.slots [Kraken.Labels] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {d d' : DataMem} {c : Nat}
+theorem Drained.slots [Host] (E : CopyEnv d0 dst s pass b R J S Stk Rd Wr) {d d' : DataMem} {c : Nat}
     (hc : c ≤ 8 * R) (h : Drained d0 d dst s c (CopyMem b S)) (hs : SameOutside d d' (CopyMem b S)) (hk : Kept d d') :
     Drained d0 d' dst s c (CopyMem b S) :=
   ⟨fun c' hc' j hj => (hs _ fun h' => (E.lines.apart c' (by omega) _ (ProverAsm.Runtime.inRange_ofLt hj)).2.2

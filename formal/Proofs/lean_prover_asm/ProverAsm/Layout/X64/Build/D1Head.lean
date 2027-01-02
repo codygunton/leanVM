@@ -237,7 +237,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs σ : RtState} {T : Nat} 
 
 omit [Host] in
 /-- **A read-only region or a static keeps its bytes along the fragment.** -/
-theorem Along.lab [Kraken.Labels] {it : BitVec 64} (hr : Along rt S σs it m0 σ d) {b : BitVec 64} {n : Nat} (h : LabOk σs S it m0 b n) :
+theorem Along.lab [Host] {it : BitVec 64} (hr : Along rt S σs it m0 σ d) {b : BitVec 64} {n : Nat} (h : LabOk σs S it m0 b n) :
     ∀ i < n, d.dmem.get? (b + BitVec.ofNat 64 i) = m0.dmem.get? (b + BitVec.ofNat 64 i) := fun i hi => by
   obtain ⟨-, hm, hap, ho⟩ := h
   have hin : InRegions [(b, n)] (b + BitVec.ofNat 64 i) := ⟨_, List.mem_cons_self, inR b hi⟩
@@ -246,7 +246,7 @@ theorem Along.lab [Kraken.Labels] {it : BitVec 64} (hr : Along rt S σs it m0 σ
 
 omit [Host] in
 /-- A word of the start in such a region. -/
-theorem Along.word [Kraken.Labels] {it : BitVec 64} (hr : Along rt S σs it m0 σ d) {b : BitVec 64} {n : Nat} (h : LabOk σs S it m0 b n)
+theorem Along.word [Host] {it : BitVec 64} (hr : Along rt S σs it m0 σ d) {b : BitVec 64} {n : Nat} (h : LabOk σs S it m0 b n)
     {o w v : Nat} (hw : WordAt m0.dmem (b + BitVec.ofNat 64 o) w v) (ho : o + w ≤ n) {x : BitVec 64} (hx : x.toNat = v) {i : Nat} (hi : i < w) :
     d.dmem.get? (b + BitVec.ofNat 64 (o + i)) = some (Sym.byteOf x i) := by
   rw [hr.lab h _ (by omega), ← add_ofNat_add]
@@ -482,7 +482,7 @@ theorem cD_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt 
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cD (PD rt S σs (threadsOf cold T) k tb
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
+      ((threadsOf cold T % 2 ^ 64 < 2 ∨ (g 26).toNat ≤ 4096) ∧ ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
         (fun g d => PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) g st2) ∨
       2 ≤ threadsOf cold T ∧ ∃ g, 4096 < (g 26).toNat ∧ AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP
           (PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
@@ -512,7 +512,16 @@ theorem cD_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt 
       (boundsD_at h hA (B := c377) rfl rfl rfl (hg 17 (by decide)) h87' _)
       (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim)) ⟨go hm (wr hok) hg, rfl⟩⟩
   refine At2.walkB (cuts := cutsD) (jt := jt) hp hA wD ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)), fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)), fun st1 hl => ?_, trivial⟩
+    ⟨fun st1 hl => .done _ (.inl ⟨.inr ?_, inl st1 hl.1 hl.2.2⟩), fun st1 hl => .done _ (.inl ⟨.inl ?_, inl st1 hl.1 hl.2.2⟩),
+      fun st1 hl => ?_, trivial⟩
+  · have hn' : (SBool.cmp .ult .W64 (.var 26) (.lit 4097)).eval (cD.envAt k g st.data) = true := hl.2.1.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hn'
+    have : (g 26).toNat < 4097 := by simpa [BitVec.ult] using hn'
+    omega
+  · have hc' : (SBool.cmp .ult .W64 (.bin .add .W64 (.var 85) (.var 84)) (.lit 2)).eval (cD.envAt k g st.data) = true := hl.2.1.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at hc'
+    have h2 : (g 85 + g 84).toNat < 2 := by simpa [BitVec.ult] using hc'
+    rwa [BitVec.toNat_add, Nat.add_comm, hT] at h2
   -- the publication's start
   obtain ⟨hm, ⟨hc, hn, -⟩, hpc⟩ := hl
   obtain ⟨hok, hcov⟩ := wD_p_ok

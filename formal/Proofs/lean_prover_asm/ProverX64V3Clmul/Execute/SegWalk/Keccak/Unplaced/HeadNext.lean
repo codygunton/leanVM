@@ -66,7 +66,7 @@ theorem head_at (H : HFrame X.d) (hex : X.ex = loopEx j base written) (hj : j < 
 omit [Host] in
 /-- **The cell's word's lane at `off + 16 j`** (`off` `552` or `560`, region 0's), indexed by
 `j`: the word in the frame. -/
-theorem lane_eval [Kraken.Labels] {env : Env} {R : BitVec 64} (hb : env.base 0 = R - 8#64)
+theorem lane_eval [Host] {env : Env} {R : BitVec 64} (hb : env.base 0 = R - 8#64)
     (h50 : env.vars 50 = BitVec.ofNat 64 j) (hj : j < 13) {off v : Nat}
     (hw : WordAt env.mem0 (R + BitVec.ofNat 64 (off - 8 + 16 * j)) 8 v) (hoff : 8 ≤ off) :
     (Sym.loadx 0 off (.bin .mul .W64 (.var 50) (.lit 16)) 8).eval env = BitVec.ofNat 64 v := by
@@ -86,7 +86,7 @@ theorem lane_eval [Kraken.Labels] {env : Env} {R : BitVec 64} (hb : env.base 0 =
 
 omit [Host] in
 /-- **The ghosts at `ens`**: the kit's kept ones, the word's lanes and the cell `σE`'s. -/
-theorem gh_ens [Kraken.Labels] {Y : PCtx} (hex : Y.ex = loopEx j base written) {env : Env}
+theorem gh_ens [Host] {Y : PCtx} (hex : Y.ex = loopEx j base written) {env : Env}
     (hg : Gh Y env.vars) (e30 : lane0S.eval env = Y.v.c0.lane.toBitVec)
     (e31 : lane1S.eval env = Y.v.c1.lane.toBitVec)
     (e32 : (Sym.lit 0).eval env = Y.v.c2.lane.toBitVec)

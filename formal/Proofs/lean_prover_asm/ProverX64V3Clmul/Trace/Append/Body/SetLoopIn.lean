@@ -86,7 +86,7 @@ sym_walk wSlNext := run setInSeg (jumpTable setInSeg) sCuts 8 xinS
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the `SET` table's inline loop takes**, memory `m0`'s: the job's layout `L` and its invariant for `SET` rows
 (`AppendInv .srow`, its environment's address at `F + 96`), the tasks' ranges consecutive, the frame data memory, not wrapping
@@ -109,7 +109,7 @@ structure SRegs (L : AppendLayout) (F : BitVec 64) (t : Nat) (m : MachineData) :
   rax : reg m .rax = L.e
   rdi : reg m .rdi = BitVec.ofNat 64 t
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The spill slot holds none of the job's bytes. -/
 theorem SCtx.hJ {L : AppendLayout} {F : BitVec 64} {m0 : MachineData} (h : SCtx L F m0) :
     ∀ p, scratchRet (xSpillM F m0) 16 p → ¬ L.J .srow p := fun p hp ↦
@@ -143,7 +143,7 @@ def SNext (k : Nat) (L : AppendLayout) (F : BitVec 64) (m0 : MachineData) (t : N
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The `SET` table's tasks done** (`.LRowSetAppend_311`): RSP the frame, the direction flag clear, memory `m0`'s kept, with
 all the tasks' rows written outside the spill slot. -/

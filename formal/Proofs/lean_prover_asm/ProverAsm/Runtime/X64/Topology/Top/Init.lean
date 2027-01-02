@@ -48,7 +48,7 @@ abbrev codeC : List Directive := ProverX64V3Clmul.Pool.TopologyTopologyClosure02
 abbrev ib (m0 : MachineData) : BitVec 64 := rspOf m0 - 48#64
 
 /-- **The entry with `TOPOLOGY` fresh**: the contract's clauses, named. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m0 : MachineData) : Prop where
+structure Entry [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m0 : MachineData) : Prop where
   pre : RtPre rt (Sc + 176) σ m0
   map : Mapped m0.dmem (addrOf topologyLabel) 24
   nw : NoWrap (addrOf topologyLabel) 24
@@ -70,12 +70,12 @@ structure Entry [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (tb : B
   keys : TopoKeys (Sc + 176) σ tb m0
 
 /-- What the setup writes. -/
-def W [Kraken.Labels] (Sc : Nat) (tb : BitVec 64) (m0 : MachineData) (p : BitVec 64) : Prop :=
+def W [Host] (Sc : Nat) (tb : BitVec 64) (m0 : MachineData) (p : BitVec 64) : Prop :=
   scratch m0 (Sc + 176) p ∨ InRange (addrOf topologyLabel) 24 p ∨ CoreWrites tb m0 p
 
 /-- **At `Once::call`'s entry** `m`: RDI the `Once` word, RSI the closure's data word, `24` above the frame's base,
 which points to the captures `8` above it, whose word is `TOPOLOGY`'s address; RDX the vtable. -/
-structure AtOnce [Kraken.Labels] (m0 m : MachineData) : Prop where
+structure AtOnce [Host] (m0 m : MachineData) : Prop where
   rsp : rspOf m = ib m0
   rdi : reg m .rdi = addrOf topologyLabel + 16#64
   rsi : reg m .rsi = ib m0 + BitVec.ofNat 64 24
@@ -88,7 +88,7 @@ structure AtOnce [Kraken.Labels] (m0 m : MachineData) : Prop where
   df : m.df = false
 
 /-- **After the closure**: the setup's state, the counts in `TOPOLOGY`, the statics of `hashmap_random_keys` valid. -/
-def ClosPost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m0 m2 : MachineData) : Prop :=
+def ClosPost [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m0 m2 : MachineData) : Prop :=
   ∃ σ' T, Body rt σ [] (W Sc tb m0) σ.live m0 σ' [] m2 ∧ WordAt m2.dmem (addrOf topologyLabel) 8 T ∧
     WordAt m2.dmem (addrOf topologyLabel + 8#64) 8 0 ∧ 1 ≤ T ∧ T < 2 ^ 64 ∧ RandomStatics m2.dmem
 
@@ -123,10 +123,10 @@ public section
 /-! ## The entry's facts -/
 
 section Nums
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ : RtState} {tb : BitVec 64} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ : RtState} {tb : BitVec 64} {m0 m m' : MachineData}
   {p : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem no_take {S : Nat} (p : BitVec 64) : InBlks [] p → ¬ scratchRet m0 S p := fun h ↦ absurd h not_inBlks_nil
 
 theorem Entry.r0 (h : Entry rt Sc σ tb m0) : Sc + 176 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
@@ -158,7 +158,7 @@ theorem Entry.topo (h : Entry rt Sc σ tb m0) (hp : InRange (addrOf topologyLabe
   obtain ⟨i, hi, rfl⟩ := inRange_off hp
   exact ⟨h.map i hi, fun hz ↦ hz.elim ho fun hz ↦ hz.elim (not_isNone_of_isSome (h.map i hi)) not_inBlks_nil⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A part of `TOPOLOGY`. -/
 theorem part {b : BitVec 64} (hb : NoWrap b 24) {o n : Nat} (ho : o + n ≤ 24)
     (hp : InRange (b + BitVec.ofNat 64 o) n p) : InRange b 24 p ∧ b.toNat + o ≤ p.toNat ∧

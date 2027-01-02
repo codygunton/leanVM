@@ -88,7 +88,7 @@ open ProverAsm.Statement.RawVec
 
 namespace Ctx
 
-variable [Kraken.Labels] (c : Ctx)
+variable [Host] (c : Ctx)
 
 end Ctx
 
@@ -96,21 +96,25 @@ end Ctx
 
 /-- **The pool itself at a cut** (`AtSite`), for the call's blocks `lv`, its places and the scratches' lines not
 named. From the segments' dispatch on; producer at `Ran`: the end of that dispatch. -/
-def SiteAt [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=
+def SiteAt [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=
   ∃ P l, AtSite c P σ l tb lv d
 
 /-- **No dispatch may change what the environment reads.** `finish` needs it. An environment that writes `TOPOLOGY`, which it reads, does not have it. -/
-def ReadsOff [Kraken.Labels] (c : Ctx) : Prop := ∀ m q, c.E.reads m q → ¬ EnvW c q
+def ReadsOff [Host] (c : Ctx) : Prop := ∀ m q, c.E.reads m q → ¬ EnvW c q
+
+/-- **The pool at a cut of `segments::run`**: `SiteAt`, and for the same places `PoolHeld`, if `N` holds. -/
+def SiteOf [Host] (N : Prop) (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=
+  ∃ P l, AtSite c P σ l tb lv d ∧ (N → PoolHeld c P σ l d)
 
 /-- **The pool at a cut of the merge**: `SiteAt`, and for the same places `PoolHeld`, where the environment is one that `finish` takes (`ReadsOff`): the merge runs in
 each environment, and has no use of `PoolHeld`. -/
-def SiteIn [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=
+def SiteIn [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=
   ∃ P l, AtSite c P σ l tb lv d ∧ (ReadsOff c → PoolHeld c P σ l d)
 
 /-- **The rows' continuation** (`SegRunPost`'s `LoopsRows`): the steps `es'` pushed since the entry
 are the emits of rows `rs`, and the rows of every run with segments from `s` follow `rs` to make
 the rows of a run from the entry's `x0`. -/
-def ContE [Kraken.Labels] (c : Ctx) (s : WalkState GPow) (es' : List ProverAsm.Model.Trace.Emit) :
+def ContE [Host] (c : Ctx) (s : WalkState GPow) (es' : List ProverAsm.Model.Trace.Emit) :
     Prop :=
   ∃ rs : List CountRow, es' = rs.map (·.emit) ∧ ∀ y rs'', LoopsRows c.plan c.prog c.threads s y rs'' →
     LoopsRows c.plan c.prog c.threads c.x0 y (rs ++ rs'')
@@ -170,7 +174,7 @@ closure at `R + 448` points to `R + 1704`, which holds `R + 704` (the outputs' p
 `R + 1024`, the captures: the bounds' pointer `bp` and length (`80`), the prediction at `R + 328`, the
 pages' `Vec` at `R + 776`, `par_lo` at `R + 768`, the g-power table at `R + 1744`, the `Run` (`120`),
 its counts at `Run + 24` (`1000`), the plan (`440`). -/
-def launchEnv [Kraken.Labels] (c : Ctx) (ob bp : BitVec 64) : WorkerEnv where
+def launchEnv [Host] (c : Ctx) (ob bp : BitVec 64) : WorkerEnv where
   env := c.R + 448#64
   mc := c.R + 1704#64
   op := c.R + 704#64
@@ -275,7 +279,7 @@ class ObPin where
   links : Prop
 
 /-- **The outputs with their walks' rows, and what the merge carries** (`ObPin`): the fact of their array's address, and the links' static empty group. -/
-structure OutsPin [ObPin] [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+structure OutsPin [ObPin] [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (own : List Region) (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (d : DataMem) : Prop
     extends OutsRan c yp p n own ob obl L d where
   pin : ObPin.holds ob
@@ -291,7 +295,7 @@ def tabBlk (size : Nat) (ctrl : BitVec 64) (mask : Nat) : Region :=
 /-- **Output `j`'s table at its byte `o`** (control bytes at `o`, mask at `o + 8`; buckets of `size`
 bytes), if allocated, **has a block that is not the outputs' block** (memory `d`; the outputs' base
 and count at the frame's words `24` and `16`). -/
-def TabOff [Kraken.Labels] (c : Ctx) (j o size : Nat) (d : DataMem) : Prop :=
+def TabOff [Host] (c : Ctx) (j o size : Nat) (d : DataMem) : Prop :=
   ∀ (ob : BitVec 64) (L : Nat) (ctrl : BitVec 64) (mask : Nat), WordAt d (c.R + 24#64) 8 ob.toNat →
     WordAt d (c.R + 16#64) 8 L → WordAt d (slot ob j + BitVec.ofNat 64 o) 8 ctrl.toNat →
     WordAt d (slot ob j + BitVec.ofNat 64 (o + 8)) 8 mask → mask ≠ 0 →
@@ -303,14 +307,14 @@ block** (memory `d`; the outputs' base and count at the frame's words `24` and `
 conjunct for the prediction's blocks: the window of the merge's copy of the streams' cursors
 (`Merge.StrWin`) and those of its scans of the two tables (`Merge.HeadB.winTab`) need it. All are
 blocks of output `j`'s `KS.Heap`, so one freshness fact of the outputs gives the three. -/
-def StreamsOff [Kraken.Labels] (c : Ctx) (j : Nat) (d : DataMem) : Prop :=
+def StreamsOff [Host] (c : Ctx) (j : Nat) (d : DataMem) : Prop :=
   (∀ (ob : BitVec 64) (L : Nat) (hs : VecHdr) (len : Nat), WordAt d (c.R + 24#64) 8 ob.toNat →
     WordAt d (c.R + 16#64) 8 L → VecHdrAt d (slot ob j) hs len →
     ∀ x ∈ hs.block 40, x ≠ (ob, outBytes * L)) ∧
   TabOff c j 376 40 d ∧ TabOff c j 408 48 d
 
 /-- The headers and pointers in memory `d`, the table `t`. -/
-structure Hdrs.At [Kraken.Labels] (h : Hdrs) (c : Ctx) (t : GPow) (d : DataMem) : Prop where
+structure Hdrs.At [Host] (h : Hdrs) (c : Ctx) (t : GPow) (d : DataMem) : Prop where
   table : GPowAt d (c.R + 1744#64) h.hg t
   pages : ∃ n, VecHdrAt d (c.R + 776#64) h.hp n
   cursors : ∃ n, VecHdrAt d (c.R + 328#64) h.hc n
@@ -322,7 +326,7 @@ structure Hdrs.At [Kraken.Labels] (h : Hdrs) (c : Ctx) (t : GPow) (d : DataMem) 
 
 /-- **The counts' lengths where the segments ran** (memory `d`, `L` outputs at `ob`): each output that is not
 `None` has as many counts as the `Run`. Producer: the segment worker (`SegRan`), through part (c). -/
-def RanCounts [Kraken.Labels] (c : Ctx) (ob : BitVec 64) (L : Nat) (d : DataMem) : Prop :=
+def RanCounts [Host] (c : Ctx) (ob : BitVec 64) (L : Nat) (d : DataMem) : Prop :=
   ∃ m, WordAt d (c.ra + 40#64) 8 m ∧
     ∀ i < L, ¬ WordAt d (slot ob i) 8 (2 ^ 64 - 1) → WordAt d (slot ob i + 40#64) 8 m
 
@@ -412,7 +416,7 @@ structure MergeHead [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow)
 
 /-- **The dispatch failed** (`Dispatch … none`): a segment's walk did not stop where it should
 (`RunSegs` to `none`), or a merge's check failed (`mergeAll` to `none`). -/
-def Failed [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkState GPow) : Prop :=
+def Failed [Host] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkState GPow) : Prop :=
   RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp none ∨
     ∃ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
       mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = none
@@ -477,7 +481,7 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
 /-- **After a merged dispatch**, whose segments' rows made serial are `rows`: the rows'
 continuation from the merged state. -/

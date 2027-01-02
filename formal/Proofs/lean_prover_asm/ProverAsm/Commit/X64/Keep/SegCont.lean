@@ -68,7 +68,7 @@ theorem liftL_call {m1 : MachineData} (ht : Sink.Tail m m1) :
     Absorb.LiftL S m1 (step1Acc (prefixRd S m) (scratchRet m S) Host.exe) := by
   have hsr : ∀ q, scratchRet m1 S q → scratchRet m S q := fun q hq ↦ by
     unfold scratchRet at hq ⊢; rwa [Sink.rspOf_tail ht] at hq
-  refine fun _ _ h ↦ Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) hsr h
+  refine fun _ _ h ↦ .step _ _ (Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) hsr h) fun _ hq ↦ .done _ hq
   rcases hq with hq | hq | hq
   · exact .inl (hsr q hq)
   · rw [ht.2.2.1] at hq; exact .inr (.inr (.inl hq))
@@ -94,7 +94,7 @@ theorem claim_to_once {kc ka Sr : Nat}
       ⟨m, Kraken.label! Sink.closureLabel⟩ := by
   have hS : Absorb.fsz ≤ S := Nat.le_trans (Nat.le_add_left _ _) hSr
   refine (eventually_accFrame (claim_prefixR (tr := step1Acc (prefixRd S m) (scratchRet m S) Host.exe)
-    (fun _ _ h ↦ h) hpc hkc hpa hst hdm hdnw hpre hS (fun _ h ↦ h) fun _ h ↦ h)).bindR fun s8 ⟨hs, hsame8⟩ ↦ ?_
+    (fun _ _ h ↦ .single h) hpc hkc hpa hst hdm hdnw hpre hS (fun _ h ↦ h) fun _ h ↦ h)).bindR fun s8 ⟨hs, hsame8⟩ ↦ ?_
   rcases hs with hs | ⟨m1, ht, g, hA⟩
   · exact .done _ (.inl hs)
   have h := hpre m1 ht

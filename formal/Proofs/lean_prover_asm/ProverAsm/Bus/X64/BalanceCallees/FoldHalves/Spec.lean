@@ -28,7 +28,7 @@ def node : Nat → Cut2
   | 0 => pm | 1 => rc | 2 => hd | _ => rq
 
 /-- The cuts' facts. -/
-def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (v : List E) (r : E)
+def fact [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (v : List E) (r : E)
     (ptr rp : BitVec 64) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => PPm rt σ0 m0 v ptr | 1 => PRc rt σ0 m0 v r ptr rp | 2 => PHd rt σ0 m0 v r ptr
   | _ => PRq rt σ0 m0 v r ptr
@@ -72,11 +72,11 @@ theorem cut_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp 
     exact Eventually.mono (rq_step hp hpre hS hA) fun st' h =>
       h.imp id fun ⟨g', h, e⟩ => ⟨2, g', h, by rw [hμ]; simp only [μ]; omega⟩
 
-/-- **`Vec<F192>::from_iter` of `prove_bytecode_share`'s fold meets `FoldHalvesSpec`**, with `malloc`'s contract
-for `Sr` bytes of stack and `Sr + 48` bytes for `from_iter`. -/
-theorem foldHalvesSpec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48 ≤ S) :
-    FoldHalvesSpec rt S := by
-  intro σ0 v r ptr rp m0 hpre
+/-- **`Vec<F192>::from_iter` of `prove_bytecode_share`'s fold returns, or ends at a refused allocation**, with
+`malloc`'s contract for `Sr` bytes of stack and `Sr + 48` bytes for `from_iter`. -/
+theorem foldHalves_allocs (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48 ≤ S) (σ0 : RtState) (v : List E)
+    (r : E) (ptr rp : BitVec 64) (m0 : MachineData) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) :
+    Eventually (step1 Host.exe) (Done rt S σ0 v r m0) ⟨m0, Kraken.label! foldHalvesLabel⟩ := by
   have hS : 48 ≤ S := by omega
   have hl : Kraken.label! foldHalvesLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
@@ -85,6 +85,10 @@ theorem foldHalvesSpec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr 
   · exact .done _ h
   · exact Cfg.spec2 node (fun _ => Hp σ0 m0) (fact rt σ0 m0 v r ptr rp) μ
       (fun j g st hA => cut_step hp hpre hS j g st hA) (j := 0) hA
+
+/-- **It meets `FoldHalvesSpec`.** -/
+theorem foldHalvesSpec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48 ≤ S) : FoldHalvesSpec rt S :=
+  fun σ0 v r ptr rp m0 hpre => (foldHalves_allocs hp hmal hSr σ0 v r ptr rp m0 hpre).mono fun _ h => h.imp_right (·.atStop)
 
 end
 

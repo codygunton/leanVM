@@ -131,7 +131,7 @@ abbrev TrMod : Type := List E × E × List E → List ColumnClaim → Sponge × 
 abbrev noObs : TrMod := fun _ _ x => x
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
 /-- **`PSideG`'s facts with the runtime at `σ`**: the transcript the script `R` leaves on the model's `(w, β, ζ)`,
 the `ProverState`'s sponge and bytes `O r cs` of the script's (`TrMod`, `noObs` for none); its claims
@@ -203,7 +203,7 @@ def PH (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs}
 
 /-- **The stack below the pushes** was data memory at the entry and none of the runtime's. -/
 theorem below_entry (hrt : RtPre rt S σ0 m0) {p : BitVec 64} (hp : Below S m0 p) : ¬σ0.own p ∧ ¬Unm m0 p := by
@@ -220,7 +220,7 @@ theorem below_entry (hrt : RtPre rt S σ0 m0) {p : BitVec 64} (hp : Below S m0 p
 theorem RtAt.widen {σ : RtState} {d : MachineData} (h : RtAt rt σ0 m0 σ d) : RtAt rt (widen a σ0) m0 σ d :=
   ⟨h.1, h.2.1, fun p hp => (h.2.2 p hp).imp_left .inl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks, counted from the widened entry. -/
 theorem _root_.ProverAsm.Bus.X64.Balance.Forms.Blocks.widen {σ : RtState} {d : MachineData}
     {L : List (BitVec 64 × Nat)} (h : Blocks σ0 m0 σ d L) : Blocks (widen a σ0) m0 σ d L :=
@@ -231,7 +231,7 @@ before give `DecNeed`. -/
 theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem → DecNeed a S σ0 m0 σ g md)
     (hrt0 : RtPre rt S σ0 m0) {g : Nat → BitVec 64} {d : MachineData} (h : PD rt S σ0 m0 a X g d) :
     PDec rt S σ0 m0 a 0 g d := by
-  obtain ⟨hdf, hag, σ, Lc, Lo, ⟨hrt, hk0, hsn, hbl, hin⟩, hsd, hLc, h34, h35, h36⟩ := h
+  obtain ⟨hdf, hag, σ, Lc, Lo, ⟨hrt, hk0, hsn, hbl, hin, -⟩, hsd, hLc, h34, h35, h36⟩ := h
   rw [hLc, List.nil_append] at hsn hbl
   obtain ⟨w, beta, zeta, sp, bytes, hM, hS, hT, hL⟩ :=
     decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
@@ -242,7 +242,7 @@ theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem
     hT.weaken fun _ hq => hq.elim (fun hb => .inr (by simpa [noW, hcw] using hb)) .inl,
     by rw [noW, hcw]; exact wFree_nil, by rw [noW, hcw]; exact hbl.widen,
     ⟨by rw [h36]; rfl, Nat.zero_le _, .inl rfl, fun i h => absurd h (Nat.not_lt_zero _), fun _ => h35⟩,
-    fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, fun _ => hsd 0 (by decide)⟩
+    fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd.side hl, fun _ => hsd.side (by decide)⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PSide` reads nothing else, when its own
 facts `Q` do not. -/
@@ -254,18 +254,18 @@ theorem PSideG.same {s : Nat} {R : List E × E × List E → Script (List (Array
     (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PSideG rt S σ0 m0 a s R C W O Q g d' := by
   obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
     h11, h12, h13, hq⟩ := h
-  obtain ⟨r, z, st, df, dm⟩ := d'
-  obtain ⟨r0, z0, st0, df0, dm0⟩ := d
+  obtain ⟨r, z, st, df, dm, fb⟩ := d'
+  obtain ⟨r0, z0, st0, df0, dm0, fb0⟩ := d
   simp only at hm hdf
   subst hm hdf
   exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
-    h11, h12, h13, hQ _ _ _ _ ⟨r0, z0, st0, df, dm⟩ _ rfl hq⟩
+    h11, h12, h13, hQ _ _ _ _ ⟨r0, z0, st0, df, dm, fb0⟩ _ rfl hq⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PDec` reads nothing else. -/
 theorem PDec.same {s : Nat} {g : Nat → BitVec 64} {d d' : MachineData} (h : PDec rt S σ0 m0 a s g d)
     (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PDec rt S σ0 m0 a s g d' := by
   unfold PDec PSide at *
-  obtain ⟨r, z, st, df, dm⟩ := d'
+  obtain ⟨r, z, st, df, dm, fb⟩ := d'
   simp only at hm hdf
   subst hm hdf
   exact h

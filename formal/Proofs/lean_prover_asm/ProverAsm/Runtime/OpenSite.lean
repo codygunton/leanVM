@@ -19,14 +19,14 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 public section
 
-variable [Kraken.Labels] {K : Ctx}
+variable [Host] {K : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem v_reg {t : Nat} {w : BitVec 64} {i : Nat} (hi : i < 16) : K.v t w (20 + i) = K.ini ((allRegs[i]?).getD .rax) := by
   have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 ∨ i = 13 ∨ i = 14 ∨ i = 15 := by omega
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem v_slot {t : Nat} {w : BitVec 64} {o : Nat} : K.v t w (100 + o) = K.sl o := by
   rw [Nat.add_comm]
   show (if o + 100 < 100 then _ else K.sl (o + 100 - 100)) = _
@@ -75,7 +75,7 @@ theorem sat_open {pR : Reg64} {ps : List Nat} {d : MachineData} (hm : Mem K d.dm
 section
 variable {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {job : Job} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The word above a call's return slot, `F` its address, is the caller's own stack. -/
 theorem top_stk {m0 : MachineData} {S : Nat} {F q : BitVec 64} (h1 : S ≤ (rspOf m0).toNat) (h2 : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
     (hlo : (rspOf m0).toNat ≤ F.toNat + S) (hhi : F.toNat ≤ (rspOf m0).toNat) (hq : InRange F 8 q) : scratchRet m0 S q := by

@@ -34,7 +34,7 @@ public section
 
 section
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The old byte's low bit: `1` for `EMPTY`, `0` for `DELETED`. -/
 theorem eval_lowBitL {b : UInt8} (h : E.vars 83 = BitVec.ofNat 64 b.toNat)
@@ -43,7 +43,7 @@ theorem eval_lowBitL {b : UInt8} (h : E.vars 83 = BitVec.ofNat 64 b.toNat)
   simp only [lowBitL, Sym.eval, h]
   rcases hb with rfl | rfl <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word less a small one. -/
 theorem sub_toNat {x y : Nat} (hx : x < 2 ^ 64) (h : y ≤ x) :
     (BinOp.apply .sub .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y)).toNat = x - y := by
@@ -149,7 +149,7 @@ theorem LX.InsW.wrote (hL : Layout X.c) (hX : X.S) {l : List Nat} {vp : BitVec 6
 
 omit [Host] in
 /-- The slot's bucket's end, as the code's two forms compute it. -/
-theorem eval_slotEnd [Kraken.Labels] {E : Env} {I : Nat} (h : E.vars 79 = BitVec.ofNat 64 I) :
+theorem eval_slotEnd [Host] {E : Env} {I : Nat} (h : E.vars 79 = BitVec.ofNat 64 I) :
     slotEnd.eval E = linkBucket (E.vars 90) I + BitVec.ofInt 64 32 ∧
     (Sym.bin .add .W64 mlCtrl (.un .neg .W64 (.bin .shl .W64 (.var 79) (.lit 5)))).eval E =
       linkBucket (E.vars 90) I + BitVec.ofInt 64 32 := by

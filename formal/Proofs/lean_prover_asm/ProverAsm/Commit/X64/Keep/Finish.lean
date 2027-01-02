@@ -38,7 +38,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`J` after all `2^b` windows gives the builder `finish` takes**, the window's buffer `bb` of `2^b` windows'
 bytes: at `1344(%rsp)` in a state `st` with the
@@ -265,7 +265,7 @@ end
 /-! ## The regions at `finish`'s call -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- **A block of the memory the runtime could change at the start**, live after the dispatches since the start, at

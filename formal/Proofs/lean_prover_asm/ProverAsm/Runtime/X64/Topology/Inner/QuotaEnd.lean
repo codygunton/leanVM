@@ -61,7 +61,7 @@ structure Deps [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (s : Stk) : Prop
   trim : TrimSpec trimStdLabel rt s.trim ∧ 496 + s.trim ≤ S
 
 /-- **The entry**: the contract's precondition, but for what the headers hold. -/
-structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (take R : List Blk)
+structure Ent [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (take R : List Blk)
     (m0 : MachineData) : Prop where
   c : Ctx rt S 496 σ0 tb take R (hd m0) m0
   len : 3 ≤ (reg m0 .rcx).toNat
@@ -74,7 +74,7 @@ structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : Bit
   ne : ∀ i < (reg m0 .rcx).toNat, m0.dmem.get? (reg m0 .rdx + BitVec.ofNat 64 i) ≠ some 47
 
 /-- **The state between two walks.** -/
-structure Q [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (take R : List Blk) (m0 : MachineData) (d : Nat)
+structure Q [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (take R : List Blk) (m0 : MachineData) (d : Nat)
     (σ : RtState) (P C E L D N : BitVec 64) (ex : List (Nat × BitVec 64)) (m : MachineData) : Prop where
   st : St rt S 496 σ0 take R (hd m0) m0 d σ (bl P C L D) ex (hw P C E L D N) m
   r14 : reg m .r14 = reg m0 .rdi

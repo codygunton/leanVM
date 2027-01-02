@@ -48,7 +48,7 @@ theorem lo_trunc (w : Width) (hw : w ≠ .W16 → True) (x : BitVec 64) : lo (ex
 theorem lo_lit0 : lo (BitVec.ofNat 64 0) = 0 := rfl
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The four tests' `xor`, in the model's order: bit `t` of `i` adds the low byte of `f t`. -/
 def xor4 (f : Nat → BitVec 8) (i : Nat) : BitVec 8 :=
@@ -110,14 +110,14 @@ end
 /-! ## Lanes -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `n` bytes `f i, f (i + 1), ...`, little-endian. -/
 def asmVal (f : Nat → Nat) : Nat → Nat → Nat
   | _, 0 => 0
   | i, n + 1 => f i + asmVal f (i + 1) n * 256
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem asmVal_lt {f : Nat → Nat} (hf : ∀ j, f j < 256) : ∀ n i, asmVal f i n < 256 ^ n
   | 0, _ => by simp [asmVal]
   | n + 1, i => by
@@ -126,7 +126,7 @@ theorem asmVal_lt {f : Nat → Nat} (hf : ∀ j, f j < 256) : ∀ n i, asmVal f 
     rw [asmVal, pow_succ]
     nlinarith
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Byte `k < n` of `asmVal f i n` is `f (i + k)`. -/
 theorem asmVal_byte {f : Nat → Nat} (hf : ∀ j, f j < 256) :
     ∀ n i k, k < n → asmVal f i n / 256 ^ k % 256 = f (i + k)

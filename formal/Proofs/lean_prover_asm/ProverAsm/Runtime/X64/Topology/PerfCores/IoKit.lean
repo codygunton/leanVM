@@ -26,19 +26,19 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le scratch_iff stackOk_mapped not_
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' d : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' tk gv : List Blk}
+variable [Host] {rt : Runtime} {S S' d : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' tk gv : List Blk}
   {m0 m m1 m2 : MachineData} {ex ex' : List (Nat × BitVec 64)} {G : BitVec 64 → Prop} {p : BitVec 64}
 
 /-! ## The kept words, by their offsets -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `missOk` on the words at the offsets `ks`: what they hold does not matter. -/
 theorem miss_of (ks : List Nat) {lim : List (Nat × Nat × Nat)} (hk : ex.map (·.1) = ks)
     (h : missOk (ks ++ pu.map (·.2) ++ [fsz]) lim = true) : missOk (kept ex) lim = true := by
   subst hk
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem keptOk_of (ks : List Nat) (hk : ex.map (·.1) = ks)
     (h : (ks ++ pu.map (·.2) ++ [fsz]).all (fun o ↦ decide (8 ≤ o) && decide (o ≤ fsz)) = true) : keptOk ex = true := by
   subst hk
@@ -180,7 +180,7 @@ theorem Cr.addW (h : Cr rt S σ0 tb R m0 d σ L ex m) {o : Nat} {x : BitVec 64}
 theorem Cr.leak (h : Cr rt S σ0 tb R m0 d σ L ex m) (hL : L.Perm (tk ++ L')) : Cr rt S σ0 tb R m0 d σ L' ex m :=
   ⟨h.body.leak hL, h.fr, h.rnd⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of 8 bytes is a register's value. -/
 theorem word_reg {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : ∃ x : BitVec 64, x.toNat = v :=
   ⟨BitVec.ofNat 64 v, nlit (by

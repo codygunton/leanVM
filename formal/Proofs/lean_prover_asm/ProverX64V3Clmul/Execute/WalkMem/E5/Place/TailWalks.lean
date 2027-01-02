@@ -85,7 +85,7 @@ def sMal (j : Nat) : SState :=
 `448(%rsp)`, `j` at `424(%rsp)`, `4` at `744(%rsp)`; RCX `0`, R8 the placed byte, RBX, R13, RBP
 kept. -/
 def malOk (j : Nat) (lf : Leaf) : Bool :=
-  (isStop lf (.call handleError 8404) && alignLit lf.S) ||
+  (isStop lf (.call handleError 8404) && alignLit lf.S && condIs lf E4.Deref.Tail.nullC true) ||
   (isStop lf (.at 6362) && condIs lf E4.Deref.Tail.nullC false &&
     writesWithin lf.S [(0, 432, 440), (0, 456, 464), (0, 752, 760)] &&
     wordW lf.S 432 (.lit j) && wordW lf.S 456 (.reg .rax) && wordW lf.S 752 (.lit 4) &&

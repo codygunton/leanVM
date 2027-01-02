@@ -33,7 +33,7 @@ outside the runtime's memory (`LateFree`) is one of `IdleBytes L` or of `L.stati
 runtime's pool: its workers' array at `wp` of `T` workers (with no wrap), each worker's record `σ.thr i`, each
 worker's `WORKER_ID` and start's thread-locals (`startLocals`) in its block `L.tls i`, and the start's statics
 (`startStatics`) among `L.statics`. -/
-theorem lateFree_idle [Kraken.Labels] {L : PoolLayout} {σ : RtState} {wp : BitVec 64} {T : Nat}
+theorem lateFree_idle [Host] {L : PoolLayout} {σ : RtState} {wp : BitVec 64} {T : Nat}
     {tbs : Nat → BitVec 64} (hwp : L.wp = wp) (hT : L.T = T) (hnw : workerBytes * T ≤ 2 ^ 64)
     (hrec : ∀ i, 0 < i → i < T → L.record i = σ.thr i)
     (htls : ∀ i, 0 < i → i < T → ∀ l ∈ (workerIdDtpoffLabel, 8) :: startLocals, ∀ q,
@@ -52,7 +52,7 @@ theorem lateFree_idle [Kraken.Labels] {L : PoolLayout} {σ : RtState} {wp : BitV
 
 /-- **What `Late` lets the pool's threads change lies in `IdleBytes`**, the layout's statics, the runtime's memory and
 memory that was unmapped (`lateFree_idle`). -/
-theorem Late.idle [Kraken.Labels] {rt : Runtime} {L : PoolLayout} {σ σ' : RtState} {wp : BitVec 64} {T : Nat}
+theorem Late.idle [Host] {rt : Runtime} {L : PoolLayout} {σ σ' : RtState} {wp : BitVec 64} {T : Nat}
     {tbs : Nat → BitVec 64} {d d' : DataMem} (hL : Late rt T wp tbs σ d σ' d') (hwp : L.wp = wp) (hT : L.T = T)
     (hnw : workerBytes * T ≤ 2 ^ 64) (hrec : ∀ i, 0 < i → i < T → L.record i = σ.thr i)
     (htls : ∀ i, 0 < i → i < T → ∀ l ∈ (workerIdDtpoffLabel, 8) :: startLocals, ∀ q,

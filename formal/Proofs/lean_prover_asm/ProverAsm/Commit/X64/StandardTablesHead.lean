@@ -82,7 +82,7 @@ theorem ite_nult {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   · simp only [h, decide_false, Bool.not_false, ↓reduceIte]; congr 1; omega
 
 section
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
 /-- **A frame word a block does not write** is kept. -/
 theorem W_keep_block {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d') (hwf : env.WFRo)

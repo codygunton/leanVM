@@ -28,7 +28,7 @@ open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks)
 
 /-- **What `PoolReady` does not say of the pool's memory and its threads' storage**, in the memory `d` with the runtime
 at `σ`. -/
-structure PoolPlaced [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure PoolPlaced [Host] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (d : DataMem) : Prop where
   scratch : ∀ q, Shared σ T pool wp cell sc d q → ¬ InRegions (sc.regions T) q
   starts : 2 ≤ T → StartApart σ T sc.tbs

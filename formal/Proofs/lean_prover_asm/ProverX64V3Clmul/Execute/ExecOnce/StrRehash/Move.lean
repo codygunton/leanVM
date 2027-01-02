@@ -26,7 +26,7 @@ open ProverAsm.Runtime.Topo.HashSet.Rehash (byte_trunc in_part apart_sub)
 public section
 
 section
-variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
+variable [Host] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
   {m0 m m1 : MachineData} {ex ex' : List (Nat × BitVec 64)} {b : Nat} {Ws : List (BitVec 64 × Nat)}
 
 /-- **A state after writes into the new block.** -/
@@ -81,7 +81,7 @@ theorem word_copied {env : Env} {S1 : SState} (hm : Match env S1 m1) {a a' : Bit
   rw [hv, toNat_lt64 (ProverAsm.Runtime.Topo.HashSet.Rehash.word_lt h1)] at h2
   rw [← addr_add, ← addr_add, h2.byte hi, h1.byte hi]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem not_ofNat (n : Nat) : (~~~ BitVec.ofNat 64 n) = -BitVec.ofNat 64 (n + 1) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_not, BitVec.toNat_neg, BitVec.toNat_ofNat]

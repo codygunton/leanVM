@@ -48,7 +48,7 @@ open ProverX64V3Clmul.KeccakGkr (scratchRet_iff scratch_iff)
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The run's fixed part**: the callees' stack below `R - 8`, `self` the `Mem`. -/
 def linkL (c : Ctx) : LCtx := ⟨c.rt, c.S + walkFrame, c.R - 8#64, c.ma, memA⟩
@@ -84,7 +84,7 @@ public section
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem linkC_F (c : Ctx) (σ : RtState) (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr)
     (d : DataMem) : (linkC c σ hm x tb d).F = c.R - 8#64 := by

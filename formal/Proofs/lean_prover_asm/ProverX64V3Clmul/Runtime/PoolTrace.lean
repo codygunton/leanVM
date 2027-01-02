@@ -106,7 +106,7 @@ theorem CallAt.not_after (hno : ∀ i, p ≤ i → i < n → (t i).pc ≠ Kraken
 variable {rt : Runtime} {tb : BitVec 64} {off Sc S0 k0 k1 T : Nat} {σ : RtState} {A : Attrs} {K : PthreadKeys} {Sw lib : Nat}
 
 /-- **`POOL`'s setup in the execution `t`, from its entry at the place `p`**: `t` comes to a place `n ≥ p` where the setup has returned, or to one of its ends; a refusal has the call that was refused at places `p ≤ i < j < n` of `t`. -/
-theorem poolInit_along (ht : Trace t) (hpc : (t p).pc = Kraken.label! poolInitLabel) (hpre : PoolInitPre rt rt.budget σ T tb off (t p).data) (hT : T < threadCap)
+theorem poolInit_along (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hpc : (t p).pc = Kraken.label! poolInitLabel) (hpre : PoolInitPre rt rt.budget σ T tb off (t p).data) (hT : T < threadCap)
     (hb : initStack Sc ≤ rt.budget) (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
     (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
@@ -118,7 +118,7 @@ theorem poolInit_along (ht : Trace t) (hpc : (t p).pc = Kraken.label! poolInitLa
   suffices h : Later t p (fun n ↦ PoolInitDone rt rt.budget off σ T t p n ∨ KnownEndAt k W t p n) ⟨(t p).data, Kraken.label! poolInitLabel⟩ by
     rw [hs] at h
     exact h.place
-  refine later_of_eventually ht ?_
+  refine later_of_eventually ht hbase ?_
   refine poolInit_then hp0 hp.closure (onceCallThen_of_placed hp1) (hmal.up (S' := Sc) (by omega)) hpos htls hplt
     { alloc := fun st h ↦ hA st (allocAbort_of_stop h), empty := fun h ↦ absurd h hP, cap := fun h ↦ absurd h (Nat.not_le.mpr hT) } (fun hT2 ↦ ?_) σ _ hm
     fun st ⟨h1, h2, h3, h4⟩ ↦ .done _ fun i _ e ↦ ⟨i, Nat.le_refl _, .inl (by subst e; exact ⟨h1, h2, PoolInitPost.up hb hpre h3, h4⟩)⟩
@@ -130,21 +130,21 @@ theorem poolInit_along (ht : Trace t) (hpc : (t p).pc = Kraken.label! poolInitLa
       · exact .inr fun i hi e ↦ absurd ⟨i, hi, e⟩ hc)
     (fun st h _ _ _ ↦ .done _ fun i _ e ↦ ⟨i, Nat.le_refl _, .inr (.inr (.inr (.inr (.inl (e ▸ h)))))⟩)
     (fun _ _ _ _ _ _ _ _ _ ↦
-      { init := gate_of_trace ht (fun st h ↦ h.1 ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ h h' ↦ .inr (.inr (.inr (.inl (.inl ⟨h.1, h'⟩))))
-        size := gate_of_trace ht (fun st h ↦ h.1 ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ h h' ↦ .inr (.inr (.inr (.inl (.inr (.inl ⟨h.1, h'⟩)))))
-        destroy := gate_of_trace ht (fun st h ↦ h.1 ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ h h' ↦ .inr (.inr (.inr (.inl (.inr (.inr ⟨h.1, h'⟩)))))
-        again := gate_of_trace ht (fun st ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ ↦ h ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ h' ↦ .inr (.inr (.inl (.inr ⟨h, h'⟩)))
-        gate := gate_of_trace ht (fun st ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ ↦ h ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ h' ↦ .inr (.inr (.inl (.inl ⟨h, h'⟩))) })
+      { init := gate_of_trace ht hbase (fun st h ↦ h.1 ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ h h' ↦ .inr (.inr (.inr (.inl (.inl ⟨h.1, h'⟩))))
+        size := gate_of_trace ht hbase (fun st h ↦ h.1 ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ h h' ↦ .inr (.inr (.inr (.inl (.inr (.inl ⟨h.1, h'⟩)))))
+        destroy := gate_of_trace ht hbase (fun st h ↦ h.1 ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ h h' ↦ .inr (.inr (.inr (.inl (.inr (.inr ⟨h.1, h'⟩)))))
+        again := gate_of_trace ht hbase (fun st ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ ↦ h ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ h' ↦ .inr (.inr (.inl (.inr ⟨h, h'⟩)))
+        gate := gate_of_trace ht hbase (fun st ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ ↦ h ▸ addrOf_later hp.closure (by decide +kernel) (by decide)) fun _ _ ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ h' ↦ .inr (.inr (.inl (.inl ⟨h, h'⟩))) })
     hS hS' hmal hre hmc hcxa (hm.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hT2).1
 
 /-- **The same where no place of `t` from `p` on has the counter of the thread ids at its last value.** -/
-theorem poolInit_along_room (ht : Trace t) (hpc : (t p).pc = Kraken.label! poolInitLabel) (hpre : PoolInitPre rt rt.budget σ T tb off (t p).data) (hT : T < threadCap)
+theorem poolInit_along_room (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hpc : (t p).pc = Kraken.label! poolInitLabel) (hpre : PoolInitPre rt rt.budget σ T tb off (t p).data) (hT : T < threadCap)
     (hids : ∀ n, p ≤ n → ¬ WordAt (t n).data.dmem (addrOf threadIdCounterLabel) 8 18446744073709551615)
     (hb : initStack Sc ≤ rt.budget) (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
     (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : ∃ n, p ≤ n ∧ (PoolInitDone rt rt.budget off σ T t p n ∨ RoomEndAt k W t p n) := by
-  obtain ⟨n, h1, h2⟩ := poolInit_along ht hpc hpre hT hb hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt
+  obtain ⟨n, h1, h2⟩ := poolInit_along ht hbase hpc hpre hT hb hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt
   exact ⟨n, h1, h2.imp_right fun h ↦ h.room (hids n h1)⟩
 
 end

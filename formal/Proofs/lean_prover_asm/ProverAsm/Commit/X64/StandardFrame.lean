@@ -26,7 +26,7 @@ open NativeRustc NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.S
 def frameLo (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 6640
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The frame and the run so far** at a state whose RSP is the frame's base. -/
 structure Core (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ : RtState)
@@ -67,7 +67,7 @@ theorem frame_addr (m0 : MachineData) (o : Nat) :
   rw [fbase_eq, ← addr_add]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
 theorem Env0.entry (c : Env0 rt S σ0 dim m0) : Entry rt S σ0 m0 :=
   ⟨c.pre.1, c.pre.2.2.2.1.regions.1 _ List.mem_cons_self, c.pre.2.1⟩
@@ -113,7 +113,7 @@ theorem frame_match {d : MachineData} (h : rspOf d = fbase m0) (ret : BitVec 64 
   match_ofMachine (m := d) (regions := [(frameLo m0, 6648)]) (sregions := [6648]) (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := []) (aliases := [])
     ⟨rfl, trivial⟩ ⟨h.trans (by rw [fbase_eq]; rfl), trivial⟩ trivial trivial trivial
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A frame word in a frame environment. -/
 theorem frame_load {d : MachineData} {o : Nat} {x : BitVec 64} (h : W d.dmem (fbase m0 + BitVec.ofNat 64 o) x)
     (ret : BitVec 64 := 0) : (frameEnv m0 d ret).load 0 (8 + o) 8 = x :=

@@ -26,9 +26,9 @@ open ProverX64V3Clmul.Calib (stackBelow_toNat)
 
 @[expose] public section
 
-/-- The claim's hypotheses: `Ctx`, `FoldScalarJobSpec`'s, the job's invariant's and the runtime's. -/
-structure Hyp [Kraken.Labels] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
-    (dtp : Nat) (lines : Nat → BitVec 64 × Nat) (S S' : Nat) (y : ChunksView)
+/-- The claim's hypotheses: `Ctx`, `FoldScalarJobSpec`'s, the job's invariant's, and what the runtime's functions need: `memcpy`'s and `memset`'s GOT slots, and
+the C library's fixed bytes, off what the claims write. -/
+structure Hyp [Host] (rt : Runtime) (S S' : Nat) (y : ChunksView)
     (a b p c e : BitVec 64) (R fullRows : Nat) (identity : List (Nat × Nat)) (values : Array E)
     (r : E) (inputs : BitVec 64 → Prop) (cl : Claim) (m : MachineData) : Prop
     extends Ctx S S' y inputs cl m where
@@ -45,8 +45,10 @@ structure Hyp [Kraken.Labels] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat
   ro : RodataIn m.dmem
   reads : Reads inputs (fun d ↦ FoldWindowEnvAt inputs d e identity values r) m.dmem
   ap : ∀ q, inputs q ∨ RodataBytes q → ¬ y.Dst q
-  rtat : RtAt rt σ m.dmem
-  offrt : ∀ q, JF y inputs q ∨ scratchRet m S q → OffRt σ T tbs dtp lines q
+  got : ∀ l ∈ ["memcpy", "memset"], WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8
+  gotSep : ["memcpy", "memset"].Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8
+  gotOff : ∀ q, scratchRet m S q ∨ y.Dst q → GotApart q 1
+  data : rt.DataOk (fun q ↦ scratchRet m S q ∨ y.Dst q) m.dmem
 
 /-- The words the head reads, its environment's read-only regions `1` to `6`: `w0`'s two, the
 view, `a`'s, `b`'s two, `c`'s, `p`'s. -/
@@ -98,12 +100,11 @@ theorem bytes24 {P : BitVec 64 → Prop} {x : BitVec 64} (h0 : ∀ i < 8, P (x +
     rwa [off_add, show 16 + (i - 16) = i by omega] at this
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S S' : Nat} {y : ChunksView} {a b p c e : BitVec 64}
+variable [Host] {rt : Runtime} {S S' : Nat} {y : ChunksView} {a b p c e : BitVec 64}
   {R fullRows : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E}
   {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
-theorem Hyp.mem (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
+theorem Hyp.mem (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m)
     {w : BitVec 64 × Nat}
     (hw : w ∈ [(y.data, y.w0.toNat), (off y.w0 8, y.v.toNat), (y.v, y.dst.toNat), (off y.v 8, y.width),
       (off y.v 16, y.len), (y.w0, a.toNat), (a, b.toNat), (b, p.toNat), (off b 8, c.toNat), (c, R),
@@ -113,7 +114,7 @@ theorem Hyp.mem (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows iden
   tauto
 
 /-- Each task's values fill its chunk. -/
-theorem Hyp.valsFit (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m) :
+theorem Hyp.valsFit (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m) :
     y.Fits (vals values r identity R fullRows) := fits hx.hw hx.hl hx.sorted values r
 
 end

@@ -126,7 +126,7 @@ structure Side (c : OpCtx) : Prop where
 /-! ## Between the pieces -/
 
 /-- **Between the pieces before `keccak_steps`' push**, at `m`, the machine at `s`. -/
-structure Mid [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (s : SegMem GPow)
+structure Mid [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (s : SegMem GPow)
     (m : MachineData) : Prop extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
       σ' h' s tb' c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg c.rs ∧
@@ -152,7 +152,7 @@ structure Mid [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (s : Se
 
 /-- **Between the pieces after `keccak_steps`' push of `lanes`**, at `m`, the machine at `s`:
 `keccak_steps` (`hk` at the entry) now `hk'`, its block among the run's. -/
-structure MidL [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
+structure MidL [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (lanes : KeccakState) (s : SegMem GPow) (m : MachineData) : Prop
     extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb' hk', OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
@@ -186,7 +186,7 @@ structure MidL [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
 /-- **After the cells** (directive 4950, `.LBB520_887`), the machine as at the entry: the cells at
 `2240`; R13 the op's bytes `1` to `4`, RBP its `u32` at `4` shifted by `8` (stored at 4951, 4952),
 the shifts by `16` and `24` at `1080` and `1320`, `out` at `1800`. -/
-structure CellsDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (out : Nat)
+structure CellsDone [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (out : Nat)
     (cells : List Nat) (m : MachineData) : Prop extends Mid c la hk c.s m where
   cellsW : CellsAt c m.dmem cells
   r13 : (reg m .r13).toNat = opWord c 1 4
@@ -199,7 +199,7 @@ structure CellsDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (
 
 /-- **After the reads** (directive 5683, `.LBB520_910`), the machine at `s`: the reads' two low
 limbs at `192` (`keccak_input`'s argument), the flags' bytes and `out` (`FlagsKept`). -/
-structure ReadsDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (out : Nat)
+structure ReadsDone [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (out : Nat)
     (reads : List (K × K)) (cs : List Nat) (s : SegMem GPow) (m : MachineData) : Prop
     extends Mid c la hk s m where
   len : reads.length = 17
@@ -216,7 +216,7 @@ structure ReadsDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (
 /-- **Around the rounds** (directive 5769 with `a` the input's lanes, 6260 with `a` their
 `keccak_f`), the machine at `s`, `lanes` pushed on `keccak_steps`: `a` at `848`, the flags' bytes
 and `out`, the row's words `w`. -/
-structure Rounds [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
+structure Rounds [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (lanes : KeccakState) (out : Nat) (w : List Nat × UInt64)
     (s : SegMem GPow) (a : KeccakState) (m : MachineData) : Prop extends MidL c la hk ks lanes s m where
   lanesW : LanesW c m.dmem a
@@ -231,7 +231,7 @@ structure Rounds [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
 /-- **After the base** (directive 6768, `.LBB520_1096`), `base` the output's base cell in range:
 the rounds' end with the output; RCX `base`, below `MAX_CELLS` (the writes keep it as a `u32`,
 directives 6769 and 7313). -/
-structure BaseDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
+structure BaseDone [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (lanes : KeccakState) (out : Nat) (w : List Nat × UInt64)
     (s : SegMem GPow) (base : Nat) (m : MachineData) : Prop
     extends Rounds c la hk ks lanes out w s (keccakF1600 lanes) m where
@@ -240,7 +240,7 @@ structure BaseDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
 
 /-- **At the row** (directive 8143, `.LBB520_1370`), after the write, the machine at `s`: RBX the
 segment; the row's words `v`. -/
-structure RowPre [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
+structure RowPre [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (lanes : KeccakState) (v : RowV) (s : SegMem GPow)
     (m : MachineData) : Prop
     extends MidL c la hk ks lanes s m where

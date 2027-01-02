@@ -38,7 +38,7 @@ sym_walk wGrown := run code (jumpTable code) cuts grown.i grown.S
 @[expose] public section
 
 /-- At `grown`: `Mid`, the nonce (ghost 38). -/
-def Pr [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pr [Host] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ σ' pv lines', Mid c x σ' pv lines' d) ∧ g 38 = x.toBitVec
 
 /-- Two ranges of a byte at least, no byte of the first in the second, are apart. -/
@@ -55,7 +55,7 @@ theorem apart_of_inRange {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 <
   omega
 
 /-- `Mid` where memory did not change. -/
-theorem Mid.of_agree [Kraken.Labels] {c : Call} {x : UInt64} {σ' : RtState} {pv : VecHdr}
+theorem Mid.of_agree [Host] {c : Call} {x : UInt64} {σ' : RtState} {pv : VecHdr}
     {lines' : Nat → BitVec 64 × Nat} {d d' : MachineData} (h : Mid c x σ' pv lines' d)
     (hk : Kept d.dmem d'.dmem) (hag : ∀ q, d'.dmem.get? q = d.dmem.get? q) (hdf : d'.df = d.df) :
     Mid c x σ' pv lines' d' where
@@ -74,9 +74,10 @@ theorem Mid.of_agree [Kraken.Labels] {c : Call} {x : UInt64} {σ' : RtState} {pv
   blkReads := fun b hb q hq hr => h.blkReads b hb q hq
     (hr.imp_left (Or.imp_left (ProverX64V3Clmul.Runtime.poolMem_congr (fun q _ => hag q) q).mp))
   blkIt := h.blkIt
+  blkLines := h.blkLines
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- **The bytes a dispatch reads are data memory at the entry**: the pool's memory, `TOPOLOGY`'s,
@@ -562,7 +563,18 @@ theorem reserve_call {x : UInt64} {g : Nat → BitVec 64}
       · have := hit1.1 0 (by decide)
         rw [BitVec.add_zero, Option.isNone_iff_eq_none.mp h] at this
         exact absurd this (by decide)
-      · exact (he.old_off h).2.2.1 (by show (c.it - c.it).toNat < 1; rw [BitVec.sub_self]; decide) }
+      · exact (he.old_off h).2.2.1 (by show (c.it - c.it).toNat < 1; rw [BitVec.sub_self]; decide)
+    blkLines := fun b hb i hi q hq hl => by
+      have hpos : 0 < (lines1 i).2 := Nat.pos_of_ne_zero fun h0 => by
+        have hl : (q - (lines1 i).1).toNat < lineBytes * (lines1 i).2 := hl
+        rw [h0] at hl
+        exact Nat.not_lt_zero _ hl
+      have hlv := (hrt1.2.2.1.1.2.2.2.1 i hi).2.1 hpos
+      obtain ⟨j, hj, rfl⟩ := InRange.exists hl
+      rcases hbyNew b hb _ hq with h | h | ⟨r, hr, hin⟩
+      · exact hrt1.1.2.1.1 _ hlv j hj h
+      · exact absurd (Option.isNone_iff_eq_none.mp h ▸ (hrt1.1.2.1.2.2 _ hlv).1 j hj) (by decide)
+      · exact old_off_lines he hrt1 r hr i hi _ hin hl }
   have hL : env.regions = [(g 17, 680), (g 5, 288)] := rfl
   refine ⟨⟨hso2.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi h => ?_,
       hpost.keepGive.map_rt (f := fun R a => (σ1.own a ∨ scratch st1.data c.S a ∨ InRegions c.old a ∨

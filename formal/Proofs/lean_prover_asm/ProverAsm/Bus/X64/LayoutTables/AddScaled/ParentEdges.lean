@@ -49,7 +49,7 @@ theorem blocks_take {a : BitVec 64} {ks : List KV} {es : List Node} {m n : Nat} 
   · exact .inr ⟨_, ⟨c, List.mem_of_mem_take hc, rfl⟩, hx⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData}
 
 /-- **`PSp` in the same memory.** -/

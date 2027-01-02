@@ -83,7 +83,7 @@ theorem unframe {R : BitVec 64} (o : Nat) : R - 8#64 + BitVec.ofNat 64 (o + 8) =
 omit [Host] in
 /-- **A frame word kept by writes to the frame ranges `lim`** (region 0, offsets from `R - 8`)
 that miss it. -/
-theorem word_off_lim [Kraken.Labels] {E : Env} {R : BitVec 64}
+theorem word_off_lim [Host] {E : Env} {R : BitVec 64}
     (hb : E.regions[0]? = some (R - 8#64, 2808))
     (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) {lim : List (Nat × Nat × Nat)}
     {d d' : DataMem} (hso : SameOutside d d' (InLim E lim)) {o n v : Nat} (hon : o + n ≤ 2800)

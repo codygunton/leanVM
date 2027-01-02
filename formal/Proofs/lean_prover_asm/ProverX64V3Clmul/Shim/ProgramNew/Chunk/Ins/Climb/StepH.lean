@@ -51,7 +51,7 @@ theorem xl_ch {pi j : Nat} (hj : j < sxlen pi - sidx pi) :
   exact chRs_get hj
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- The regions of a cut with `P`, the right half and `N`: nodes. -/
 theorem reg_nR3 {c : Cut2} (hrs : c.rs = baseRs ++ nR3) {xb cj w : Nat} {ex : List HeapBlock} {k : Nat}

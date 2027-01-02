@@ -28,20 +28,20 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-variable [Kraken.Labels] {σ σ' : RtState} {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs}
+variable [Host] {σ σ' : RtState} {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs}
   {x : Mem GPow} {tb : Option GPowHdr}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The byte `p` of a range from `b`, as an offset from `b`. -/
 theorem add_sub_toNat' (b p : BitVec 64) : b + BitVec.ofNat 64 (p - b).toNat = p := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two words at one place are one. -/
 theorem wordAt_eq {a : BitVec 64} {n v v' : Nat} (h : WordAt d a n v) (h' : WordAt d a n v') :
     v = v' := h.2.symm.trans h'.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The `Mem` where memory agrees on its footprint.** -/
 theorem MemFullAt.agree (H : MemFullAt d ma hm x) (hD : Disjoint ((ma, memBytes) :: hm.blocks x))
     (hE : hm.t.mask = 0 → NoWrap hm.ctrl 16 ∧ BytesAt d hm.ctrl (List.replicate 16 0xFF))
@@ -58,7 +58,7 @@ theorem MemFullAt.agree (H : MemFullAt d ma hm x) (hD : Disjoint ((ma, memBytes)
       hag p (.inl ⟨_, List.mem_cons_self, hp⟩)) (by decide)
   exact MemFullAt.agree_cells H hD hE hEp (fun p hp _ _ ↦ hag p hp) hcells H.fresh hcnt
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The links' header words, at the `Mem`'s `696` and `704`. -/
 theorem links_words (H : MemFullAt d ma hm x) :
     WordAt d (ma + 696#64) 8 hm.ctrl.toNat ∧ WordAt d (ma + 704#64) 8 hm.t.mask := by
@@ -80,7 +80,7 @@ theorem DlogTableAt.of_rt (h : DlogTableAt σ d tb) (hno : NotOwned σ' [(addrOf
     obtain ⟨hw0, hg, hgi, hbl, hdj⟩ := hw
     exact ⟨hw0, hg, hgi, fun b hb ↦ ⟨hlive g rfl b hb, (hbl b hb).2⟩, hdj⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the `Mem`'s regions is on its footprint. -/
 theorem memFoot_of_regions {p : BitVec 64} (hp : InRegions (memRegions ma hm x) p) :
     memFoot ma hm x p := .inl hp
@@ -187,16 +187,16 @@ end
 /-! ## A call that leaves the `Mem` -/
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {ma : BitVec 64} {hm : MemHdrs}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {ma : BitVec 64} {hm : MemHdrs}
   {x : Mem GPow} {tb : Option GPowHdr} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a range apart from another is not in the other. -/
 theorem not_in_of_apart {a b p : BitVec 64} {n n' : Nat} (ha : NoWrap a n) (hb : NoWrap b n')
     (h : Apart a n b n') (hp : InRange a n p) : ¬ InRange b n' p :=
   not_inRange_of_apart' ha hb h hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a mapped range is mapped. -/
 theorem isSome_of_mapped' {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a n)
     (hp : InRange a n p) : (d.get? p).isSome := by
@@ -252,7 +252,7 @@ theorem MemHeld.out_off {d : DataMem} (H : MemHeld σ d ma hm x tb) {out : BitVe
     · exact not_in_of_apart hnw ht.2.1 hT hp hpr
     · exact not_in_of_apart hnw (ht.2.2.2.2.2.2.2.1 b hb).2.2 (hB g rfl b hb) hp hpb
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tableNew_self (tb : Option GPowHdr) : tableNew tb tb = [] := by
   cases tb <;> rfl
 

@@ -31,7 +31,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {rt₀ rt : Runtime} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt₀ rt : Runtime} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
 
 /-- **A call that dispatches keeps the pool's placement**: `hu` says that what the pool and its threads use and
 `TABLES`' buffers are data memory, off the

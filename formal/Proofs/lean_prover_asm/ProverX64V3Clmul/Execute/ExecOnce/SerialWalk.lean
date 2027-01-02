@@ -58,7 +58,7 @@ inductive MarkStop (plan : Plan) : Stop → Prop
   | at_ {pc pc' q n : Nat} (mark : interpMark plan pc = some q) : MarkStop plan (.at pc' q n)
 
 /-- **The return of a walk** from the entry `m`, with its postcondition, or a failed allocation. -/
-def WalkDone [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (prog : LeanIsaProgram) (s : WalkState GPow)
+def WalkDone [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (prog : LeanIsaProgram) (s : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region) (m : MachineData) (st : MachineState) : Prop :=
   AllocAbort st ∨ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ WalkMemPost K rt S σ plan prog s es stop bl m st.data
 

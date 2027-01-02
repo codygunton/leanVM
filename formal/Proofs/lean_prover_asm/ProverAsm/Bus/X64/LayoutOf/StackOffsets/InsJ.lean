@@ -50,7 +50,7 @@ theorem lessJ_bool (e p q : Bool) :
   cases e <;> cases p <;> cases q <;> decide
 
 /-- **The inner compare is the closure's key.** -/
-theorem lessJ_eval [Kraken.Labels] {env : Env} {sizes : List Nat} {t r : Nat}
+theorem lessJ_eval [Host] {env : Env} {sizes : List Nat} {t r : Nat}
     (ht : t < 2 ^ 64) (hr : r < 2 ^ 64) (hst : sizes.getD t 0 < 2 ^ 64)
     (hsr : sizes.getD r 0 < 2 ^ 64) (h22 : env.vars 22 = BitVec.ofNat 64 t)
     (h25 : env.vars 25 = BitVec.ofNat 64 r) (h3 : env.load 3 0 8 = BitVec.ofNat 64 (sizes.getD r 0))

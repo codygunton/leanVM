@@ -1593,7 +1593,7 @@ theorem loadMasked_fold {w : AvxWidth} (hm : Match env S m) (hwf : env.WFRo) {A 
 theorem ok_maskLoad {w : AvxWidth} {dst mask : AvxReg w} {src : AddrExpr} {S S' : SState}
     {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : VStep.maskLoad dst mask src S = some (S', x)) (p : Std.Rco Int64) :
-    (m.loadMasked ((src.interp m.regs p).zeroExtend _) Width.W64 (m.zmms.get mask)
+    (m.loadMasked (m.linear src p) Width.W64 (m.zmms.get mask)
       (fun v s => .done ⟨s.setAvxReg dst v, p.upper⟩)).AllEnv env
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
   simp only [VStep.maskLoad, Option.bind_eq_bind, Option.bind_eq_some_iff] at h

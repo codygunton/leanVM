@@ -77,7 +77,7 @@ def win (s : Bool) (C : Label → Nat) (o : Nat) : UInt8 :=
   else if 0x20A0 ≤ o ∧ o < 0x20A8 then dig 0x21001000 (o - 0x20A0)
   else 0
 
-variable [Kraken.Labels] [End]
+variable [Host] [End]
 
 open Classical in
 /-- **The memory's byte at `p`**: `TOPOLOGY`'s first word, the pool's words on its workers, worker `1`'s number and `CURRENT`, the new blocks, and the bytes of `LaterCall`. -/
@@ -366,7 +366,7 @@ theorem apart3 (hF : HostFacts G C) : LiveApart σ3 (d3 s G C) := by
 
 theorem got3 (hF : HostFacts G C) : GotSlots σ3 (d3 s G C) := by
   obtain ⟨g1, -, g3⟩ := (heapL (G := G) (C := C) hF).2.2
-  have hg : ∀ {l}, l ∈ runtimeSyms → ∀ i < 8, 160 ≤ (gotAddr l + BitVec.ofNat 64 i).toNat ∧ (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := fun {l} hl i hi ↦ by
+  have hg : ∀ {l}, l ∈ runtimeSyms → ∀ i < 8, 160 ≤ (gotAddr l + BitVec.ofNat 64 i).toNat ∧ (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := fun {l} hl i hi ↦ by
     obtain ⟨e, h1, h2⟩ := hF.slot l (List.mem_append_right _ hl)
     rw [e, nat_add (by omega)]
     omega
@@ -625,7 +625,7 @@ theorem pool_len (hF : HostFacts G C) : WA (d3 s G C) (pE + BitVec.ofNat 64 pool
 
 omit [Host] [End] in
 theorem static_facts : ((poolLabel, 16) : Label × Nat) ∈ proveImageAll.statics ∧ ((poolLabel, 16) : Label × Nat) ≠ (topologyLabel, 24) ∧
-    ((globalPanicCountLabel, 8) : Label × Nat) ∈ proveImageAll.statics ∧ ((globalPanicCountLabel, 8) : Label × Nat) ≠ (topologyLabel, 24) := by decide +kernel
+    ((globalPanicCountLabel, 8) : Label × Nat) ∈ proveImageAll.statics ∧ ((globalPanicCountLabel, 8) : Label × Nat) ≠ (topologyLabel, 24) := by heavy_decide
 
 theorem no_panic3 (hF : HostFacts G C) (hT : ThreadFacts C) : NoPanic (d3 s G C) :=
   st30 hF static_facts.2.2.1 static_facts.2.2.2 (Nat.le_refl 8) (readyL hF hT).panic

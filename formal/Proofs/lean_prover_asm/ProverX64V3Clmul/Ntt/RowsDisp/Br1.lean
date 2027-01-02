@@ -57,7 +57,7 @@ sym_walk wBr1Clear := run code jtD [1528] 1526 (ceS .rbx)
 /-! ## The whole -/
 
 /-- **The frame's words that the code reads back**, at 1386. -/
-structure Br1Pre [Kraken.Labels] (c : Call) (d : MachineData) : Prop where
+structure Br1Pre [Host] (c : Call) (d : MachineData) : Prop where
   r15 : WordAt d.dmem (c.fr 16) 8 (reg d .r15).toNat
   r13 : WordAt d.dmem (c.fr 24) 8 (reg d .r13).toNat
   rbp : WordAt d.dmem (c.fr 616) 8 (reg d .rbp).toNat

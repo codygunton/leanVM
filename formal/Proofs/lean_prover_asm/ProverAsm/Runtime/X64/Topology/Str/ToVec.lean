@@ -68,13 +68,13 @@ def saves (m0 : MachineData) : List (Nat × BitVec 64) :=
   [(16, reg m0 .rbx), (24, reg m0 .r14), (32, reg m0 .r15), (40, reg m0 .rbp), (48, (retOf m0).toBitVec)]
 
 /-- **The entry**: the contract's precondition. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 [] m0
   out : OutOk σ0 S m0 (reg m0 .rdi) 24
   src : CallerBytes σ0 S m0 (reg m0 .rsi) (reg m0 .rdx).toNat
 
 /-- **The state after a call**, holding the blocks `L`: RBX the length, R14 the result, R15 the source. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (L : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 [] (Wr S m0) σ0.live m0 σ L m
   rsp : reg m .rsp = fr m0 + 8#64
@@ -88,7 +88,7 @@ structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mac
   saved : ∀ q ∈ saves m0, WordAt m.dmem (fr m0 + BitVec.ofNat 64 q.1) 8 q.2.toNat
 
 /-- The environment of a walk from `m`. -/
-def envAt [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) : Env :=
+def envAt [Host] (m0 m : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine m (wrs m0 ++ rds) (fun _ ↦ 0) ret with roRegions := [2, 3] }
 
 /-- The block at `p` holds the source's bytes, if the result does not overlap them. -/
@@ -114,14 +114,14 @@ sym_walk w35 := run code jumpTargets [] 35 (cut body)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ σ' : RtState} {L : List Blk} {m0 m m1 m2 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ σ' : RtState} {L : List Blk} {m0 m m1 m2 : MachineData}
   {ret : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem length_bytes (d : DataMem) (a : BitVec 64) (n : Nat) : (NativeRustcX64.bytesOf d a n).length = n := by
   rw [NativeRustcX64.bytesOf, List.length_map, List.length_range]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem no_take {p : BitVec 64} : InBlks [] p → ¬ scratchRet m0 S p := fun h ↦ absurd h not_inBlks_nil
 
 theorem Entry.pre (he : Entry rt S σ0 m0) : RtPre rt S σ0 m0 := he.ok.1.1
@@ -219,7 +219,7 @@ theorem lim_wr (he : Entry rt S σ0 m0) (hS : 48 ≤ S) {p : BitVec 64}
     rw [Sym.inRange_iff ho]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The caller's registers' words as `Mid` keeps them: bytes of the frame above `8`. -/
 theorem saves_off {q : Nat × BitVec 64} (hq : q ∈ saves m0) : 16 ≤ q.1 ∧ q.1 + 8 ≤ 56 := by
   simp only [saves, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -237,7 +237,7 @@ theorem call_scr (he : Entry rt S σ0 m0) (hS : 48 + S0 ≤ S) (hrsp : rspOf m1 
   rw [hp, toNat_add_of_lt (by omega)] at h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The caller's registers' words** through a change of memory off the frame above `8`. -/
 theorem saved_keep {V : BitVec 64 → Prop} (hs : SameOutside m.dmem m1.dmem V)
     (hV : ∀ o, 8 ≤ o → o < 56 → ¬ V (fr m0 + BitVec.ofNat 64 o))

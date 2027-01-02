@@ -27,9 +27,9 @@ set_option Elab.async false
 abbrev LS (σ : RtState) (rem add : List Region) : RtState → Prop := fun σc ↦ LiveSwap σ σc rem add
 
 /-- At `28`, after `malloc(32 n)`. -/
-def PM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def PM [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BasePre rt S σ hc t m0 ∧ g 21 = BitVec.ofNat 64 t.slots.size ∧ t.slots.size < 2 ^ 58 ∧ d.df = false ∧
+  BasePre rt S σ hc t m0 ∧ g 21 = BitVec.ofNat 64 t.slots.size ∧ t.slots.size < 2 ^ 58 ∧ d.df = false ∧ (g 29 = 0 → Host.refuses) ∧
     (g 29 ≠ 0 → GC rt S σ hc t m0 (LS σ [] [(g 29, 32 * t.slots.size)])
       ((g 29, 32 * t.slots.size) :: hc.blocks t.slots.size) d ∧ IndexAt d.dmem (aOf m0) hc t)
 
@@ -37,7 +37,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc σ' : RtState} {hc : IndexHdr} {t : Index}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc σ' : RtState} {hc : IndexHdr} {t : Index}
   {m0 : MachineData}
 
 /-- **Memory a callee keeps**: a byte data memory at the call, not the runtime's, not on the
@@ -52,7 +52,7 @@ theorem post_keeps {Gc Gr : BitVec 64 → Prop} {m1 m2 : MachineData} (hpost : R
     · exact hg h
     · exact not_isNone_of_isSome hm h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The callee's stack, below the frame: part of the function's stack. -/
 theorem callee_scratch {m1 : MachineData} (hr : rspOf m1 = rspOf m0 - BitVec.ofNat 64 insertFrame)
     (hs : S + insertFrame ≤ (rspOf m0).toNat) (htop : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
@@ -69,7 +69,7 @@ theorem callee_scratch {m1 : MachineData} (hr : rspOf m1 = rspOf m0 - BitVec.ofN
   · rw [Runtime.inRange_iff (by rw [hst]; omega), hst]; omega
   · unfold scratchRet; rw [Runtime.inRange_iff (by rw [hst]; omega), hst]; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's first `80` bytes, region 0 of a cut at `rsp0 - 80`: the function's stack. -/
 theorem frame_wr {env : Env} (h0 : env.regions[0]? = some (rspOf m0 - 80#64, 88))
     (hs : S + insertFrame ≤ (rspOf m0).toNat) {a : BitVec 64} (ha : InLim env lim0 a) :
@@ -89,7 +89,7 @@ theorem frame_wr {env : Env} (h0 : env.regions[0]? = some (rspOf m0 - 80#64, 88)
   show InRange _ _ a
   rw [Runtime.inRange_iff (by rw [hst]; omega), hst]; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shl5_eq {i : Nat} (h : 32 * i < 2 ^ 64) :
     BitVec.ofNat 64 i <<< (5 : Nat) = BitVec.ofNat 64 (32 * i) := by
   apply BitVec.eq_of_toNat_eq
@@ -203,7 +203,7 @@ theorem mal_edge (hC : C.OkW) (hac : InsIn C S m0) (hSb : C.rt.budget ≤ S) (hp
         BitVec.ofNat 64 t.slots.size := l16
     have hg29 : NativeRustcX64.Sym.Cfg.gC σM [(.rax, 29)] [] (entryC.envAt k (g0 m0) m0) st2.data 29 =
         reg st2.data .rax := rfl
-    refine ⟨hpre, hg21, h58, hdf2, fun hne ↦ ?_⟩
+    refine ⟨hpre, hg21, h58, hdf2, fun h0 ↦ (hcase.resolve_right fun h ↦ h.1 h0).2.2, fun hne ↦ ?_⟩
     rw [hg29] at hne ⊢
     rcases hcase with ⟨h0, -⟩ | ⟨-, hhd, -, hlive⟩
     · exact absurd h0 hne

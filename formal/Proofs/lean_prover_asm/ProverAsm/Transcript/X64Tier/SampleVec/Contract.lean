@@ -23,7 +23,7 @@ open LeanVM.Protocol.Compile
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `SampleVecPre` with what a call site also has: RSP `8` modulo `16`, `n < 2^58`, `out` data memory, and `out` and
 the transcript apart from the runtime's GOT slots. -/
@@ -60,7 +60,7 @@ theorem CallSpecIn.mono [Host] {Stp Stp' : MachineState → Prop} {rt rt' : Runt
     (h : CallSpecIn Stp rt rt' N n) (hS : ∀ st, Stp st → Stp' st) : CallSpecIn Stp' rt rt' N n :=
   fun σ sp pf os h' m hn hm ↦ (h σ sp pf os h' m hn hm).mono fun _ hs ↦ hs.imp_right (hS _)
 
-theorem CallPre.weak [Kraken.Labels] {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {N : Nat}
+theorem CallPre.weak [Host] {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {N : Nat}
     {σ : RtState} {sp : Sponge} {pf : List UInt8} {os : List (List UInt8)} {h : PsHeap} {m : MachineData}
     (hp : CallPre rt N σ sp pf os h m) : CallPre rt' N σ sp pf os h m :=
   ⟨⟨ProverAsm.Runtime.RtPre.weak hw hp.1.1, hp.1.2⟩, hp.2⟩

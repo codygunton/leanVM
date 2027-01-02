@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Keccak.X64.HashMany.RemBlock
 public meta import ProverAsm.Keccak.X64.HashMany.RemBlock
+import ProverAsm.Heavy
 
 /-!
 # The remainder's tail: its bytes and their padding
@@ -71,7 +72,7 @@ def padLastB : Sym := .bin .xor .W8 (.un (.bytes 0 1) .W64 (padB 135)) (.lit 184
 def tailB (m0 : MachineData) (i : Nat) : List UInt8 := (input (dataB m0) (lenN m0) i).drop (blkN m0)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The facts across the input's tail: the aligned frame and the return address's slot, input `i`,
 `out` the digests before it. -/
@@ -106,22 +107,22 @@ sym_walk wCP := run code (jumpTable code) [] tM.i tM.S
 set_option maxHeartbeats 0 in
 sym_walk wMP := run code (jumpTable code) [1902] mC.i mC.S
 
-theorem tm_ok : edgeOk2 σtm tC tM 10 wTM.S0 [(9, 0, 3136)] = true := by decide +kernel
+theorem tm_ok : edgeOk2 σtm tC tM 10 wTM.S0 [(9, 0, 3136)] = true := by heavy_decide
 
 theorem cp_ok : callOk2 [] [] [] tM mC 11 wCP.S0 [(10, 0, 8)] [(9, 1280, 1416)] [] = true := by
-  decide +kernel
+  heavy_decide
 
-theorem mp_ok : edgeOk2 [] mC pC 11 wMP.S0 pwLim = true := by decide +kernel
+theorem mp_ok : edgeOk2 [] mC pC 11 wMP.S0 pwLim = true := by heavy_decide
 
 theorem cp_regs : wCP.S0.reg .rdi = some (.ptr 9 1280) ∧ wCP.S0.reg .rsp = some (.ptr 9 (-8)) ∧
-    wCP.S0.reg .rsi = some tsrcS ∧ wCP.S0.reg .rdx = some tailS := by decide +kernel
+    wCP.S0.reg .rsi = some tsrcS ∧ wCP.S0.reg .rdx = some tailS := by heavy_decide
 
-theorem sv_tm_ne : ∀ j < 125, j ≠ 64 → sv σtm j = .var j := by decide +kernel
+theorem sv_tm_ne : ∀ j < 125, j ≠ 64 → sv σtm j = .var j := by heavy_decide
 
-theorem sv_tm_64 : sv σtm 64 = .bin .sub .W64 (.var 40) (.lit 8) := by decide +kernel
+theorem sv_tm_64 : sv σtm 64 = .bin .sub .W64 (.var 40) (.lit 8) := by heavy_decide
 
 theorem pad_find : (∀ o < 135, findWrite 9 (1280 + o) wMP.S0.mem = some (padB o, 0)) ∧
-    findWrite 9 1415 wMP.S0.mem = some (padLastB, 0) := by decide +kernel
+    findWrite 9 1415 wMP.S0.mem = some (padLastB, 0) := by heavy_decide
 
 theorem zeroW_mem {q : Nat} (hq : q < 17) : (⟨9, 1280 + 8 * q, 8, .lit 0⟩ : Write) ∈ tM.words :=
   List.mem_append_right _ (List.mem_map.mpr ⟨q, List.mem_range.mpr hq, rfl⟩)
@@ -129,7 +130,7 @@ theorem zeroW_mem {q : Nat} (hq : q < 17) : (⟨9, 1280 + 8 * q, 8, .lit 0⟩ : 
 /-! ## The model -/
 
 section
-variable [Kraken.Labels] {S : Nat} {m0 : MachineData}
+variable [Host] {S : Nat} {m0 : MachineData}
 
 theorem inputL_length {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {l : Nat} (hl : l < outLenN m0 / 32) :
     (input (dataB m0) (lenN m0) l).length = lenN m0 := by
@@ -163,7 +164,7 @@ theorem byteOf_bytes01 (x : BitVec 64) : byteOf (UnOp.apply (.bytes 0 1) .W64 x)
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A byte of the padding**: over the frame's bytes at `1280` the tail `tl` (zero past it), byte
 `o` of the padding's walk is `padBlock tl`'s. -/

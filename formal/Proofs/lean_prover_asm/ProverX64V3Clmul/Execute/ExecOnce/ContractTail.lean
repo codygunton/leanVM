@@ -78,21 +78,21 @@ open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.SegRun (runBytes walkResBytes ErrAt ErrIs)
 @[expose] public section
-theorem mem_appendRoRegions_vt [Kraken.Labels] {v : Label × RowKind} (hv : v ∈ appendVts) :
+theorem mem_appendRoRegions_vt [Host] {v : Label × RowKind} (hv : v ∈ appendVts) :
     ((Kraken.label! v.1).toBitVec + BitVec.ofNat 64 vtableCall, 8) ∈ appendRoRegions := by
   unfold appendRoRegions
   exact List.mem_append_left _
     (List.mem_map_of_mem (f := fun v : Label × RowKind ↦
       ((Kraken.label! v.1).toBitVec + BitVec.ofNat 64 vtableCall, 8)) hv)
-theorem mem_appendRoRegions_tls [Kraken.Labels] : (addrOf inTaskTlsld, 16) ∈ appendRoRegions := by
+theorem mem_appendRoRegions_tls [Host] : (addrOf inTaskTlsld, 16) ∈ appendRoRegions := by
   unfold appendRoRegions
   exact List.mem_append_right _ List.mem_cons_self
-theorem segRunRoRegions_of_append [Kraken.Labels] {r : Region} (hr : r ∈ appendRoRegions) :
+theorem segRunRoRegions_of_append [Host] {r : Region} (hr : r ∈ appendRoRegions) :
     r ∈ segRunRoRegions := by
   unfold segRunRoRegions
   exact List.mem_append_right _ (List.mem_append_left _ hr)
 /-- `walk::<Segment>`'s jump tables are among `segments::run`'s read-only objects. -/
-theorem segRunRoRegions_of_segJt [Kraken.Labels] {r : Region} (hr : r ∈ SegRun.segJtRegions) :
+theorem segRunRoRegions_of_segJt [Host] {r : Region} (hr : r ∈ SegRun.segJtRegions) :
     r ∈ segRunRoRegions := by
   unfold SegRun.segJtRegions at hr
   unfold segRunRoRegions
@@ -127,7 +127,7 @@ ends in `r`: `Ok(true)` with the objects holding `y`, the rows of the run with s
 holding some state for the caller's drop, an error `e` with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`).
 It does not state the absence of a leak (contract-gaps row 8): a live block that is neither old nor returned may be there,
 its bytes the runtime's, unmapped or the old blocks' at the entry (`LiveFrom`, as `SharedStep.keeps` and `live`). -/
-def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat)
+def SegRunPost [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (bl' eb tn : List Region) (tb' : Option GPowHdr),

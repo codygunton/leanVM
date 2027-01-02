@@ -194,7 +194,7 @@ def DecAvoid (a : BalanceArgs) (w zeta : List E) (g : Nat → BitVec 64) (p : Bi
 /-- **What the decomposition needs at the sides loop's head**, of the parts before it: the model, the data, the
 transcript, its `ProverState` and blocks apart from the data's and the drops' blocks (`DecAvoid`), and the blocks the
 drops free. -/
-def DecNeed [Kraken.Labels] (a : BalanceArgs) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+def DecNeed [Host] (a : BalanceArgs) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
     DecTranscript a S σ0 m0 sp bytes σ g d (DecAvoid a w zeta g) ∧ DecLive σ0 m0 σ g d

@@ -108,7 +108,7 @@ theorem swC3 : swapOk shape.sz wC7.S3 = true := by decide +kernel
 theorem swC4 : swapOk shape.sz wC7.S4 = true := by decide +kernel
 
 /-- Element `x`'s address, `v + (x << 4)`. -/
-theorem helem [Kraken.Labels] (E : Env) (x : Sym) :
+theorem helem [Host] (E : Env) (x : Sym) :
     (shape.elemAt x).eval E = E.vars 5 + BitVec.ofNat 64 (shape.sz * (x.eval E).toNat) := by
   show BinOp.apply .add .W64 (E.vars 5) (BinOp.apply .shl .W64 (x.eval E) (BitVec.ofNat 64 4)) = _
   rw [Coarsen.add64, Coarsen.shl4]
@@ -119,7 +119,7 @@ theorem helem [Kraken.Labels] (E : Env) (x : Sym) :
   omega
 
 /-- The compare's byte: `0` when `y ≤ x`, else `1`. -/
-theorem lex_eval [Kraken.Labels] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem lex_eval [Host] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : PairAt E.mem0 b1 x)
     (hy : PairAt E.mem0 b2 y) :
     lexU.eval E = if LexLe y x then BitVec.ofNat 64 0 else BitVec.ofNat 64 1 := by
@@ -130,7 +130,7 @@ theorem lex_eval [Kraken.Labels] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64
       E.load r 8 8 = BitVec.ofNat 64 z.2 := fun hb h => Coarsen.load_usize hb h.2
   exact InsUU.lessF_eval ⟨hx.1.1, hx.2.1⟩ ⟨hy.1.1, hy.2.1⟩ (k0 h1 hx) (k8 h1 hx) (k0 h2 hy) (k8 h2 hy)
 
-theorem hlt [Kraken.Labels] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem hlt [Host] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : PairAt E.mem0 b1 x)
     (hy : PairAt E.mem0 b2 y) : ltC.eval E = decide (¬LexLe y x) := by
   show CmpOp.apply .eq .W8 (lexU.eval E) (BitVec.ofNat 64 1) = _
@@ -138,7 +138,7 @@ theorem hlt [Kraken.Labels] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1
   by_cases h : LexLe y x <;> simp only [h, ite_true, ite_false, decide_true, decide_false, not_true, not_false_eq_true] <;>
     decide
 
-theorem hpick [Kraken.Labels] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem hpick [Host] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : PairAt E.mem0 b1 x)
     (hy : PairAt E.mem0 b2 y) :
     pickS.eval E = E.vars 23 + BitVec.ofNat 64 (if LexLe y x then 0 else 1) := by
@@ -168,13 +168,13 @@ def C : Code shape PairAt LexLe where
   wSf2 := ⟨_, wSf2, okG0⟩
   wC7 := ⟨_, _, _, _, _, wC7, okC0, okC1, okC2, okC3, okC4, swC2, swC3, swC4⟩
 
-/-- **`heapsort<(usize, usize)>` meets its contract** from one element on, with 56 bytes of stack. -/
-theorem heapsort_spec [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) (hS : 56 ≤ S) :
-    UnstableSpec heapsortUULabel rt S PairAt 16 1 n1 LexLe :=
-  HeapK.heapsort_spec C hp (hp.label (j := 0) rfl) hS pairAt_local pairAt_mapped pairAt_moves lexLe_total lexLe_trans
+/-- **`heapsort<(usize, usize)>` meets its contract without a stop** from one element on, with 56 bytes of stack. -/
+theorem heapsort_nostop [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) (hS : 56 ≤ S) :
+    UnstableS NoStop heapsortUULabel rt S PairAt 16 1 n1 LexLe :=
+  HeapK.heapsort_nostop C hp (hp.label (j := 0) rfl) hS pairAt_local pairAt_mapped pairAt_moves lexLe_total lexLe_trans
 
 end
 
-#guard_axioms heapsort_spec
+#guard_axioms heapsort_nostop
 
 end ProverAsm.Bus.X64.Sort.HeapK.UU

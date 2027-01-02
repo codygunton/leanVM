@@ -29,7 +29,7 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 @[expose] public section
 
 /-- **A constant of the image**: the bytes `bs` at `c`, which neither the caller's frame nor `__eprint` writes. -/
-structure ConstAt [Kraken.Labels] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : MachineData) (c : BitVec 64) (bs : List UInt8) : Prop where
+structure ConstAt [Host] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : MachineData) (c : BitVec 64) (bs : List UInt8) : Prop where
   bytes : BytesAt m.dmem c bs
   room : NoWrap c bs.length
   read : ∀ i < bs.length, SiteRead σ S L tb m (c + BitVec.ofNat 64 i)
@@ -74,7 +74,7 @@ variable [Host] {rt : Runtime} {S L k i j a : Nat} {σ : RtState} {tb : BitVec 6
 
 omit [Host] in
 /-- A pointer of the walk's frame: the caller's RSP and `o` bytes. -/
-theorem eval_ptr [Kraken.Labels] (m : MachineData) (L : Nat) (ret : BitVec 64) (o : Nat) : (Sym.ptr 0 (8 + o)).eval (siteEnv m L ret) = rspOf m + BitVec.ofNat 64 o := by
+theorem eval_ptr [Host] (m : MachineData) (L : Nat) (ret : BitVec 64) (o : Nat) : (Sym.ptr 0 (8 + o)).eval (siteEnv m L ret) = rspOf m + BitVec.ofNat 64 o := by
   show rspOf m - 8#64 + BitVec.ofNat 64 (8 + o) = _
   rw [← addr_add, show rspOf m - 8#64 + BitVec.ofNat 64 8 = rspOf m from BitVec.sub_add_cancel _ _]
 
@@ -221,7 +221,7 @@ structure EprintEnv (rt : Runtime) (Cm : Hrk.CallRel) (U : AskRel) (S S0 S1 Sa :
 
 omit [Host] in
 /-- The message's arguments are at an even address, and its pieces have an argument for each place. -/
-theorem Site.shape [Kraken.Labels] {m : MachineData} (h : Site rt S σ tb L m) (ha : a % 2 = 0) (hl : a < L) (hps : ∀ p ∈ ps, p.ok = true)
+theorem Site.shape [Host] {m : MachineData} (h : Site rt S σ tb L m) (ha : a % 2 = 0) (hl : a < L) (hps : ∀ p ∈ ps, p.ok = true)
     (hc : fmtArgCount ps ≤ xs.length) : Shape (rspOf m + BitVec.ofNat 64 a) ps xs := by
   have h2 := h.room
   unfold NoWrap at h2
@@ -243,15 +243,15 @@ theorem site_message {R : Retries rt} {S0 S1 Sa ke kf ks ka ki : Nat} {e T A r0 
 /-- **The same in one given execution**, from its place `p`: it returns from `__eprint`, or it is at the stop after a `write` that it made and that failed,
 or a call of `write` has no return, or `EINTR` comes for ever. -/
 theorem site_ends {t : Nat → MachineState} {p S0 S1 Sa ke kf ks ka ki : Nat} {e T A r0 : BitVec 64} {ret : Int64} {ps : List FmtPiece} {xs : List Arg}
-    (ht : Trace t) (K : EprintEnv rt (CallThen t) (fun _ _ _ _ ↦ True) S S0 S1 Sa tb e ke kf ks ka ki) (hM : Shape A ps xs)
+    (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (K : EprintEnv rt (CallThen t) (fun _ _ _ _ ↦ True) S S0 S1 Sa tb e ke kf ks ka ki) (hM : Shape A ps xs)
     (hxs : ∀ x ∈ xs, ArgOk rt (CallThen t) (fun _ _ _ _ ↦ True) (fun _ _ _ ↦ True) Sa e x)
     (hpre : Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = ret ∧
       rspOf st1.data = r0 ∧ EprintPre rt S σ tb (message T A ps xs) st1.data) (t p)) :
     CallEnds rt S σ tb e t p ret r0 := by
-  obtain ⟨q, h0, h1, h2, h3, E⟩ := hpre.along_trace ht rfl
+  obtain ⟨q, h0, h1, h2, h3, E⟩ := hpre.along_trace ht hbase rfl
   refine ⟨q, h0, h2, h3, h1, ?_⟩
   have hq : t q = ⟨(t q).data, Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel⟩ := congrArg (fun x ↦ (⟨(t q).data, x⟩ : MachineState)) h1
-  rcases eprint_ends ht K.stack K.stack0 K.stack1 K.eprint K.writer K.tls K.plt K.calls hM hxs E hq with ⟨j, h4, h5, h6⟩ | ⟨j, h4⟩ | ⟨i, h4, h5⟩
+  rcases eprint_ends ht hbase K.stack K.stack0 K.stack1 K.eprint K.writer K.tls K.plt K.calls hM hxs E hq with ⟨j, h4, h5, h6⟩ | ⟨j, h4⟩ | ⟨i, h4, h5⟩
   · exact .inl ⟨j, h4, h5, h6⟩
   · exact .inr (.inl ⟨j, h4⟩)
   · exact .inr (.inr ⟨i, h4, h5⟩)

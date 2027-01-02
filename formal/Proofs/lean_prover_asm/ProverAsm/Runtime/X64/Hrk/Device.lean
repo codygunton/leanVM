@@ -34,7 +34,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {mi m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {mi m m' : MachineData}
 
 /-- A byte of the initializer's stack. -/
 theorem sa_byte (hB : Base rt S σ mi) {n i : Nat} (hn : n ≤ S) (hi : i < n + 8) :
@@ -53,7 +53,7 @@ theorem sa_nat (hB : Base rt S σ mi) {n : Nat} (hn : n ≤ S) : (sa mi n).toNat
   have h1 := hB.rt.1.1
   exact toNat_sub_of_le (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A place in the stack from another. -/
 theorem sa_add {n j : Nat} (hj : j ≤ n) : sa mi n + BitVec.ofNat 64 j = sa mi (n - j) := by
   unfold sa
@@ -118,7 +118,7 @@ def Wm [Kraken.Labels] (S : Nat) (mi : MachineData) (p : BitVec 64) : Prop :=
     InRange (la hrkOsFunctions) 8 p
 
 /-- **The closure's entry** `m1`, from the initializer's `mi`. -/
-structure Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (mi m1 : MachineData) : Prop where
+structure Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (mi m1 : MachineData) : Prop where
   base : Base rt S σ mi
   run : Run rt σ σ (fun p ↦ scratchRet mi S p ∨ Stat p) mi m1
   rsp : reg m1 .rsp = sa mi 176
@@ -133,7 +133,7 @@ structure Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (mi m1 : M
 
 /-- **The closure's return** `m2`: no error and the state's word `0`, or an error that is not zero, then with
 `open64`'s failure. -/
-def Post [Kraken.Labels] (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ : RtState) (mi m1 m2 : MachineData) :
+def Post [Host] (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ : RtState) (mi m1 m2 : MachineData) :
     Prop :=
   (∃ σ', Run rt σ σ' (Wd S mi) m1 m2) ∧ Regs6 m1 m2 ∧ m2.df = false ∧
     ∃ w, WordAt m2.dmem (sa mi 136) 4 w ∧ (w = 0 ∧ WordAt m2.dmem (sa mi 24) 8 0 ∨
@@ -154,7 +154,7 @@ def Regs [Kraken.Labels] (mi m : MachineData) : Prop :=
     reg m .r15 = la hrkDevice + 4#64 ∧ m.df = false
 
 /-- **A state of the body**, the runtime at `σ`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (mi m1 : MachineData) (σ : RtState)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (mi m1 : MachineData) (σ : RtState)
     (m : MachineData) : Prop where
   run : Run rt σ0 σ (Wd S mi) m1 m
   regs : Regs mi m
@@ -168,7 +168,7 @@ structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (mi m1 : 
 def regions [Kraken.Labels] (mi : MachineData) : List (BitVec 64 × Nat) :=
   [(sa mi 640, 472), (sa mi 48, 32), (la hrkDevice + 4#64, 4), (sa mi 136, 4)]
 
-def env [Kraken.Labels] (mi m : MachineData) (ret : BitVec 64) : Env :=
+def env [Host] (mi m : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine m (regions mi ++ [(la ".LCPI1124_0", 16)]) (fun _ ↦ 0) ret with roRegions := [4] }
 
 /-- The registers the return pops, by their place in the frame. -/
@@ -179,7 +179,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {mi m1 m m' : MachineData} {ret : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {mi m1 m m' : MachineData} {ret : BitVec 64}
 
 theorem dev_nat (hB : Base rt S σ0 mi) : NoWrap (la hrkDevice + 4#64) 4 ∧
     ∀ i < 4, Stat (la hrkDevice + 4#64 + BitVec.ofNat 64 i) := by
@@ -302,7 +302,7 @@ theorem env_wf (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hr : Run rt σ0 σ (W
       exact (hrd j hj).2.2 (hp ▸ hds i hi)
     · exact sap (by omega) (by simp) (by simp) (by simp) hro.1 fun i hi ↦ (hro.2 i hi).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlookup_mem {r : RegMm} {ls : List Sym} : ∀ {vs : List (RegMm × List Sym)}, vlookup r vs = some ls → (r, ls) ∈ vs
   | [], h => nomatch h
   | (r', ls') :: vs, h => by

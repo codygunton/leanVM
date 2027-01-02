@@ -54,7 +54,7 @@ theorem loop_code : pe[1182]? = some (.label ".LCpuProveExecution_192") := by
 
 /-- **What the loop needs where it starts** (1186): `PadAt`, the slice off the frame and the GOT, the chunks' number in RBX, the pair's address in R14,
 `memset`'s in RBP. -/
-structure LoopAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (base : BitVec 64) (n : Nat) (m : MachineData) : Prop where
+structure LoopAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (base : BitVec 64) (n : Nat) (m : MachineData) : Prop where
   pad : PadAt rt S σ base n m
   slice : SliceOff base n m
   rbx : (reg m .rbx).toNat = (n + 65535) / 65536
@@ -73,7 +73,7 @@ structure LoopIter (S : Nat) (base : BitVec 64) (n : Nat) (m0 : MachineData) (t 
   zero : ∀ i < 8 * min n (65536 * t), m.dmem.get? (base + BitVec.ofNat 64 i) = some 0
 
 /-- **The state at the loop's end** (1552), since `m0`: the slice is zero. -/
-structure LoopZero [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (base : BitVec 64) (n : Nat) (m0 m : MachineData) : Prop where
+structure LoopZero [Host] (rt : Runtime) (S : Nat) (σ : RtState) (base : BitVec 64) (n : Nat) (m0 m : MachineData) : Prop where
   pad : PadAt rt S σ base n m
   rsp : rspOf m = rspOf m0
   regs : ∀ r ∈ [Reg64.r12, .r13], reg m r = reg m0 r
@@ -86,9 +86,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S n t : Nat} {σ : RtState} {base : BitVec 64} {m0 m : MachineData}
+variable [Host] {rt : Runtime} {S n t : Nat} {σ : RtState} {base : BitVec 64} {m0 m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A frame word off the return address's slot is off the stack below. -/
 private theorem frame_scr {m : MachineData} {S j : Nat} (h : StackOk m (S + 8)) (hn : NoWrap (rspOf m) 2208) (h8 : 8 ≤ j) (hj : j < 2208) :
     ¬ scratchRet m (S + 8) (rspOf m + BitVec.ofNat 64 j) := by
@@ -149,7 +149,7 @@ theorem LoopAt.iter (L : LoopAt rt S σ base n m0) (h15 : reg m0 .r15 = 0#64) : 
   same _ _ := rfl
   zero i hi := by simp at hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the chunks before `t` is none of chunk `t`. -/
 private theorem before {i z : Nat} (hn : NoWrap base (8 * n)) (hi : i < 8 * (65536 * t)) (hz : 8 * (65536 * t) + z ≤ 8 * n) :
     ¬ InRange (base + BitVec.ofNat 64 (8 * (65536 * t))) z (base + BitVec.ofNat 64 i) := by

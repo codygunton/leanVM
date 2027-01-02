@@ -33,7 +33,7 @@ def winSite (s : Nat) : PubSite :=
     regs := fun c R => R .rbp = BitVec.ofNat 64 (2 ^ 63) ∧ (R .r12).toNat = c.gAt s }
 
 /-- **The pass's job**: its environment in the frame, its vtable, a task for each residue. -/
-def Call.winJob [Kraken.Labels] (c : Call) (s : Nat) : Job := (winSite s).job c
+def Call.winJob [Host] (c : Call) (s : Nat) : Job := (winSite s).job c
 
 /-- The closure's kind of source: the window's first block (`inP`), or its replicas. -/
 def winKind : Bool → SrcKind
@@ -46,7 +46,7 @@ instance (inP : Bool) : (winKind inP).Win := by
   · exact inferInstanceAs (SrcKind.Win .inPlace)
 
 /-- **The pass's job as the closure's proof names it**, its table's buffers at `ev` and `tb`. -/
-def Call.wjob [Kraken.Labels] (c : Call) (s : Nat) (inP : Bool) (ev tb : BitVec 64) (stream : Bool) :
+def Call.wjob [Host] (c : Call) (s : Nat) (inP : Bool) (ev tb : BitVec 64) (stream : Bool) :
     GJob (winKind inP) where
   gp := c.gpAt s
   msg := #[]
@@ -68,7 +68,7 @@ end
 public section
 
 /-- The job's source is the pass's. -/
-theorem Call.wjob_src [Kraken.Labels] (c : Call) (s : Nat) (inP : Bool) (ev tb : BitVec 64) (stream : Bool) :
+theorem Call.wjob_src [Host] (c : Call) (s : Nat) (inP : Bool) (ev tb : BitVec 64) (stream : Bool) :
     (c.wjob s inP ev tb stream).src = winSrc inP := by
   cases inP <;> rfl
 

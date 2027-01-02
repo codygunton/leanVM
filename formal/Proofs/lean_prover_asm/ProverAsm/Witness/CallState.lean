@@ -65,31 +65,31 @@ end
 public section
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {es : List Ent} {rs : List (BitVec 64 × Nat)} {m : MachineData}
+variable [Host] {G C : Label → Nat} {es : List Ent} {rs : List (BitVec 64 × Nat)} {m : MachineData}
   {S lo R : Nat}
 
 /-! ## Free bytes -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem table_label {t : Label × List UInt8} (h : t ∈ proveImageAll.tables) : t.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, h, rfl⟩))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slot_label {s : Label × Nat × Label} (h : s ∈ proveImageAll.slots) : s.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
     (List.mem_map.mpr ⟨s, h, rfl⟩))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem jump_label {j : Label × List Label} (h : j ∈ proveImageAll.jumps) : j.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _
     (List.mem_map.mpr ⟨j, h, rfl⟩)))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem read_label {l : Label × Nat} (h : l ∈ proveImageAll.reads) : l.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_map.mpr ⟨l, h, rfl⟩)))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tls_label {l : Label} (h : l ∈ proveImageAll.tls) : l ∈ proveLabels := fixed_label (List.mem_append_right _ h)
 
 theorem free_own (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : ¬ sT.own q := fun ho => by
@@ -100,7 +100,7 @@ theorem free_own (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : ¬ sT.own q
   · have := win_low hF h
     omega
 
-theorem free_got (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : 648 ≤ q.toNat := by
+theorem free_got (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : 4744 ≤ q.toNat := by
   rcases h with h | ⟨l, -, h⟩
   · unfold Area at h
     omega
@@ -113,7 +113,7 @@ theorem free_busy (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : ¬ Busy q 
   · exact busy_win hl.2.1 h (win_low hF h).2 hb
 
 /-- A byte that a worker's start only reads: of a GOT slot, or in the window of one of its labels. -/
-theorem ro_at (hF : HostFacts G C) {q : BitVec 64} (h : ThreadRo q) : q.toNat < 648 ∨ ∃ l ∈ roLabels, Win l q := by
+theorem ro_at (hF : HostFacts G C) {q : BitVec 64} (h : ThreadRo q) : q.toNat < 4744 ∨ ∃ l ∈ roLabels, Win l q := by
   have hv : startVtableLabel ∈ proveLabels ∧ handleVtableLabel ∈ proveLabels :=
     ⟨read_label vtables_read.1, read_label vtables_read.2⟩
   rcases h with (⟨l, hl, h⟩ | h | h) | ⟨l, hl, h⟩
@@ -137,14 +137,14 @@ theorem free_ro (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : ¬ ThreadRo 
 
 /-! ## The stack -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem StackAt.sub (h : StackAt m S lo R) : (rspOf m - BitVec.ofNat 64 S).toNat = R - S := by
   have h1 := h.room
   have h2 := h.top
   rw [h.rsp, BitVec.toNat_sub, nat_ofNat (by omega), nat_ofNat (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem StackAt.inside (h : StackAt m S lo R) {q : BitVec 64} (hq : scratchRet m S q) :
     lo ≤ q.toNat ∧ q.toNat < R + 8 := by
   have h1 := h.sub
@@ -154,14 +154,14 @@ theorem StackAt.inside (h : StackAt m S lo R) {q : BitVec 64} (hq : scratchRet m
   rw [h1] at this
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem StackAt.area (h : StackAt m S lo R) {q : BitVec 64} (hq : scratchRet m S q) : Area q := by
   have h1 := h.inside hq
   have h2 := h.low
   have h3 := h.top
   exact ⟨by omega, by omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem StackAt.off (h : StackAt m S lo R) {a : BitVec 64} {n : Nat} (hw : NoWrap a n)
     (ho : a.toNat + n ≤ lo ∨ R + 8 ≤ a.toNat) : OffStack m S a n := by
   refine ⟨hw, ?_⟩
@@ -170,7 +170,7 @@ theorem StackAt.off (h : StackAt m S lo R) {a : BitVec 64} {n : Nat} (hw : NoWra
   rw [h.sub]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A region of the image is off the stack. -/
 theorem StackAt.low_off (h : StackAt m S lo R) {a : BitVec 64} {n : Nat} (ho : a.toNat + n ≤ 0x5000000) :
     OffStack m S a n := h.off (by unfold NoWrap; omega) (.inl (by have := h.low; omega))
@@ -223,7 +223,7 @@ theorem parts_regs (hF : HostFacts G C) {ps : List (Label × Nat × Nat)} (hq : 
     rw [e, e']
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Regions given by numbers in `Area`. -/
 theorem area_regs (h : ∀ r ∈ rs, 0x20000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x28000000 ∧
     (r.1.toNat + r.2 ≤ lo ∨ R + 8 ≤ r.1.toNat)) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) :
@@ -347,7 +347,7 @@ theorem StackAt.rtPre (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C 
 
 /-- **`RodataSafe`** for objects of the image. -/
 theorem rodata_safe (hD : Data es) {rl : List (BitVec 64 × Nat)}
-    (h : ∀ r ∈ rl, ∀ q, InRange r.1 r.2 q → 648 ≤ q.toNat ∧ q.toNat < 0x5000000) :
+    (h : ∀ r ∈ rl, ∀ q, InRange r.1 r.2 q → 4744 ≤ q.toNat ∧ q.toNat < 0x5000000) :
     RodataSafe sT pE wE 2 (dT G C es) rl := fun r hr =>
   ⟨fun i hi => dT_some hD (by have := h r hr _ (ProverAsm.Runtime.inRange_add hi); omega), fun i hi =>
     ⟨fun ho => by

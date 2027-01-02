@@ -8,6 +8,8 @@ public import ProverAsm.Layout.X64.Build.Disp.Site3
 public import ProverAsm.Layout.X64.Build.Fences
 import ProverAsm.Contract.Prove.ReadyState
 import ProverX64V3Clmul.Shim.ProgramNew.Kit
+public meta import ProverAsm.Runtime.X64.DispSite.ColdSite
+import ProverAsm.Heavy
 
 /-!
 # The build's first dispatch sets the pool up (x86-64)
@@ -43,7 +45,7 @@ def coldOk (s back s' : Nat) : Bool :=
   | _, _ => false
 
 /-- What the build wants of the place of a new pool. -/
-def PlAt [Kraken.Labels] (tb : BitVec 64) (off : Nat) (σ : RtState) (line : BitVec 64 × Nat) (T : Nat)
+def PlAt [Host] (tb : BitVec 64) (off : Nat) (σ : RtState) (line : BitVec 64 × Nat) (T : Nat)
     (p wp : BitVec 64) (d : DataMem) :
     Prop :=
   PoolPlaced σ T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ off line) d
@@ -58,18 +60,18 @@ end
 
 public section
 
-theorem site2c_ok : SiteB site2c := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl⟩
+theorem site2c_ok : SiteB site2c := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem site3c_ok : SiteB site3c := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl⟩
+theorem site3c_ok : SiteB site3c := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem coldOk1 : coldOk 230 1312 233 = true := by decide +kernel
+theorem coldOk1 : coldOk 230 1312 233 = true := by heavy_decide
 
-theorem coldOk2 : coldOk 1066 1471 1069 = true := by decide +kernel
+theorem coldOk2 : coldOk 1066 1471 1069 = true := by heavy_decide
 
-theorem coldOk3 : coldOk 1892 7043 1895 = true := by decide +kernel
+theorem coldOk3 : coldOk 1892 7043 1895 = true := by heavy_decide
 
 section
-variable [Kraken.Labels] {cold : Option Nat} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb
+variable [Host] {cold : Option Nat} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb
     : BitVec 64}
   {sc : Scratches} {a : BuildArgs} {m0 d : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List
       (BitVec 64 × Nat)} {q : BitVec 64}

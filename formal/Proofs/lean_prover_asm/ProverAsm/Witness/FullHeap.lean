@@ -20,9 +20,10 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Co
 
 public section
 
-/-- **The rest of the heap is given out**: the runtime owns less, the live blocks are the same, and only bytes that it owned are changed. -/
-theorem heap_full {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h) (h1 : σ.tls 1 = 0) (hh : h ≤ 0x1fffffe0) :
-    ∃ own' d', HeapInv ⟨own', σ.live, σ.tls, σ.thr, σ.arg⟩ d' 536870912 ∧ Full d' ∧ (∀ p, own' p → σ.own p) ∧ SameOutside d d' σ.own ∧ Kept d d' := by
+/-- **The rest of the heap is given out**: the runtime owns less, the live blocks are the same, and only the bump word and the size of the last block, `8` bytes past the old bump value, are changed. -/
+theorem heap_full_out {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h) (h1 : σ.tls 1 = 0) (hh : h ≤ 0x1fffffe0) :
+    ∃ own' d', HeapInv ⟨own', σ.live, σ.tls, σ.thr, σ.arg⟩ d' 536870912 ∧ Full d' ∧ (∀ p, own' p → σ.own p) ∧ SameOutside d d' σ.own ∧ Kept d d' ∧
+      ∀ p : BitVec 64, ¬ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x10000008) → ¬ (h + 8 ≤ p.toNat ∧ p.toNat < h + 16) → d'.get? p = d.get? p := by
   have hlo := hi.lo
   have hS : heapStart = 0x10000010 := rfl
   have hE : heapEnd = 0x20000000 := rfl
@@ -88,7 +89,7 @@ theorem heap_full {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h) (
       · exact .inr (.inr ⟨b, hb', hp⟩)
       · have := inA p hp
         exact .inr (.inl (by omega))
-  refine ⟨own', d', ?_, ⟨wb, wt⟩, sub, fun p hp ↦ ?_, kept⟩
+  refine ⟨own', d', ?_, ⟨wb, wt⟩, sub, fun p hp ↦ ?_, kept, out⟩
   · exact {
       bump := wb
       lo := by decide
@@ -116,9 +117,21 @@ theorem heap_full {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h) (
       owns := ⟨hs ++ [h + 8], [], 0, hb ▸ hw.snoc (n := n) keepH (hv2 ▸ put_word _ a v2), wt, ⟨ht.1, ht.2.1, .inl ⟨rfl, rfl⟩⟩, fun _ ↦ Iff.rfl⟩ }
   · refine out p (fun h1 ↦ hp (ownB p h1.1 (by omega))) fun h1 ↦ hp ((hi.free p (by omega) (by omega)).1)
 
-variable [Kraken.Labels] {I : Image} {B S off : Nat} {σ : RtState} {tb : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
+/-- **The heap is full where the bump value is its end**, if no thread has started. -/
+theorem full_of_inv {σ : RtState} {d : DataMem} (hi : HeapInv σ d 536870912) (h1 : σ.tls 1 = 0) : Full d := by
+  obtain ⟨_, _, _, -, hv, ht, -⟩ := hi.owns
+  obtain ⟨rfl, rfl⟩ := ht.none (by decide) h1
+  exact ⟨hi.bump, hv⟩
 
-omit [Kraken.Labels] in
+/-- The same, where only bytes that the runtime owned are changed. -/
+theorem heap_full {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h) (h1 : σ.tls 1 = 0) (hh : h ≤ 0x1fffffe0) :
+    ∃ own' d', HeapInv ⟨own', σ.live, σ.tls, σ.thr, σ.arg⟩ d' 536870912 ∧ Full d' ∧ (∀ p, own' p → σ.own p) ∧ SameOutside d d' σ.own ∧ Kept d d' := by
+  obtain ⟨own', d', a1, a2, a3, a4, a5, -⟩ := heap_full_out hi h1 hh
+  exact ⟨own', d', a1, a2, a3, a4, a5⟩
+
+variable [Host] {I : Image} {B S off : Nat} {σ : RtState} {tb : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
+
+omit [Host] in
 private theorem cold_sub : coldObjs ⊆ setupObjs := by decide +kernel
 
 /-- **A process that has made no setup is still one when its heap is full.** -/

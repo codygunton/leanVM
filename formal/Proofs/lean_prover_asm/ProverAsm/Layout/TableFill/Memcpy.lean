@@ -30,7 +30,7 @@ def copyW (sO dO n : Nat) (ws : List Write) : List Write :=
     fun w => { w with off := w.off - sO + dO }
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The frame's `n` bytes at `dO` are those at `sO`. -/
 def FrameCopied (O : Offs) (c : Call) (dO sO n : Nat) (d : MachineData) : Prop :=

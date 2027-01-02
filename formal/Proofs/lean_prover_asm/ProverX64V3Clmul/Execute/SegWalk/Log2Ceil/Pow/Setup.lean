@@ -43,20 +43,20 @@ open ProverAsm.Model.Execute (wordOf maxCells)
 /-- **The piece's own ghosts**: the hint (`50`), the word's halves (`53`, `54`), `fp` (`55`), the
 program (`56`), the pc (`57`), `dst` (`60`), `floor` (`62`), the lookup (`69`), the cell (`74`),
 `μ` (`75`). -/
-def powEx [Kraken.Labels] (c : HCtx) (w fl dst : Nat) : List (Nat × BitVec 64) :=
+def powEx [Host] (c : HCtx) (w fl dst : Nat) : List (Nat × BitVec 64) :=
   [(50, c.q), (53, BitVec.ofNat 64 (w % 2 ^ 64)), (54, BitVec.ofNat 64 (w / 2 ^ 64)),
     (55, BitVec.ofNat 64 c.fp), (56, BitVec.ofNat 64 c.prog), (57, BitVec.ofNat 64 c.pc),
     (60, BitVec.ofNat 64 dst), (62, BitVec.ofNat 64 fl), (69, addrOf spillLabel),
     (74, BitVec.ofNat 64 (c.fp + dst)), (75, BitVec.ofNat 64 (max (ceilLog w) fl))]
 
 /-- **The piece**: the handler's context, no cell, no word, its own ghosts. -/
-def X [Kraken.Labels] (c : HCtx) (w fl dst : Nat) : PCtx := ⟨c, 0, wordOf 0, powEx c w fl dst⟩
+def X [Host] (c : HCtx) (w fl dst : Nat) : PCtx := ⟨c, 0, wordOf 0, powEx c w fl dst⟩
 
 /-- The piece's writes: the whole frame. -/
 def fr : List (Nat × Nat) := [(0, 2800)]
 
 /-- **The piece's own ghosts** among a cut's. -/
-structure PGh [Kraken.Labels] (c : HCtx) (w fl dst : Nat) (g : Nat → BitVec 64) : Prop where
+structure PGh [Host] (c : HCtx) (w fl dst : Nat) (g : Nat → BitVec 64) : Prop where
   q : g 50 = c.q
   w0 : g 53 = BitVec.ofNat 64 (w % 2 ^ 64)
   w1 : g 54 = BitVec.ofNat 64 (w / 2 ^ 64)
@@ -73,7 +73,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : HCtx} {w fl dst : Nat}
+variable [Host] {c : HCtx} {w fl dst : Nat}
 
 theorem X_exOk : ExOk (X c w fl dst) := by
   intro p hp

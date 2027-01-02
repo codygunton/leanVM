@@ -51,7 +51,7 @@ def GA (c : SC) (kc kp : Nat) (g : Nat → BitVec 64) : Prop :=
     ∀ j < kp, g (101 + 2 * j) = BitVec.ofNat 64 (c.aptr j)
 
 /-- **At a cut of phase A**: `SBase` with no block owned, the ghosts `GA`. -/
-def PA [Kraken.Labels] (c : SC) (kc kp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PA [Host] (c : SC) (kc kp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   SBase c [] d ∧ GA c kc kp g
 
 theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by

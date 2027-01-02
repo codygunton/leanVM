@@ -192,7 +192,7 @@ end
 /-! ## A node's words -/
 
 section
-variable [Kraken.Labels] {env : Env} {d : DataMem} {hl : Nat} {par : Option (BitVec 64 × Nat)}
+variable [Host] {env : Env} {d : DataMem} {hl : Nat} {par : Option (BitVec 64 × Nat)}
   {a : BitVec 64} {ks : List KV} {es : List Node}
 
 /-- **A node's length**, its word at `538`. -/

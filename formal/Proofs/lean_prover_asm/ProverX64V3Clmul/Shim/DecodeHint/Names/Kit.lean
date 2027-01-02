@@ -39,7 +39,7 @@ public section
 
 /-! ## Words -/
 
-theorem eval_shl4 [Kraken.Labels] (E : Env) (a : Sym) :
+theorem eval_shl4 [Host] (E : Env) (a : Sym) :
     ((Sym.bin .shl .W64 a (.lit 4)).eval E) = (a.eval E) * 16#64 := by
   show BinOp.apply .shl .W64 (a.eval E) (BitVec.ofNat 64 4) = _
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -53,7 +53,7 @@ theorem mul16_toNat {x : BitVec 64} {n : Nat} (hx : x.toNat < n) (hn : 16 * n �
   exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mul_lt_mul_of_pos_left hx (by decide)) hn)
 
 /-- **An equality with the walk's literal `N`**, `N` a variable (`2^64 - 1` at the caller). -/
-theorem eval_eqN [Kraken.Labels] (E : Env) (a : Sym) {N : Nat} (hN : N < 2 ^ 64) :
+theorem eval_eqN [Host] (E : Env) (a : Sym) {N : Nat} (hN : N < 2 ^ 64) :
     (SBool.cmp .eq .W64 a (.lit N)).eval E = decide ((a.eval E).toNat = N) := by
   show decide (low .W64 (a.eval E) = low .W64 (BitVec.ofNat 64 N)) = _
   simp only [low_W64]
@@ -63,7 +63,7 @@ theorem eval_eqN [Kraken.Labels] (E : Env) (a : Sym) {N : Nat} (hN : N < 2 ^ 64)
   · intro h; apply BitVec.eq_of_toNat_eq; rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hN]
 
 /-- An unsigned comparison of two words. -/
-theorem eval_ult2 [Kraken.Labels] (E : Env) (a b : Sym) :
+theorem eval_ult2 [Host] (E : Env) (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval E = decide ((a.eval E).toNat < (b.eval E).toNat) := by
   show ((low .W64 (a.eval E)).ult (low .W64 (b.eval E))) = _
   rw [low_W64, low_W64, BitVec.ult]
@@ -72,7 +72,7 @@ theorem eval_ult2 [Kraken.Labels] (E : Env) (a b : Sym) :
 theorem n64_lt : (18446744073709551615 : Nat) < 2 ^ 64 := by decide
 
 /-- A byte range's low `u32`. -/
-theorem eval_bytes04 [Kraken.Labels] (E : Env) (a : Sym) :
+theorem eval_bytes04 [Host] (E : Env) (a : Sym) :
     ((Sym.un (.bytes 0 4) .W64 a).eval E).toNat = (a.eval E).toNat % 2 ^ 32 := by
   show (NativeRustcX64.Sym.bytesOf (a.eval E) 0 4).toNat = _
   simp only [NativeRustcX64.Sym.bytesOf, BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one, Nat.reduceMul]
@@ -85,21 +85,21 @@ theorem halves64 (x : BitVec 64) : x.toNat % 2 ^ 32 + x.toNat / 2 ^ 32 % 2 ^ 32 
   exact (halves x.toNat).symm
 
 /-- **A word in two halves**: its low `u32` and its high one. -/
-theorem pair32 [Kraken.Labels] (E : Env) (x : Sym) :
+theorem pair32 [Host] (E : Env) (x : Sym) :
     ((Sym.un .trunc .W32 x).eval E).toNat % 2 ^ 32 +
       ((Sym.bin .shr .W64 x (.lit 32)).eval E).toNat % 2 ^ 32 * 2 ^ 32 = (x.eval E).toNat := by
   rw [DecodeOp.toNat_trunc32, DecodeOp.toNat_shr32, Nat.mod_mod, Nat.mod_eq_of_lt (hi32_lt _)]
   exact (halves _).symm
 
 /-- **A word in two halves**, the low one unmasked. -/
-theorem pair32' [Kraken.Labels] (E : Env) (x : Sym) :
+theorem pair32' [Host] (E : Env) (x : Sym) :
     (x.eval E).toNat % 2 ^ 32 + ((Sym.bin .shr .W64 x (.lit 32)).eval E).toNat % 2 ^ 32 * 2 ^ 32 =
       (x.eval E).toNat := by
   rw [DecodeOp.toNat_shr32]
   exact halves64 _
 
 /-- **A word rebuilt from its halves** (`movl`, then `shrq`/`shlq` and `orq`) is the word. -/
-theorem split_word [Kraken.Labels] (E : Env) (x : Sym) :
+theorem split_word [Host] (E : Env) (x : Sym) :
     ((Sym.bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x (.lit 32)) (.lit 32))).eval
       E).toNat = (x.eval E).toNat := by
   have hlo := eval_lohi_lo E x (.bin .shr .W64 x (.lit 32))
@@ -108,7 +108,7 @@ theorem split_word [Kraken.Labels] (E : Env) (x : Sym) :
   rw [← halves64, hlo, hhi, halves64]
 
 /-- A literal's value is below a bound above it. -/
-theorem lit_lt [Kraken.Labels] {E : Env} {n b : Nat} (h : n < b) : ((Sym.lit n).eval E).toNat < b := by
+theorem lit_lt [Host] {E : Env} {n b : Nat} (h : n < b) : ((Sym.lit n).eval E).toNat < b := by
   show (BitVec.ofNat 64 n).toNat < b
   rw [BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h

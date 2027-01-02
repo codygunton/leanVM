@@ -52,7 +52,7 @@ def mleDisp (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (thr : Nat →
   { T, p := pool, wp, tb := sc.tbs 0, dtp := 0, cell, w0 := 0, tbs := sc.tbs, off := sc.off, thr }
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `IN_TASK` is at the dispatcher's block plus its `@DTPOFF`. -/
 theorem mleDisp_it (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (thr : Nat → BitVec 64) :
@@ -136,7 +136,7 @@ theorem LinesKept.not_newLive {σ σ' : RtState} {T : Nat} {lines lines' : Nat �
   exact hn i hi rfl
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the bridge reads of `mle_eval`'s or `mle_eval_par`'s precondition**: the runtime, the pool ready, the
 writable regions `rs` apart and the read-only ones `ts` apart from them (`RegionsRo`: two of `ts` may share bytes), both
@@ -588,29 +588,23 @@ theorem entryOk (h : DispParts rt S σ T pool wp cell sc rs ts ro m) :
   rw [List.append_nil] at hr
   exact h.sc_not_ts hr h.vtMem.1 hin hq'
 
-/-- **`DispatchPost` from the composed effect**: the call's `Frame` from the entry `m` writes the stack, bytes `W`
-of `rs` (with `IN_TASK`'s) and what the dispatch may write (`Disp.W`), and gives the runtime the workers' old
-scratch lines; it keeps the live blocks but the old lines; the dispatch's state holds at the return with the new
-lines `lines'` (`DispAt`), the workers' array as `CallSince` says, the new lines in the memory the runtime could change,
-and no block left live unaccounted for (`LinesKept`). -/
-theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' : RtState}
+/-- **`DispatchRt` from the composed effect**, as `dispatchPost`, for a call that may hand out blocks: a new one is in memory that the runtime could change (`hnew`). -/
+theorem dispatchRt (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' : RtState}
     {lines' : Nat → BitVec 64 × Nat} {W Wf G : BitVec 64 → Prop} {m' : MachineData}
-    (hW : ∀ q, W q → InRegions rs q) (hit : ∀ q, InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 q → W q)
+    (hW : ∀ q, W q → InRegions rs q)
     (hf : Frame rt σ σ' Wf G m m')
     (hWf : ∀ q, Wf q → scratch m S q ∨ W q ∨ (mleDisp T pool wp cell sc σ.thr).W sc.lines m.dmem q)
     (hG : ∀ q, G q → ∃ i < T, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q)
-    (hsv : SavedOff (RtMem σ T sc.lines m.dmem) m m') (hdf : m'.df = false)
     (hlive : ∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live)
     (hD : DispAt (mleDisp T pool wp cell sc σ.thr) σ' lines' m'.dmem)
     (hsi : 2 ≤ T → CallSince T pool wp [] σ sc.lines m.dmem σ' lines' m'.dmem)
     (hlines : ∀ i < T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
       RtMem σ T sc.lines m.dmem q)
-    (hkept : LinesKept σ σ' T sc.lines lines') :
-    DispatchPost rt S σ σ' pool wp cell T sc W m.dmem m m' := by
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → RtMem σ T sc.lines m.dmem q) :
+    DispatchRt rt σ σ' pool wp cell T sc [] lines' m m' := by
   have hX := mleDisp_it T pool wp cell sc σ.thr
   obtain ⟨-, hinv, hla, hso, hown, hgot, hthr⟩ := hf
   have hD0 := h.dispAt
-  have hnl := hkept.not_newLive
   -- The statics are kept: the call writes none of them.
   have hkeep : ∀ q, Statics q → m'.dmem.get? q = m.dmem.get? q := fun q hs ↦ hso q fun hc ↦ by
     have hq := statics_reads (pool := pool) (wp := wp) (cell := cell) (T := T) (d := m.dmem) hs
@@ -637,7 +631,7 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' :
     · have e : ∀ i < T, σ.tls i = sc.tbs i := fun i hi ↦ (h.ready.1.2.2.2.1 i hi).2.2.2.2.1
       exact ((hsi hT).ids (h.ready.2.2.2.2.congr_tbs fun i hi ↦ (e i hi).symm)).congr_tbs e
     · exact fun i h0 hi ↦ absurd hi (by omega)
-  refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
+  refine ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
       ⟨⟨hD.pub.topo, fun hT ↦ by have hp := hD.pool hT; rw [hX] at hp; exact hp,
         hD.pub.cellW, hD.tls,
         h.ready.1.2.2.2.2.1, h.ready.1.2.2.2.2.2.1, hpl,
@@ -652,30 +646,54 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' :
             ⟨fun hq ↦ (poolMem_since hT (hsi hT) hq).elim H.1 fun hs ↦ H.2 (.inl hs),
               fun hq ↦ H.2 (ProverAsm.Runtime.lateMem_threads hthr hq)⟩⟩, hids⟩,
       fun q hq ↦ poolMem_thr hq.1 (hsi hq.1) hq,
-      fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_, hthr⟩, hsv, hdf,
-    fun p hp ↦ hso p fun hc ↦ hp ?_⟩
-  · obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)
-    exact .inl (hlines i hi q hq)
+      fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ .inl (hnew b hb hnb q hq), fun q hq ↦ ?_, hthr⟩
   · rcases hown q hq with hq | hq | hq
     · exact .inl hq
     · exact .inr (.inl hq)
     · obtain ⟨i, hi, hl⟩ := hG q hq
       exact .inr (.inr ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩), hl⟩)
-  · rcases hc with hc | hc | hc | hc
-    · exact .inl ⟨.inr (.inl hc), hnl p⟩
-    · rcases hWf p hc with hc | hc | hc
-      · exact .inl ⟨.inl hc, hnl p⟩
-      · exact .inr hc
-      · unfold Disp.W at hc
-        rw [hX] at hc
-        rcases hc with ⟨hT, hpm | hl⟩ | hc | ⟨i, hi, hl⟩
-        · exact .inl ⟨.inr (.inr (.inr (.inl (.inl hpm)))), hnl p⟩
-        · exact .inl ⟨.inr (.inr (.inr (.inl (.inr ⟨hT, hl⟩)))), hnl p⟩
-        · exact .inr (hit p hc)
-        · exact .inl ⟨.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hl⟩)))), hnl p⟩
-    · obtain ⟨i, hi, hl⟩ := hG p hc
-      exact .inl ⟨.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hl⟩)))), hnl p⟩
-    · exact .inl ⟨.inr (.inr (.inl hc)), hnl p⟩
+
+/-- **`DispatchPost` from the composed effect**: the call's `Frame` from the entry `m` writes the stack, bytes `W`
+of `rs` (with `IN_TASK`'s) and what the dispatch may write (`Disp.W`), and gives the runtime the workers' old
+scratch lines; it keeps the live blocks but the old lines; the dispatch's state holds at the return with the new
+lines `lines'` (`DispAt`), the workers' array as `CallSince` says, the new lines in the memory the runtime could change,
+and no block left live unaccounted for (`LinesKept`). -/
+theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ts ro m) {σ' : RtState}
+    {lines' : Nat → BitVec 64 × Nat} {W Wf G : BitVec 64 → Prop} {m' : MachineData}
+    (hW : ∀ q, W q → InRegions rs q) (hit : ∀ q, InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 q → W q)
+    (hf : Frame rt σ σ' Wf G m m')
+    (hWf : ∀ q, Wf q → scratch m S q ∨ W q ∨ (mleDisp T pool wp cell sc σ.thr).W sc.lines m.dmem q)
+    (hG : ∀ q, G q → ∃ i < T, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q)
+    (hsv : SavedOff (RtMem σ T sc.lines m.dmem) m m') (hdf : m'.df = false)
+    (hlive : ∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live)
+    (hD : DispAt (mleDisp T pool wp cell sc σ.thr) σ' lines' m'.dmem)
+    (hsi : 2 ≤ T → CallSince T pool wp [] σ sc.lines m.dmem σ' lines' m'.dmem)
+    (hlines : ∀ i < T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
+      RtMem σ T sc.lines m.dmem q)
+    (hkept : LinesKept σ σ' T sc.lines lines') :
+    DispatchPost rt S σ σ' pool wp cell T sc W m.dmem m m' := by
+  have hX := mleDisp_it T pool wp cell sc σ.thr
+  have hnl := hkept.not_newLive
+  have hDr := h.dispatchRt hW hf hWf hG hlive hD hsi hlines fun b hb hnb q hq ↦ by
+    obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)
+    exact hlines i hi q hq
+  obtain ⟨-, -, -, hso, -, -, -⟩ := hf
+  refine ⟨lines', hDr, hsv, hdf, fun p hp ↦ hso p fun hc ↦ hp ?_⟩
+  rcases hc with hc | hc | hc | hc
+  · exact .inl ⟨.inr (.inl hc), hnl p⟩
+  · rcases hWf p hc with hc | hc | hc
+    · exact .inl ⟨.inl hc, hnl p⟩
+    · exact .inr hc
+    · unfold Disp.W at hc
+      rw [hX] at hc
+      rcases hc with ⟨hT, hpm | hl⟩ | hc | ⟨i, hi, hl⟩
+      · exact .inl ⟨.inr (.inr (.inr (.inl (.inl hpm)))), hnl p⟩
+      · exact .inl ⟨.inr (.inr (.inr (.inl (.inr ⟨hT, hl⟩)))), hnl p⟩
+      · exact .inr (hit p hc)
+      · exact .inl ⟨.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hl⟩)))), hnl p⟩
+  · obtain ⟨i, hi, hl⟩ := hG p hc
+    exact .inl ⟨.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hl⟩)))), hnl p⟩
+  · exact .inl ⟨.inr (.inr (.inl hc)), hnl p⟩
 
 /-- **`mle_eval_par`'s return** (`MleEvalParPost`) from the composed effect, as `dispatchPost`, the result's 24
 bytes a region of `rs`, with the hole left alone, `IN_TASK` clear again and the value at the result. -/
@@ -703,7 +721,7 @@ end DispParts
 
 /-! ## The preconditions' pieces -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wordAt_fillConst {d : DataMem} {a : BitVec 64} (h : BytesAt d a layersShuffleBytes) :
     WordAt d a 32 fillConstWord := by
   have hL : layersShuffleBytes = (List.range 32).map fun i ↦ UInt8.ofNat (fillConstWord / 256 ^ i) := by

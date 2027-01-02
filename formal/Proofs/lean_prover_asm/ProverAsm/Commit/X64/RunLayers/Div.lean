@@ -58,7 +58,7 @@ theorem gDiv_eq {g : Nat → BitVec 64} {i j : Nat} {q rm : BitVec 64} (x : Nat)
 /-- **A `div` step**, at a `div` cut `A` (64- or 32-bit, by `r`) to the cut `B` after it: the
 quotient and the remainder in ghosts `i` and `j`, the others kept. -/
 theorem div_step {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {Out : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {wd : Width} (hwd : wd = .W32 ∨ wd = .W64) {r : Reg64}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {code : List Directive}
@@ -139,7 +139,7 @@ include hL
 /-- **A division in a closure**, from `A` to the cut `B` after it, both with the regions `L` while
 the ghosts but `i` and `j` are kept: quotient and remainder in ghosts `i` and `j`. -/
 theorem cut_div {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {code : List Directive} (hp : Placed code k)
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {code : List Directive} (hp : Placed code k)
     (h : pre S a m0) (hS : smin ≤ S)
     {A B : Cut2} {wd : Width} (hwd : wd = .W32 ∨ wd = .W64) {r : Reg64}
     {Q Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}

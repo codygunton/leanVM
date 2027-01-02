@@ -16,7 +16,7 @@ task's tree's `Message.finish` of `vmsgAt` at the task's end, zero in the others
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -33,12 +33,12 @@ abbrev vEnd (inputs : Fin 3 → Vertical.Input) (i : Nat) : Nat :=
   min (vNOut inputs (task inputs i).1) ((task inputs i).2 + 32)
 
 /-- After the copy (`x1c`): `Px0`, `VX`, the copy's `SplitEq` address (ghost 160) and block (161). -/
-def Px1 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
+def Px1 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
     (dst : Fin 3 → BitVec 64) (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Px0 S inputs dst i m0 g d ∧ VX inputs r eq dst i g d ∧ g 160 = g 25 ∧ g 161 = g 33
 
 /-- After `flush` (`x2c`): `Px0`, the groups written, the copy's total the flushed message's. -/
-def Px2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
+def Px2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
     (dst : Fin 3 → BitVec 64) (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Px0 S inputs dst i m0 g d ∧ VDone inputs r dst i (g 31).toNat d.dmem ∧
     ∀ j (h : j < 12), g (148 + j) =
@@ -74,7 +74,7 @@ theorem vfoldValue_eq {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   simp only [vEnd, vNOut, ht, dite_true, Vertical.TASK, Nat.min_comm]
   rfl
 
-theorem fix36_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.vars 36 = BitVec.ofNat 64 n) (s : Sym) :
+theorem fix36_eval [Host] {env : Env} {n : Nat} (h : env.vars 36 = BitVec.ofNat 64 n) (s : Sym) :
     (fix36 n s).eval env = s.eval env := by
   fun_induction fix36 n s with
   | case1 c a b hc ih =>
@@ -127,6 +127,7 @@ theorem resT_none {j : Nat} (h : j < 148 ∨ 160 ≤ j) : resT.find? (fun x => x
 section
 variable [Host] {rt : Runtime} {S k : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- **The groups written stay** where memory changed only on the task's stack and in the result. -/
 theorem VDone.keepOut (hpre : VFoldPre rt S inputs r eq dst i inp m0) {n : Nat} {d d' : DataMem}
@@ -185,10 +186,10 @@ theorem x0_end {g : Nat → BitVec 64} {d : MachineData} (hP : Px0 S inputs dst 
 
 /-- **The exit's `memcpy`**: the result zeroed, the message copied to 1664, to `x1c`. -/
 theorem x0_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) x0
       (fun g d => Px0 S inputs dst i m0 g d ∧ VX inputs r eq dst i g d) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) x1c
+    Eventually C.tr (fun st => ∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) x1c
       (Px1 S inputs r eq dst i m0) g' st) st := by
   obtain ⟨hP, hx⟩ := hA.p
   let env := x0.envAt k g st.data
@@ -201,7 +202,7 @@ theorem x0_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have b1 : env.regions[1]? = some (reg m0 .rdi, 288) := by
     have e : env.regions[1]? = some (g Reg64.rdi.idx, 288) := rfl
     rw [e, hA.fixed.regs]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wX0 ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wX0 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨rdi, rsi, rdx, rsp⟩ := x0_regs
   have l8 : (g 23 - BitVec.ofNat 64 8).toNat = (g 23).toNat - 8 := toNat_sub_ofNat (by omega)
@@ -262,7 +263,7 @@ theorem x0_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
         dsimp only at ha1 ha2
         rw [hP.ret, toNat_sub_ofNat (by omega)] at ha1 ha2
         exact hs ⟨by omega, by omega⟩
-  refine Eventually.mono (copy_call hpre hS hcpy hSm (A := x0) (B := x1c) (P' := Px1 S inputs r eq dst i m0)
+  refine Eventually.monoR (copy_call hpre hS hcpy hSm (A := x0) (B := x1c) (P' := Px1 S inputs r eq dst i m0)
     rfl rfl hA hP.toBase hm hpc (o := 1664) (n := 512) (N := 512) (by decide) le_rfl hrdi hrdx hrsp
     (src := g 23 + BitVec.ofNat 64 3232) hrsi
     (fun j hj => by rw [addr_add]; exact hk1 _ (hA.wf.mapped 8 (g 23) 8768 h8 (3232 + j) (by omega)))
@@ -316,9 +317,9 @@ theorem x0_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
 
 /-- **The exit's `flush`** of the copy: its total the flushed message's, to `x2c`. -/
 theorem x1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sf : Nat} (hF : FlushSpec Sf) (hSf : Sf + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    {Sf : Nat} (hF : FlushSpecW C Sf) (hSf : Sf + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) x1c (Px1 S inputs r eq dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) x2c
+    Eventually C.tr (fun st => ∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) x2c
       (Px2 S inputs r eq dst i m0) g' st) st := by
   obtain ⟨hP, hx, h160, h161⟩ := hA.p
   let env := x1c.envAt k g st.data
@@ -328,7 +329,7 @@ theorem x1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   obtain ⟨-, -, hl3⟩ := id hP.loc
   have hsf := stack_facts hpre
   have h21 := g21_of hA rfl rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wX1 ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wX1 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨rdi, rsp⟩ := x1_regs
   have l8 : (g 23 - BitVec.ofNat 64 8).toNat = (g 23).toNat - 8 := toNat_sub_ofNat (by omega)
@@ -374,9 +375,9 @@ theorem x1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have hk1 : ∀ a, inp a → st1.data.dmem.get? a = m0.dmem.get? a := fun a ha => byte_now hpre (by omega) hM1 ha
   have hlt : m.block < eq.hi.size := vmsgAt_block_le hpre (by
     rw [x0_end hP]; exact Nat.min_le_left _ _)
-  refine Eventually.mono (loc_call hpre hS (Sm := Sf) (l := flushLabel) (Pc := FlushPre Sf eq m)
+  refine Eventually.monoR (loc_call hpre hS (Sm := Sf) (l := flushLabel) (Pc := FlushPre Sf eq m)
     (Qc := FlushPost Sf eq m) (hF eq m) hSf (A := x1c) (B := x2c) rfl rfl
-    hA hP.toBase hm hpc (o := 1664) (n := 480) (N := 480) (by decide) le_rfl hrdi hrsp ?_ ?_ (σ := []) (res := [])
+    hA hP.toBase hm hpc (fun q hq => flushW_sub rfl hq) (o := 1664) (n := 480) (N := 480) (by decide) le_rfl hrdi hrsp ?_ ?_ (σ := []) (res := [])
     (resM := resT) (p := 11) (P' := Px2 S inputs r eq dst i m0) nil_W x1_x2.1 x1_x2.2 ?_)
     fun st2 h => ⟨_, h⟩
   · intro hstk _ _ _ _ _
@@ -446,7 +447,7 @@ theorem x1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
 theorem x2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) x2c (Px2 S inputs r eq dst i m0) g st) :
-    Eventually (step1 Host.exe) (VFin S inputs r eq dst i m0) st := by
+    Eventually C.tr (VFin S inputs r eq dst i m0) st := by
   obtain ⟨hP, hD, hT⟩ := hA.p
   let env := x2c.envAt k g st.data
   have ht3 := (task_facts hpre).2.2.2.2.2.2.1
@@ -454,7 +455,7 @@ theorem x2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have b1 : env.regions[1]? = some (reg m0 .rdi, 288) := by
     have e : env.regions[1]? = some (g Reg64.rdi.idx, 288) := rfl
     rw [e, hA.fixed.regs]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wX2 ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wX2 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc x2_exit
   have hww : writesWithin wX2.S0 (dirtyB ++ [(1, 0, 288)]) = true := by

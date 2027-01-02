@@ -55,8 +55,8 @@ def bl1 (g : Nat → BitVec 64) : List Blk := bufBlock (g 25) (24 * f.coeffs.siz
 def bl2 (g : Nat → BitVec 64) : List Blk := bufBlock (g 26) (40 * f.prods.length) ++ bl1 f g
 
 /-- After `malloc(24 n)`. -/
-def P1 (g : Nat → BitVec 64) (_ : DataMem) : Prop :=
-  g 20 = BitVec.ofNat 64 f.coeffs.size ∧ g 21 = cp ∧ 0 < f.coeffs.size ∧ (g 25 ≠ 0 → (g 25).toNat % 8 = 0)
+def P1 [Host] (g : Nat → BitVec 64) (_ : DataMem) : Prop :=
+  g 20 = BitVec.ofNat 64 f.coeffs.size ∧ g 21 = cp ∧ 0 < f.coeffs.size ∧ (g 25 = 0 → Host.refuses) ∧ (g 25 ≠ 0 → (g 25).toNat % 8 = 0)
 
 /-- **In the first loop**, coefficient `i` next. -/
 def L1 (i : Nat) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
@@ -80,9 +80,9 @@ def PK (z : Bool) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
   V1 f w g d ∧ g 22 = BitVec.ofNat 64 f.prods.length ∧ (f.prods.length = 0 ↔ z = true)
 
 /-- After `malloc(40 k)`. -/
-def P2 (g : Nat → BitVec 64) (d : DataMem) : Prop :=
+def P2 [Host] (g : Nat → BitVec 64) (d : DataMem) : Prop :=
   V1 f w g d ∧ g 22 = BitVec.ofNat 64 f.prods.length ∧ g 23 = pp ∧ 0 < f.prods.length ∧
-    (g 26 ≠ 0 → (g 26).toNat % 8 = 0)
+    (g 26 = 0 → Host.refuses) ∧ (g 26 ≠ 0 → (g 26).toNat % 8 = 0)
 
 /-- **In the second loop**, product `i` next. -/
 def L2 (i : Nat) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
@@ -288,7 +288,7 @@ end
 
 omit [Host] in
 /-- The table's alignment. -/
-theorem tab_bound [Kraken.Labels] {env : Env} (hb : env.base 5 = tabA) (hal : tabA.toNat % 16 = 0) :
+theorem tab_bound [Host] {env : Env} (hb : env.base 5 = tabA) (hal : tabA.toNat % 16 = 0) :
     ∀ q ∈ [alignFact 5 16], (q.1.eval env).toNat < q.2 := by
   intro q hq
   rw [List.mem_singleton] at hq

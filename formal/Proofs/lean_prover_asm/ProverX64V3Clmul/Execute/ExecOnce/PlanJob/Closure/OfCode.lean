@@ -37,8 +37,17 @@ theorem closureFn [Host] {kc kn kg kf kr ka : Nat} (hc : PlanCode kc kn kg kf kr
   exact Closure.clos_fn (S := S + 144) (by omega) hc.closAt hc.clos hstp (Next.next_fn (by omega) hc.nextAt hc.next
     (growOneFn hc.grow hc.finish (by omega) hstp) (StrRehash.strRehashFn hc.rehash hc.alloc (by omega) hstp))
 
+/-- The closure's contract in a claim of a dispatch. -/
+theorem closureFns [H : Host] {kc kn kg kf kr ka : Nat} (hc : PlanCode kc kn kg kf kr ka) {rt : Runtime} {S : Nat} (hS : rt.budget + 656 ≤ S) {tb : BitVec 64}
+    {stop : MachineState → Prop} (hstp : ∀ st, Runtime.AllocAbort st → stop st) : ClosFns rt S tb stop :=
+  ⟨hstp, fun short ↦ by
+    have h := @closureFn (Host.because short) kc kn kg kf kr ka
+    have hc' : @PlanCode (Host.because short) kc kn kg kf kr ka := @PlanCode.mk (Host.because short) _ _ _ _ _ _ hc.clos hc.closAt hc.next hc.nextAt hc.grow hc.finish hc.rehash hc.alloc
+    exact h hc' hS fun _ ↦ .inl⟩
+
 end
 
+#guard_axioms closureFns
 #guard_axioms closureFn
 
 end ProverX64V3Clmul.Execute.ExecOnce.PlanJob

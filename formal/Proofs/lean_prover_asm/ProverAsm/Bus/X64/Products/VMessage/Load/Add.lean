@@ -15,7 +15,7 @@ the block (`block_spec`) to the loop's head with the group added (`msgAt_add`: `
 namespace ProverAsm.Bus.X64.Products.VMessage
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees
 open ProverAsm.Bus.X64.ProductsInto (badd bmul bshl bult band)
@@ -32,7 +32,7 @@ def preM (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task j : 
   if j / 2 ^ shiftOf eq ≠ m.block then { Vertical.Message.flush eq m with block := j / 2 ^ shiftOf eq } else m
 
 /-- The loop's facts at a message `m`: `Bs`, `LoopQ` of `m`, `PH`'s accumulators `m`'s sums. -/
-def LPm [Kraken.Labels] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
+def LPm [Host] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
     (m0 : MachineData) (j : Nat) (m : Vertical.Message) : (Nat → BitVec 64) → MachineData → Prop :=
   PH (fun g d => Bs S m0 g d ∧ LoopQ values ones eq task m0 j m g) (msgN m.sums)
 
@@ -72,6 +72,7 @@ theorem bzhi_eq (x : BitVec 64) {s : Nat} (hs : s < 64) :
 section
 variable [Host] {rt : Runtime} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- The `SplitEq`'s header's 80 bytes are among the task's inputs. -/
 theorem eqh_within (hpre : VMessagePre rt S values ones eq task inp m0) :
@@ -92,7 +93,7 @@ theorem k_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     {j : Nat} {m : Vertical.Message} {G : Vertical.Group} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bk
       (fun g d => LPm S values ones eq task m0 j m g d ∧ (Slots G g ∧ (g 32).toNat = shiftOf eq)) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       ∃ g', At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) k0
         (PB (Qk S values ones eq task m0 j m) G (eqF eq j) F0 (msgN m.sums)) g' st) st := by
   obtain ⟨⟨⟨hB, hQ⟩, ⟨h22, h21, h19⟩, hI⟩, hs, h32⟩ := hA.p
@@ -113,7 +114,7 @@ theorem k_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     load_inp hpre (by omega) hB rfl (rr := 8) (o := 64) (by rw [hb8]) (within_sub hwh (by omega)) h64
   have hlo : BinOp.apply .bzhi .W64 (g 29) (g 32) = BitVec.ofNat 64 (j % 2 ^ shiftOf eq) := by
     rw [show g 32 = BitVec.ofNat 64 (shiftOf eq) by rw [ofNat_toNat64 (g 32), h32], bzhi_eq _ hsh, hQ.grp]
-  refine At2.walk hp hA (cuts := gcuts) (jt := jt) wKk ⟨rfl, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wKk ⟨rfl, trivial, trivial⟩ ?_
   have hfl : j % 2 ^ shiftOf eq < eq.lo.size / 8 := by
     have h1 := hpre.2.2.2.2.2.2.1
     unfold LoFits at h1
@@ -207,12 +208,13 @@ theorem a_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
       (fun g d => LPm S values ones eq task m0 j (preM values ones eq task j) g d ∧
         (Slots (Vertical.load values j) g ∧ (g 32).toNat = shiftOf eq)) g st)
     (hnc : Vertical.covered ones (16 * j) (16 * j + 16) = false) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       AtL k S values ones eq task m0 head j (j + 1) (fun _ => True) st) st := by
   have hlo := hA.p.1.1.2.lo
   have e := msgAt_add (values := values) (eq := eq) hlo hnc
-  refine Eventually.bind (k_step hp hpre hS hA) fun st1 ⟨g1, h1⟩ => ?_
-  refine Eventually.mono (block_spec hp (qkeep hpre hS)
+  refine Eventually.bindR (k_step hp hpre hS hA) fun st1 ⟨g1, h1⟩ => ?_
+  have hW : ∀ M, BlkW C k0.toCut m0 48 (Qk S values ones eq task m0 j M) := fun _ => ⟨fun _ _ hf hq => wr_at hpre.1.2.1 hS hf hq.1⟩
+  refine Eventually.monoR (block_spec hp (qkeep hpre hS)
     (Q' := fun g d => Bs S m0 g d ∧ LoopQ values ones eq task m0 j (msgAt values ones eq task (j + 1)) g)
     ?_ (loadsOk hpre (by omega)) h1) fun st2 ⟨g2, _, h2⟩ => ⟨g2, { h2 with p := ⟨?_, trivial⟩ }⟩
   · rintro g g' d d' hl hm hso hdf ⟨hB, hf, hQ, -⟩

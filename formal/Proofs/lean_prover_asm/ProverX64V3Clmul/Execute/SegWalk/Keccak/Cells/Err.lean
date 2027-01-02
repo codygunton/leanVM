@@ -30,7 +30,7 @@ open LeanVM.Semantics (KeccakState KeccakFlags)
 
 /-- **Before `ExecError::new`'s arguments** (4756, 4771): the machine as at the entry (`Mid`),
 RSI the program, RDX the pc. -/
-def ErrPre [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (m : MachineData) : Prop :=
+def ErrPre [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (m : MachineData) : Prop :=
   Mid c la hk c.s m ∧ reg m .rsi = BitVec.ofNat 64 c.prog ∧ reg m .rdx = BitVec.ofNat 64 c.pc
 
 /-- **From `i` to the error exit `e`**: `ExecError::new` of `OutOfMemory` and the `Ok` niche's

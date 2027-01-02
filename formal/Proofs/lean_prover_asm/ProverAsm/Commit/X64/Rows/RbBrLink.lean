@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverAsm.Commit.X64.Rows.RbDeep
 public import ProverAsm.Commit.X64.Rows.RebAfter
 public import ProverAsm.Commit.X64.Rows.BrLink
@@ -19,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverAsm.Model.Ntt (rebuildT)
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort)
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.BuiltRows (BrArgs)
 open ProverX64V3Clmul.Ntt.RowsDisp (br2Site BrJob Br2Pre Br2At)
@@ -558,7 +559,7 @@ theorem run {kb ka kf kr N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.dme
     (hE : RowsEnv rt S cell (sc.tbs 0) sc.off ka kf kr N0 Sd Sc)
     (hkb : NativeRustcX64.Placed (ProverX64V3Clmul.Ntt.BuiltRows.Arm.built).code kb)
     (hent : Kraken.label! br2Site.tramp = Host.addrOf (kb + 0)) :
-    Eventually (step1 Host.exe) (fun st => (AllocAbort st ∨ LibAbort st) ∨
+    Eventually (step1 Host.exe) (fun st => MemoryAbort st ∨
       Br2At (h.site.call parts.length) (h.job ev tb) k 2161 0 st1.data st) st1 := by
   have hcnt := h.arm.cnt_lt
   have hR := h.cut.p.1
@@ -575,8 +576,7 @@ theorem run {kb ka kf kr N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.dme
     (h.brJob hN hkb hE.reserve hE.grow hE.register hE.layers hent) (h.site.outOk hO) (h.site.outRo (by decide +kernel) hO)
     (h.site.argOk hO) (h.site.since.headOk h.site.pre h.site.more h.site.wr).zero hpos
     hE.claimStack hE.budget hE.layersStack hE.lib hE.drain h.cut.pc rfl ?_ hR.arm.df ?_ h.pre).mono
-      fun st hst => hst.imp (.imp_left fun hc => (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
-      .of_alloc fun h => .of_raw h.1 h.2) id
+      fun st hst => hst.imp (.imp_left fun hc => ProverX64V3Clmul.Runtime.AllocAbort.of_stop (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits)) id
   · refine (h.cut.m.regs .rsp (.ptr 0 8) rfl).trans ?_
     show (Tag2.dq.envAt k g st1.data).base 0 + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 608 + 8#64
     rw [Env.base_eq (show (Tag2.dq.envAt k g st1.data).regions[0]? = some (g 17, 616) from rfl),

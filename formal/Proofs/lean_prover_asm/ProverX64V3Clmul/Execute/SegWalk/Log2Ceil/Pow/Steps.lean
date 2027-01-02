@@ -47,13 +47,13 @@ structure PCtxOk [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (w fl dst : Nat) (s' 
   own : s'.seg.own = c.s.seg.own
 
 /-- At the power's end: `g^e`'s word in ghost 28. -/
-def PD [Kraken.Labels] (c : HCtx) (w fl dst : Nat) (s' : SegMem GPow) (e : Nat)
+def PD [Host] (c : HCtx) (w fl dst : Nat) (s' : SegMem GPow) (e : Nat)
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF (X c w fl dst) fr s' (fun _ ↦ True) g m ∧ g 28 = powAcc 1#64 2#64 e
 
 /-- At the power's head: the exponent `e > 0` (ghost 24, high word 25 zero), the base `b` (ghost
 26) and the result `r` (ghost 28) with `powAcc r b e = powAcc 1 2 μ`. -/
-def PH [Kraken.Labels] (c : HCtx) (w fl dst : Nat) (s' : SegMem GPow) (mu e : Nat)
+def PH [Host] (c : HCtx) (w fl dst : Nat) (s' : SegMem GPow) (mu e : Nat)
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF (X c w fl dst) fr s' (fun _ ↦ True) g m ∧ g 24 = BitVec.ofNat 64 e ∧ g 25 = 0#64 ∧
     powAcc (g 28) (g 26) e = powAcc 1#64 2#64 mu

@@ -58,7 +58,7 @@ def Pm.Mine (z : Pm) (a : BitVec 64) : Prop := InRange z.base z.F a ∨ InRegion
 def Pm.Wr (z : Pm) (a : BitVec 64) : Prop := scratch z.m0 z.S a ∨ InRegions z.wl a
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What a call needs.** -/
 structure Pm.Ok (z : Pm) : Prop where
@@ -93,12 +93,12 @@ end
 
 public section
 
-variable [Kraken.Labels] {z : Pm} {Sc : Nat} {σ σ2 : RtState} {d d' d2 : MachineData}
+variable [Host] {z : Pm} {Sc : Nat} {σ σ2 : RtState} {d d' d2 : MachineData}
   {bl op bl' op' gone came rest : List Blk} {P P' : DataMem → Prop} {W : BitVec 64 → Prop}
 
 /-! ## The entry's memory -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- RSP at the calls of a function whose frame has a multiple of 16 bytes. -/
 theorem base_align {S F : Nat} {m : MachineData} (h : StackOk m S) (hF : F ≤ S) (ha : (rspOf m).toNat % 16 = 8) (hF16 : F % 16 = 0) :
     (rspOf m - BitVec.ofNat 64 F).toNat % 16 = 8 := by

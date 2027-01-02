@@ -18,7 +18,7 @@ open ProverAsm.Contract.Prove.EntryImage ProverX64V3Clmul.Runtime Wave0.Runtime
 public section
 
 /-- **`WORKER_ID` is `0`** in the state between two calls. -/
-theorem ready_worker [Kraken.Labels] {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {d : DataMem}
+theorem ready_worker [Host] {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {d : DataMem}
     (h : ReadyState σ tb cell off M d) : ProverAsm.Runtime.WordAt d cell 8 0 := by
   rcases h.pool with h | ⟨T, pool, wp, sc, -, -, h, -⟩
   · exact h.worker

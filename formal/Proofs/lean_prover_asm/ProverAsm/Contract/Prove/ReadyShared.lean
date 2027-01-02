@@ -45,38 +45,44 @@ open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
+omit [Host] in
 /-- The byte `p` of a static that a call reads, that a pool thread's start writes, or that a set-up writes. -/
-def StatByte (tb p : BitVec 64) : Prop :=
+def StatByte [Kraken.Labels] (tb p : BitVec 64) : Prop :=
   (∃ l ∈ readyStatics, InRange (addrOf l.1) l.2 p) ∨ StartStatic p ∨ InStatics (topoStatics tb) p ∨
     InStatics (spawnStatics tb) p
 
+omit [Host] in
 /-- **The ready state with the memory `H` that it holds**, since the start `ms` with the runtime at `σs`. -/
-def ReadySharedAt (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (σ : RtState) (d : DataMem)
+def ReadySharedAt [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (σ : RtState) (d : DataMem)
     (H : BitVec 64 → Prop) : Prop :=
   (∃ M, ReadyState σ tb cell off M d ∧ ∀ p, H p ↔ M p ∨ StatByte tb p) ∧
     (∀ p, H p → (d.get? p).isSome ∧ ¬ σ.own p ∧ GotApart p 1) ∧ cell = tb + addrOf workerIdDtpoffLabel ∧
     ThreadsStep σs σ ms { ms with dmem := d }
 
+omit [Host] in
 /-- **The pool's names `(T, pool, wp, sc)` in `d`**: the pool ready, all that a dispatch writes in `H` and off `Still`. `PoolWarm` is
 that there are such names. -/
-def PoolNames (σ : RtState) (tb cell : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (d : DataMem) (T : Nat)
+def PoolNames [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (d : DataMem) (T : Nat)
     (pool wp : BitVec 64) (sc : Scratches) : Prop :=
   sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧ (2 ≤ T → PoolPlaces σ T pool wp cell sc d) ∧
     ∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p ∨ (∃ i < T, ThreadWord sc.tbs i p) ∨
       2 ≤ T ∧ LateOwn σ T sc.tbs p → H p ∧ ¬ Still tb d p
 
+omit [Host] in
 /-- The caller's own scratch, with its `line`, before the pool is set up. -/
-def OwnScratch (σ : RtState) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (d : DataMem)
+def OwnScratch [Kraken.Labels] (σ : RtState) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (d : DataMem)
     (line : BitVec 64 × Nat) : Prop :=
   TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) d ∧ ∀ q, InScratch (scratchCell tb off) line q → H q
 
+omit [Host] in
 /-- The pool is not set up, and the number of threads is not known to be one: a dispatch may set it up. -/
-def PoolToStart (d : DataMem) : Prop := PoolUninit d ∧ ¬ TopologyAt 1 d
+def PoolToStart [Kraken.Labels] (d : DataMem) : Prop := PoolUninit d ∧ ¬ TopologyAt 1 d
 
+omit [Host] in
 /-- **What `execute_with` changes of the shared memory** `H`; each part with its condition (the module's table). -/
-def ExecWrites (tb cell : BitVec 64) (off : Nat) (σ : RtState) (d : DataMem) (H : BitVec 64 → Prop) (p : BitVec 64) :
+def ExecWrites [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (σ : RtState) (d : DataMem) (H : BitVec 64 → Prop) (p : BitVec 64) :
     Prop :=
   ((¬ ∃ T, TopologyAt T d) ∧ (InRange (addrOf topologyLabel) 24 p ∨ InStatics (topoStatics tb) p)) ∨
   (PoolToStart d ∧ (InRange (addrOf poolLabel) 16 p ∨ InStatics (spawnStatics tb) p ∨ StartStatic p ∨
@@ -84,8 +90,9 @@ def ExecWrites (tb cell : BitVec 64) (off : Nat) (σ : RtState) (d : DataMem) (H
   ∃ T pool wp sc, 2 ≤ T ∧ PoolNames σ tb cell off H d T pool wp sc ∧
     (PoolMem pool wp T d p ∨ LateMem σ T sc.tbs p ∨ InRegions (sc.regions T) p)
 
+omit [Host] in
 /-- **The blocks of the shared memory that `execute_with` may free**: the scratches' lines, by `drain`'s contract. -/
-def ExecFrees (tb cell : BitVec 64) (off : Nat) (σ : RtState) (d : DataMem) (H : BitVec 64 → Prop) (b : HeapBlock) :
+def ExecFrees [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (σ : RtState) (d : DataMem) (H : BitVec 64 → Prop) (b : HeapBlock) :
     Prop :=
   (PoolToStart d ∧ ∃ line, OwnScratch σ tb off H d line ∧ b = lineBlock line) ∨
   ∃ T pool wp sc, 2 ≤ T ∧ PoolNames σ tb cell off H d T pool wp sc ∧ b ∈ sc.blocks T
@@ -97,7 +104,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {σ σ' σs : RtState} {tb cell : BitVec 64} {off : Nat} {M H : BitVec 64 → Prop}
+variable [Host] {σ σ' σs : RtState} {tb cell : BitVec 64} {off : Nat} {M H : BitVec 64 → Prop}
   {d d' : DataMem} {ms : MachineData}
 
 /-! ## The ready state across a call that leaves its memory alone -/
@@ -111,12 +118,12 @@ structure Quiet (σ σ' : RtState) (d d' : DataMem) (H : BitVec 64 → Prop) : P
   keep : ∀ b ∈ σ.live, Meets H b → b ∈ σ'.live
   new : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ¬ Meets H b
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Quiet.word (h : Quiet σ σ' d d' H) {a : BitVec 64} {n v : Nat} (hw : ProverAsm.Runtime.WordAt d a n v)
     (hH : ∀ p, InRange a n p → H p) : ProverAsm.Runtime.WordAt d' a n v :=
   hw.of_agree fun _ hi ↦ h.same _ (hH _ (inRange_add hi))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word at an offset of a held range. -/
 theorem Quiet.wordAt (h : Quiet σ σ' d d' H) {a : BitVec 64} {k n N v : Nat}
     (hw : ProverAsm.Runtime.WordAt d (a + BitVec.ofNat 64 k) n v) (hkn : k + n ≤ N) (hH : ∀ p, InRange a N p → H p) :
@@ -324,7 +331,7 @@ end
 /-! ## The words of the contracts, for the pinned prover -/
 
 section
-variable [Kraken.Labels] {σ σs : RtState} {tb cell : BitVec 64} {off : Nat} {H : BitVec 64 → Prop}
+variable [Host] {σ σs : RtState} {tb cell : BitVec 64} {off : Nat} {H : BitVec 64 → Prop}
   {d : DataMem} {ms : MachineData}
 
 /-- **The ready state as a state of the shared memory.** -/
@@ -371,7 +378,7 @@ theorem ExecWrites.held (hS : ∀ p, StatByte tb p → H p) {p : BitVec 64} (hw 
         fun hp ↦ .inl (hS p (.inr (.inl hp)))
     · exact .inl (hn.2.2.2.2 p (.inr (.inl hp))).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A line that is not empty holds its first byte. -/
 theorem line_first {line : BitVec 64 × Nat} (hpos : 0 < (lineBlock line).2) :
     0 < line.2 ∧ InRange (lineBlock line).1 (lineBlock line).2 (lineBlock line).1 :=

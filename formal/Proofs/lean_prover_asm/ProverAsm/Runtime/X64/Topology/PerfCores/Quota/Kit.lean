@@ -55,19 +55,19 @@ end
 public section
 
 /-- A register after a walk. -/
-theorem _root_.NativeRustcX64.Sym.Match.rg [Kraken.Labels] {env : Env} {S1 : SState} {m : MachineData}
+theorem _root_.NativeRustcX64.Sym.Match.rg [Host] {env : Env} {S1 : SState} {m : MachineData}
     (h : Match env S1 m) (r : Reg64) (v : Sym) (hv : S1.reg r = some v) : reg m r = v.eval env := h.regs r v hv
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' tk gv : List Blk}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' tk gv : List Blk}
   {m0 m m1 m2 : MachineData} {ex ex' : List (Nat × BitVec 64)} {G : BitVec 64 → Prop} {p : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_buf {c : Nat} (hn : 0 < c) : (p, c) ∈ bufBlk p c := by
   rw [bufBlk, ite_eq_right (by omega)]
   exact List.mem_singleton_self _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A part of a callee's bytes. -/
 theorem _root_.ProverAsm.Runtime.Hrk.callerBytes_part {a : BitVec 64} {n o k : Nat} (h : CallerBytes σ S m a n)
     (hk : o + k ≤ n) (ho : o < 2 ^ 64) : CallerBytes σ S m (a + BitVec.ofNat 64 o) k := by
@@ -76,7 +76,7 @@ theorem _root_.ProverAsm.Runtime.Hrk.callerBytes_part {a : BitVec 64} {n o k : N
 
 /-! ## The kept words, by their offsets -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem kept_in {ks : List Nat} (h : ∀ q ∈ ex, q.1 ∈ ks) : ∀ o ∈ kept ex, o ∈ ks ++ pu.map (·.2) ++ [fsz] :=
     fun o ho ↦ by
   simp only [kept, List.mem_append] at ho ⊢
@@ -84,20 +84,20 @@ theorem kept_in {ks : List Nat} (h : ∀ q ∈ ex, q.1 ∈ ks) : ∀ o ∈ kept 
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ho
   exact h q hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `pcOk` of words whose offsets are among `ks`. -/
 theorem pcOk_in {ks : List Nat} {fs : List (Nat × Nat)} (h : ∀ q ∈ ex, q.1 ∈ ks)
     (hk : pcOk (ks ++ pu.map (·.2) ++ [fsz]) fs = true) : pcOk (kept ex) fs = true := by
   rw [pcOk, Bool.and_eq_true] at hk ⊢
   exact ⟨hk.1, List.all_eq_true.mpr fun o ho ↦ List.all_eq_true.mp hk.2 o (kept_in h o ho)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `missOk` of words whose offsets are among `ks`. -/
 theorem missOk_in {ks : List Nat} {lim : List (Nat × Nat × Nat)} (h : ∀ q ∈ ex, q.1 ∈ ks)
     (hk : missOk (ks ++ pu.map (·.2) ++ [fsz]) lim = true) : missOk (kept ex) lim = true :=
   List.all_eq_true.mpr fun o ho ↦ List.all_eq_true.mp hk o (kept_in h o ho)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem keptOk_in {ks : List Nat} (h : ∀ q ∈ ex, q.1 ∈ ks)
     (hk : (ks ++ pu.map (·.2) ++ [fsz]).all (fun o ↦ decide (8 ≤ o) && decide (o ≤ fsz)) = true) : keptOk ex = true :=
   List.all_eq_true.mpr fun o ho ↦ List.all_eq_true.mp hk o (kept_in h o ho)
@@ -171,10 +171,10 @@ theorem Cr.callF (h : Cr rt S σ0 tb R m0 0 σ L ex m1) (he : Ent rt S σ0 tb m0
     · exact zone_off_stack he.pre no_blk (hret q (hscr x hx q hp)) hz
     · exact he.named_zone (IoG.statics hp).named hz
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem SameB.trans (h : SameB L m m1) (h' : SameB L m1 m2) : SameB L m m2 := fun p hp ↦ (h' p hp).trans (h p hp)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem SameB.sub (h : SameB L m m1) (hs : ∀ b ∈ L', b ∈ L) : SameB L' m m1 := fun p ⟨b, hb, hp⟩ ↦ h p ⟨b, hs b hb, hp⟩
 
 /-- The state with its blocks in another order. -/
@@ -459,7 +459,7 @@ end
 /-! ## A store into the frame -/
 
 /-- **A stretch that writes a piece of the frame** where no word is kept. -/
-theorem Cr.wrF [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
+theorem Cr.wrF [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
     {m0 m m1 : MachineData} {ex : List (Nat × BitVec 64)} {cl : List Reg64} {V : BitVec 64 → Prop} {o len : Nat}
     (h : Cr rt S σ0 tb R m0 8 σ L ex m) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hk : Wr cl V m m1)
     (hr : cl.contains .rsp = false) (hV : ∀ p, V p → InRange (HashSet.fr fsz m0 + BitVec.ofNat 64 o) len p)

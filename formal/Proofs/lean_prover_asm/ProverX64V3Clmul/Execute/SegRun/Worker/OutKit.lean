@@ -59,7 +59,7 @@ theorem srcOff_lt {i : Nat} (hi : i < outBytes) : 96 ≤ srcOff i ∧ srcOff i <
   split <;> [omega; split <;> omega]
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 namespace Call.Entry
 
@@ -151,7 +151,7 @@ theorem not_apart_self {b : BitVec 64} {n : Nat} (hn : 0 < n) : ¬Apart b n b n 
 /-! ## The runtime taking back blocks -/
 
 section
-variable [Kraken.Labels] {f : Fr}
+variable [Host] {f : Fr}
 
 /-- **The runtime after it took back blocks `bo`** of the function's (none empty, none of the
 others `bl`), a call given `G` within them: `RtNow` with `bl`. -/
@@ -193,7 +193,7 @@ theorem Fr.RtNow.take (he : f.Ok) {σ' σ'' : RtState} {bo bl : List Region} {d1
     refine ⟨mapped_kept hk2 h1, h2, fun i hi ↦ ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
     exact hpost.2.2.1.1 b ((hlive b).mpr (.inl hb)) i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `free`'s live blocks: the block erased, once. -/
 theorem liveSwap_erase {σ' σ'' : RtState} {p : BitVec 64} {n : Nat} (hn : 0 < n)
     (hd : ProverAsm.Runtime.LiveDisjoint σ') (h : σ''.live = σ'.live.erase (p, n)) :
@@ -213,7 +213,7 @@ end
 /-! ## The segment's facts across writes to the frame and the callees' stack -/
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- Writes the output path makes from `d`: the frame's first `frameSize` bytes, and the callees'
 stack below the frame's base when `d` is at a call. -/
@@ -253,11 +253,11 @@ theorem CopyW.not_fb (he : c.Entry) {d : MachineData} {t n o : Nat} (ht : t + n 
     rw [inRange_iff (by omega), e1, eo] at h; omega
   · exact he.ok.not_scratch_clean hd he.ok.frame_clean (i := o) (by simp only [workerFrame]; omega) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem FrameW.of_frame {d : MachineData} {q : BitVec 64} (h : InRange c.fr.base frameSize q) :
     FrameW c d q := .inl h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem FrameW.of_scratch {d : MachineData} {q : BitVec 64} (hd : rspOf d = c.fr.base)
     (h : scratch d c.S q) : FrameW c d q := .inr ⟨hd, h⟩
 
@@ -281,7 +281,7 @@ theorem FrameW.not_reads (he : c.Entry) {d : MachineData} {q : BitVec 64} (hq : 
     ¬FrameW c d q :=
   fun hw ↦ he.reads_off hq (hw.scratchRet he)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **An out's image across writes** that miss it. -/
 theorem Img.frame {d d' dw : DataMem} {o : BitVec 64} {lo hi : Nat} (h : Img c d dw o lo hi)
     {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
@@ -291,7 +291,7 @@ theorem Img.frame {d d' dw : DataMem} {o : BitVec 64} {lo hi : Nat} (h : Img c d
 end
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- A byte of the segment's blocks is not written by the output path's frame writes. -/
 theorem FrameW.not_xb (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
@@ -348,7 +348,7 @@ variable {T : Type}
 /-! ## The later cuts' regions -/
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- **A later cut's first sixteen regions are clean**: the head's and the page pointers' `Vec`. -/
 theorem seg_clean16 (he : c.Entry) {g : Nat → BitVec 64} (hbg : BaseG c g) {cc : Nat}
@@ -368,7 +368,7 @@ end
 /-! ## A leaf that writes nothing -/
 
 /-- A leaf whose edge allows no writes writes nothing. -/
-theorem mem_nil_of_edgeL [Kraken.Labels] {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat}
+theorem mem_nil_of_edgeL [Host] {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat}
     {S : SState} (h : edgeL σ A B p S [] = true) : S.mem = [] := by
   simp only [edgeL, Bool.and_eq_true] at h
   have hw := edgeOk2_within h.1

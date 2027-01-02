@@ -103,7 +103,7 @@ theorem frame64_mapped {m0 : MachineData} {S : Nat} (hst : StackOk m0 S) (hS : 5
 theorem pushWrites64_range : ∀ q ∈ pushWrites64, 5792 ≤ q.2 ∧ q.2 + 8 ≤ 5824 := by decide
 
 /-- A `usize` at a region's base is its 8-byte load. -/
-theorem load_of_usizeAt [Kraken.Labels] {env : Env} {r v : Nat}
+theorem load_of_usizeAt [Host] {env : Env} {r v : Nat}
     (h : UsizeAt env.mem0 (env.base r) v) : env.load r 0 8 = BitVec.ofNat 64 v := by
   apply load_of_wordAt
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.toNat_ofNat,

@@ -123,7 +123,7 @@ end
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What a call of `free` of the block `b` may change**, from the runtime at `σ` and memory `d` (the frame at `F`, before the
 call's push) to `σ'` and `d'` (after the return): data memory stays mapped but the runtime's bytes and the block's; memory changes
@@ -159,9 +159,9 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_eq_zero_iff' {c : Nat} (hc : c < 2 ^ 64) : BitVec.ofNat 64 c = 0#64 ↔ c = 0 := by
   constructor
   · intro h
@@ -181,7 +181,7 @@ theorem got_free_byte {σ : RtState} {d : DataMem} (hg : GotSlots σ d) {i : Nat
   rw [List.getElem?_eq_getElem (by simpa only [Int.toBytes_length] using hi)] at hv
   exact hb.trans hv
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The live blocks are distinct. -/
 theorem live_nodup {σ : RtState} {d : DataMem} (la : LiveApart σ d) : σ.live.Nodup := by
   refine List.Pairwise.imp_of_mem (fun {a b} ha _ hab e ↦ ?_) la.2.1

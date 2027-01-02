@@ -38,7 +38,7 @@ variable [Host]
 
 omit [Host] in
 /-- **The early error in the result**: it is the fault `outOfMemory` at `pc` 0, in the form of `OnceSlot`, with at most one block. -/
-theorem early_slot [Kraken.Labels] (Block : Type) {c : Call} {d : DataMem} {rb : List Region} (h : ErrOut c ⟨0, .outOfMemory⟩ d rb) :
+theorem early_slot [Host] (Block : Type) {c : Call} {d : DataMem} {rb : List Region} (h : ErrOut c ⟨0, .outOfMemory⟩ d rb) :
     OnceSlot (runRepr Block) d c.res rb (.error ⟨0, .outOfMemory⟩) ∧ rb.length ≤ 1 := by
   obtain ⟨h0, el, f, ⟨cap, ptr, h1, h2, h3, h4, h5, h6⟩, hf, rfl⟩ := h
   have ad : ∀ n k : Nat, c.res + 8#64 + BitVec.ofNat 64 n = c.res + BitVec.ofNat 64 k ↔ (8 + n) % 2 ^ 64 = k % 2 ^ 64 := fun n k ↦ by

@@ -86,7 +86,7 @@ theorem vlaneAt_map (f : Sym → Sym) {l : List Sym} {j : Nat} (hj : j < l.lengt
   simp [vlaneAt, List.getD_eq_getElem?_getD, hj]
 
 /-- **A reduced lane's value** is the reduction of its two words. -/
-theorem redS_eval [Kraken.Labels] {env : Env} (s : Bool × Bool × Bool) (lo : Sym) {his : List Sym}
+theorem redS_eval [Host] {env : Env} (s : Bool × Bool × Bool) (lo : Sym) {his : List Sym}
     (hl : his.length = 4) {j : Nat} (hj : j < 4) :
     (redS s lo his j).eval env = red (lo.eval env) ((vlaneAt his j).eval env) := by
   let m : BitVec 256 := BitVec.ofLanes .W256 .W64

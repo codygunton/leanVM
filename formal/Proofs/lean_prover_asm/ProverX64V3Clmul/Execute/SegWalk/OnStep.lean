@@ -44,7 +44,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 /-- A byte of the read-only data the segment's calls read: the module's constants (`ConstByte`),
 `TABLE`'s closure's vtable word, `over`'s and `link`'s pools (`poolRegions`), the cache insert's
 (`cachePools`). -/
-def RoByte [Kraken.Labels] (p : BitVec 64) : Prop :=
+def RoByte [Host] (p : BitVec 64) : Prop :=
   ConstByte p ∨ InRange (addrOf vtableLabel + 32#64) 8 p ∨ InRegions poolRegions p ∨
     InRegions (HashTable.poolRegions cachePools) p ∨ InRegions (HashTable.poolRegions segConsts) p
 
@@ -92,7 +92,7 @@ theorem rowBlocks_pos {rs : Nat → RowTable} {b : Region} (hb : b ∈ rowBlocks
 
 section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
   {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
   {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m0 m1 : MachineData}
   {rb rb' : List Region}
@@ -152,7 +152,7 @@ theorem SegOn.ro (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitVec 64}
     obtain ⟨hca, hr⟩ := hcp _ hx
     exact ⟨_, hin, fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl, hca, hr⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem not_inRegions_nil {p : BitVec 64} : ¬ InRegions [] p := fun ⟨_, hb, _⟩ ↦ by cases hb
 
 /-- **A step on the segment's machine alone** is an opcode handler's run with no rows' blocks. -/
@@ -230,7 +230,7 @@ theorem SegOn.ro_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
     (hp : RoByte p) : ¬ σ'.own p ∧ m1.dmem.get? p = m0.dmem.get? p :=
   O.ro_opStep hs.toOpStep hW hT (fun _ _ ↦ not_inRegions_nil) hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A region whose every byte is not on the call's stack, not wrapping and not empty, is apart
 from it. -/
 theorem apart_stack_of_bytes {m : MachineData} {b : Region} (hst : StackOk m S)

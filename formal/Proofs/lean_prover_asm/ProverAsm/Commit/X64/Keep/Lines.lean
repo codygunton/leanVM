@@ -48,7 +48,7 @@ theorem line_pos {line : BitVec 64 × Nat} {p : BitVec 64} (h : InRange (lineBlo
   exact Nat.pos_of_mul_pos_left this
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The start's lines are off a block handed out along the fragment**: each start line with a byte is a live
 block of `σ0`, whose bytes are data memory and none of the runtime's at the start. -/
@@ -139,7 +139,7 @@ theorem rtPre_dispatch {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} 
   · have hr := rtMem_not_ret h (Fragment.callee_scratchRet hRt.1 hSr hd ha)
     exact (rtMem_trans hrt (hk.mono fun _ => .inl) (.inl ho)).elim hr.2 fun ⟨_, hr, _⟩ => absurd hr List.not_mem_nil
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block handed out along the fragment, off the scratches' lines, across a dispatch**: the dispatch unmaps none of
 its bytes. -/
 theorem FreshK.keep_rt {σ0 σ σ' : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat} {m0 d d' : MachineData}
@@ -152,7 +152,7 @@ theorem FreshK.keep_rt {σ0 σ σ' : RtState} {T : Nat} {lines : Nat → BitVec 
     · exact not_none_of_some (live_mapped hla h.1 hin) hu
     · exact hoff j hj _ hl hin
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the scratches' line blocks is one of their regions. -/
 theorem blocks_regions {sc : Scratches} {T : Nat} {a : BitVec 64} (h : InRegions ([] ++ sc.blocks T) a) :
     InRegions (sc.regions T) a := by

@@ -198,10 +198,12 @@ theorem b39_fg (h : SHyp c) (hfg : ProverAsm.Runtime.X64.FinishGrow.FgSpec Prove
       word s2.data.dmem (c.base + BitVec.ofNat 64 24 + 8#64) := by
     show word _ ((a39.envAt c.k g s.data).base 0 + _) = _
     rw [hb0, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
-  rcases hres with ⟨hw1, hl, -, -⟩ | ⟨hw0, hnb8, -, -, hhand, -, hl, -⟩
+  rcases hres with ⟨hw1, hl, hrf, -⟩ | ⟨hw0, hnb8, -, -, hhand, -, hl, -⟩
   · refine ⟨hn0, hg', [], base_call h hn ht hlv hth hin hk1 hrsp hrp hdf2 hW (fun _ h ↦ h.elim) hown
       (new := []) (.of_eq hl) List.nodup_nil (fun _ hb ↦ (List.not_mem_nil hb).elim)
-      (hhole1.trans hhole2) hag1, .inl ⟨?_, rfl⟩⟩
+      (hhole1.trans hhole2) hag1, .inl ⟨?_, rfl, (hrf (by
+        have : c.A.names.length < 2 ^ 32 := (area_ok h (j := 4) (by decide)).1
+        rw [hnb, show (8#64 : BitVec 64).toNat = 8 from rfl]; omega)).2⟩⟩
     rw [h125, ← hrdi]
     exact hw1
   · have hq : word s2.data.dmem (reg s1.data .rdi + 8#64) =
@@ -249,7 +251,8 @@ theorem stepB39 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
       interval_cases j <;> rfl) hg⟩
     rw [hn]
     refine ⟨by simp [h32], by simp [h30, hn], Nat.zero_le _, by simp [h30],
-      fun j hj ↦ absurd hj (Nat.not_lt_zero _), fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
+      fun j hj ↦ absurd hj (Nat.not_lt_zero _), fun j hj ↦ absurd hj (Nat.not_lt_zero _),
+      fun _ hm ↦ absurd hm List.not_mem_nil⟩
   · -- No name and a byte: dead.
     exfalso
     have hn : c.A.names = [] := (names_nil_iff h hg).mp ((cnd0n hc.2.1).mpr rfl)
@@ -314,8 +317,16 @@ theorem stepFgR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
       rfl
   · -- The error: to `retS`.
     have hnew : new = [] := by
-      rcases hres with ⟨-, hn⟩ | ⟨h0, -⟩
+      rcases hres with ⟨-, hn, -⟩ | ⟨h0, -⟩
       · exact hn
+      · have e : ((SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 125)) (.lit 1)).not).eval
+            (fgR.envAt c.k g s.data) = true := by
+          simp only [SBool.eval, Sym.eval, henv, h0]
+          decide
+        exact absurd (e.symm.trans hc.1) (by decide)
+    have hrf : Host.refuses := by
+      rcases hres with ⟨-, -, hrf⟩ | ⟨h0, -⟩
+      · exact hrf
       · have e : ((SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 125)) (.lit 1)).not).eval
             (fgR.envAt c.k g s.data) = true := by
           simp only [SBool.eval, Sym.eval, henv, h0]
@@ -325,7 +336,7 @@ theorem stepFgR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     exact kR _ s1 (edge_step h hrs hA hb hm hpc (B := retS) (σs := [(29, .lit 4)]) (p := 6)
       (lim := dirty0) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
-      fun hb1 _ ↦ ⟨[false], ProverAsm.Model.Shim.allocFailed, leads_names_fail h, rfl, by decide, hb1⟩)
+      fun hb1 _ ↦ ⟨[false], ProverAsm.Model.Shim.allocFailed, ⟨leads_names_fail h, fun _ ↦ hrf⟩, rfl, by decide, hb1⟩)
 
 /-! ## From `x43` -/
 
@@ -528,6 +539,16 @@ theorem name_bytes (h : SHyp c) {j : Nat} (hj : j < c.A.names.length) :
       refine ⟨hR _ hk, ?_⟩
       rw [hbs _ hk, ← nameBytes_get c hj (by rw [← c.sz_eq hj]; exact ht),
         List.getElem?_eq_getElem hk]
+
+/-- Each name has fewer than `2 ^ 63` bytes: the names' area has fewer than `2 ^ 32`. -/
+theorem names_lt (h : SHyp c) : ∀ n ∈ c.A.names, n.toUTF8.size < 2 ^ 63 := fun n hn ↦ by
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hn
+  have h1 := c.off_sz_le hj
+  have h2 := c.sz_eq hj
+  rw [ProverAsm.Model.Shim.length_toUTF8_toList] at h2
+  have h3 := (area_ok h (j := 3) (by decide)).1
+  change c.tot < _ at h3
+  omega
 
 /-- `NamesJ` for ghosts that agree on its own. -/
 theorem NamesJ.congr {d : DataMem} {g g' : Nat → BitVec 64} {j : Nat} (hN : NamesJ c d g j)
@@ -1047,7 +1068,7 @@ theorem stepS48 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} 
     have e32 : (gOf σC (s48.envAt c.k g s.data) 32).toNat = c.A.names.length := by
       show (BinOp.apply .add .W64 (g 120) (BitVec.ofNat 64 1)).toNat = _
       rw [h120', toNat_ofNat_lt (by omega), hjn]
-    refine ⟨by rw [e30]; exact hb1, ⟨e32, e30, le_of_eq e30.symm, by rw [e30]; omega, hat1, hin1⟩,
+    refine ⟨by rw [e30]; exact hb1, ⟨e32, e30, le_of_eq e30.symm, by rw [e30]; omega, hat1, hin1, names_lt h⟩,
       ga_keep henv (fun j h1 h2 ↦ by interval_cases j <;> rfl) hg⟩
   · -- Past the last name, a byte left: dead.
     exfalso

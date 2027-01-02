@@ -38,9 +38,9 @@ private theorem off_add (a : BitVec 64) (o i : Nat) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section program
-variable [Kraken.Labels] {c : Call} {p : ProverAsm.Model.Shim.Program} {hs : List (Nat × List RHint)}
+variable [Host] {c : Call} {p : ProverAsm.Model.Shim.Program} {hs : List (Nat × List RHint)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The program's ops and sites.** -/
 theorem progSrc_of (h : ProgramIn (ProgIn c) c.m0.dmem c.prog p) (hnw : NoWrap c.prog 216) :
     ∃ ops, ProgSrc c c.m0.dmem (p.decoded.compiled hs) ops := by
@@ -60,7 +60,7 @@ theorem hintsAt_of {ctrl : BitVec 64} {N : Nat} (h : HintMapAt (ProgIn c) c.m0.d
 end program
 
 section witness
-variable [Kraken.Labels] {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}
+variable [Host] {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}
   {rt : Runtime} {S : Nat} {H : BitVec 64 → Prop} {x : Input} {program : ProverAsm.Model.Shim.Program}
   {bl : List HeapBlock} {seg : Bool}
 

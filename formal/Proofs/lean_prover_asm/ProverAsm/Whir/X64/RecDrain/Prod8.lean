@@ -58,7 +58,7 @@ def σEx8 : List (Nat × Sym) :=
     (75, xo (.var 38) sum2S)]
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim)
 
 /-- **At `.LBB677_8`'s first lookup**: the row's product's coefficients. -/
 abbrev P18 : (Nat → BitVec 64) → MachineData → Prop := PIn rt σ0 m0 P c (Sl8 m0 P c) Red3

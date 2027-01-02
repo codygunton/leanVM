@@ -50,9 +50,9 @@ def RunCfg.hide (C : RunCfg) (F : List (BitVec 64 × Nat)) (d0 : DataMem) : RunC
 
 /-- **What hiding `F` takes**: the runtime's invariant sees of a state its bytes, its blocks in any order, and its threads; and the
 blocks `F` are good live blocks in `d0`, off the GOT slots. -/
-structure HideOk [Kraken.Labels] (rt : Runtime) (F : List (BitVec 64 × Nat)) (d0 : DataMem) : Prop where
+structure HideOk [Host] (rt : Runtime) (F : List (BitVec 64 × Nat)) (d0 : DataMem) : Prop where
   ext : ∀ σ σ' d, rt.Inv σ d → (∀ q, σ'.own q ↔ σ.own q) → σ'.live.Perm σ.live → σ'.tls = σ.tls → σ'.thr = σ.thr → σ'.arg = σ.arg → rt.Inv σ' d
-  live : ∀ b ∈ F, Mapped d0 b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
+  live : ∀ b ∈ F, Mapped d0 b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
   apart : F.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
   got : ∀ b ∈ F, GotApart b.1 b.2
 
@@ -73,9 +73,9 @@ private theorem in_at {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a 
     exact Nat.mod_le _ _
   omega
 
-variable [Kraken.Labels] {rt : Runtime} {F : List (BitVec 64 × Nat)} {d0 : DataMem} {S : Nat}
+variable [Host] {rt : Runtime} {F : List (BitVec 64 × Nat)} {d0 : DataMem} {S : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The live blocks in another order. -/
 theorem LiveApart.perm {σ : RtState} {d : DataMem} {L : List (BitVec 64 × Nat)} (h : LiveApart σ d) (hp : L.Perm σ.live) :
     LiveApart { σ with live := L } d :=
@@ -177,7 +177,7 @@ theorem HideOk.unpost (H : HideOk rt F d0) {σ σ' : RtState} {m m' : MachineDat
     · exact hF q hF'
     · exact hs q fun h ↦ hq (h.imp_left fun h ↦ ⟨h, hF'⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed out is off the hidden ones. -/
 theorem HideOk.handed {σ σ' : RtState} {m m' : MachineData} {G : BitVec 64 → Prop} {L : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat}
     (h : Handed S (σ.up F) σ' G m m' p n) (hoff : ∀ b ∈ L, ∀ q, InRange b.1 b.2 q → ¬ InWords F q) (hb : (p, n) ∈ L) :
@@ -185,10 +185,10 @@ theorem HideOk.handed {σ σ' : RtState} {m m' : MachineData} {G : BitVec 64 →
   ⟨h.1, h.2.1, fun i hi ↦ ⟨(h.2.2 i hi).1.imp_left And.left, fun h' ↦ h'.elim (h.2.2 i hi).2.1 (hoff _ hb _ (in_at hi)), (h.2.2 i hi).2.2⟩⟩
 
 theorem HideOk.allocated (H : HideOk rt F d0) {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop}
-    (hpre : RtPre (hideRt rt F d0) S σ m) (h : Allocated rt S (σ.up F) σ' m m' p n al) : ∃ σ'', Allocated (hideRt rt F d0) S σ σ'' m m' p n al := by
+    (hpre : RtPre (hideRt rt F d0) S σ m) (h : Allocated rt S (σ.up F) σ' m m' p n al Host.refuses) : ∃ σ'', Allocated (hideRt rt F d0) S σ σ'' m m' p n al Host.refuses := by
   obtain ⟨h1, h2, h3⟩ := h
   rcases h2 with ⟨h0, hl⟩ | ⟨h0, hh, hal, hl⟩
-  · exact ⟨σ'.down F σ.live, (H.post hpre h1 (.inl hl) fun _ h ↦ h.elim).1, .inl ⟨h0, rfl⟩, h3⟩
+  · exact ⟨σ'.down F σ.live, (H.post hpre h1 (.inl hl.1) fun _ h ↦ h.elim).1, .inl ⟨h0, rfl, hl.2⟩, h3⟩
   · obtain ⟨a, b⟩ := H.post hpre h1 (L := (p, n) :: σ.live) (.inr (by rw [hl]; exact List.perm_middle)) fun _ h ↦ h.elim
     exact ⟨σ'.down F ((p, n) :: σ.live), a, .inr ⟨h0, HideOk.handed hh b List.mem_cons_self, hal, rfl⟩, h3⟩
 
@@ -224,7 +224,7 @@ theorem RunCfg.hide_ok [Host] {C : RunCfg} (hC : C.Ok) {F : List (BitVec 64 × N
     refine (hC.realloc S hS (σ.up F) n0 m ⟨⟨H.up_pre h.1.1, List.mem_append_right _ h.1.2.1, h.1.2.2.1, h.1.2.2.2.1, h.1.2.2.2.2.1,
       fun q hq h' ↦ hoff q hq (hfr _ q h')⟩, h.2⟩).monoR fun st ⟨h1, h2, ⟨σ', h3, h4⟩, h5⟩ ↦ ⟨h1, h2, ?_, h5⟩
     rcases h3 with ⟨h0, hp, hl⟩ | ⟨h0, hp, hh, hal, hby, hl⟩
-    · exact ⟨σ'.down F σ.live, .inl ⟨h0, (H.post h.1.1 hp (.inl hl) fun _ h ↦ h.elim).1, rfl⟩, h4⟩
+    · exact ⟨σ'.down F σ.live, .inl ⟨h0, (H.post h.1.1 hp (.inl hl.1) fun _ h ↦ h.elim).1, rfl, hl.2⟩, h4⟩
     · have e : (F ++ σ.live).erase (reg m .rdi, n0) = F ++ σ.live.erase (reg m .rdi, n0) :=
         List.erase_append_right _ (H.notMem h.1.1.2.1 h.1.1.2.2.1 h.1.2.1)
       obtain ⟨a, b⟩ := H.post h.1.1 hp (L := (reg st.data .rax, (reg m .rsi).toNat) :: σ.live.erase (reg m .rdi, n0))

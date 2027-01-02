@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Runtime (not_inRange_of_apart)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The frame's region's byte `o` (code offset `o - 16`). -/
 abbrev fa (c : Call) (o : Nat) : BitVec 64 := c.base + BitVec.ofNat 64 o
@@ -77,9 +77,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem natAt_move' {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64} {n v : Nat}
     (h : ProverAsm.Statement.NatAt R d a n v)
     (hm : ∀ p, R p → (d.get? p).isSome → R' p ∧ d'.get? p = d.get? p) :
@@ -90,7 +90,7 @@ theorem natAt_move' {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64}
   exact ⟨h.1, fun i hi ↦ ((hm _ (hs i hi).1 (hs i hi).2).2).trans (h.2.1 i hi),
     fun i hi ↦ (hm _ (hs i hi).1 (hs i hi).2).1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `committed`'s slice in a later memory with a weaker byte predicate. -/
 theorem kSlice_move {R R' : BitVec 64 → Prop} {d d' : DataMem} {ptr : Nat}
     {xs : List LeanVM.Parameters.K} (h : SliceAt 8 8 (KAt R) d ptr xs)
@@ -98,7 +98,7 @@ theorem kSlice_move {R R' : BitVec 64 → Prop} {d d' : DataMem} {ptr : Nat}
     SliceAt 8 8 (KAt R') d' ptr xs :=
   ⟨h.1, h.2.1, h.2.2.1, fun i hi ↦ natAt_move' (h.2.2.2 i hi) hm⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem claimAt_move {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64}
     {pb wb : BitVec 64 × Nat} {cl : LeanVM.Protocol.Verifier.KeccakClaim} (h : ClaimAt R d a pb wb cl)
     (hm : ∀ p, R p → R' p ∧ d'.get? p = d.get? p)
@@ -113,7 +113,7 @@ theorem claimAt_move {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64
   · rw [ProverAsm.Statement.at', add_add_ofNat]; exact hw _ (by omega)
   · rw [ProverAsm.Statement.at', add_add_ofNat]; exact hw _ (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pairVecEAt_move {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64}
     {xs : List LeanVM.Parameters.E} (h : PairVecEAt R d a xs)
     (hm : ∀ p, R p → R' p ∧ d'.get? p = d.get? p) : PairVecEAt R' d' a xs := by
@@ -121,7 +121,7 @@ theorem pairVecEAt_move {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec
   exact ⟨cap, ptr, natAt_move h1 hm, natAt_move h2 hm, natAt_move h3 hm, h4, h5, h6, h7, h8, h9,
     fun i hi ↦ f192At_move (h10 i hi) hm⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two pieces of the frame's region, one below the other, are apart. -/
 theorem fa_apart {b : BitVec 64} {o1 n1 o2 n2 : Nat} (hb : b.toNat + 2016 ≤ 2 ^ 64)
     (h : o1 + n1 ≤ o2) (h2 : o2 + n2 ≤ 2008) :
@@ -130,18 +130,18 @@ theorem fa_apart {b : BitVec 64} {o1 n1 o2 n2 : Nat} (hb : b.toNat + 2016 ≤ 2 
   rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apart_symm {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := by
   unfold Apart at *; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Regions whose bytes satisfy `P` and regions whose bytes do not are apart. -/
 theorem apart_of_class {P : BitVec 64 → Prop} {r s : Region} (hr : 0 < r.2) (hs : 0 < s.2)
     (h1 : ∀ p, InRange r.1 r.2 p → P p) (h2 : ∀ p, InRange s.1 s.2 p → ¬P p) :
     Apart r.1 r.2 s.1 s.2 :=
   apart_of_bytes hr hs fun _ hi hin ↦ h2 _ (inRange_of_lt _ hi) (h1 _ hin)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A pairwise apart list of regions of positive size has no region twice. -/
 theorem not_mem_of_pairwise {l1 l2 : List Region}
     (hd : (l1 ++ l2).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) (hpos : ∀ b ∈ l1 ++ l2, 0 < b.2)
@@ -157,9 +157,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The last claim's blocks and those dropped after them are the drops' blocks. -/
 theorem claim_dropBl (g : Nat → BitVec 64) :
     claimBlocks (lastPb g) (lastWb g) ++ bl2058 g = dropBl g := by
@@ -172,12 +172,12 @@ theorem claim_dropBl (g : Nat → BitVec 64) :
 abbrev openFr (c : Call) : List Region :=
   [(reg c.m0 .rdi, 48), (fa c 1048, 456), (fa c 208, 24), (fa c 592, 72)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem openFr_pos {r : Region} (hr : r ∈ openFr c) : 0 < r.2 := by
   simp only [openFr, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl <;> norm_num
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `openFr`'s regions: the opening, or pieces of the frame's region. -/
 theorem openFr_call {r : Region} (hr : r ∈ openFr c) :
     r = (reg c.m0 .rdi, 48) ∨ FramePiece c r := by

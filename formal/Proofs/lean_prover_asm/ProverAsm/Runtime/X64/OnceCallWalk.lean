@@ -38,7 +38,7 @@ open ProverX64V3Clmul.KeccakGkr (scratchRet_iff toNat_add_of_lt toNat_sub_of_le 
 /-- The entry's environment: region 0 the 112 bytes below RSP and the return address, 1 the `Once` word, 2 and 3 the
 GOT slots of `syscall` and `__errno_location`, 4 the vtable's `call_mut` word (2 to 4 read only), which holds `f`
 (variable 0). -/
-abbrev envE [Kraken.Labels] (m : MachineData) (f ret : BitVec 64) : Env :=
+abbrev envE [Host] (m : MachineData) (f ret : BitVec 64) : Env :=
   { Env.ofMachine m [(rspOf m - 112#64, 120), (reg m .rdi, 4), (gotAddr "syscall", 8),
       (gotAddr "__errno_location", 8), (reg m .rdx + 32#64, 8)] (fun _ ↦ f) ret with
     roRegions := [2, 3, 4] }
@@ -62,7 +62,7 @@ def savedVars (m : MachineData) : Nat → BitVec 64
   | _ => reg m .rbp
 
 /-- The return's environment, in the closure's memory `m2`: the frame with the return address, and the word. -/
-abbrev envB [Kraken.Labels] (m m2 : MachineData) : Env :=
+abbrev envB [Host] (m m2 : MachineData) : Env :=
   Env.ofMachine m2 [(rspOf m - 112#64, 120), (reg m .rdi, 4)] (savedVars m) 0
 
 /-- The state at the closure's return (directive 77), before what the frame holds. -/
@@ -83,7 +83,7 @@ def wakeVars (m : MachineData) (sys : BitVec 64) : Nat → BitVec 64
   | n => savedVars m n
 
 /-- The environment of the walk to the wake: the return's, with the GOT slot of `syscall` (region 2, read only). -/
-abbrev envQ [Kraken.Labels] (m m2 : MachineData) (sys ret : BitVec 64) : Env :=
+abbrev envQ [Host] (m m2 : MachineData) (sys ret : BitVec 64) : Env :=
   { Env.ofMachine m2 [(rspOf m - 112#64, 120), (reg m .rdi, 4), (gotAddr "syscall", 8)] (wakeVars m sys) ret with
     roRegions := [2] }
 
@@ -96,7 +96,7 @@ def sWake0 : SState :=
 def sWake : SState := ((withSaves sWake0).withKnownBytes 2 0 8 (.var 6)).withKnownBytes 1 0 4 (.lit 5)
 
 /-- The environment after the wake, in its memory `m4`: the frame. -/
-abbrev envT [Kraken.Labels] (m m4 : MachineData) : Env :=
+abbrev envT [Host] (m m4 : MachineData) : Env :=
   Env.ofMachine m4 [(rspOf m - 112#64, 120)] (savedVars m) 0
 
 /-- The state after the wake, before what the frame holds. -/
@@ -213,7 +213,7 @@ theorem apart_of_no_byte {b g : BitVec 64} {n l : Nat} (hn : 0 < n) (hl : 0 < l)
 
 section Entry
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {f : Int64} {m : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {f : Int64} {m : MachineData}
 
 theorem frame_toNat (hrt : RtPre rt (S + onceFrame) σ m) :
     (rspOf m - 112#64).toNat = (rspOf m).toNat - 112 ∧ 112 ≤ (rspOf m).toNat ∧ (rspOf m).toNat + 8 ≤ 2 ^ 64 := by

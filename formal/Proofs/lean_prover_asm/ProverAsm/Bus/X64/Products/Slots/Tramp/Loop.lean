@@ -17,7 +17,7 @@ task on to the epilogue. `loop_run`: by induction on the tasks left.
 namespace ProverAsm.Bus.X64.Products.Tramp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverAsm.Runtime
-open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open LeanVM.Parameters
 open ProverAsm.Contract.Commit.Room (SpecVia)
 
@@ -72,7 +72,7 @@ theorem withY_succ (n : Nat) (S : SState) :
   rfl
 
 /-- **The `ymm`s' lanes as atoms** may be added, their upper lanes zero. -/
-theorem match_withY [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem match_withY [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hz : ∀ r, env.zmms r = m.zmms.get512 r) {a : Nat → BitVec 64} :
     ∀ {n : Nat}, YAt n m a → Match env (withY n S) m
   | 0, _ => hm
@@ -89,14 +89,14 @@ theorem match_withY [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (
       rfl
 
 /-- A `ymm`'s lanes after a block that leaves four of them. -/
-theorem lane_of_match [Kraken.Labels] {env : Env} {S : SState} {st : MachineData} (hm : Match env S st)
+theorem lane_of_match [Host] {env : Env} {S : SState} {st : MachineData} (hm : Match env S st)
     {r : RegMm} {f : Nat → Sym} (h : S.vreg r = some (mkLanes 4 f)) {j : Nat} (hj : j < 8) :
     lane64 (st.zmms.get512 r) j = if j < 4 then (f j).eval env else 0 := by
   rw [hm.vregs r _ h j (by show 64 * j < 512; omega), vlaneAt_mkLanes]
   split <;> rfl
 
 /-- A spill's word. -/
-theorem wordAt_spill [Kraken.Labels] {env : Env} {S : SState} {st : MachineData} (hm : Match env S st)
+theorem wordAt_spill [Host] {env : Env} {S : SState} {st : MachineData} (hm : Match env S st)
     {b : BitVec 64} {sz o : Nat} (hb : env.regions[0]? = some (b, sz)) (ho : o + 8 ≤ sz) {v : Sym}
     (hw : ∀ t < 8, findWrite 0 (o + t) S.mem = some (v, t)) :
     WordAt st.dmem (b + BitVec.ofNat 64 o) 8 (v.eval env).toNat :=
@@ -110,19 +110,20 @@ theorem envF_wf {n : Nat} {m st : MachineData} (hmap : Mapped st.dmem (fb n m) (
 
 section
 variable [Host] {tc : TrampCode} {k S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {σ : RtState} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
+  {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop} {rt : Runtime} {dT : DataMem}
+variable {C : WConf} [FrW C S y c m] [OutW C outs c]
 
 /-- The frame is mapped along the claim. -/
-theorem Ctx.frame_mid (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
-    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S σ m dT) {i : Nat}
+theorem Ctx.frame_mid (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {i : Nat}
     {d : DataMem} (hmid : Mid S y c.worker m (eT out c dT i) d) :
     Mapped d (fb (3 * tc.m3) m) (fr (3 * tc.m3) + 8) := fun j hj ↦
   hmid.2 _ (eT_kept hok.loc i _ (hT.kept _ (hx.frame_off hj) (hx.frame_mapped j hj)))
 
 /-- A block that writes only the frame below its saved registers keeps `Mid`. -/
-theorem Ctx.mid_frame (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m) {env : Env}
+theorem Ctx.mid_frame (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m) {env : Env}
     {S0 : SState} {st : MachineData} (hm : Match env S0 st) (hwf : env.WF)
     (hb : env.regions[0]? = some (fb (3 * tc.m3) m, fr (3 * tc.m3) + 8))
     (hwr : ∀ w ∈ S0.mem, w.r = 0 ∧ w.off + w.n ≤ fr (3 * tc.m3) - 48) {e : DataMem}
@@ -142,12 +143,12 @@ theorem Ctx.mid_frame (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
 
 /-- **One turn of the loop**: from `L7` before task `i`, task `i`'s value folded in, at `L7` before
 task `i + 1` or, past the last task, at the epilogue; or at a stop entry. -/
-theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec Stp rt S' tc.cl y tasks P inputs val outs Q)
-    (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
-    (hrt : ProverAsm.Runtime.RtAt rt σ m.dmem) (hT : MemOk (3 * tc.m3) S σ m dT)
-    (hdd : rt.DataOk (ClaimW y S W m) dT) {i : Nat} {st : MachineState}
+theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec C Stp rt S' tc.cl y tasks P inputs val outs Q)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    (hrt : GotIn O m.dmem) (hT : MemOk (3 * tc.m3) S O m dT)
+    (hdd : rt.DataOk (ClaimW y c.worker S W m) dT) {i : Nat} {st : MachineState}
     (h : LoopAt tc k S y val out c m dT i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ LoopAt tc k S y val out c m dT (i + 1) st' ∨
+    Eventually C.tr (fun st' ↦ LoopAt tc k S y val out c m dT (i + 1) st' ∨
       EpiAt tc k S y val out c m dT st' ∨ Stp st') st := by
   have hn := hx.hn
   have hk3 := hx.hk
@@ -165,7 +166,7 @@ theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec Stp rt S' tc.cl y 
       (labels := []) (bounds := []) (aliases := []) ⟨rfl, trivial⟩
       ⟨by show rspOf st.data = fb n m + BitVec.ofInt 64 8; rw [h.sp]; rfl, trivial⟩ trivial trivial
       trivial) (fun _ ↦ rfl) h.ym
-  refine exec_at (blk_at hp (i := 10) (by decide)) tc.r10 hwf (fun _ _ ↦ rfl) h.pc hm
+  refine exec_atW (blk_at hp (i := 10) (by decide)) tc.r10 hwf.toWFRo (fun _ _ ↦ rfl) (hx.env_wIn (by env_wr)) h.pc hm
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hrdi, hrsi, hrsp, hrbp, hkeep, hsp, hwr⟩ := tc.f10
   have hreg1 : ∀ r v, (tc.s 10).reg r = some v → reg st1.data r = v.eval E0 := fun r v hv ↦ hm1.regs r v hv
@@ -190,7 +191,7 @@ theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec Stp rt S' tc.cl y 
     show reg st.data .rdx + _ = _
     rw [h.dx]
     exact (BitVec.ofNat_add _ _).symm
-  refine Eventually.bind (task_call hcl hok hx hrt hT hdd hpc1.1 hrsp1 (buf := bufA n) (by unfold bufA; omega)
+  refine Eventually.bindR (task_call hcl hok hx hrt hT hdd hpc1.1 hrsp1 (buf := bufA n) (by unfold bufA; omega)
     (by unfold bufA fr; omega) hrdi1 hrsi1 h.lo h.hi hrdx1 hmid1 (hm1.df.trans h.df))
     fun st2 h2 ↦ h2.elim (fun ⟨hpc2, hrsp2, hsv2, hes2, hmid2, hfr2, hdf2⟩ ↦ ?_) fun hs ↦ .done _ (.inr (.inr hs))
   -- After the call: `b11` from the frame.
@@ -204,7 +205,7 @@ theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec Stp rt S' tc.cl y 
       (bounds := []) (aliases := []) ⟨rfl, trivial⟩
       ⟨by show rspOf st2.data = fb n m + BitVec.ofInt 64 8; rw [hrsp2]; rfl, trivial⟩ trivial trivial
       trivial
-  refine exec_at (blk_at hp (i := 11) (by decide)) tc.r11 hwf2 (fun _ h ↦ by cases h) hpc2' hm2
+  refine exec_atW (blk_at hp (i := 11) (by decide)) tc.r11 hwf2.toWFRo (fun _ h ↦ by cases h) (hx.env_wIn (by env_wr)) hpc2' hm2
     fun st3 hm3 hpc3 ↦ ?_
   obtain ⟨hrdx3, hrsp3, hkeep3, hmem3, hv3⟩ := tc.f11
   have hreg3 : ∀ r v, (tc.s 11).reg r = some v → reg st3.data r = v.eval E2 := fun r v hv ↦ hm3.regs r v hv
@@ -274,18 +275,18 @@ theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec Stp rt S' tc.cl y 
 
 /-- **The loop**: from `L7` before task `i`, the epilogue with every task folded in, or a stop
 entry. -/
-theorem loop_run (hp : Placed tc.code k) (hcl : SlotTaskSpec Stp rt S' tc.cl y tasks P inputs val outs Q)
-    (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
-    (hrt : ProverAsm.Runtime.RtAt rt σ m.dmem) (hT : MemOk (3 * tc.m3) S σ m dT)
-    (hdd : rt.DataOk (ClaimW y S W m) dT) :
+theorem loop_run (hp : Placed tc.code k) (hcl : SlotTaskSpec C Stp rt S' tc.cl y tasks P inputs val outs Q)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    (hrt : GotIn O m.dmem) (hT : MemOk (3 * tc.m3) S O m dT)
+    (hdd : rt.DataOk (ClaimW y c.worker S W m) dT) :
     ∀ (l i : Nat) (st : MachineState), c.stop - i = l → LoopAt tc k S y val out c m dT i st →
-      Eventually (step1 Host.exe) (fun st' ↦ EpiAt tc k S y val out c m dT st' ∨ Stp st') st := by
+      Eventually C.tr (fun st' ↦ EpiAt tc k S y val out c m dT st' ∨ Stp st') st := by
   intro l
   induction l with
   | zero => intro i st hl h; exact absurd h.hi (by omega)
   | succ l ih =>
     intro i st hl h
-    exact Eventually.bind (loop_step hp hcl hok hx hrt hT hdd h) fun st' h' ↦
+    exact Eventually.bindR (loop_step hp hcl hok hx hrt hT hdd h) fun st' h' ↦
       h'.elim (fun hl' ↦ ih (i + 1) st' (by omega) hl') fun h'' ↦ .done _ h''
 
 end

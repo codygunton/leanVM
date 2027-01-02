@@ -24,7 +24,7 @@ variable [Host] {c : Ctx} {P : PoolPlace} {σ σ' : RtState} {l l' : Nat → Bit
 
 omit [Host] in
 /-- A quiet byte is none of what a dispatch may change. -/
-theorem quiet_siteW [Kraken.Labels] {F : SiteG} {q : BitVec 64} (h : F.Still q) : ¬ SiteW F q := by
+theorem quiet_siteW [Host] {F : SiteG} {q : BitVec 64} (h : F.Still q) : ¬ SiteW F q := by
   rintro (hq | ⟨hT, hq | hq⟩ | ⟨i, hi, hq⟩)
   · exact h.it hq
   · exact (h.pool hT).1 hq
@@ -64,11 +64,11 @@ theorem siteW_move (thr : SameThreads σ σ') (st : 2 ≤ c.threads → ∀ i < 
 /-- **Across a step between two dispatches.** -/
 theorem PoolHeld.step {rs : List Region} (h : PoolHeld c P σ l d) (A : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (H : SiteStep c σ tb lv rs d σ' d') :
     PoolHeld c P σ' l d' :=
-  ⟨h.fit, siteW_move H.threads (fun hT ↦ (H.since A so hT).started) (fun i hi q hq ↦ h.wr q (.inr (.inr ⟨i, hi, .inr hq⟩))) h.wr⟩
+  ⟨h.fit, siteW_move H.threads (fun hT ↦ (H.since A so hT).started) (fun i hi q hq ↦ h.wr q (.inr (.inr ⟨i, hi, .inr hq⟩))) h.wr, h.named⟩
 
 /-- **Across a dispatch.** -/
 theorem PoolHeld.reach (h : PoolHeld c P σ l d) (so : Sofar c σ lv tb d) (hr : RtReach c.threads P.p P.wp σ l d σ' l' d') : PoolHeld c P σ' l' d' :=
-  ⟨h.fit, siteW_move hr.threads (fun hT ↦ (hr.pool hT).1.started) (fun i hi q hq ↦ rtMem_env so h.wr (hr.newLines i hi q hq)) h.wr⟩
+  ⟨h.fit, siteW_move hr.threads (fun hT ↦ (hr.pool hT).1.started) (fun i hi q hq ↦ rtMem_env so h.wr (hr.newLines i hi q hq)) h.wr, h.named⟩
 
 end
 

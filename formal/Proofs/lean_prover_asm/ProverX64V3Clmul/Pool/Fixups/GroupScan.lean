@@ -48,7 +48,7 @@ public section
 
 /-! ## The terms -/
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The bucket of the lowest matching byte**: `(pos + tzcnt R) & mask`. -/
 theorem eval_bucketIdxOf {p b m : Reg64} {pos R mask : Nat}

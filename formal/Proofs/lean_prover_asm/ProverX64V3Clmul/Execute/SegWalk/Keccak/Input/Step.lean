@@ -25,7 +25,7 @@ open LeanVM.Semantics (KeccakState)
 @[expose] public section
 
 /-- **`Mid`'s step with its witnesses**: the runtime `σ'`, the tables `h'`, `TABLE` `tb'`. -/
-def StepAt [Kraken.Labels] (c : OpCtx) (hk : VecHdr) (s : SegMem GPow) (m : MachineData)
+def StepAt [Host] (c : OpCtx) (hk : VecHdr) (s : SegMem GPow) (m : MachineData)
     (σ' : RtState) (h' : SegHdrs) (tb' : Option GPowHdr) : Prop :=
   SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s tb' c.m0 m ∧
     RowsAt σ' m.dmem c.R s.seg c.rs ∧
@@ -56,7 +56,7 @@ theorem hdr_mapped {d : DataMem} {a : BitVec 64} {v : VecHdr} {len : Nat} (h : V
     rwa [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, e, show 16 + (i - 16) = i by omega]
       at this
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs} {s : SegMem GPow}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs} {s : SegMem GPow}
   {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr}
   {R : BitVec 64} {m m' : MachineData} {X : BitVec 64 → Prop}
 

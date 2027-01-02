@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 public section
 
 /-- `TABLE` and the blocks of the table built are off a call's stack. -/
-theorem tableMem_off_stack [Kraken.Labels] {σ : RtState} {m : MachineData} {n : Nat}
+theorem tableMem_off_stack [Host] {σ : RtState} {m : MachineData} {n : Nat}
     {tb : Option GPowHdr} (hstk : StackOk m n) (htab : DlogTableAt σ m.dmem tb)
     (htoff : TableOffStack m n) (htboff : TableBlocksOffStack tb m n) :
     ∀ p, TableMem tb p → ¬ scratchRet m n p := by

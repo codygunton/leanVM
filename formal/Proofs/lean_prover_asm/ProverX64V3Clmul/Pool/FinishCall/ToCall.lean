@@ -157,7 +157,7 @@ open ProverX64V3Clmul.Trace (ofNat_toNat' add_ofInt_zero)
 
 omit [Host] in
 /-- The call's stack and return slot are the frame's stack. -/
-theorem scr_stk [Kraken.Labels] {S : Nat} {R q : BitVec 64} {m : MachineData} (hF : FrameFit S R)
+theorem scr_stk [Host] {S : Nat} {R q : BitVec 64} {m : MachineData} (hF : FrameFit S R)
     (hrsp : rspOf m = R) (h : scratchRet m S q) : stk R S q := by
   have hlo := hF.lo
   have hhi := hF.hi

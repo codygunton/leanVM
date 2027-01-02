@@ -74,11 +74,11 @@ theorem program_warm_trace [shape : CallShape]
     -- The state at the call, and the program is the input's.
     (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : StartProgram x program) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ n, Met e (ProgramWarmEnd Block (progCtx k rt T σ m) tb off cd H x program bl) n :=
-  (program_run_from_trace (tp := false) (W := AtStop) (Et := fun _ ↦ False) (Ep := fun _ ↦ False) (fun _ h ↦ h) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ⟨fun _ hu ↦ absurd hu hpool, fun hu ↦ absurd hu hpool⟩ (fun h ↦ Bool.noConfusion h) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts).imp
+  (program_run_from_trace (tp := false) (W := AtStop) (Et := fun _ ↦ False) (Ep := fun _ ↦ False) (fun _ h ↦ h) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ⟨fun _ hu ↦ absurd hu hpool, fun hu ↦ absurd hu hpool⟩ (fun h ↦ Bool.noConfusion h) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht hbase h0 hex Rp hparts).imp
     fun _ h ↦ h.mono fun _ _ h ↦ by
     cases h with
     | built h1 h2 h3 h4 _ => exact .built h1 h2 h3 h4

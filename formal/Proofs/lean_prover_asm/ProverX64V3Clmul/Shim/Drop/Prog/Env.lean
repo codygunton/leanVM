@@ -25,18 +25,18 @@ open ProverX64V3Clmul.Shim.Drop.Hints (ups ups_succ ups_zero ups_prefix jtA arra
 @[expose] public section
 
 /-- The drop's objects: the program's 216 bytes and the hint map's jump table. -/
-abbrev objs [Kraken.Labels] (a : BitVec 64) : List Blk := [(a, 216), (jtA, 64)]
+abbrev objs [Host] (a : BitVec 64) : List Blk := [(a, 216), (jtA, 64)]
 
 /-- A block's environment. -/
 abbrev E (m0 m : MachineData) (rest : List Blk) (ret : BitVec 64 := 0) : Env :=
   Env.ofMachine m (frm pF m0 :: rest) (fun _ ↦ 0) ret
 
 /-- The frame's word at `off` holds `v`. -/
-abbrev LW [Kraken.Labels] (m0 : MachineData) (d : DataMem) (off v : Nat) : Prop :=
+abbrev LW [Host] (m0 : MachineData) (d : DataMem) (off v : Nat) : Prop :=
   wordOf d (stackBelow m0 (pF.P + 8) + BitVec.ofNat 64 off) 8 = v
 
 /-- `free`'s GOT slot. -/
-abbrev got [Kraken.Labels] : Blk := (gotAddr "free", 8)
+abbrev got [Host] : Blk := (gotAddr "free", 8)
 
 /-- The program's word `j`. -/
 abbrev pf (m0 : MachineData) (a : BitVec 64) (j : Nat) : Nat := fieldOf m0.dmem a j
@@ -130,9 +130,8 @@ variable [Host] {k kh : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {a : Bit
   {m0 mp : MachineData} {d : List Blk} {st : MachineState}
 
 omit [Host] in
-theorem Cx.obj_a [Kraken.Labels] : (a, 216) ∈ objs a := List.mem_cons_self
-omit [Host] in
-theorem Cx.obj_jt [Kraken.Labels] : (jtA, 64) ∈ objs a := .tail _ List.mem_cons_self
+theorem Cx.obj_a [Host] : (a, 216) ∈ objs a := List.mem_cons_self
+theorem Cx.obj_jt : (jtA, 64) ∈ objs a := .tail _ List.mem_cons_self
 
 section
 variable (C : Cx k kh rt S Sf σ a m0 mp)
@@ -193,9 +192,8 @@ theorem slot_scratch {F : Fr} {objs all : List Blk} (V : Pre F rt S σ objs all 
   rw [scratchRet_iff V.T V.top]
   omega
 
-omit [Host] in
 /-- The hint map's jump table in memory that holds its 64 bytes. -/
-theorem jtAt_congr [Kraken.Labels] {d d' : DataMem} (h : HintsJtAt d)
+theorem jtAt_congr {d d' : DataMem} (h : HintsJtAt d)
     (hs : ∀ i < 64, d'.get? (jtA + BitVec.ofNat 64 i) = d.get? (jtA + BitVec.ofNat 64 i)) : HintsJtAt d' := by
   obtain ⟨hm, hnw, hj⟩ := h
   refine ⟨fun i hi ↦ by rw [hs i hi]; exact hm i hi, hnw, fun j hj16 ↦ ?_⟩
@@ -215,19 +213,16 @@ theorem cmp_eq_nat {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
 /-! ## The start states' matches -/
 
 section
-variable [Kraken.Labels] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 pF.P) (ret : BitVec 64)
+variable {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 pF.P) (ret : BitVec 64)
 include hr
 
-omit [Host] in
 theorem m_n : Match (E m0 m [] ret) nS m :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial trivial trivial
 
-omit [Host] in
 theorem m_p (h13 : m.regs.get64 .r13 = a) : Match (E m0 m [(a, 216)] ret) pS m :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, h13.trans (BitVec.add_zero _).symm, trivial⟩
     trivial trivial trivial
 
-omit [Host] in
 theorem m_pg (h13 : m.regs.get64 .r13 = a)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :
@@ -236,18 +231,15 @@ theorem m_pg (h13 : m.regs.get64 .r13 = a)
     ⟨hr.trans frm8.symm, h13.trans (BitVec.add_zero _).symm, trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩) rfl hg
 
-omit [Host] in
 theorem m_g (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :
     Match (E m0 m [got] ret) gS m :=
   m_got ret (r := 0) (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial
     trivial ⟨(BitVec.add_zero _).symm, trivial⟩) rfl hg
 
-omit [Host] in
 theorem m_b (hbp : m.regs.get64 .rbp = (Kraken.label! "free").toBitVec) : Match (E m0 m [] ret) bS m :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hr.trans frm8.symm, hbp, trivial⟩ trivial trivial trivial
 
-omit [Host] in
 theorem m_t (h16 : LW m0 m.dmem 16 a.toNat)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :
@@ -255,7 +247,6 @@ theorem m_t (h16 : LW m0 m.dmem 16 a.toNat)
   m_got ret (r := 1) (match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial
     trivial ⟨(load_frame h16).trans (BitVec.add_zero _).symm, (BitVec.add_zero _).symm, trivial⟩) rfl hg
 
-omit [Host] in
 theorem m_o {r : Reg64} {e : BitVec 64}
     (he : (oAddr r).eval (E m0 m [(e, 24)] ret) = e) :
     Match (E m0 m [(e, 24)] ret) (init [88, 24] [(.rsp, .ptr 0 8)] [] [] [(oAddr r, 1, 0)]) m :=

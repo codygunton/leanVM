@@ -39,7 +39,7 @@ theorem transform_slot {v : Label × Label} (hv : v ∈ ProverAsm.Statement.Comm
 theorem inTask_local : (inTaskDtpoffLabel, 1) ∈ proveImageAll.locals := by decide +kernel
 
 section
-variable [Kraken.Labels] {I : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop}
+variable [Host] {I : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m : MachineData} {d d' : DataMem} {jt : Label} {ts : List Label}
 
 /-! ## `IN_TASK` -/
@@ -91,7 +91,7 @@ theorem HeldApart.inTask_read (h : HeldApart proveImageAll σ tb n unit R buf ca
 
 /-! ## The jump tables -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_mod (x : Nat) : UInt8.ofNat x = UInt8.ofNat (x % 256) := by
   apply UInt8.toNat_inj.mp
   simp

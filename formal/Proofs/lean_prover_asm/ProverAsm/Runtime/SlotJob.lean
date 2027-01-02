@@ -64,7 +64,7 @@ end Slots
 - `frame`, `blocks`, `keep`: `Q c` reads the claim's bytes outside the slot and the blocks that it kept outside it; the slot's blocks are read
   from its own bytes; `I w` reads the slot and its blocks;
 - `init`: at the entry the slots hold no block and are as after no claim. -/
-structure SlotShape [Kraken.Labels] (D : Disp) (K : Slots) (R W : Claim → BitVec 64 → Prop)
+structure SlotShape [Host] (D : Disp) (K : Slots) (R W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (n : Claim → Nat) : Prop where
   pos : ∀ c, 0 < n c
   apart : ∀ c c', ClaimOf D.T D.job.tasks c → ClaimOf D.T D.job.tasks c' → RangesApart c c' → ∀ q, W c q →
@@ -137,22 +137,22 @@ def Pinned (cs : List Claim) (gs : Claim → List (BitVec 64 × Nat)) (Q : Claim
     (bs : List (BitVec 64 × Nat)) (M : DataMem) : Prop := Q c bs M ∧ c ∈ cs ∧ bs = gs c
 
 /-- **What a `SlotJob` leaves** at the machine's END: `LocalPost`, and the slots after the same claims (`Tiles.eq_of_subset`). -/
-def SlotPost [Kraken.Labels] (D : Disp) (U A : Prop) (K : Slots) (W : Claim → BitVec 64 → Prop)
+def SlotPost [Host] (D : Disp) (U A : Prop) (K : Slots) (W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (γ : Ghost) (M : DataMem) : Prop :=
   ∃ cs gs, Tiles D.T D.first D.job.tasks cs ∧ SlotsAt D K D.mem cs gs γ M ∧ LocalPost D U A W (Pinned cs gs Q) γ M
 
 /-- `SlotPost` in the real memory when the site's wait is over. -/
-def SlotReal [Kraken.Labels] (D : Disp) (U _A : Prop) (K : Slots) (W : Claim → BitVec 64 → Prop)
+def SlotReal [Host] (D : Disp) (U _A : Prop) (K : Slots) (W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (γ : Ghost) (M : DataMem) : Prop :=
   ∃ cs gs, Tiles D.T D.first D.job.tasks cs ∧ SlotsAt D K D.m.dmem cs gs γ M ∧ LocalReal D U W (Pinned cs gs Q) γ M
 
-theorem LocalEnd.mono [Kraken.Labels] {e : MachineData} {X : BitVec 64 → Prop} {D : Disp} {U A : Prop} {W : Claim → BitVec 64 → Prop}
+theorem LocalEnd.mono [Host] {e : MachineData} {X : BitVec 64 → Prop} {D : Disp} {U A : Prop} {W : Claim → BitVec 64 → Prop}
     {Q Q' : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost} {M : DataMem} (h : LocalEnd e X D U A W Q γ M)
     (hQ : ∀ c bs, Q c bs M → Q' c bs M) : LocalEnd e X D U A W Q' γ M := by
   obtain ⟨cs, gs, l, h1, h2, h3⟩ := h
   exact ⟨cs, gs, l, h1, fun c hc ↦ ⟨hQ _ _ (h2 c hc).1, (h2 c hc).2⟩, h3⟩
 
-theorem Safe.post_mono [Host] {D : Disp} {Post Post' : Ghost → DataMem → Prop} {X : Type} {Inv : X → Conf → Prop}
+theorem Safe.post_mono {H : Host} {D : Disp} {Post Post' : Ghost → DataMem → Prop} {X : Type} {Inv : X → Conf → Prop}
     {fp : X → Conf → Nat → Foot} (h : Safe D Post Inv fp) (hp : ∀ γ M, Post γ M → Post' γ M) : Safe D Post' Inv fp :=
   ⟨h.init, h.good, h.start, h.move, h.ret, fun x C hI hw hn M hv hid ↦ hp _ _ (h.fin x C hI hw hn M hv hid)⟩
 
@@ -216,7 +216,7 @@ theorem Tiles.eq_of_subset {T n : Nat} : ∀ {c : Nat} {ks cs : List Claim}, Til
     omega
 
 /-- A `SlotReal` with one tiling: what each claim and each slot leaves, and the rest of `LocalReal`. -/
-theorem SlotReal.out [Kraken.Labels] {D : Disp} {U A : Prop} {K : Slots} {W : Claim → BitVec 64 → Prop}
+theorem SlotReal.out [Host] {D : Disp} {U A : Prop} {K : Slots} {W : Claim → BitVec 64 → Prop}
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost} {M : DataMem} (h : SlotReal D U A K W Q γ M) :
     ∃ cs gs, Tiles D.T D.first D.job.tasks cs ∧ (∀ c ∈ cs, Q c (gs c) M) ∧ SlotsAt D K D.m.dmem cs gs γ M ∧ LocalReal D U W Q γ M := by
   obtain ⟨cs, gs, h1, h2, h3, h4⟩ := h
@@ -265,7 +265,7 @@ def Past (D : Disp) (n s : Claim → Nat) (c : Claim) (ks : List Claim) : Prop :
 
 /-- The shared memory and the ghost state after the segments that `s` counts: `L` are the blocks that the claims which
 have returned kept, `gs c` those of claim `c`. -/
-structure Rep [Kraken.Labels] (D : Disp) (U A : Prop) (K : Slots) (R W : Claim → BitVec 64 → Prop)
+structure Rep [Host] (D : Disp) (U A : Prop) (K : Slots) (R W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (n : Claim → Nat) (M : DataMem) (γ : Ghost)
     (s : DataMem × (Claim → Nat)) : Prop where
   ghost : GhostOk D.rt D.T γ M

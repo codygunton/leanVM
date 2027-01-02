@@ -60,7 +60,7 @@ theorem ctrl_off (ctrl : BitVec 64) (mask j : Nat) : ctrl + BitVec.ofNat 64 j =
 
 section held
 
-variable [Kraken.Labels] {c : OCtx} {ctrl : BitVec 64} {g : OverG} {x : Nat} {cell : Cell} {σ : RtState}
+variable [Host] {c : OCtx} {ctrl : BitVec 64} {g : OverG} {x : Nat} {cell : Cell} {σ : RtState}
   {mp : Nat → Option OverV}
 
 /-- **The overlay held after the insert's writes.** -/

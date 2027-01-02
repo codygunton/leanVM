@@ -31,7 +31,7 @@ set_option linter.unusedSimpArgs false in
 set_option linter.unreachableTactic false in
 set_option linter.unusedTactic false in
 /-- `invHintFrobenius`: `c0 = r15`, `c1 = rbx`, `c2 = r14`; RAX, XMM1 and XMM2 written. -/
-theorem invHint_spec [Kraken.Labels] (n : Fin 5 → Nat) (s : MachineData) (pc : Int64)
+theorem invHint_spec [Host] (n : Fin 5 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (c0 c1 c2 : BitVec 64)
     (h0 : s.regs.get (⸨reg| %r15 ⸩) = c0) (h1 : s.regs.get (⸨reg| %rbx ⸩) = c1)
     (h2 : s.regs.get (⸨reg| %r14 ⸩) = c2)
@@ -64,7 +64,7 @@ set_option linter.unusedSimpArgs false in
 set_option linter.unreachableTactic false in
 set_option linter.unusedTactic false in
 /-- `mulBacksolveFrobenius`: `c0 = rdi`, `c1 = rax`, `c2 = rsi`; RDX, XMM1 and XMM2 written. -/
-theorem mulBacksolve_spec [Kraken.Labels] (n : Fin 5 → Nat) (s : MachineData) (pc : Int64)
+theorem mulBacksolve_spec [Host] (n : Fin 5 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (c0 c1 c2 : BitVec 64)
     (h0 : s.regs.get (⸨reg| %rdi ⸩) = c0) (h1 : s.regs.get (⸨reg| %rax ⸩) = c1)
     (h2 : s.regs.get (⸨reg| %rsi ⸩) = c2)
@@ -97,7 +97,7 @@ set_option linter.unusedSimpArgs false in
 set_option linter.unreachableTactic false in
 set_option linter.unusedTactic false in
 /-- `segInvHintFrobenius`: `c0 = r13`, `c1 = r14`, `c2 = r12`; RAX, XMM1 and XMM2 written. -/
-theorem segInvHint_spec [Kraken.Labels] (n : Fin 5 → Nat) (s : MachineData) (pc : Int64)
+theorem segInvHint_spec [Host] (n : Fin 5 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (c0 c1 c2 : BitVec 64)
     (h0 : s.regs.get (⸨reg| %r13 ⸩) = c0) (h1 : s.regs.get (⸨reg| %r14 ⸩) = c1)
     (h2 : s.regs.get (⸨reg| %r12 ⸩) = c2)

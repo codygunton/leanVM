@@ -35,7 +35,7 @@ def slot (q : Nat → Bool) (n : Nat) (ys : List Nat) (x : Nat) : Nat :=
 
 /-- After the bounds check of a partition's unrolled loop's first word, with the side `q`: the four
 words (ghost 35 the first), their sizes' addresses and the pivot's (ghosts 36 to 40). -/
-def PA1W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PA1W [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PA0W q L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 35 = BitVec.ofNat 64 (cur.getD i 0) ∧
     g 36 = szA sp (cur.getD i 0) ∧ g 37 = szA sp (cur.getD (i + 1) 0) ∧
@@ -44,25 +44,25 @@ def PA1W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (si
 
 /-- After a partition's single-word loop's bounds check, with the side `q`: the word (ghost 35), its
 size's address and the pivot's (ghosts 36, 40). -/
-def PB1W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PB1W [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB0W q L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 35 = BitVec.ofNat 64 (cur.getD i 0) ∧
     g 36 = szA sp (cur.getD i 0) ∧ g 40 = szA sp (cur.getD pp 0)
 
 /-- After the bounds check of the unrolled loop's first word (`a1`). -/
-abbrev PA1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+abbrev PA1 [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PA1W (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
 
 /-- After the single-word loop's bounds check (`b1`). -/
-abbrev PB1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+abbrev PB1 [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB1W (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
 
 /-- At the single-word loop's store (`q5`): the scan's facts after `i` words with RCX one word lower
 (ghost 31); the word (ghost 35), its side (ghost 55, `is_less(word, pivot)`), the store's base (ghost
 54, the scratch or RCX) and its slot (ghost 57). -/
-def PQ5W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PQ5W [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF L ℓ m0 sizes xs A cur B e c g d ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧
     g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ g 43 = sp ∧ g 44 = BitVec.ofNat 64 sizes.length ∧
@@ -76,12 +76,12 @@ def PQ5W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (si
     g 57 = reg m0 .rdx + BitVec.ofNat 64 (8 * slot q cur.length (cur.take i) (cur.getD i 0))
 
 /-- At the first partition's single-word loop's store (`q5`). -/
-abbrev PQ5 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+abbrev PQ5 [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PQ5W (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
 
 /-- A word of `cur` read from a region at `cur`'s word `i`, at the offset of word `i + j`. -/
-theorem load_cur [Kraken.Labels] {E : Env} {r n : Nat} {v : BitVec 64} {cur : List Nat} {i j : Nat}
+theorem load_cur [Host] {E : Env} {r n : Nat} {v : BitVec 64} {cur : List Nat} {i j : Nat}
     (hr : E.regions[r]? = some (v + BitVec.ofNat 64 (8 * i), n)) (hv : UsizesAt E.mem0 v cur)
     (hj : i + j < cur.length) : E.load r (8 * j) 8 = BitVec.ofNat 64 (cur.getD (i + j) 0) := by
   have hu := hv.2 (i + j) hj
@@ -255,7 +255,7 @@ theorem b1_regs (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → 
 
 omit [Host] in
 /-- A size's address from `sizes`' pointer (ghost 43) and an index. -/
-theorem ev_sizeAt [Kraken.Labels] {E : Env} {x : Sym} {sp : BitVec 64} {y : Nat} (h43 : E.vars 43 = sp)
+theorem ev_sizeAt [Host] {E : Env} {x : Sym} {sp : BitVec 64} {y : Nat} (h43 : E.vars 43 = sp)
     (hx : x.eval E = BitVec.ofNat 64 y) : (sizeAt x).eval E = szA sp y := by
   rw [sizeAt, ev_add, mul8, ev_mulLit hx, BitVec.ofNat_mul]
   exact congrArg (· + _) h43

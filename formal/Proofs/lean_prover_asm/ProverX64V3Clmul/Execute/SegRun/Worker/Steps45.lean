@@ -29,7 +29,7 @@ variable {T : Type}
 /-! ## The slot -/
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- Segment `cc`'s slot's address. -/
 theorem slot_toNat (he : c.Entry) {cc : Nat} (h2 : cc < c.hi) :
@@ -42,7 +42,7 @@ theorem slot_toNat (he : c.Entry) {cc : Nat} (h2 : cc < c.hi) :
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold outBytes at *; omega),
     Nat.mod_eq_of_lt (by unfold outBytes at *; omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of segment `cc`'s slot is one the worker writes. -/
 theorem slot_W {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c.hi) {q : BitVec 64}
     (hq : InRange (SegRun.slot c.E.base cc) outBytes q) : c.W q :=
@@ -106,7 +106,7 @@ theorem seg_notW (he : c.Entry) {g : Nat → BitVec 64} (hb : BaseG c g) {cc : N
     cases hbn
     exact rd Call.pv_mem (le_refl _) hg.pv
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A later cut's first sixteen regions are not empty. -/
 theorem seg_pos {g : Nat → BitVec 64} {B : Cut2} (hrs : B.rs.take 16 = segRs) {r : Nat}
     (hr : r < 16) {b : BitVec 64} {n : Nat} (hbn : (B.regions g)[r]? = some (b, n)) : 0 < n := by
@@ -131,7 +131,7 @@ end
 /-! ## The slot's region -/
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- `slotAddr` is segment `cc`'s slot. -/
 theorem slotAddr_eval {env : Env} {cc : Nat} (hg : Ghosts c env.vars cc) :
@@ -140,7 +140,7 @@ theorem slotAddr_eval {env : Env} {cc : Nat} (hg : Ghosts c env.vars cc) :
   rw [hg.base, hg.c26, BitVec.mul_comm, ← BitVec.ofNat_mul]
   rfl
 
-variable [Host] {k : Nat}
+variable {k : Nat}
 
 /-- **The aliases of a cut with the slot at region 16** (`slot`, `outW`): the later cuts', and
 `slotAddr` the slot's base. -/
@@ -160,7 +160,6 @@ theorem slot_aliases {B : Cut2} (hrs : B.rs.take 16 = segRs) (h16 : B.rs[16]? = 
     rw [slotAddr_eval (env := B.envAt k g d) hg, hb, h166, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero]
 
-omit [Host] in
 /-- **The slot's region is fresh** at an edge into a cut with the slot at region 16. -/
 theorem slot_fresh (he : c.Entry) {B : Cut2} (hrs : B.rs.take 16 = segRs)
     (h16 : B.rs[16]? = some (166, 584)) (hlen : B.rs.length = 17) (hborn : B.born = [])

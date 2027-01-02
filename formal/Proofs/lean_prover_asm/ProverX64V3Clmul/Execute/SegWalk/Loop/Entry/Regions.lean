@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.LoopEntry (Kind)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {pg : Nat → BitVec 64} {pgt ga : BitVec 64}
   {n : Nat} {bl : List Region} {m : MachineData}
   (E : Opened K LK S σ plan x pg pgt ga n bl m)
@@ -54,7 +54,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : ProverAsm.Model.Segments.Stop}
   {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
   (E : Opened K LK S σ plan x pg pgt ga n bl m)

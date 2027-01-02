@@ -100,7 +100,7 @@ theorem Orig.of_pre (h : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.thread
 
 omit [Host] in
 /-- The workers' pools are read-only bytes. -/
-theorem pool_ro [Kraken.Labels] {c : Ctx} {q : BitVec 64} (h : InRegions SegWalk.segPoolRegions q) : Top.RoByte c q :=
+theorem pool_ro [Host] {c : Ctx} {q : BitVec 64} (h : InRegions SegWalk.segPoolRegions q) : Top.RoByte c q :=
   let ⟨r, hr, hin⟩ := h
   .inl ⟨r, by unfold segRunImageRegions; exact List.mem_append_right _ (List.mem_append_right _ hr), hin⟩
 
@@ -120,10 +120,9 @@ theorem poolsRo_of
   rw [(ro q hq).1]
   exact (key q hq).1
 
-omit [Host] in
 /-- The segment workers' pools among `walkConsts` and `segConsts`: the rest is constant data the
 call's callees read. -/
-theorem mem_image_args [Kraken.Labels] {q : Kraken.Label × List UInt8} (hq : q ∈ argsConsts) :
+theorem mem_image_args {q : Kraken.Label × List UInt8} (hq : q ∈ argsConsts) :
     (addrOf q.1, 16) ∈ segRunImageRegions := by
   unfold segRunImageRegions segRunRoRegions
   exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _

@@ -139,7 +139,7 @@ structure Conf [Host] (tr : MachineState → (MachineState → Prop) → Prop) (
   out : ∀ p, InRange out outBytes p → Rd p ∧ Wr p
 
 /-- **`fold_group`'s one stop**: a slot's 64 words do not end inside `committed`. -/
-def FoldStop [Kraken.Labels] (cs : List K) (n : Nat) (slots : List Nat) (start : Nat) (st : MachineState) : Prop :=
+def FoldStop [Host] (cs : List K) (n : Nat) (slots : List Nat) (start : Nat) (st : MachineState) : Prop :=
   AtStop st ∧ ∃ s ∈ slots, cs.length < s * n + start + 64
 
 /-- **The tail's statement** (FoldCols) under `tr`: from the cut, the machine returns as the contract asks, or

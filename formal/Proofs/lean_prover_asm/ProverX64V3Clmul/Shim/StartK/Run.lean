@@ -125,29 +125,29 @@ end
 
 /-! ## Ghosts and conditions at a leaf -/
 
-theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
+theorem gOf_none [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
     (h : σ.lookup j = none) : gOf σ env j = env.vars j := by
   show (sv σ j).eval env = _
   unfold sv
   rw [h]
   rfl
 
-theorem gOf_some [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {x : Sym}
+theorem gOf_some [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {x : Sym}
     (h : σ.lookup j = some x) : gOf σ env j = x.eval env := by
   show (sv σ j).eval env = _
   unfold sv
   rw [h]
   rfl
 
-theorem cond_eq [Kraken.Labels] {env : Env} {a b : Sym}
+theorem cond_eq [Host] {env : Env} {a b : Sym}
     (h : (SBool.not (SBool.cmp .eq .W64 a b)).eval env = false) : a.eval env = b.eval env := by
   simpa [SBool.eval, CmpOp.apply] using h
 
-theorem cond_ne [Kraken.Labels] {env : Env} {a b : Sym}
+theorem cond_ne [Host] {env : Env} {a b : Sym}
     (h : (SBool.not (SBool.cmp .eq .W64 a b)).eval env = true) : a.eval env ≠ b.eval env := by
   simpa [SBool.eval, CmpOp.apply] using h
 
-theorem cond_ult [Kraken.Labels] {env : Env} {a b : Sym}
+theorem cond_ult [Host] {env : Env} {a b : Sym}
     (h : (SBool.cmp .ult .W64 a b).eval env = true) : BitVec.ult (a.eval env) (b.eval env) = true := by
   simpa [SBool.eval, CmpOp.apply] using h
 

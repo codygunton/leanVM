@@ -72,7 +72,7 @@ end
 /-! ## The walks' values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The test `c = 0`** of the cell `c` in ghost 228. -/
 theorem eval_c0 {x : K} (h : (Sym.var 228).eval env = kWord x) :

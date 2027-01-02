@@ -53,9 +53,8 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes xs : List Nat} {v c sp : BitVec 64}
   {m0 : MachineData} {k : Nat}
 
-omit [Host] in
 /-- The entry state, unpacked. -/
-theorem pre_parts [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) :
+theorem pre_parts (hpre : Median3Pre rt S σ sizes xs v c sp m0) :
     RtPre rt S σ m0 ∧ UsizesAt m0.dmem v xs ∧ (∀ x ∈ xs, x < sizes.length) ∧
       1 ≤ (reg m0 .rcx).toNat ∧
       (∀ p ∈ [reg m0 .rdi, reg m0 .rsi, reg m0 .rdx], RunAt v xs.length (reg m0 .rcx).toNat p) ∧
@@ -63,16 +62,14 @@ theorem pre_parts [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0)
       Regions σ m0 S (rsPre xs sizes v sp (reg m0 .r8) c) ∧ m0.df = false :=
   let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hpre; ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9.df⟩
 
-omit [Host] in
 /-- The stack's bounds at the entry. -/
-theorem stack_facts [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) :
+theorem stack_facts (hpre : Median3Pre rt S σ sizes xs v c sp m0) :
     S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨hpre.1.1.1, hpre.1.1.2.1⟩
 
-omit [Host] in
 /-- A byte from 64 below the entry's RSP to its return address: on the stack, data memory, not the
 runtime's. -/
-theorem frame_ok [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {a : BitVec 64}
+theorem frame_ok (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 64 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     scratchRet m0 S a ∧ (m0.dmem.get? a).isSome ∧ ¬σ.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -87,9 +84,8 @@ theorem frame_ok [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) 
     (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega) (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)
   exact hpre.1.1.2.2 i hi
 
-omit [Host] in
 /-- A range off the stack is apart from the frame. -/
-theorem apart_frame [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {b : BitVec 64}
+theorem apart_frame (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {b : BitVec 64}
     {n : Nat} (h : OffStack m0 S b n) : Apart (rspOf m0 - BitVec.ofNat 64 64) 72 b n := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h2 := h.2
@@ -98,9 +94,8 @@ theorem apart_frame [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m
   rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
   omega
 
-omit [Host] in
 /-- A byte of a range off the stack, none the runtime's, that is data memory: the function's own. -/
-theorem mine_of [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {b : BitVec 64} {n i : Nat}
+theorem mine_of (hpre : Median3Pre rt S σ sizes xs v c sp m0) {b : BitVec 64} {n i : Nat}
     (hoff : OffStack m0 S b n) (hown : ∀ i < n, ¬σ.own (off b i)) (hm : Mapped m0.dmem b n)
     (hi : i < n) : Mine σ S m0 (b + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -114,10 +109,9 @@ theorem mine_of [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {
   unfold NoWrap at hnw
   omega
 
-omit [Host] in
 /-- **The function's own bytes**: `v`'s words, `sizes`, the closure, the captured pointer and
 length. -/
-theorem mine_pre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {x : BitVec 64 × Nat}
+theorem mine_pre (hpre : Median3Pre rt S σ sizes xs v c sp m0) {x : BitVec 64 × Nat}
     (hx : x ∈ rsPre xs sizes v sp (reg m0 .r8) c) {i : Nat} (hi : i < x.2) :
     Mine σ S m0 (x.1 + BitVec.ofNat 64 i) := by
   obtain ⟨-, hv, -, -, -, ⟨he, hcs, hcl, -⟩, hsz, ⟨hreg, -⟩, -⟩ := pre_parts hpre
@@ -139,8 +133,7 @@ omit [Host] in
 theorem Mine.not_unm {a : BitVec 64} (h : Mine σ S m0 a) : ¬Unm m0 a := fun hu => by
   have := h.1; unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
 
-omit [Host] in
-theorem Mine.not_out [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {a : BitVec 64}
+theorem Mine.not_out (hpre : Median3Pre rt S σ sizes xs v c sp m0) {a : BitVec 64}
     (h : Mine σ S m0 a) : ¬Out σ S m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   rintro (h' | h')
@@ -174,9 +167,8 @@ theorem frame_region {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
 def Keeps (σ : RtState) (S : Nat) (m0 : MachineData) (d : DataMem) : Prop :=
   ∀ a, Mine σ S m0 a → d.get? a = m0.dmem.get? a
 
-omit [Host] in
 /-- **The runtime's GOT slots are the function's to read.** -/
-theorem got_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {l : Label}
+theorem got_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) {l : Label}
     (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : Mine σ S m0 (gotAddr l + BitVec.ofNat 64 i) :=
   ⟨(hpre.1.2.2.2.2.1.1 l hl).1.1 i hi, (hpre.1.2.2.2.2.1.1 l hl).2.2 i hi,
     hpre.1.2.2.2.2.2 l hl i hi⟩
@@ -206,23 +198,20 @@ theorem keeps_leaf (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S
     obtain ⟨h3, h4⟩ := frame_region hA hc.1 hb (by decide) h1 h2
     exact ha.2.2 (frame_ok hpre hS h3 h4).1).trans (keeps_at hpre hS hA hc a ha)
 
-omit [Host] in
 /-- **`v`'s words**, where the function's own bytes are kept. -/
-theorem src_of [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {d : DataMem}
+theorem src_of (hpre : Median3Pre rt S σ sizes xs v c sp m0) {d : DataMem}
     (hk : Keeps σ S m0 d) : UsizesAt d v xs :=
   StackOffsets.UsizesAt.of_eq (pre_parts hpre).2.1 fun i hi =>
     hk _ (mine_pre hpre (x := (v, 8 * xs.length)) (by simp [rsPre]) hi)
 
-omit [Host] in
 /-- **`sizes`**, where the function's own bytes are kept. -/
-theorem sizes_of [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {d : DataMem}
+theorem sizes_of (hpre : Median3Pre rt S σ sizes xs v c sp m0) {d : DataMem}
     (hk : Keeps σ S m0 d) : UsizesAt d sp sizes :=
   StackOffsets.UsizesAt.of_eq (pre_parts hpre).2.2.2.2.2.2.1 fun i hi =>
     hk _ (mine_pre hpre (x := (sp, 8 * sizes.length)) (by simp [rsPre]) hi)
 
-omit [Host] in
 /-- **The closure**, where the function's own bytes are kept. -/
-theorem clos_of [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {d : DataMem}
+theorem clos_of (hpre : Median3Pre rt S σ sizes xs v c sp m0) {d : DataMem}
     (hk : Keeps σ S m0 d) : ClosAt d (reg m0 .r8) c sp sizes := by
   obtain ⟨-, -, -, -, -, ⟨he, hcs, hcl, -⟩, -, -, -⟩ := pre_parts hpre
   have hk' := fun (x : BitVec 64 × Nat) (hx : x ∈ rsPre xs sizes v sp (reg m0 .r8) c) i

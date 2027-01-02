@@ -96,7 +96,7 @@ theorem freed_split (hpre : DropFormsPre rt S σ0 fs ns m0) (hT : TreeAt rt σ0 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {fs : List FormRs} {ns : List (Option Node)}
+variable [Host] {rt : Runtime} {σ0 : RtState} {fs : List FormRs} {ns : List (Option Node)}
   {m0 : MachineData} {i : Nat} {n : Node} {h k j : Nat} {C : List (BitVec 64 × Nat)}
   {g : Nat → BitVec 64} {d : MachineData}
 

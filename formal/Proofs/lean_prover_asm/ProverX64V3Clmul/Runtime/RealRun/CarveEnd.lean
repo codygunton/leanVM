@@ -24,7 +24,7 @@ open LeanVM.Protocol.Verifier (opKeccak)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The ghosts at 1038**; `0` for those that `XEnd` does not read. -/
 def endGhost (s : Stop) (i : Nat) : BitVec 64 :=

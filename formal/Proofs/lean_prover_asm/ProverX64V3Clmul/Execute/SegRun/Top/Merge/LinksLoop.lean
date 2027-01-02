@@ -39,7 +39,7 @@ open ProverX64V3Clmul.Execute.SegRun.Worker (of_mem_fullList mem_fullList)
 
 /-- **The table taken**, as the iterator reads it in memory `d`: its control bytes, shape and items, each full
 bucket's key and `Vec`. -/
-structure TakenTab [Kraken.Labels] (T : RawTable (List Nat)) (ctrl : BitVec 64) (lvh : Nat → VecHdr)
+structure TakenTab [Host] (T : RawTable (List Nat)) (ctrl : BitVec 64) (lvh : Nat → VecHdr)
     (links : Nat → List Nat) (d : DataMem) : Prop where
   align : ctrl.toNat % 16 = 0
   bytes : ∀ j < T.mask + 16, d.get? (ctrl + BitVec.ofNat 64 j) = some (T.ctrl j)
@@ -120,7 +120,7 @@ theorem entriesOf_of_rep {T : RawTable (List Nat)} (hs : (lview T).Shape) {m : N
     rwa [e] at h
 
 /-- **The table taken**, from the output's facts at `Mid`. -/
-theorem takenTab_of [Kraken.Labels] {T : RawTable (List Nat)} {ctrl a : BitVec 64} {lvh : Nat → VecHdr}
+theorem takenTab_of [Host] {T : RawTable (List Nat)} {ctrl a : BitVec 64} {lvh : Nat → VecHdr}
     {links : Nat → List Nat} {d : DataMem} (hL : LinksAt d a ctrl T links)
     (hG : SegWalk.GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d a ctrl T)
     (hv : ∀ i ≤ T.mask, (T.ctrl i).toNat < 0x80 →
@@ -147,7 +147,7 @@ theorem takenTab_of [Kraken.Labels] {T : RawTable (List Nat)} {ctrl a : BitVec 6
     · rw [hgk, hgk, he]
 
 /-- **Item `v`'s key is none of the items' before it.** -/
-theorem TakenTab.fresh [Kraken.Labels] {T : RawTable (List Nat)} {ctrl : BitVec 64} {lvh : Nat → VecHdr}
+theorem TakenTab.fresh [Host] {T : RawTable (List Nat)} {ctrl : BitVec 64} {lvh : Nat → VecHdr}
     {links : Nat → List Nat} {d : DataMem} (h : TakenTab T ctrl lvh links d) {v x : Nat}
     (hx : (lview T).fullList[v]? = some x) : ∀ y ∈ (lview T).fullList.take v, T.key y ≠ T.key x := fun y hy he ↦ by
   obtain ⟨hv, rfl⟩ := List.getElem?_eq_some_iff.mp hx

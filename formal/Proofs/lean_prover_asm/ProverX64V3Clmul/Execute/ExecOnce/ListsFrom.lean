@@ -32,10 +32,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} {ctrl : BitVec 64} {N : Nat}
+variable [Host] {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} {ctrl : BitVec 64} {N : Nat}
   {R : BitVec 64 → Prop} {d : DataMem} {lp : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The first index of list `t` is the number of hints before it, at most all of them. -/
 theorem listFirst_le {t : Nat} (ht : t < hs.length) :
     listFirst nc hs t + listLen hs t ≤ (hmFold nc hs hs.length).2.2 := by

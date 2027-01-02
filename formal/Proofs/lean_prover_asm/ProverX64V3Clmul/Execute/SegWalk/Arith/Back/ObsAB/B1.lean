@@ -25,12 +25,12 @@ open ProverAsm.Model.Execute (Cell CellState)
 @[expose] public section
 
 /-- At `PB1`, `PB2` (`b` own, its page in range, region 2 its slot), BL `0`. -/
-def QPB [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QPB [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac (sA r) d ∧ (sA r).own r.ab = true ∧ r.ab / 65536 < r.c.n ∧
     g 60 = r.c.pgt + BitVec.ofNat 64 (8 * (r.ab / 65536)) ∧ XJ r g
 
 /-- At `CB1` (6283): `b` own, its page in range, region 2 the cell. -/
-def QCB1 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QCB1 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac (sA r) d ∧ (sA r).own r.ab = true ∧ r.ab / 65536 < r.c.n ∧
     g 63 = cellAddr r.c.pg r.ab ∧ XJ r g
 
@@ -49,7 +49,7 @@ theorem obsAB_eq (r : PC) : obsAB r.s r.aa r.ab = ((sA r).observe r.ab).2 := rfl
 
 omit [Host] in
 /-- **`a` written**, the code's test (`cmpb $2`). -/
-theorem code2_eval [Kraken.Labels] {env : Env} (hX : (env.vars 64).toNat % 256 =
+theorem code2_eval [Host] {env : Env} (hX : (env.vars 64).toNat % 256 =
     stateCode (r.s.observe r.aa).1.state) :
     (SBool.cmp .eq .W8 (.un .trunc .W32 (.var 64)) (.lit 2)).eval env = hasA r.s r.aa := by
   have e : (low .W8 (UnOp.apply .trunc .W32 (env.vars 64))).toNat = (env.vars 64).toNat % 256 := by
@@ -64,7 +64,7 @@ theorem code2_eval [Kraken.Labels] {env : Env} (hX : (env.vars 64).toNat % 256 =
 
 omit [Host] in
 /-- A state byte's test for `2` (written). -/
-theorem st2_eval [Kraken.Labels] {env : Env} {x : Sym} {st' : CellState}
+theorem st2_eval [Host] {env : Env} {x : Sym} {st' : CellState}
     (hx : x.eval env = BitVec.ofNat 64 (stateCode st')) :
     (SBool.cmp .eq .W8 x (.lit 2)).eval env = decide (st' = .written) := by
   simp only [SBool.eval, Sym.eval, hx]
@@ -72,7 +72,7 @@ theorem st2_eval [Kraken.Labels] {env : Env} {x : Sym} {st' : CellState}
 
 omit [Host] in
 /-- Two flags' bytes compared (`cmpb`): different exactly when the flags are. -/
-theorem flags_ne_eval [Kraken.Labels] {env : Env} {y z : Sym} {c c' : SBool} :
+theorem flags_ne_eval [Host] {env : Env} {y z : Sym} {c c' : SBool} :
     (SBool.not (.cmp .eq .W8 (.bin .merge .W8 y (.ite c (.lit 1) (.lit 0)))
       (.bin .merge .W8 z (.ite c' (.lit 1) (.lit 0))))).eval env = (c.eval env != c'.eval env) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply]

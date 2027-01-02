@@ -20,9 +20,9 @@ open ProverX64V3Clmul.DropGlue (vecFree vecVecFree vecVecReads)
 def liveFrame : List (Nat × Nat) := [(96, 8), (120, 8), (128, 8), (144, 8), (904, 8), (912, 8), (1264, 72), (1336, 8), (1816, 8), (1848, 48), (1896, 208), (2112, 24)]
 
 section
-variable [Kraken.Labels] {own own' others others' : List (BitVec 64 × Nat)} {x : ProverAsm.Statement.Input} {W : Witness} {a : BalanceArgs} {mx m m' : MachineData} {b : LiveBlocks}
+variable [Host] {own own' others others' : List (BitVec 64 × Nat)} {x : ProverAsm.Statement.Input} {W : Witness} {a : BalanceArgs} {mx m m' : MachineData} {b : LiveBlocks}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem xf_add (mx : MachineData) (o i : Nat) : xf mx (o + i) = xf mx o + BitVec.ofNat 64 i := by
   unfold xf
   rw [BitVec.ofNat_add, ← BitVec.add_assoc]
@@ -69,6 +69,7 @@ theorem liveWords_keep (h : LiveWords own others x W a mx b m) (hf : ∀ r ∈ l
   refine
     { spans := ⟨word (96, 8) (by simp [liveFrame]) 96 le_rfl le_rfl h.spans.1, fun i hi ↦ ?_⟩
       slices := ⟨word (120, 8) (by simp [liveFrame]) 120 le_rfl le_rfl h.slices.1, word (144, 8) (by simp [liveFrame]) 144 le_rfl le_rfl h.slices.2.1, h.slices.2.2.1, h.slices.2.2.2.1, fun i hi ↦ ?_⟩
+      aligned := h.aligned
       owners := h.owners.trans (congrArg List.flatten (List.map_congr_left fun s hs ↦ (own3 s (List.mem_range.mp hs)).symm))
       columns := ⟨by rw [v1, w1]; exact c1, v3 c2, w3 c3, by rw [v2, w2]; exact c4⟩
       virtual := h.virtual

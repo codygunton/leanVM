@@ -26,7 +26,7 @@ def Lay.segs {K : Nat} (y : Lay K) (t : Nat) : Nat := Nat.clog 2 (y.m t) + 4
 
 /-- **What task `t` leaves** in the memory `d`, from `d0` with the blocks `bs0`: the group's `BitFold` in the output, its two blocks, and the claim's other
 bytes as they were. -/
-structure DoneT {K : Nat} [Kraken.Labels] (x : Ctx K) (bs0 : List (BitVec 64 × Nat)) (d0 : DataMem) (t : Nat) (T N : BitVec 64) (d : DataMem) : Prop where
+structure DoneT {K : Nat} [Host] (x : Ctx K) (bs0 : List (BitVec 64 × Nat)) (d0 : DataMem) (t : Nat) (T N : BitVec 64) (d : DataMem) : Prop where
   fold : FoldAt d (x.y.outA t) (x.y.row t) T N
   outM : Mapped d (x.y.outA t) 56
   blockT : NewBlock x.S x.R x.W x.m0 bs0 d T (tableBytes * x.y.nc t)
@@ -49,14 +49,14 @@ def FoldsAt {K : Nat} (y : Lay K) (s n : Nat) (bs : List (BitVec 64 × Nat)) (d 
     (∀ b ∈ bs, b.1 ≠ 0 ∧ NoWrap b.1 b.2 ∧ 0 < b.2) ∧ bs.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
 
 /-- **Between two tasks**: the first `n` groups of the claim are done, and their blocks are data memory off the claim's other bytes. -/
-structure Mids [Kraken.Labels] {K : Nat} (x : Ctx K) (n : Nat) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
+structure Mids [Host] {K : Nat} (x : Ctx K) (n : Nat) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
   folds : FoldsAt x.y x.start n bs d
   map : ∀ b ∈ bs, Mapped d b.1 b.2
   off : ∀ b ∈ bs, ∀ q, InRange b.1 b.2 q → ¬ AllocRd x.S x.R x.W x.m0 [] q
   out : ∀ t, x.start ≤ t → t < x.stop → Mapped d (x.y.outA t) 56
 
 /-- **The claim's return.** -/
-structure Done [Kraken.Labels] {K : Nat} (x : Ctx K) (bs : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
+structure Done [Host] {K : Nat} (x : Ctx K) (bs : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   pc : st.pc = retOf x.m0
   rsp : rspOf st.data = rspOf x.m0 + 8#64
   regs : ∀ g, calleeSaved g = true → st.data.regs.get64 g = x.m0.regs.get64 g
@@ -112,9 +112,9 @@ theorem FoldsAt.agree {K : Nat} {y : Lay K} {s n : Nat} {bs : List (BitVec 64 ×
   exact ⟨tn, rfl, fun u hu ↦ foldAt_move (h1 u hu) (ho u hu) (hb _ (blks_mem y tn s hu).1) (hb _ (blks_mem y tn s hu).2), h2⟩
 
 section
-variable {K : Nat} [Kraken.Labels] {x : Ctx K} {n : Nat} {bs : List (BitVec 64 × Nat)}
+variable {K : Nat} [Host] {x : Ctx K} {n : Nat} {bs : List (BitVec 64 × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two groups' places in the output are apart. -/
 theorem outA_apart {K : Nat} {y : Lay K} (h : NoWrap y.buf (56 * y.gs.length)) {t t' : Nat} (ht : t < y.gs.length) (ht' : t' < y.gs.length) {q : BitVec 64}
     (hq : InRange (y.outA t) 56 q) (hq' : InRange (y.outA t') 56 q) : t = t' := by
@@ -133,7 +133,7 @@ variable {K : Nat} [Host] {x : Ctx K} {n : Nat} {bs : List (BitVec 64 × Nat)} {
 
 omit [Host] in
 /-- **One more group is done.** -/
-theorem Mids.step [Kraken.Labels] (hx : x.Ok) {d0 : DataMem} (h : Mids x n bs d0) (hn : x.start + n < x.stop) {T N : BitVec 64} {d : DataMem}
+theorem Mids.step [Host] (hx : x.Ok) {d0 : DataMem} (h : Mids x n bs d0) (hn : x.start + n < x.stop) {T N : BitVec 64} {d : DataMem}
     (hD : DoneT x bs d0 (x.start + n) T N d) : Mids x (n + 1) (x.y.nB (x.start + n) N :: x.y.tB (x.start + n) T :: bs) d := by
   have hle := hx.le
   obtain ⟨⟨tn, hbs, h1, h2, h2'⟩, h3, h4, h5⟩ := h

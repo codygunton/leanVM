@@ -31,7 +31,7 @@ public section
 /-! ## The entry -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {table : List K} {point : List E} {m : MachineData}
 
 /-- **The pool's bytes at the entry**, from the precondition. -/
@@ -74,7 +74,7 @@ end
 /-! ## The way to the dispatch -/
 
 section
-variable [Kraken.Labels] {S : Nat} {σ : RtState} {X : Disp} {m0 : MachineData} {dz d : DataMem} {data : BitVec 64} {n : Nat}
+variable [Host] {S : Nat} {σ : RtState} {X : Disp} {m0 : MachineData} {dz d : DataMem} {data : BitVec 64} {n : Nat}
   {lines : Nat → BitVec 64 × Nat}
 
 /-- The publication leaves the workers' array alone. -/
@@ -122,7 +122,7 @@ theorem AtGo.callSince (h : AtGo i k rt S σ X lines m0 σc linesc pt table.leng
 
 omit [Host] in
 /-- The job's bytes are data memory. -/
-theorem _root_.ProverAsm.Runtime.MleInv.job_mapped [Kraken.Labels] {y : MleLayout} {d : DataMem} (h : MleInv y d) {q : BitVec 64}
+theorem _root_.ProverAsm.Runtime.MleInv.job_mapped [Host] {y : MleLayout} {d : DataMem} (h : MleInv y d) {q : BitVec 64}
     (hq : MleJob y q) : (d.get? q).isSome := by
   rcases hq with hq | (hq | hq | hq) | ⟨w, hw, hq⟩ | hq | hq | hq
   · exact BarFix.mapped h.slots_mapped hq
@@ -136,7 +136,7 @@ theorem _root_.ProverAsm.Runtime.MleInv.job_mapped [Kraken.Labels] {y : MleLayou
 
 omit [Host] in
 /-- They are among the bytes that the trampoline's contract names. -/
-theorem mleJob_sub [Kraken.Labels] {y : MleLayout} {cell q : BitVec 64} (hq : MleJob y q) : MleJ y cell q := by
+theorem mleJob_sub [Host] {y : MleLayout} {cell q : BitVec 64} (hq : MleJob y q) : MleJ y cell q := by
   rcases hq with hq | hq | hq | hq | hq | hq
   · exact .inl hq
   · exact .inr (.inl hq)

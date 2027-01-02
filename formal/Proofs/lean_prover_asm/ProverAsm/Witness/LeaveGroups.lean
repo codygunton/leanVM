@@ -116,7 +116,7 @@ theorem gotAddr_eq : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 *
   decide +kernel
 
 /-- The entry: RDI the state. -/
-def m0 : MachineData := { regs := { rsp := UInt64.ofBitVec rsp, rdi := UInt64.ofBitVec sa }, dmem := dm }
+def m0 : MachineData := { regs := { rsp := UInt64.ofBitVec rsp, rdi := UInt64.ofBitVec sa }, dmem := dm, fsBase := 0 }
 
 theorem rtPre : RtPre rt 64 σ m0 := by
   have hst : StackOk m0 64 :=
@@ -163,7 +163,7 @@ abbrev regs : List (BitVec 64 × Nat) := [(0x80370, 24), (sa, 104), (ob, 16), (v
 theorem addr_one : (Kraken.label! oneLabel).toBitVec = 0x80370 := by decide
 
 theorem tableRegions_eq : Statement.tableRegions leaveGroupsRodata ++ (reg m0 .rdi, 104) ::
-    (bufs.op, 16 * st.ones.length) :: bufs.blocks = regs := by
+    (bufs.onesRegion st ++ bufs.blocks) = regs := by
   simp only [Statement.tableRegions, leaveGroupsRodata, List.map_cons, List.map_nil, addr_one]; rfl
 
 /-- `F192::ONE` at its label. -/

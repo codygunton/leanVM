@@ -40,7 +40,7 @@ open LeanVM.Parameters (E)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`start` leading to the streams' loop** from the `k`th stream record, the value counts from
 the `ke`th and the values from the `kv`th, the witness `w` so far, one stream per record before
@@ -59,7 +59,7 @@ def SPos (c : SC) (g : Nat → BitVec 64) (k : Nat) : Prop :=
 /-- **`ALLOC_FAILED`** in `vec_with`'s or `string_of`'s result at `16(%rsp)`: the word at `16` all
 ones (the ghost `j`), the status's bytes at `24`. -/
 def AllocFailedAt (c : SC) (g : Nat → BitVec 64) (d : MachineData) (j : Nat) : Prop :=
-  g j = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt d.dmem (c.base + BitVec.ofNat 64 24 + 8#64) [4, 0, 0, 0]
+  g j = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt d.dmem (c.base + BitVec.ofNat 64 24 + 8#64) [4, 0, 0, 0] ∧ Host.refuses
 
 /-- **A `Vec` `vec_with` made** at `16(%rsp)` (ghosts `69` to `71`) of capacity `n`, elements of
 `size` bytes: length `0`, the pointer not `0` and aligned to `8`. -/
@@ -83,7 +83,7 @@ def PSo (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (w : List (String × List (List E))) (k ke kv : Nat),
     LS c o names prog byPc w k ke kv ∧ SPos c g k ∧ LeftAt c g ke kv ∧
     (c.A.streams[k]!).1 < names.length ∧ (g 87).toNat = (c.A.streams[k]!).2 ∧
-    (((g 89).toNat = 2 ^ 64 - 1 ∧ (g 90).toNat % 2 ^ 32 = allocFailed ∧ GCore c g d names prog byPc w []) ∨
+    (((g 89).toNat = 2 ^ 64 - 1 ∧ (g 90).toNat % 2 ^ 32 = allocFailed ∧ Host.refuses ∧ GCore c g d names prog byPc w []) ∨
       (NameStr d.dmem (g 89).toNat (g 90).toNat (g 91).toNat names[(c.A.streams[k]!).1]! ∧
         GCore c g d names prog byPc w (vecBlock 1 (g 89).toNat (g 90).toNat)))
 
@@ -245,7 +245,7 @@ ghost `29`); the names', the instructions', the hint map's, the witness's blocks
 `start`'s; the hint map's table well formed; the witness `w`. -/
 def GFail (c : SC) (g : Nat → BitVec 64) (d : MachineData) (more : List HeapBlock) : Prop :=
   ∃ (o : List Bool) (s : Nat) (w : List (String × List (List E))),
-    Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+    Fails c o s ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c (nameOpBlocks g ++ hintsBlocks d.dmem c.mapA ++
       wBlocks d.dmem (g 53).toNat (g 54).toNat (g 52).toNat ++ more) d ∧
     HintsTableOk d.dmem c.mapA ∧ WitVec d.dmem g w

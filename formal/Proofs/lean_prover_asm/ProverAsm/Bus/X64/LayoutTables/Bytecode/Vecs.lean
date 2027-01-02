@@ -63,7 +63,7 @@ theorem e1_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 e2
       (fun g d => Held rt σ0 m0 304 (PE m0) (rB [] [] []) [(g 50, 24), (g 51, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wE1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0

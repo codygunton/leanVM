@@ -47,7 +47,7 @@ abbrev AtL [Host] (k S : Nat) (σ0 : RtState) (m0 : MachineData) (c : Cut2)
 
 /-- The regions the precondition places apart. -/
 def preRegs [Kraken.Labels] (m0 : MachineData) (ly : Layer) (b : LayerBufs) : List (BitVec 64 × Nat) :=
-  ProverAsm.Statement.tableRegions leaveGroupsRodata ++ (reg m0 .rdi, 104) :: (b.op, 16 * ly.ones.length) :: b.blocks
+  ProverAsm.Statement.tableRegions leaveGroupsRodata ++ (reg m0 .rdi, 104) :: (b.onesRegion ly ++ b.blocks)
 
 /-- The groups' bytes as at the entry. -/
 def GrpKept (m0 : MachineData) (b : LayerBufs) (d : MachineData) : Prop :=
@@ -128,8 +128,7 @@ theorem Inp.frame_stack (hS : 256 ≤ S) {a : BitVec 64} (h1 : (rspOf m0).toNat 
 omit I in
 /-- A byte of the state's blocks is a region of the precondition's. -/
 theorem blocks_regs {x : BitVec 64 × Nat} (hx : x ∈ b.blocks) : x ∈ preRegs m0 ly b := by
-  simp only [preRegs, List.mem_append, List.mem_cons]
-  exact .inr (.inr (.inr hx))
+  exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_right _ hx))
 
 /-- A byte the precondition places apart from the blocks is not in them. -/
 theorem Inp.not_blocks {x : BitVec 64 × Nat} (hx : x ∈ preRegs m0 ly b) (hnb : x ∉ b.blocks) {i : Nat}

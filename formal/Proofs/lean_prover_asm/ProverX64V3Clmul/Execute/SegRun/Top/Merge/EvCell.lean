@@ -105,7 +105,7 @@ end
 /-! ## What the code computes -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **A page's slot**: the page table's address and eight times the cell's page index. -/
 theorem slot_eval {b k : Sym} {pt : BitVec 64} {a : Nat} (hb : b.eval E = pt) (hk : k.eval E = BitVec.ofNat 64 a)

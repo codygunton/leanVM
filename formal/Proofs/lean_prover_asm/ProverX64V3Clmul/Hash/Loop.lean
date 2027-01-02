@@ -22,7 +22,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A byte loaded. -/
 theorem load1 (r : Nat) : env.load r 0 1 = BitVec.ofNat 64 ((env.mem0.get? (env.base r)).getD 0).toNat := by
@@ -75,7 +75,7 @@ end
 
 /-! ## Memory -/
 
-variable [Kraken.Labels] {C : Copy} {c : Ctx C} {d d' : MachineData} {T T' : Tab C}
+variable [Host] {C : Copy} {c : Ctx C} {d d' : MachineData} {T T' : Tab C}
 
 /-- The in-place path's table has at least four buckets. -/
 theorem Ip.m3 (he : Entry c) {x1 x2 x3 cp : BitVec 64} (h : Ip c x1 x2 x3 cp d) : 3 ≤ c.t.mask := by

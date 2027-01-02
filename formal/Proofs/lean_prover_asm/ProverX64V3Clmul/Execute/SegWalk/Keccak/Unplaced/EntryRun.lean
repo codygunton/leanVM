@@ -54,7 +54,7 @@ theorem wordAt_lo {d : DataMem} {a : BitVec 64} {n n' v : Nat} (h : WordAt d a (
   rw [← h.2, wordOf_add, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (wordOfN_lt _ _ _)]
 
 /-- `!b`'s value. -/
-theorem eval_not [Kraken.Labels] {env : Env} (b : SBool) : (SBool.not b).eval env = !(b.eval env) :=
+theorem eval_not [Host] {env : Env} (b : SBool) : (SBool.not b).eval env = !(b.eval env) :=
   rfl
 
 /-- **Cell `i`'s lanes** (`i < 13`) name lanes below `25`. -/
@@ -63,7 +63,7 @@ theorem cellLanes_lt : ∀ odd : Bool, ∀ i < 13,
   decide
 
 /-- **A cell's lane `hi` as the entry copies it**: the output's lane, or `0`. -/
-theorem laneSym_eval [Kraken.Labels] {env : Env} {o : KeccakState}
+theorem laneSym_eval [Host] {env : Env} {o : KeccakState}
     (hL : ∀ l (hl : l < 25), (Sym.load 0 (856 + 8 * l) 8).eval env = o[l].toBitVec)
     (odd hi : Bool) {i : Nat} (hi13 : i < 13) :
     (laneSym odd hi i).eval env =

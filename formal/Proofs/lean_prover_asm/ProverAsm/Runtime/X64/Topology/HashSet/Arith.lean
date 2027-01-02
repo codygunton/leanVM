@@ -103,7 +103,7 @@ def capB (b : BitVec 64) : BitVec 64 :=
     (BinOp.apply .shr .W64 b (BitVec.ofNat 64 3))
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem rS_eval (x : Sym) : (rS x).eval env = rB (x.eval env) := rfl
 
@@ -311,7 +311,7 @@ theorem capB_eq {add : Nat} {b : BitVec 64} (h : BOk add b) :
 /-! ## The block's size -/
 
 section
-variable [Kraken.Labels] {env : Env} {b : Sym}
+variable [Host] {env : Env} {b : Sym}
 
 /-- No carry of a product: it is exact. -/
 theorem mulC64 {a b : Sym} (h : (SBool.cmp .mulC .W64 a b).eval env = false) :

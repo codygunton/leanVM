@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt TableMem)
 public section
 
 section
-variable [Kraken.Labels] {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {t : Option GPowHdr} {d : DataMem}
+variable [Host] {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {t : Option GPowHdr} {d : DataMem}
 
 /-- **The ready state at a legal call, from the state without `words`** and the clauses `safe` and `keys` of `LegalCall`. -/
 theorem readyCall_of_frozen (h : ReadyStateFrozen σ tb cell off M d) (hs : MemSafe proveImageAll σ M) (hk : ∀ p, M p → ¬ InRange (ProverX64V3Clmul.Shim.StartK.keysCell tb) 24 p)

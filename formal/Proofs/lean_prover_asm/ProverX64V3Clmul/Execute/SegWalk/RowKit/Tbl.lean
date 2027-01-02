@@ -31,7 +31,7 @@ structure DT.Ok (T : DT) : Prop where
   ht : T.t < 6
   hoff : T.off = rowsOff T.t
   hrb : T.rb = rowBytes T.t
-  rowOff_eval : ∀ [Kraken.Labels] (E : Env) (x : Sym) (n : Nat), x.eval E = BitVec.ofNat 64 n →
+  rowOff_eval : ∀ [Host] (E : Env) (x : Sym) (n : Nat), x.eval E = BitVec.ofNat 64 n →
     n < chunkRows → (T.rowOff x).eval E = BitVec.ofNat 64 (rowBytes T.t * n)
   /-- The drain's `Drain` iterator in the frame below the rows' area. -/
   hdv : T.dv + 40 ≤ 1160 := by decide

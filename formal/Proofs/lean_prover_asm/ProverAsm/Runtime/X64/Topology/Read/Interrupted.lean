@@ -30,7 +30,7 @@ sym_walk wIntr := run ProverX64V3Clmul.Runtime.IsInterrupted.code
 public section
 
 /-- A byte test, `test %al, %al`. -/
-theorem zero8 [Kraken.Labels] {env : Env} {a : Sym} : (SBool.cmp .eq .W8 (.bin .and .W8 a a) (.lit 0)).eval env =
+theorem zero8 [Host] {env : Env} {a : Sym} : (SBool.cmp .eq .W8 (.bin .and .W8 a a) (.lit 0)).eval env =
     decide ((a.eval env).setWidth 8 = 0#8) := by
   have h : (((a.eval env).setWidth 8 &&& (a.eval env).setWidth 8).setWidth 64).setWidth 8 =
       (a.eval env).setWidth 8 := by

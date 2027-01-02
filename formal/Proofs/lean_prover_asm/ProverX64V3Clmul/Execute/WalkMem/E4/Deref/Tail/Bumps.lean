@@ -185,7 +185,7 @@ theorem page_lt {x : Mem GPow} {d : DataMem} {ma : BitVec 64} {hm : MemHdrs}
 
 omit [Host] in
 /-- `used ≤ a`, as the walk's check (`usedLe`) evaluates it. -/
-theorem usedLe_eval [Kraken.Labels] {env : Env} {r : Reg64} {a u : Nat}
+theorem usedLe_eval [Host] {env : Env} {r : Reg64} {a u : Nat}
     (hu : env.load 2 736 8 = BitVec.ofNat 64 u) (hr : env.regs r = BitVec.ofNat 64 a)
     (hu64 : u < 2 ^ 64) (ha : a < 2 ^ 64) : (usedLe r).eval env = decide (u ≤ a) :=
   grow_eval (t := .reg r) hu hr hu64 ha
@@ -375,7 +375,7 @@ theorem bump2 (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
 
 omit [Host] in
 /-- The row count's test (`movzwl 1608(%rsp)`; `test $16383`): its low 14 bits zero. -/
-theorem chunkTest_eval [Kraken.Labels] {env : Env} {n : Nat}
+theorem chunkTest_eval [Host] {env : Env} {n : Nat}
     (h : env.load 0 1616 2 = BitVec.ofNat 64 (n % 256 ^ 2)) :
     (SBool.cmp .eq .W32 (.bin .and .W32 (.un (.zext .W16) .W32 (.load 0 1616 2)) (.lit 16383))
       (.lit 0)).eval env = decide (n % chunkRows = 0) := by

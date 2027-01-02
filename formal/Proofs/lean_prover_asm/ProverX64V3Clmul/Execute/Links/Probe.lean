@@ -115,7 +115,7 @@ theorem ProbeAt.of_same (h : ProbeAt L F a ctrl t c st0) (hs : SameX L st0 st) :
 /-! ## Leaves -/
 
 /-- A leaf without writes keeps memory, RSP, R14 and the registers `ks`. -/
-theorem leaf_same [Kraken.Labels] {sz : Nat} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+theorem leaf_same [Host] {sz : Nat} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
     {ret : BitVec 64} {S : SState} {ks : List Reg64} {vr : List (RegMm × List Sym)}
     {rv : List (Reg64 × Sym)} {st st' : MachineData} (hwf : (lenv F a sz st rs ro ret).WFRo)
     (h : OkAt (lenv F a sz st rs ro ret) true 8 ks vr rv [] S st') (hrsp : rspOf st = F + 8#64)
@@ -125,7 +125,7 @@ theorem leaf_same [Kraken.Labels] {sz : Nat} {rs : List (BitVec 64 × Nat)} {ro 
   · rw [h.r14 rfl, lenv_base1, h14]
 
 /-- A leaf without writes that keeps XMM0 and XMM1. -/
-theorem leaf_sameX [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {ro : List Nat} {S : SState}
+theorem leaf_sameX [Host] {rs : List (BitVec 64 × Nat)} {ro : List Nat} {S : SState}
     {ks : List Reg64} {vr : List (RegMm × List Sym)} {rv : List (Reg64 × Sym)}
     {st st' : MachineData} (hwf : (lenv F a L.sz st rs ro).WFRo)
     (h : OkAt (lenv F a L.sz st rs ro) true 8 ks vr rv [] S st') (hrsp : rspOf st = F + 8#64)

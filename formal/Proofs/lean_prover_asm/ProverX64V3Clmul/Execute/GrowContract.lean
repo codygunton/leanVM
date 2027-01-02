@@ -105,7 +105,7 @@ def GrowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h len, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! entryLabel) (GrowPre rt S σ h len) (GrowPost rt S σ h len)
 
 /-- `Mem::grow`'s postcondition, the hole left alone (`HoleKept`). -/
-def GrowHolePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (len : Nat)
+def GrowHolePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (len : Nat)
     (m m' : MachineData) : Prop := GrowPost rt S σ h len m m' ∧ HoleKept m m'
 
 /-- **The contract of `Mem::grow` with the hole left alone.** -/

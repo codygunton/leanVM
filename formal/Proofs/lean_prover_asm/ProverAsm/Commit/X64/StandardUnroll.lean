@@ -55,7 +55,7 @@ end
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The pools `b8 + q` reads. -/
 def unrollTables (q : Nat) : List (Label × List UInt8) :=
@@ -72,7 +72,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData} {B : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData} {B : BitVec 64}
 
 /-- Memory after a block whose writes are all in region `r`, below `n`, of an environment whose region `r` is `n`
 bytes at `a`. -/
@@ -87,7 +87,7 @@ theorem same_region {env : Env} {S' : SState} {d' : MachineData} {r : Nat} {a : 
   rw [inRange_iff hnw]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem alias_unroll {q : Nat} (hq : q = 0 ∨ q = 1 ∨ q = 2) (B : BitVec 64) :
     B = B + BitVec.ofNat 64 (8 * (16 * q)) + BitVec.ofInt 64 (-(128 * q : Int)) := by
   have e : BitVec.ofInt 64 (-(128 * q : Int)) = -BitVec.ofNat 64 (8 * (16 * q)) := by
@@ -95,22 +95,22 @@ theorem alias_unroll {q : Nat} (hq : q = 0 ∨ q = 1 ∨ q = 2) (B : BitVec 64) 
   rw [e]
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem getD_mem {n : Nat} (h : n < 12) : standardTables.getD n default ∈ standardTables := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [standardTables, ProverAsm.Statement.Commit.X64.standardPools]; omega)]
   exact List.getElem_mem _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pools_align : ∀ n < 12, tableAlign (standardTables.getD n default).1 = 32 := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pools_words : ∀ q < 3, ∀ u < 4, ∀ p ∈ (pow4 (4 * q + u)).zipIdx, ∀ i < 8,
     (standardTables.getD (4 * q + u) default).2[8 * p.2 + i]? = some (byteOf (BitVec.ofNat 64 p.1) i) := by
   decide +kernel
 
 /-- **`b8 + q`'s environment**: well formed, and the state it starts from, with the block at `8(%rsp)` and, from
 `b9` on, in RCX. -/
-theorem unroll_match [Host] (c : Env0 rt S σ0 dim m0) {q : Nat} (hq : q < 3) {d : MachineData}
+theorem unroll_match (c : Env0 rt S σ0 dim m0) {q : Nat} (hq : q < 3) {d : MachineData}
     (hF : FillSt rt S σ0 dim m0 σ B d) (hdq : 16 * (q + 1) ≤ dim) (hrcx : q ≠ 0 → reg d .rcx = B) :
     (unrollEnv m0 d B q).WFRo ∧ Match (unrollEnv m0 d B q) (unrollS q) d := by
   have hnw := hF.blk.nowrap
@@ -176,7 +176,7 @@ theorem unroll_match [Host] (c : Env0 rt S σ0 dim m0) {q : Nat} (hq : q < 3) {d
     rfl (hT 2 (by decide)) (hkw 2 (by decide))) rfl (hT 3 (by decide)) (hkw 3 (by decide))
 
 /-- **`b8 + q`'s stores**: `FillSt` kept, the words `16 q` to `16 q + 15` written. -/
-theorem unroll_mem [Host] (c : Env0 rt S σ0 dim m0) {q : Nat} (hdq : 16 * (q + 1) ≤ dim) {d d' : MachineData}
+theorem unroll_mem (c : Env0 rt S σ0 dim m0) {q : Nat} (hdq : 16 * (q + 1) ≤ dim) {d d' : MachineData}
     {S' : SState} (hF : FillSt rt S σ0 dim m0 σ B d) (hfill : Filled d.dmem B (16 * q))
     (hwf : (unrollEnv m0 d B q).WFRo) (hm : Match (unrollEnv m0 d B q) S' d')
     (hmem : S'.mem.all (fun w => w.r == 1 && w.n == 8 && w.off % 8 == 0 && w.off < 128) = true)
@@ -426,11 +426,11 @@ theorem fill_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st :
       (frame_wf c hc3.traj (Host.addrOf (k + b139Offset + b139.length)).toBitVec) (fun _ _ => rfl)
       (hpc3.trans (hp.label label_109_at)) (frame_match hc3.rsp _) fun s' hm' hpc' => ?_
     rw [stop1_exit] at hpc'
-    have hF : F := by
-      rcases h.res with ⟨-, h', -⟩ | ⟨h', -⟩
-      · exact h'
+    have hF : F ∧ Host.refuses := by
+      rcases h.res with ⟨-, h', -, hr⟩ | ⟨h', -⟩
+      · exact ⟨h', hr⟩
       · exact absurd hB h'
-    exact .done _ (.inr (stop_alloc hF hpc'.1 (hm'.regs .rdi _ stop1_rdi)))
+    exact .done _ (.inr (stop_alloc hF.1 hpc'.1 (hm'.regs .rdi _ stop1_rdi) hF.2))
   simp only [hB, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc3
   obtain ⟨hne, hnw, hfr, hal8, hlive⟩ : reg st.data .rax ≠ 0 ∧ NoWrap (reg st.data .rax) (8 * dim) ∧
       (∀ i < 8 * dim, σ0.own (reg st.data .rax + BitVec.ofNat 64 i) ∨

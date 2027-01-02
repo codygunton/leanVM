@@ -25,7 +25,7 @@ the base (`pp_endsL`).
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure (pp BsInv bs_init bs_step bs_final)
 open ProverAsm.Bus.X64.Coarsen (add64 sub64 and64 shr1 shl4 eq64 ult64 shl4_toNat)
@@ -142,22 +142,22 @@ theorem loT_val (p y : BitVec 64) :
     BinOp.apply .add .W64 p (BinOp.apply .shl .W64 y (BitVec.ofNat 64 4)) = p + BitVec.ofNat 64 (16 * y.toNat) := by
   rw [add64, shl4, run_at]
 
-theorem midT_eval [Kraken.Labels] {env : Env} (P Z Y : Sym)
+theorem midT_eval [Host] {env : Env} (P Z Y : Sym)
     (h : 16 * ((Y.eval env).toNat + (Z.eval env).toNat / 2) < 2 ^ 64) :
     (midT P Z Y).eval env = P.eval env + BitVec.ofNat 64 (16 * ((Y.eval env).toNat + (Z.eval env).toNat / 2)) :=
   midT_val _ _ _ h
 
-theorem loT_eval [Kraken.Labels] {env : Env} (P Y : Sym) :
+theorem loT_eval [Host] {env : Env} (P Y : Sym) :
     (loT P Y).eval env = P.eval env + BitVec.ofNat 64 (16 * (Y.eval env).toNat) :=
   loT_val _ _
 
 /-- A step's new size. -/
-theorem szT_eval [Kraken.Labels] {env : Env} : (szT.eval env).toNat = (env.vars 30).toNat - (env.vars 30).toNat / 2 := by
+theorem szT_eval [Host] {env : Env} : (szT.eval env).toNat = (env.vars 30).toNat - (env.vars 30).toNat / 2 := by
   show (BinOp.apply .sub .W64 _ (BinOp.apply .shr .W64 _ (BitVec.ofNat 64 1))).toNat = _
   rw [sub64, shr1, szT_toNat]; rfl
 
 /-- A step's test: more than one run left after it. -/
-theorem step_cond [Kraken.Labels] {env : Env} :
+theorem step_cond [Host] {env : Env} :
     SBool.eval env (.and (.not (.cmp .ult .W64 szT (.lit 1))) (.not (.cmp .eq .W64 szT (.lit 1)))) =
       decide (1 < (env.vars 30).toNat - (env.vars 30).toNat / 2) := by
   show (!CmpOp.apply .ult .W64 (szT.eval env) (BitVec.ofNat 64 1) &&
@@ -166,7 +166,7 @@ theorem step_cond [Kraken.Labels] {env : Env} :
   rfl
 
 /-- A step's new low end: kept when the run read ends past the base. -/
-theorem r11T_eval [Kraken.Labels] {env : Env} {e : Nat} (he : env.load 10 8 8 = BitVec.ofNat 64 e)
+theorem r11T_eval [Host] {env : Env} {e : Nat} (he : env.load 10 8 8 = BitVec.ofNat 64 e)
     (he64 : e < 2 ^ 64) (hno : (env.vars 30).toNat / 2 + (env.vars 29).toNat < 2 ^ 64) :
     (r11T.eval env).toNat = if (env.vars 4).toNat < e then (env.vars 29).toNat
       else (env.vars 29).toNat + (env.vars 30).toNat / 2 := by
@@ -180,7 +180,7 @@ theorem r11T_eval [Kraken.Labels] {env : Env} {e : Nat} (he : env.load 10 8 8 = 
     rw [add64, shr1, add_toNat (by rw [shr1_toNat]; omega), shr1_toNat, Nat.add_comm]
 
 /-- The last step: the low end, plus one when its run ends at or before the base. -/
-theorem fT_eval [Kraken.Labels] {env : Env} {e : Nat} (he : env.load 10 8 8 = BitVec.ofNat 64 e)
+theorem fT_eval [Host] {env : Env} {e : Nat} (he : env.load 10 8 8 = BitVec.ofNat 64 e)
     (he64 : e < 2 ^ 64) (hno : (env.vars 29).toNat + 1 < 2 ^ 64) :
     (fT.eval env).toNat = (env.vars 29).toNat + if e ≤ (env.vars 4).toNat then 1 else 0 := by
   show (BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (env.vars 29) (BitVec.ofNat 64 18446744073709551615))
@@ -204,6 +204,7 @@ theorem fT_eval [Kraken.Labels] {env : Env} {e : Nat} (he : env.load 10 8 8 = Bi
 section
 variable [Host] {k S n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-! ## The runs in memory -/
 
@@ -346,7 +347,7 @@ with more. -/
 theorem c0_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c0 (fun g d => Bs S n m0 g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH j5 (fun g d => Bs S n m0 g d ∧ Q5 identity base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH s4 (fun g d => Bs S n m0 g d ∧ Q4 identity base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH s3 (fun g d => Bs S n m0 g d ∧ Q3 identity base m0 g d) g' st') st := by
@@ -360,7 +361,7 @@ theorem c0_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
       identity.length = v := fun v hv h => by
     have := congrArg BitVec.toNat (beq_iff_eq.mp h)
     rwa [hL, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv] at this
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC0 ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC0 ⟨trivial, trivial, trivial, trivial⟩ ?_
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match (c0.envAt k g st.data) Sy st'.data →
       Kept m0.dmem st'.data.dmem := fun hm => hA.kept.trans (hm.kept_ro hA.wf)
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -440,7 +441,7 @@ theorem c0_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
 theorem s3_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH s3 (fun g d => Bs S n m0 g d ∧ Q3 identity base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       (At2 k m0 440 (Out S n m0) NoH s3 (fun g d => Bs S n m0 g d ∧ Q3 identity base m0 g d) g' st' ∧
         (g' 30).toNat < (g 30).toNat) ∨
       At2 k m0 440 (Out S n m0) NoH s4 (fun g d => Bs S n m0 g d ∧ Q4 identity base m0 g d) g' st') st := by
@@ -460,7 +461,7 @@ theorem s3_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
   rw [endsL_getD hml] at hinv'
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match (s3.envAt k g st.data) Sy st'.data →
       Kept m0.dmem st'.data.dmem := fun hm => hA.kept.trans (hm.kept_ro hA.wf)
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wS3 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wS3 ⟨trivial, trivial, trivial⟩ ?_
   have e30 : (gOf σS3 (s3.envAt k g st.data) 30).toNat = (g 30).toNat - (g 30).toNat / 2 := by
     rw [gOf_lookup (T := szT) rfl, szT_eval]; rfl
   have e29 : (gOf σS3 (s3.envAt k g st.data) 29).toNat = if base < identity[(g 29).toNat + (g 30).toNat / 2].2 then
@@ -517,7 +518,7 @@ theorem s3_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
 theorem s4_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH s4 (fun g d => Bs S n m0 g d ∧ Q4 identity base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH j5 (fun g d => Bs S n m0 g d ∧ Q5 identity base m0 g d) g' st') st := by
   obtain ⟨hB, ⟨h112, h113⟩, hinv, h31⟩ := hA.p
   have hs := sorted_endsL hI.sorted
@@ -531,7 +532,7 @@ theorem s4_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
   have hf := fT_eval (env := s4.envAt k g st.data) hE (end_lt hI hlo)
     (by show (g 29).toNat + 1 < 2 ^ 64; omega)
   simp only [show ∀ j, (s4.envAt k g st.data).vars j = g j from fun _ => rfl, g4_base hI hA.fixed] at hf
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wS4 ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wS4 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hok : edgeOk2 σJ5 s4 j5 10 wS4.S0 [(0, 0, 440)] = true := by decide +kernel
   have hkp : [18, 19, 20, 21, 22, 23, 24, 27].all (fun j => σJ5.lookup j == none) = true := by decide +kernel

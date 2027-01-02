@@ -25,7 +25,7 @@ variable [Host] {x : Cx} {A : OpenAddrs} {I : OpenIn} {k : Nat} {tr : MachineSta
 
 omit [Host] in
 /-- The division's ghosts are not the chunk's. -/
-theorem P96.set [Kraken.Labels] {g g' : Nat → BitVec 64} {d : MachineData} (hP : P96 x A I t g d) (e : ∀ j, j ≠ 86 → j ≠ 87 → g' j = g j) :
+theorem P96.set [Host] {g g' : Nat → BitVec 64} {d : MachineData} (hP : P96 x A I t g d) (e : ∀ j, j ≠ 86 → j ≠ 87 → g' j = g j) :
     P96 x A I t g' d where
   keep := hP.keep
   cs := hP.cs.keep fun p hp ↦ by

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Keccak.X64.HashMany.RemExit
 public meta import ProverAsm.Keccak.X64.HashMany.RemExit
+import ProverAsm.Heavy
 
 /-!
 # An input of the remainder: its head
@@ -75,7 +76,7 @@ def remSt (m0 : MachineData) (i b : Nat) : LeanVM.Semantics.KeccakState :=
   absorbBlocks keccakF (input (dataB m0) (lenN m0) i) b (stW m0)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At the whole-block loop's head**: input `i`, block `b`, the lanes the first `b` blocks
 absorbed. -/
@@ -226,22 +227,22 @@ theorem eq_iff (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = true ↔ x.toNat =
 set_option maxHeartbeats 0 in
 sym_walk wIn := run code (jumpTable code) [1880, 1964] iC.i iC.S
 
-theorem in_tail_ok : edgeOk2 σst iC tC 10 wIn.S4 [(9, 0, 3136)] = true := by decide +kernel
+theorem in_tail_ok : edgeOk2 σst iC tC 10 wIn.S4 [(9, 0, 3136)] = true := by heavy_decide
 
-theorem in_block_ok : edgeOk2 σb0 iC bC 10 wIn.S5 [(9, 0, 3136)] = true := by decide +kernel
+theorem in_block_ok : edgeOk2 σb0 iC bC 10 wIn.S5 [(9, 0, 3136)] = true := by heavy_decide
 
-theorem sv_st_low : ∀ j < 50, sv σst j = .var j := by decide +kernel
+theorem sv_st_low : ∀ j < 50, sv σst j = .var j := by heavy_decide
 
-theorem sv_b0_low : ∀ j < 50, sv σb0 j = .var j := by decide +kernel
+theorem sv_b0_low : ∀ j < 50, sv σb0 j = .var j := by heavy_decide
 
-theorem sv_st_lane : ∀ q < 25, sv σst (100 + q) = .load 1 (8 * q) 8 := by decide +kernel
+theorem sv_st_lane : ∀ q < 25, sv σst (100 + q) = .load 1 (8 * q) 8 := by heavy_decide
 
-theorem sv_b0_lane : ∀ q < 25, sv σb0 (100 + q) = .load 1 (8 * q) 8 := by decide +kernel
+theorem sv_b0_lane : ∀ q < 25, sv σb0 (100 + q) = .load 1 (8 * q) 8 := by heavy_decide
 
-theorem sv_st_in : sv σst 70 = .var 70 ∧ sv σst 71 = .var 71 := by decide +kernel
+theorem sv_st_in : sv σst 70 = .var 70 ∧ sv σst 71 = .var 71 := by heavy_decide
 
 theorem sv_b0_in : sv σb0 70 = .var 70 ∧ sv σb0 71 = .var 71 ∧ sv σb0 72 = .lit 0 ∧
-    sv σb0 73 = .bin .sub .W64 (.var 71) (.lit 128) := by decide +kernel
+    sv σb0 73 = .bin .sub .W64 (.var 71) (.lit 128) := by heavy_decide
 
 section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}

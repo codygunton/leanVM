@@ -88,7 +88,7 @@ def pageW (cells : Nat → Cell) (j : Nat) : BitVec 64 :=
 /-! ## The frame -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The ghosts that are not the entry's. -/
 def gx (s : Bool) (j : Nat) : BitVec 64 :=
@@ -207,7 +207,7 @@ theorem index_at {d : DataMem} {a : BitVec 64} {h : IndexHdr} {t : Index} (h1 : 
 /-! ## The frame's words -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem ev_eq (e : Env) : ∀ s : Sym, plain s = true → s.eval e = ev e.vars e.base s
   | .lit _, _ => rfl
@@ -229,13 +229,13 @@ theorem ev_eq (e : Env) : ∀ s : Sym, plain s = true → s.eval e = ev e.vars e
   | .tern _ _ _ _ _, h => by cases h
   | .ite _ _ _, h => by cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The cut's words in the frame. -/
 theorem w1216_cases : ∀ w ∈ w1216, (w.r = 0 ∧ w.n = 8 ∧ w.off % 8 = 0 ∧ w.off + 8 ≤ 2896 ∧ fwS (w.off / 8) = some w.v ∧ plain w.v = true) ∨ w = ⟨0, 2896, 8, .var 16⟩ ∨
     w = ⟨0, 1080, 4, .lit 0⟩ ∨ w = ⟨0, 1084, 4, .lit 0⟩ ∨ w = ⟨0, 1088, 4, .un .trunc .W32 (.var 30)⟩ ∨ (w.r ≠ 0 ∧ (w ∈ gotWs ∨ w ∈ anonWords)) := by
   decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The words that the cut does not name. -/
 theorem fwS_none : (∀ j ∈ [135, 136, 187, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 274, 275, 276, 277, 278, 279, 282], fwS j = none) ∧
     (∀ j < 64, fwS (210 + j) = none) ∧ fwS 188 = some (.var 170) := by

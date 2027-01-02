@@ -61,6 +61,7 @@ def eSig : RtState where
 def mEntry : MachineData where
   regs := { rsp := 0x1FFF8, rdi := 0x10F40, rsi := 0x58800, rdx := 2, rbx := 0x58800 }
   dmem := eD
+  fsBase := 0
 
 end
 

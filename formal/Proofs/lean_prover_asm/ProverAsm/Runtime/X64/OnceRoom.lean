@@ -17,7 +17,7 @@ namespace ProverAsm.Runtime
 
 open NativeRustcX64
 
-variable [Kraken.Labels] {rt : Runtime} {b : Nat} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
+variable [Host] {rt : Runtime} {b : Nat} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
 
 @[expose] public section
 

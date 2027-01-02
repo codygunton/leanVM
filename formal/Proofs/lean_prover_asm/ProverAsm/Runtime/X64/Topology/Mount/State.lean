@@ -40,7 +40,7 @@ abbrev fb (m0 : MachineData) : BitVec 64 := HashSet.fr fsz m0
 abbrev pu : List (Reg64 × Nat) := [(.rbx, 608), (.r12, 616), (.r13, 624), (.r14, 632), (.r15, 640), (.rbp, 648)]
 
 /-- **The entry.** -/
-structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) : Prop where
+structure Ent [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) : Prop where
   io : IoOk rt S σ0 tb [] m0
   out : OutN σ0 S tb m0 (reg m0 .rdi) 40
   path : CallerBytes σ0 S m0 (reg m0 .rsi) (reg m0 .rdx).toNat
@@ -49,7 +49,7 @@ structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : Bit
 def WrF [Kraken.Labels] (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := scratch m0 S p ∨ FindMountG m0 p
 
 /-- **The state between two walks**, RSP `d` above the frame's base. -/
-structure Fm [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData)
+structure Fm [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData)
     (d : Nat) (σ : RtState) (L : List Blk) (ex : List (Nat × BitVec 64)) (m : MachineData) : Prop where
   body : Body rt σ0 [] (WrF S m0) R m0 σ L m
   fr : Fr fsz d ex pu [] m0 m
@@ -113,7 +113,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
   {m0 m m1 m2 : MachineData} {ex ex' : List (Nat × BitVec 64)}
 
 /-! ## The entry's facts -/
@@ -128,12 +128,12 @@ theorem Ent.random (he : Ent rt S σ0 tb m0) : RandomInit S σ0 m0 := he.keys.2.
 
 theorem Ent.img (he : Ent rt S σ0 tb m0) : TopoImage S σ0 tb m0 := he.keys.2.2.2.2.2.2.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem no_blk (p : BitVec 64) : InBlks [] p → ¬ scratchRet m0 S p := fun h ↦ absurd h not_inBlks_nil
 
 theorem osf_mem : ((Kraken.label! hrkOsFunctions).toBitVec, 8) ∈ hrkWrites := by simp [hrkWrites]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A caller's byte is not in the zone. -/
 theorem off_zone {a : BitVec 64} {n : Nat} (h : CallerBytes σ0 S m0 a n) {p : BitVec 64} (hp : InRange a n p) :
     (m0.dmem.get? p).isSome ∧ ¬ Zone σ0 [] m0 p ∧ ¬ scratchRet m0 S p := by
@@ -146,7 +146,7 @@ theorem Ent.osf (he : Ent rt S σ0 tb m0) : CallerBytes σ0 S m0 (Kraken.label! 
   obtain ⟨h1, h2, h3⟩ := he.keys.2.2.2.2.1 _ osf_mem
   exact ⟨h1, h2, fun i hi ↦ ⟨(h3 i hi).2, (h3 i hi).1⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scr_ret (h0 : StackOk m0 S) {p : BitVec 64} (hp : scratch m0 S p) : scratchRet m0 S p := by
   rw [scratch_iff h0.1] at hp
   rw [scratchRet_iff h0.1 h0.2.1]
@@ -280,7 +280,7 @@ theorem Ent.hrk_slot (he : Ent rt S σ0 tb m0) (hB : Body rt σ0 [] (WrF S m0) R
     exact hw)
   rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot's word, as a walk knows it. -/
 theorem slot_kn {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNat) :
     ∀ i < 8, d.get? (a + BitVec.ofNat 64 (0 + i)) = some (byteOf x i) := by
@@ -487,7 +487,7 @@ end
 /-! ## A call -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' tk gv : List Blk}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L L' tk gv : List Blk}
   {m0 m m1 m2 : MachineData} {ex ex' : List (Nat × BitVec 64)} {G : BitVec 64 → Prop} {d : Nat}
 
 /-- **A stretch that only reads** keeps the state. -/
@@ -555,7 +555,7 @@ theorem Fm.frameRd (h : Fm rt S σ0 R m0 d σ L ex m) (he : Ent rt S σ0 tb m0) 
   have hfz : fsz = 656 := rfl
   exact h0.sub ho (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two pieces of the frame with no byte in common. -/
 theorem frame_miss (h0 : StackOk m0 S) (hF : fsz ≤ S) {a n o : Nat} (hn : 0 < n) (ha : a + n ≤ fsz + 8)
     (ho : o < fsz + 8) (h : o < a ∨ a + n ≤ o) :
@@ -742,7 +742,7 @@ end
 /-! ## Calls that write their stack only -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S' : Nat} {σ : RtState} {m m1 : MachineData}
+variable [Host] {rt : Runtime} {S' : Nat} {σ : RtState} {m m1 : MachineData}
 
 /-- A call that writes its stack only. -/
 theorem eff_scratch (h : CallPre rt S' σ m) (hn : NoEffectPost S' m m1) (hd : m1.df = false) :

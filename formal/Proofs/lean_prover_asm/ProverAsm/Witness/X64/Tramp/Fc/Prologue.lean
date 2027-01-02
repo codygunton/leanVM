@@ -29,7 +29,7 @@ set_option Elab.async false
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- The entry's ghosts. -/
-abbrev g0 [Kraken.Labels] (x : Ctx) : Nat → BitVec 64 := entryG x.m0 48 (gotLabs ["calloc", "free"])
+abbrev g0 [Host] (x : Ctx) : Nat → BitVec 64 := entryG x.m0 48 (gotLabs ["calloc", "free"])
 
 /-- **A step of the claim's code inside a segment** while the claim holds the blocks `bs`. -/
 abbrev Ctx.tr [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop :=
@@ -44,12 +44,12 @@ abbrev Ctx.Ran (x : Ctx) (bs : List (BitVec 64 × Nat)) (st st' : MachineState) 
   ProverAsm.Runtime.Ran x.S x.W x.m0 bs st.data.dmem st'.data.dmem
 
 /-- At `c10`: the frame's ghosts. -/
-def P10 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P10 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   FrameG x g ∧ d.df = false
 
 /-- At the head: the ghosts, the extent's blocks of the claim's tasks
 before the current one. -/
-def Ph [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Ph [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ ExtDone x x.start (g 25).toNat d.dmem ∧ d.df = false
 
 /-- The heap part at the head: the column's blocks of the claim's tasks before the current one. -/

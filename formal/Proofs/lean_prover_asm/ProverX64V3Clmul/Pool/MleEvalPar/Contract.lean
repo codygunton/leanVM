@@ -27,7 +27,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 
 /-- The bytes the row evaluation reads: the captures and the vectors' headers (`y.words` from
 `mc` on), the byte `low_vars`, `high`, `low`, the table, and the constant `.LCPI756_0`. -/
-def EvalJ [Kraken.Labels] (y : MleLayout) (p : BitVec 64) : Prop :=
+def EvalJ [Host] (y : MleLayout) (p : BitVec 64) : Prop :=
   y.Reads p ∨ (∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange y.lvp 1 p ∨
     InRange (addrOf mleConst) 16 p
 
@@ -35,7 +35,7 @@ def EvalJ [Kraken.Labels] (y : MleLayout) (p : BitVec 64) : Prop :=
 table; the job's invariant; `S` bytes of stack; the 24 bytes at RDI data memory that does not wrap
 around; the output and the stack apart from what the evaluation reads, and from each other; the
 direction flag clear. -/
-def EvalPre [Kraken.Labels] (y : MleLayout) (S i : Nat) (m : MachineData) : Prop :=
+def EvalPre [Host] (y : MleLayout) (S i : Nat) (m : MachineData) : Prop :=
   let out := reg m .rdi
   reg m .rsi = y.mc ∧ (reg m .rdx).toNat = i ∧ i < y.rows ∧ StackOk m S ∧ MleInv y m.dmem ∧
     Mapped m.dmem out 24 ∧ NoWrap out 24 ∧ (∀ p, InRange out 24 p → ¬ EvalJ y p) ∧
@@ -51,7 +51,7 @@ def EvalPost (y : MleLayout) (S i : Nat) (m m' : MachineData) : Prop :=
     m'.df = false
 
 /-- `Rd` and `Wr` hold what the row evaluation entered at `m` accesses. -/
-structure EvalIn [Kraken.Labels] (y : MleLayout) (S : Nat) (m : MachineData) (Rd Wr : BitVec 64 → Prop) : Prop where
+structure EvalIn [Host] (y : MleLayout) (S : Nat) (m : MachineData) (Rd Wr : BitVec 64 → Prop) : Prop where
   rd : ∀ p, EvalJ y p → Rd p
   out : ∀ p, InRange (reg m .rdi) 24 p → Rd p ∧ Wr p
   stk : ∀ p, scratchRet m S p → Rd p ∧ Wr p

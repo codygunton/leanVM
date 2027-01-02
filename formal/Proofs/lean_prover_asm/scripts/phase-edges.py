@@ -139,7 +139,8 @@ def edges(name, ds):
         nxt = (name, i + 1)
         tgt = re.search(r'"(\.L[^"]+)"|<(\.L[^>]+)>', d)
         t = tgt and (tgt.group(1) or tgt.group(2))
-        tl = (name, labels[t]) if t in labels else (name, int(t.rsplit("_", 1)[1]) if t else None)
+        # a data label (`.Lanon.<hash>.<n>`, no `_`) is no jump target: only jumps read `tl`
+        tl = (name, labels[t]) if t in labels else (name, int(t.rsplit("_", 1)[1]) if t and "_" in t else None)
         if "(jmp <" in d:
             out.append((i, tl if t in labels else ("?", t), "jmp"))
         elif "(jcc " in d:

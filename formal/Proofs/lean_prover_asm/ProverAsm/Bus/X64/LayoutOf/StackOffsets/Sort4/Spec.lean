@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort4.StepF
+import ProverAsm.Heavy
 
 /-!
 # `sort4_stable`'s contract
@@ -59,7 +60,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes xs : List Nat} {m
   {k : Nat}
 
 /-- Where `sort4_stable` ends: its return with `Sort4Post`, or `Stp`. -/
-def Done [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
+def Done (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
     (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Sort4Post rt S σ sizes xs m0 st.data) ∨
@@ -211,8 +212,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort4.sort4_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms sort4_spec
+#guard_axioms sort4_spec
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort4

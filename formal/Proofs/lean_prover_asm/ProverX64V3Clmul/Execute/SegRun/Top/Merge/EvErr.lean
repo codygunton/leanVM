@@ -176,7 +176,7 @@ theorem capNe {cap : Nat} (h : cap < 2 ^ 63) : BitVec.ofNat 64 cap ≠ BitVec.of
 end
 
 /-- **A 64-bit equality test.** -/
-theorem cond_eq64 [Kraken.Labels] {E : Env} {x y : Sym} {b : Bool} (h : (SBool.cmp .eq .W64 x y).eval E = b) :
+theorem cond_eq64 [Host] {E : Env} {x y : Sym} {b : Bool} (h : (SBool.cmp .eq .W64 x y).eval E = b) :
     x.eval E = y.eval E ↔ b = true := by
   subst h
   show _ ↔ (low .W64 (x.eval E) == low .W64 (y.eval E)) = true

@@ -246,7 +246,7 @@ theorem carveOk_of_layoutOf (logBc logMem : Nat) (rows : Vector Nat 6) :
   · cases hsplit
 
 /-- **`BuildPre`'s shape clauses from `layout_of`'s `Ok` exit**: the layout `layout_of` leaves (`loc.layoutRs m`). -/
-theorem buildPre_shape_of_layoutOf [Kraken.Labels] {rt : ProverAsm.Runtime.Runtime} {S : Nat}
+theorem buildPre_shape_of_layoutOf [Host] {rt : ProverAsm.Runtime.Runtime} {S : Nat}
     {σ : ProverAsm.Runtime.RtState} {loc : LayoutOfLoc} {m m' : MachineData}
     (h : LayoutOfFragOk rt S σ loc m m') :
     ShiftsFit (loc.layoutRs m) ∧ TableVars (loc.layoutRs m) ∧ CarveOk (loc.layoutRs m) := by

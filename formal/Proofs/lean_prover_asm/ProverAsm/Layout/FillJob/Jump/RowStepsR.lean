@@ -24,7 +24,7 @@ open ProverAsm.Contract.Layout.FillJobJump (code frameSize bufOff FrameAt)
 /-! ## The keys' values -/
 
 /-- An 8-byte load of a `usize`. -/
-theorem load8_of_usizeAt [Kraken.Labels] {env : Env} {r o n : Nat}
+theorem load8_of_usizeAt [Host] {env : Env} {r o n : Nat}
     (h : UsizeAt env.mem0 (env.base r + BitVec.ofNat 64 o) n) : env.load r o 8 = BitVec.ofNat 64 n :=
   load8_of_bytes fun u hu => by
     rw [BitVec.ofNat_add, ← BitVec.add_assoc]
@@ -59,7 +59,7 @@ theorem keyRow_eq : keyRow = .bin .add .W64 (.load 10 8 8) (.bin .mul .W64 (.bin
     (.bin .mul .W64 loS (.lit 2))) (.lit 8)) := by decide
 
 /-- **The chunk header's key**: the chunks' buffer plus `24 (i / 2^14)`, `i` the row `27` plus `32 t` (`213`). -/
-theorem eval_keyChunk [Kraken.Labels] (env : Env) :
+theorem eval_keyChunk [Host] (env : Env) :
     keyChunk.eval env = env.load 2 8 8 + BitVec.ofNat 64 (24 * ((env.vars 27 + env.vars 213).toNat / 2 ^ 14)) := by
   rw [keyChunk_eq]
   simp only [Sym.eval, hiS, rowS, eval_mkBin, BinOp.apply, ext_W64, low_W64]
@@ -67,7 +67,7 @@ theorem eval_keyChunk [Kraken.Labels] (env : Env) :
   simp only [BinOp.apply, ext_W64, low_W64, ← shr14]
 
 /-- **The row's key**: the chunk's buffer (region 10's word at `8`) plus `24 (i mod 2^14)`. -/
-theorem eval_keyRow [Kraken.Labels] (env : Env) :
+theorem eval_keyRow [Host] (env : Env) :
     keyRow.eval env = env.load 10 8 8 + BitVec.ofNat 64 (24 * ((env.vars 27 + env.vars 213).toNat % 2 ^ 14)) := by
   rw [keyRow_eq]
   simp only [Sym.eval, loS, rowS, eval_mkBin, BinOp.apply, ext_W64, low_W64]
@@ -76,13 +76,13 @@ theorem eval_keyRow [Kraken.Labels] (env : Env) :
 
 
 /-- `keyChunk` under `σ`: its value at the ghosts `σ` gives. -/
-theorem eval_subst_keyChunk [Kraken.Labels] (σ : List (Nat × Sym)) (E : Env) :
+theorem eval_subst_keyChunk [Host] (σ : List (Nat × Sym)) (E : Env) :
     (subst σ (absLd cR 10 keyChunk)).eval E = keyChunk.eval { E with vars := gOf σ E } := by
   rw [show absLd cR 10 keyChunk = keyChunk by decide, keyChunk_eq]
   rfl
 
 /-- `keyRow` under `σ`, its load of the new region 10 at its address (`absLd`). -/
-theorem eval_subst_keyRow [Kraken.Labels] (σ : List (Nat × Sym)) (E : Env) :
+theorem eval_subst_keyRow [Host] (σ : List (Nat × Sym)) (E : Env) :
     (subst σ (absLd cR 10 keyRow)).eval E = E.load 0 (8 + (gOf σ E 32 - gOf σ E 17).toNat) 8 +
       BitVec.ofNat 64 (24 * ((gOf σ E 27 + gOf σ E 213).toNat % 2 ^ 14)) := by
   rw [show absLd cR 10 keyRow = .bin .add .W64 (.loadx 0 8 (.bin .sub .W64 (.var 32) (.var 17)) 8)
@@ -322,13 +322,13 @@ theorem tri_shl4 (n : Nat) : BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BitVe
 
 omit [Host] in
 /-- **The `Op`'s key**: the program's buffer plus `48 pc`. -/
-theorem eval_keyOp [Kraken.Labels] {env : Env} {pb : BitVec 64} {pc : Nat} (h3 : env.load 3 0 8 = pb)
+theorem eval_keyOp [Host] {env : Env} {pb : BitVec 64} {pc : Nat} (h3 : env.load 3 0 8 = pb)
     (h11 : env.load 11 0 4 = BitVec.ofNat 64 pc) : keyOp.eval env = pb + BitVec.ofNat 64 (48 * pc) := by
   simp only [keyOp, triS, eval_mkAdd64, eval_mkBin, Sym.eval, h3, h11, tri_shl4]
   simp only [BinOp.apply, ext_W64, low_W64, BitVec.mul_one]
 
 omit [Host] in
-theorem eval_dx [Kraken.Labels] {env : Env} {pc : Nat} (h11 : env.load 11 0 4 = BitVec.ofNat 64 pc) :
+theorem eval_dx [Host] {env : Env} {pc : Nat} (h11 : env.load 11 0 4 = BitVec.ofNat 64 pc) :
     (mkBin .shl .W64 (triS (.load 11 0 4)) (.lit 4)).eval env = BitVec.ofNat 64 (48 * pc) := by
   simp only [triS, eval_mkBin, Sym.eval, h11, tri_shl4]
 

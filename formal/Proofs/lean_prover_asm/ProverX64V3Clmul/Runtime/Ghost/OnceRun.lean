@@ -57,17 +57,17 @@ def OnceCell.ModeAt (O : OnceCell) : OnceMode → DataMem → Prop
 
 /-- **What a claim's run takes of the cell**: its bytes are off the claim's own and off the hole, the word is none of the value's, and the value's bytes tell the
 value and its blocks, which are blocks as the allocator gives them. -/
-structure OnceCell.Ok [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) : Prop where
+structure OnceCell.Ok [Host] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) : Prop where
   off : ∀ q, AllocRd S R W m [] q → ¬ O.A q
   hole : ∀ q, O.A q → ¬ InHole q
   word : ∀ q, InRange O.a 4 q → ¬ O.V q
   read : ∀ d d', (∀ q, O.V q ∨ InWords (O.H d) q → d'.get? q = d.get? q) → O.H d' = O.H d ∧ (O.I d → O.I d')
   blocks : ∀ d, O.I d → (O.H d).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    ∀ b ∈ O.H d, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
+    ∀ b ∈ O.H d, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
   apart : ∀ d, O.I d → ∀ q, InWords (O.H d) q → ¬ O.A q
 
 /-- **The ghost state `g` stands for the machine's state `st`** in the mode `md`: the claim holds the blocks `bs`. -/
-structure OSim [Kraken.Labels] (O : OnceCell) (F : List (BitVec 64 × Nat)) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (md : OnceMode)
+structure OSim [Host] (O : OnceCell) (F : List (BitVec 64 × Nat)) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (md : OnceMode)
     (g st : MachineState) (bs : List (BitVec 64 × Nat)) : Prop where
   sim : Sim S tb (O.Rg md R) (O.Wr md W) (O.Held md) m g st (bs ++ md.blocks F)
   mode : O.ModeAt md g.data.dmem
@@ -77,16 +77,16 @@ end
 public section
 
 section
-variable [Kraken.Labels] {O : OnceCell} {F : List (BitVec 64 × Nat)} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData}
+variable [Host] {O : OnceCell} {F : List (BitVec 64 × Nat)} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OnceCell.held_B {md : OnceMode} {q : BitVec 64} (h : O.Held md q) : O.B q := by
   cases md with
   | closed => exact h
   | run o => exact h.imp_left .inl
   | seen hs => exact .inr h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the claim reads in the machine: its own bytes and the cell's, and the blocks that it may only read. -/
 theorem OnceCell.rd_eq (md : OnceMode) : O.Rd md (RdF R F) = fun q ↦ O.Rg md R q ∨ InWords (md.blocks F) q := by
   funext q
@@ -125,7 +125,7 @@ theorem OnceCell.Ok.byte (hO : O.Ok S R W m) {md : OnceMode} {q : BitVec 64} (hq
     · exact .inl ⟨.inl (.inl (.inr (.inr hq))), fun h ↦ h.elim (key q (.inr hq)).1 fun h ↦ (nomatch h.1), (key q (.inr hq)).2⟩
     · exact .inr (inWords_append.mpr (.inr hq))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The same bytes tell the same mode. -/
 theorem OnceCell.modeAt_congr (hr : ∀ d d', (∀ q, O.V q ∨ InWords (O.H d) q → d'.get? q = d.get? q) → O.H d' = O.H d ∧ (O.I d → O.I d')) {md : OnceMode}
     {d d' : DataMem} (h : O.ModeAt md d) (he : ∀ q, O.ModeByte md q → d'.get? q = d.get? q) : O.ModeAt md d' := by
@@ -236,14 +236,14 @@ theorem once_run (hO : O.Ok S R W m) (hE : ∀ bs st d', End bs st → (∀ q, A
 end
 
 section
-variable [Kraken.Labels] {S : Nat} {tb : BitVec 64} {R W X R' W' X' : BitVec 64 → Prop} {m : MachineData}
+variable [Host] {S : Nat} {tb : BitVec 64} {R W X R' W' X' : BitVec 64 → Prop} {m : MachineData}
 
 /-- **The ghost memory at the start of another mode**: from the ghost memory `d` whose blocks are `L`, the machine's state `st'` and the blocks `L'` that the
 claim then holds, the ghost memory has the machine's bytes where the claim may read, and the old ghost memory's elsewhere. -/
 theorem reghost {d : DataMem} {st' : MachineState} {bs' L' : List (BitVec 64 × Nat)} (hp : L'.Perm bs') (full : ∀ q, (d.get? q).isSome)
     (hole : ∀ q, GBase S R' W' X' m q → ¬ InHole q) (words : ∀ q, InWords bs' q → ¬ InHole q ∧ ¬ GBase S R' W' X' m q)
     (mapped : ∀ q, AllocRd S R' W' m bs' q → (st'.data.dmem.get? q).isSome) (dis : L'.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
-    (blk : ∀ b ∈ L', NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) :
+    (blk : ∀ b ∈ L', NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) :
     ∃ (d' : DataMem) (σ' : RtState), Sim S tb R' W' X' m ⟨{ st'.data with dmem := d' }, st'.pc⟩ st' bs' ∧ GInv S tb R' W' X' m σ' d' ∧ LiveApart σ' d' ∧
       σ'.live = L' ∧ (∀ q, AllocRd S R' W' m bs' q → d'.get? q = st'.data.dmem.get? q) ∧ (∀ q, InHole q → d'.get? q = some (markByte L' q)) ∧
       (∀ q, ¬ InHole q → ¬ AllocRd S R' W' m bs' q → d'.get? q = d.get? q) ∧ ∀ q, (d'.get? q).isSome := by

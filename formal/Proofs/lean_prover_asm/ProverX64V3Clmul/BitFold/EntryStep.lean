@@ -87,7 +87,7 @@ public theorem nc_range (x : BitVec 64) (hy : (x.ushiftRight 3).toNat = x.toNat 
     interval_cases n <;> decide
 
 /-- **The row's checks**: a length a multiple of eight, `n_chunks` one of `chunkCounts`. -/
-public theorem rows_of_conds [Kraken.Labels] {env : Env} (h2 : rangeC.eval env = false)
+public theorem rows_of_conds [Host] {env : Env} (h2 : rangeC.eval env = false)
     (h3 : popC.eval env = false) (h4 : alignC.eval env = false) :
     (env.vars 3).toNat % 8 = 0 ∧ (env.vars 3).toNat / 8 ∈ chunkCounts := by
   simp only [rangeC, popC, alignC, s3, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, UnOp.apply,
@@ -119,12 +119,12 @@ public theorem rows_of_conds [Kraken.Labels] {env : Env} (h2 : rangeC.eval env =
   simp only [low, Width.bits, beq_iff_eq] at hp
   exact hp
 
-public theorem eval_s3 [Kraken.Labels] (env : Env) : (s3.eval env).toNat = (env.vars 3).toNat / 8 := by
+public theorem eval_s3 [Host] (env : Env) : (s3.eval env).toNat = (env.vars 3).toNat / 8 := by
   simp only [s3, Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [show shiftCount Width.W64 (BitVec.ofNat 64 3) = 3 from rfl]
   simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
 
-public theorem eval_tabsSym [Kraken.Labels] (env : Env) (h : (env.vars 3).toNat / 8 < 129) :
+public theorem eval_tabsSym [Host] (env : Env) (h : (env.vars 3).toNat / 8 < 129) :
     (tabsSym.eval env).toNat = tableBytes * ((env.vars 3).toNat / 8) := by
   show (BinOp.apply .mul .W64 (s3.eval env) (BitVec.ofNat 64 6216)).toNat = 6216 * _
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul, eval_s3, BitVec.toNat_ofNat]

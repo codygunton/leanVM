@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The challenges `z` in the point's `Vec` at `320(%rsp)` of `d`, of capacity `zcap` and pointer `zp`, as in a
 memory `dz` that agrees with `d` on the `Vec`'s 24 bytes and its block. -/
@@ -90,7 +90,7 @@ def PW (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec
     g 25 = BitVec.ofNat 64 (frameWord m0 1696) ∧ g 26 = BitVec.ofNat 64 (frameWord m0 136) ∧
     Limbs (valOf sponge stack m0) g ∧ d.df = false
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the range `(0, o + 8, o + 8 + n)` of the frame region is one of the frame slot `(o, n)`. -/
 theorem slot_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 2888)
     {env : Env} (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896)) {o n : Nat} (hon : o + n ≤ 2888)
@@ -109,7 +109,7 @@ theorem slot_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : No
   rw [inRange_iff (by rw [hfa]; omega), hfa]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The callees' return slot is in the start's stack and return address. -/
 theorem retSlot_scratchRet {m0 : MachineData} {S : Nat} (hstk : StackOk m0 S) (hS8 : 8 ≤ S) (h8 : 8 ≤ (rspOf m0).toNat)
     {a : BitVec 64} (ha : InRange (Fragment.fragBase m0) 8 a) : scratchRet m0 S a := by

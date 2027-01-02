@@ -25,7 +25,7 @@ open ProverAsm.Model.Segments (foldHash h2)
 
 public section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-! ## The scaled lanes -/
 
@@ -124,7 +124,7 @@ theorem eval_mulhiK {s : Sym} {x : Nat} (hs : s.eval env = BitVec.ofNat 64 x) (h
     BitVec.ofInt_natCast]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`Fold`'s hash** from the halves of the 128-bit product. -/
 theorem hash_halves {x : Nat} (hx : x < 2 ^ 32) :
     BitVec.ofNat 64 (foldC.toNat * x / 2 ^ 64) ^^^ BitVec.ofNat 64 (foldC.toNat * x % 2 ^ 64) =
@@ -145,7 +145,7 @@ theorem eval_hashT {x : Nat} (hx : x < 2 ^ 32)
   simp only [hashT, Sym.eval, BinOp.apply, low_W64, ext_W64, h74, h75]
   exact hash_halves hx
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldHash_lt (x : Nat) (hx : x < 2 ^ 32) : foldHash x < 2 ^ 64 := by
   rw [foldHash_lo_hi hx]
   exact Nat.xor_lt_two_pow (Nat.mod_lt _ (by decide)) (Nat.lt_trans (hi_lt hx) (by decide))

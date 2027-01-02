@@ -30,7 +30,7 @@ open ProverAsm.Statement.Keccak (rcLabel rcBytes)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At ι's loop's head**, position `a`, round `r`: RAX `a`, RCX 64, R14 `r`, RBX the state, R11
 the round constants' table; the round constant; the state (102400 bytes) apart from it; word `k`
@@ -79,7 +79,7 @@ theorem mem_fcIotaKept {r : Reg64} (h : r ∉ fcIotaRegs) : r ∈ fcIotaKept := 
   cases r <;> simp_all [fcIotaRegs, fcIotaKept]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem fi_rcAddr (m : MachineData) (st : BitVec 64) {r : Nat} (a : Nat) (hr1 : 1 ≤ r) :
     rcAddr.eval (fiEnvI m st r a) = rcWordAddr r + BitVec.ofInt 64 0 := by

@@ -106,14 +106,14 @@ def newCap (len add cap size : Nat) : Nat :=
 `m0` with the `RawVecInner` `h`: at `handle_error`, with RDI `0` (`CapacityOverflow`) after
 `len + additional` overflowed; else with RDI not `0` (an `AllocError`) whenever the layout of
 `newCap` elements is valid. -/
-def ResStop [Kraken.Labels] (size align : Nat) (h : ProverAsm.Statement.TranscriptTier.VecHdr)
+def ResStop [Host] (size align : Nat) (h : ProverAsm.Statement.TranscriptTier.VecHdr)
     (m0 : MachineData) (st : MachineState) :
     Prop :=
   AtHandleError st ∧
     ((2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∧ reg st.data .rdi = 0) ∨
       ((reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64 ∧
         (size * newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size + align ≤ 2 ^ 63 →
-          reg st.data .rdi ≠ 0)))
+          reg st.data .rdi ≠ 0 ∧ Host.refuses)))
 
 /-- A walk of a copy: the original's leaves, the direct calls' targets renamed (`callName`). -/
 theorem walk_copy {ρ : Label → Label} {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf}
@@ -181,7 +181,7 @@ theorem max_ite' (m c : BitVec 64) :
   by_cases h1 : m.toNat < c.toNat <;> by_cases h2 : m.toNat = c.toNat <;> simp [h1, h2] <;> omega
 
 /-- `len + additional` overflowed (`add rsi, rdx; jb` taken). -/
-theorem cOvf_carry [Kraken.Labels] {env : Env} (h : cOvf.eval env = true) :
+theorem cOvf_carry [Host] {env : Env} (h : cOvf.eval env = true) :
     2 ^ 64 ≤ (env.vars 3).toNat + (env.vars 4).toNat := by
   simp only [cOvf, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
     bne_iff_ne, ne_eq, BitVec.unsigned] at h
@@ -189,7 +189,7 @@ theorem cOvf_carry [Kraken.Labels] {env : Env} (h : cOvf.eval env = true) :
   omega
 
 /-- The least capacity: 8 for elements of one byte (ghost 8 the size), else 4. -/
-theorem minS_toNat [Kraken.Labels] {env : Env} :
+theorem minS_toNat [Host] {env : Env} :
     (minS.eval env).toNat = if env.vars 8 = 1#64 then 8 else 4 := by
   simp only [minS, Sym.eval, BinOp.apply, SBool.eval, CmpOp.apply, low, ext, Width.bits,
     BitVec.setWidth_eq]
@@ -200,7 +200,7 @@ theorem minS_toNat [Kraken.Labels] {env : Env} :
 
 /-- **The new capacity is at most `newCap`'s** (the word at region 1 the capacity): it is one of
 `len + additional`, twice the capacity and the least capacity, each modulo `2^64`. -/
-theorem ncap_le [Kraken.Labels] {env : Env} :
+theorem ncap_le [Host] {env : Env} :
     (ncapS.eval env).toNat ≤ max ((env.vars 3).toNat + (env.vars 4).toNat)
       (max (2 * (env.load 1 0 8).toNat) (if env.vars 8 = 1#64 then 8 else 4)) := by
   have e1 : m1S.eval env = if (!(sumS.eval env).ult (dblS.eval env) &&
@@ -235,7 +235,7 @@ theorem ncap_le [Kraken.Labels] {env : Env} :
 
 /-- **The new capacity is the largest** of `len + additional`, twice the capacity and the least
 capacity, as the machine computes them. -/
-theorem ncap_max [Kraken.Labels] {env : Env} :
+theorem ncap_max [Host] {env : Env} :
     (sumS.eval env).toNat ≤ (ncapS.eval env).toNat ∧ (dblS.eval env).toNat ≤ (ncapS.eval env).toNat ∧
       (minS.eval env).toNat ≤ (ncapS.eval env).toNat := by
   have e1 : m1S.eval env = if (!(sumS.eval env).ult (dblS.eval env) &&
@@ -252,7 +252,7 @@ theorem ncap_max [Kraken.Labels] {env : Env} :
 
 /-- **The new capacity** is at least `len + additional` (which does not overflow), at least 4, and
 at least 8 for elements of one byte. -/
-theorem ncap_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
+theorem ncap_spec [Host] {env : Env} (hov : cOvf.eval env = false) :
     (env.vars 3).toNat + (env.vars 4).toNat ≤ (ncapS.eval env).toNat ∧
       4 ≤ (ncapS.eval env).toNat ∧ (env.vars 8 = 1#64 → 8 ≤ (ncapS.eval env).toNat) := by
   have hs : (sumS.eval env).toNat = (env.vars 3).toNat + (env.vars 4).toNat := by
@@ -267,7 +267,7 @@ theorem ncap_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
 
 /-- **The new capacity is at least the old one** (the word at region 1, `c`), for an old capacity
 below `2^63`, so that twice it does not wrap. -/
-theorem cap_le_ncap [Kraken.Labels] {env : Env} {c : Nat} (hc : (env.load 1 0 8).toNat = c)
+theorem cap_le_ncap [Host] {env : Env} {c : Nat} (hc : (env.load 1 0 8).toNat = c)
     (hc63 : c < 2 ^ 63) : c ≤ (ncapS.eval env).toNat := by
   have hd : (dblS.eval env).toNat = 2 * c := by
     simp only [dblS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
@@ -485,7 +485,7 @@ pointer (ghost 22) the new block, aligned to `al`. -/
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PostQ al rt σ0 S size h m0 g d ∧
     (g 20).toNat ≤ newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size ∧
-    (g 21 = 1#64 → size * (g 20).toNat + al ≤ 2 ^ 63 → g 22 ≠ 0)
+    (g 21 = 1#64 → size * (g 20).toNat + al ≤ 2 ^ 63 → g 22 ≠ 0 ∧ Host.refuses)
 
 omit [Host] in
 /-- A prefix of the bytes. -/
@@ -775,7 +775,7 @@ theorem entry_walkRN (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
   have hl : ((entry.envAt k (g0R m0) m0).load 1 0 8).toNat = h.cap.toNat := by
     rw [load_wordAt (by rw [hb1, BitVec.add_zero]; exact hraw.1), BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt h.cap.isLt
-  -- the new capacity is at least the old one: a live block holds fewer than `2^61` bytes
+  -- the new capacity is at least the old one: a live block holds fewer than `2^56` bytes
   have hcap : (FinishGrow.hdr st1.data).cap.toNat ≤ (reg st1.data .rcx).toNat := by
     rw [hhdr, hrcx1]
     by_cases hc0 : h.cap = 0
@@ -786,7 +786,7 @@ theorem entry_walkRN (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
         split
         · exact absurd ‹_› hc0
         · exact List.mem_singleton_self _)).1
-    have h61 : size * h.cap.toNat < 2 ^ 61 := (hpre.2.1.2.2.1.2.2 _ hlv).2.2.2.1
+    have h61 : size * h.cap.toNat < 2 ^ 56 := (hpre.2.1.2.2.1.2.2 _ hlv).2.2.2.1
     exact cap_le_ncap hl (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ hsize) (Nat.lt_trans h61 (by decide)))
   -- and at most `newCap`'s
   have hncap_le : (ncapS.eval (entry.envAt k (g0R m0) m0)).toNat ≤
@@ -1051,7 +1051,7 @@ theorem inLim_outR (hS0 : S ≤ (rspOf m0).toNat) (hS : 48 ≤ S)
 
 omit [Host] in
 /-- A `RawVecInner` grown, with a weaker fact of the new capacity. -/
-theorem grown_mono [Kraken.Labels] {P P' : Nat → Prop} {n keep : Nat} {σ : RtState} {hh : VecHdr}
+theorem grown_mono [Host] {P P' : Nat → Prop} {n keep : Nat} {σ : RtState} {hh : VecHdr}
     {m m' : MachineData} (hP : ∀ c, P c → P' c) (h : GrownPost n align rt S σ hh P keep m m') :
     GrownPost n align rt S σ hh P' keep m m' := by
   obtain ⟨σ', h', h1, h2, h3, h4⟩ := h
@@ -1069,7 +1069,7 @@ theorem post_tag_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map 
     Eventually C.tr (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
         (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧ Q c) (reg m0 .rsi).toNat m0 st'.data) ∨
-      (AtHandleError st' ∧ g 21 = 1#64 ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st := by
+      (AtHandleError st' ∧ g 21 = 1#64 ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0 ∧ Host.refuses))) st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : (post.envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post) rfl hA.fixed
@@ -1207,7 +1207,7 @@ theorem post_cap_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map 
     Eventually C.tr (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
         (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧ Q c) (reg m0 .rsi).toNat m0 st'.data) ∨
-      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st :=
+      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0 ∧ Host.refuses))) st :=
   (post_tag_stepR hp hin hhe hpre hS48 hsize hA hQ).monoR fun _ hs => hs.imp_right fun ⟨he, _, hr⟩ => ⟨he, hr⟩
 
 /-- `post_cap_stepR` without the fact of the new capacity. -/
@@ -1219,7 +1219,7 @@ theorem post_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX align rt σ0 S size h m0) g st (rtRel (RlsR σ0 size h))) :
     Eventually C.tr (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st'.data) ∨
-      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st :=
+      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0 ∧ Host.refuses))) st :=
   (post_cap_stepR (Q := fun _ => True) hp hin hhe hpre hS48 hsize hA trivial).monoR fun _ hs =>
     hs.imp_left fun ⟨h1, h2, h3⟩ => ⟨h1, h2, grown_mono (fun _ hc => hc.1) h3⟩
 
@@ -1316,7 +1316,7 @@ theorem reserve_alloc_relabel [Host] (ρ : Label → Label) {k : Nat}
       2 ^ 63) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st.data) ∨
-      (AtHandleError st ∧ reg st.data .rdi ≠ 0)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
+      (AtHandleError st ∧ reg st.data .rdi ≠ 0 ∧ Host.refuses)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
   (reserve_he_relabel ρ hp hfg hhe hS hsize h0 σ0 h m0 hpre).mono fun _ hs => hs.imp_right
     fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨hc, _⟩ => absurd hc (by omega)) fun ⟨_, hr⟩ => hr hB2⟩
 
@@ -1333,7 +1333,7 @@ theorem reserve_cap_relabel [Host] (ρ : Label → Label) {k : Nat}
       rspOf st.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
         (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧
           c ≤ newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size) (reg m0 .rsi).toNat m0 st.data) ∨
-      (AtHandleError st ∧ reg st.data .rdi ≠ 0)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
+      (AtHandleError st ∧ reg st.data .rdi ≠ 0 ∧ Host.refuses)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
   (reserve_cap_heR (gs := []) (C := Conf.all) ρ hp hfg.toR hhe hS hsize h0 σ0 h m0 hpre .all).mono fun _ hs =>
     hs.imp_right fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨hc, _⟩ => absurd hc (by omega)) fun ⟨_, hr⟩ => hr hB2⟩
 

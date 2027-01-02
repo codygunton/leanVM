@@ -64,7 +64,7 @@ theorem grows_hashed {st : Builder} {first : Nat} {xs : List K} {g : Nat → Bit
     omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
   {m0 : MachineData}
 

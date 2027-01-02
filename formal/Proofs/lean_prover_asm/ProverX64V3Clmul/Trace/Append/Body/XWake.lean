@@ -105,7 +105,7 @@ sym_walk wXWO := run xwakeSeg (jumpTable xwakeSeg) xwakeCuts 164 (init [])
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The `XOR` table's wake loop**, as the generic loop takes it. -/
 def xwakeW : WakeCode xwakeSeg xwakeR where
@@ -132,7 +132,7 @@ def xwakeW : WakeCode xwakeSeg xwakeR where
   o0_S := by decide
   saved := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The futex wake of a parked worker has count `1` (RCX, `FUTEX_WAKE`'s `val`): a wake of one. -/
 theorem xwakeW_count : xwakeW.p1.reg .rcx = some (.lit 1) := by decide
 

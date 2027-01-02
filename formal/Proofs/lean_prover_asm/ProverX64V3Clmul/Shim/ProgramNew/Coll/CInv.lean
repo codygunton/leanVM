@@ -41,7 +41,7 @@ def collNb (live : List HeapBlock) (t : PNode) (L : Nat) (buf : BitVec 64) : Lis
   live ++ (t.entries.flatMap valBlock ++ vecBlock 32 L buf.toNat)
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **The collect's state** after `k` entries moved, `F` freed (see the module's docstring). -/
 def CS (cj : Nat) (t : PNode) (h : Nat) (D : DataMem) (k : Nat) (F live : List HeapBlock)
@@ -58,7 +58,7 @@ end
 /-! ## The cuts' facts -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run) (cj : Nat)
+variable [Host] (rt : Runtime) (r : Run) (cj : Nat)
 open ProverAsm.Bus.X64 (BTree.Split BTree.stepAt BTree.freedTo BTree.NodeD BTree.SlotD
   BTree.frontEdge BTree.path BTree.Step BTree.Step.blk BTree.nodeBlocks)
 
@@ -85,7 +85,7 @@ def PHd0 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- **At `al`**: a failed allocation, or `hd0`'s facts but `32(%rsp)` (ghost `71`). -/
 def PAl (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 73 = 0 ∨ ∃ t h D live, CS rt r cj t h D 0 [] live g d ∧ 0 < t.count ∧ g 69 = t.addr ∧
+  (g 73 = 0 ∧ Host.refuses) ∨ g 73 ≠ 0 ∧ ∃ t h D live, CS rt r cj t h D 0 [] live g d ∧ 0 < t.count ∧ g 69 = t.addr ∧
     (g 70).toNat = h ∧ g 71 = BitVec.ofNat 64 t.count ∧ Tag g
 
 /-- **At `rd`**, the lazy root's descent a step at a time: the node (ghost `75`) leads to the first

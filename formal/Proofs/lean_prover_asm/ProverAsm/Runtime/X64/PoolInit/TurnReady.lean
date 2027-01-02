@@ -21,7 +21,7 @@ open ProverX64V3Clmul.KeccakGkr (not_isNone_of_isSome scratch_iff)
 /-- **The image's tables that a worker's start reads** (`startTables` but for the first, the second word of std's own `DTORS`,
 which is among std's statics), at the closure's entry: read-only, off the slot of
 `__tls_get_addr`, with the words the start needs; `DTORS` at a multiple of `8`. -/
-structure WorkerFacts [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) : Prop where
+structure WorkerFacts [Host] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) : Prop where
   ro : ∀ r ∈ startTables.tail, ReadOnly Sc σ c P tb m r
   off : ∀ q, InWords startTables.tail q → ¬ TlsSlot q
   shim : WordAt m.dmem (addrOf startVtableLabel + 24#64) 8 (Kraken.label! startCallLabel).toBitVec.toNat

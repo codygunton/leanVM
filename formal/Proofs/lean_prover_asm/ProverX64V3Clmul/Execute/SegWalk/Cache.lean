@@ -42,11 +42,11 @@ def fixedRegs (sa ga pgt : BitVec 64) (n : Nat) (pg : Nat → BitVec 64) : List 
 
 section
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The regions are the fixed ones, the blocks `A ++ o ++ C`, the g-power table's. -/
 theorem segRegions_split {A o C : List Region} (hb : h.blocks = A ++ o ++ C) (t : GPow) :
     segRegions sa ga pgt n pg h gh t = (fixedRegs sa ga pgt n pg ++ A) ++ o ++ (C ++ gh.blocks t) := by

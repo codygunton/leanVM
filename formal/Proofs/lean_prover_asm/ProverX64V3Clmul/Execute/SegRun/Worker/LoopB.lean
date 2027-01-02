@@ -36,7 +36,7 @@ theorem ofNat_mul8 {n : Nat} (h : 8 * n < 2 ^ 64) :
     Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt h, Nat.mul_comm]
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **`start(a)`'s cursors stay** under a leaf of `start(b)`'s loops: it writes the frame and a
 window of `start(b)`'s block, apart from `start(a)`'s. -/
@@ -92,7 +92,7 @@ theorem one2_ro : one2.ro = roRs ++ [15, 16] := rfl
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- An equality test (`cmp`, `je`). -/
-theorem cond_eqf [Kraken.Labels] {E : Env} {a b : Sym} {bb : Bool}
+theorem cond_eqf [Host] {E : Env} {a b : Sym} {bb : Bool}
     (h : (SBool.cmp .eq .W64 a b).eval E = bb) : a.eval E = b.eval E ↔ bb = true := by
   simp only [SBool.eval, CmpOp.apply, low_W64] at h
   subst h
@@ -186,14 +186,15 @@ theorem alloc2_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On 
   have hk : ∀ {d : MachineData} {S : SState}, Match E S d → Kept st.data.dmem d.dmem :=
     fun hm ↦ hm.kept_ro hA.wf
   refine At2.walkE hρ.ok hp hA (hρ.cut15 he hA rfl rfl (by decide) hg hhi) wAlloc2 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · exact (stop_leaf he hρ hp (B := alloc2) rfl hA hm ok_loop2 ok_abort.2.1 (by decide) hpc).monoR
+    ⟨fun st' ⟨hm, hc0, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · exact (stop_leaf he hρ hp (B := alloc2) rfl hA hm ok_loop2 ok_abort.2.1 (by decide) hpc
+      ((hblk.resolve_right fun h ↦ h.1 (nz_null (E := E) (x := .var 42) (v := g 42) rfl hc0.1)).2.2)).monoR
       fun _ h ↦ .inl (.inr h)
   all_goals
     have h42 : g 42 ≠ 0 := fun h0' ↦ absurd ((nz_eval (E := E) (x := .var 42) (n := 0)
       (by show g 42 = _; rw [h0']; rfl) (by decide)).symm.trans hc.2.1) (by decide)
     obtain ⟨hxb, hap⟩ : xb = [(g 42, c.blk), (g 41, c.blk)] ∧ Apart (g 42) c.blk (g 41) c.blk := by
-      rcases hblk with ⟨h, -⟩ | ⟨-, h, hap⟩
+      rcases hblk with ⟨h, -, -⟩ | ⟨-, h, hap⟩
       · exact absurd h h42
       · exact ⟨h, hap⟩
     subst hxb

@@ -96,7 +96,7 @@ def entsE (s : Seed) : List Ent := entsA s ++ (layoutH hpL L0).map fun b ↦ (Bi
 @[irreducible] def dE (s : Seed) (d : DataMem) : DataMem := storeAll d (entsE s)
 
 /-- The state at 118: `LayoutBuild.lean`'s registers, the rate `1` in R13. -/
-def mS (s : Seed) (d : DataMem) : MachineData := { regs := { sB.regs with r13 := 1 }, dmem := dE s d }
+def mS (s : Seed) (d : DataMem) : MachineData := { regs := { sB.regs with r13 := 1 }, dmem := dE s d, fsBase := sB.fsBase }
 
 /-- The objects that the build reads. -/
 def readsE : List (BitVec 64 × Nat) := [(ex, 296), (bk, 24), (pg, 24), (ins, 48)]
@@ -499,7 +499,7 @@ theorem placedE (hF : HostFacts G C) (hT : ThreadFacts C) : PoolPlaced σ 2 pE w
 omit [End] H in
 /-- A byte of the image, by address. -/
 theorem img_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ imageList tbP) (hq : InRange r.1 r.2 q) :
-    q.toNat < 648 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0) := by
+    q.toNat < 4744 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0) := by
   rcases List.mem_append.1 hr with hr | hr
   · have := image_where hF hr hq
     omega

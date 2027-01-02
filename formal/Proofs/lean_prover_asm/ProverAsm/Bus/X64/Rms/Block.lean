@@ -26,7 +26,7 @@ pair `p` of the block: the pair in RDX (60), `8 p` in R9 (61), the pair's scalar
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (lab flag)
@@ -258,7 +258,7 @@ theorem next_toNat {x : BitVec 64} {p n : Nat} (hx : x.toNat = p) (hp : p < 2 ^ 
   rw [shl_toNat hn (by rw [ha, Nat.succ_mul]; omega), ha]
 
 /-- The next block's start, as the code computes it. -/
-theorem nextS_toNat [Kraken.Labels] {env : Env} {p n : Nat} (h60 : (env.vars 60).toNat = p) (hp : p < 2 ^ 56)
+theorem nextS_toNat [Host] {env : Env} {p n : Nat} (h60 : (env.vars 60).toNat = p) (hp : p < 2 ^ 56)
     (h41 : env.vars 41 = BitVec.ofNat 64 n) (hn : n < 64) :
     (nextS.eval env).toNat = (p / 2 ^ n + 1) * 2 ^ n := by
   show (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (env.vars 60) (env.vars 41))
@@ -286,7 +286,7 @@ theorem lo_addr {lo m x : BitVec 64} {p n : Nat}
   rw [add64, mul24, hidx]
 
 /-- The pair's low factor's address, as the code computes it. -/
-theorem loAt_val [Kraken.Labels] {env : Env} {lo : BitVec 64} {p n : Nat} (h46 : env.vars 46 = lo)
+theorem loAt_val [Host] {env : Env} {lo : BitVec 64} {p n : Nat} (h46 : env.vars 46 = lo)
     (h47 : env.vars 47 = BinOp.apply .shl .W64 (BitVec.ofNat 64 18446744073709551615) (env.vars 41))
     (h41 : env.vars 41 = BitVec.ofNat 64 n) (hn : n < 64) (h60 : (env.vars 60).toNat = p) :
     loAt.eval env = lo + BitVec.ofNat 64 (24 * (p % 2 ^ n)) := by
@@ -299,6 +299,7 @@ end
 public section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 theorem small_pos (hI : Inp S R fullPairs identity eq values index m0) {p : Nat} (hp : p < hi R fullPairs index) :
     p < 2 ^ 56 := by
@@ -310,7 +311,7 @@ theorem small_pos (hI : Inp S R fullPairs identity eq values index m0) {p : Nat}
 theorem k142_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 k142 (QK R fullPairs index identity eq values m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 h0
+    Eventually C.tr (fun st' => ∃ g', AtR k S m0 h0
       (QH R fullPairs index identity eq values m0 (g 60).toNat (g 60).toNat) g' st' ∧ g' 42 = g 42) st := by
   have hR := hA.p.2
   have hB := hR.lb
@@ -323,7 +324,7 @@ theorem k142_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
     show min _ (g 42).toNat = _
     simp only [SplitEq.blockEnd]; exact Nat.min_comm _ _
   have hlt : (g 60).toNat < eq.blockEnd (g 42).toNat (g 60).toNat := eq.lt_blockEnd hR.pe
-  refine At2.walk hp hA (cuts := [h0.i, e715.i]) (jt := jt) w142 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [h0.i, e715.i]) (jt := jt) w142 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the block empty: excluded
     have c := hc.1
@@ -431,7 +432,7 @@ theorem pair_bounds (hI : Inp S R fullPairs identity eq values index m0) {p : Na
 theorem h0_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 h0 (QH R fullPairs index identity eq values m0 p0 p) g st) :
-    Eventually (step1 Host.exe) (Head0 (k := k) (S := S) R fullPairs index identity eq values m0 p0 p g) st := by
+    Eventually C.tr (Head0 (k := k) (S := S) R fullPairs index identity eq values m0 p0 p g) st := by
   obtain ⟨hK, hacc⟩ := hA.p.2
   have hR := hK.run
   have hB := hR.lb
@@ -453,7 +454,7 @@ theorem h0_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values 
     rw [ult64, add64, BitVec.toNat_add, e61, hR.cnt, BitVec.toNat_ofNat]
     simp only [ne_eq, Bool.not_eq_true', decide_eq_false_iff_not, not_not]
     omega
-  refine At2.walk hp hA (cuts := [b0.i, 937, 942, 948]) (jt := jt) w180
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [b0.i, 937, 942, 948]) (jt := jt) w180
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => absurd hc.1 (rows 4 (by decide)),
       fun st' ⟨_, hc, _⟩ => absurd hc.1 (rows 5 (by decide)), fun st' ⟨_, hc, _⟩ => absurd hc.1 (rows 6 (by decide)),

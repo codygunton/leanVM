@@ -32,7 +32,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The return of a fill**, from its call `c`, with the memory `m'`. -/
-def FillReturn [Kraken.Labels] (c : Call) (m' : MachineData) : Prop :=
+def FillReturn [Host] (c : Call) (m' : MachineData) : Prop :=
   ∃ σ' lines, DispatchPostAt c.rt c.S c.σ σ' c.pool c.wp c.cell c.T c.sc
     (fun q ↦ InRegions c.a.regions q ∨ InRange (reg c.m0 .rsi + 96#64) 8 q ∨ InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m'.dmem) q)
     c.m0.dmem lines c.m0 m' ∧
@@ -71,7 +71,7 @@ end
 public section
 
 /-- **A fill's postcondition with the pool's placement at its call gives `FillReturn`.** -/
-theorem fillReturn_of_post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {p wp cell tb : BitVec 64} {sc : Scratches}
+theorem fillReturn_of_post [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {p wp cell tb : BitVec 64} {sc : Scratches}
     {kind : ProverAsm.Model.Witness.Tables.TableKind} {x : FillArgs} {m m' : MachineData}
     (hE : TableFill.Entry ⟨rt, S, σ, T, p, wp, cell, tb, sc, kind, x, m, none⟩) (hP : PoolPlaced σ T p wp cell sc m.dmem)
     (hF : FillPost ⟨rt, S, σ, T, p, wp, cell, tb, sc, kind, x, m, none⟩ m') :
@@ -201,7 +201,7 @@ theorem ColdIn.heads : ∀ k j t g st, j + k = t → t < 6 →
     exact .done _ (.inl ⟨g, hA⟩)
   | succ k ih =>
     intro j t g st hk ht hA
-    refine (C.table_step hp hst hSf hτ hSr hfree hnc hSp hpad hmem hcf (fun _ _ _ _ _ _ h ↦ h) (by omega) hA).bind fun s hx ↦ ?_
+    refine (C.table_step hp ⟨hst.panic⟩ hSf hτ hSr hfree hnc hSp (.of_fail hst.fail hpad) hmem hcf (fun _ _ _ _ _ _ h ↦ h) (by omega) hA).bind fun s hx ↦ ?_
     rcases hx with ⟨-, ⟨-, g', hx⟩ | ⟨h5, -⟩⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, rfl, e2, e3, K, W, ⟨-, g', hx⟩ | ⟨h5, -⟩⟩ | hx | hx
     · exact ih (j + 1) t g' s (by omega) ht hx
     · omega

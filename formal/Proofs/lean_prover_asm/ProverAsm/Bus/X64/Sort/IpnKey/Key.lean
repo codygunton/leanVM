@@ -58,7 +58,7 @@ theorem kb_toNat {d : DataMem} {v : BitVec 64} {xs : List α} (hv : ElemsAt K.At
   rw [kb, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (kw_lt hv hi)]
 
 /-- **A key's load**: from a region at it, the slice in the environment's memory. -/
-theorem load_key [Kraken.Labels] {env : Env} {r nr o : Nat} {b v : BitVec 64} {xs : List α}
+theorem load_key [Host] {env : Env} {r nr o : Nat} {b v : BitVec 64} {xs : List α}
     (hb : env.regions[r]? = some (b, nr)) (hv : ElemsAt K.At sz env.mem0 v xs) {i : Nat}
     (hi : i < xs.length) (ho : b + BitVec.ofNat 64 o = v + BitVec.ofNat 64 (sz * i + ko)) :
     env.load r o 8 = kb K xs i := by
@@ -94,7 +94,7 @@ def σ1 (sz : Nat) : List (Nat × Sym) :=
   [(20, .bin .add .W64 (.var 20) (.lit 1)), (21, .load 1 0 8), (22, .ptr 1 sz)]
 
 section
-variable [Kraken.Labels] {K : KeyElem α sz ko} {E : Env} {xs : List α}
+variable [Host] {K : KeyElem α sz ko} {E : Env} {xs : List α}
 
 theorem key_c0 (hn : 2 ≤ xs.length) (hr : E.regions[1]? = some (E.vars 5, 2 * sz))
     (hv : ElemsAt K.At sz E.mem0 (E.vars 5) xs) :

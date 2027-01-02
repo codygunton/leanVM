@@ -496,9 +496,9 @@ theorem memalign_room (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) :
       omega
 
 /-- **`posix_memalign` meets its contract**, for the witness's runtime. -/
-theorem posixMemalign_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : PosixMemalignSpec (wrt B) S := fun σ m h =>
+theorem posixMemalign_spec (hp : Placed (libcOf N) k) (hdf : DfKept) (hR : Host.refuses := by trivial) : PosixMemalignSpec (wrt B) S := fun σ m h =>
   (memalign_room hp hdf σ m ⟨h.1, h.2.df⟩).mono fun _ ⟨h1, h2, ⟨σ', ⟨h3, h4⟩, _⟩, h5⟩ =>
-    ⟨h1, h2, ⟨σ', h3.imp (fun ⟨e, q, _, hq⟩ => ⟨e, q, hq⟩) id, h4⟩, h5⟩
+    ⟨h1, h2, ⟨σ', h3.imp (fun ⟨e, q, _, hq⟩ => ⟨e, q, hq⟩) fun ⟨a, b, c⟩ ↦ ⟨a, b, c, hR⟩, h4⟩, h5⟩
 
 end
 

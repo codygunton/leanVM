@@ -26,7 +26,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {N D : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData}
+variable [Host] {N D : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData}
 
 /-- A byte that a walk from the inner head writes. -/
 theorem lim_inner (hl : QNums N m0 g) (hdi : g Reg64.rdi.idx = reg m0 .rdi) (hsi : g Reg64.rsi.idx = reg m0 .rsi)

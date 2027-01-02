@@ -32,16 +32,16 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 def SetupW [Kraken.Labels] (K : DispSite) (c : DispCtx) (G : BitVec 64 → Prop) (q : BitVec 64) : Prop := K.Stk c q ∨ q = c.X.it ∨ G q
 
 /-- What `TOPOLOGY`'s setup writes of the statics. -/
-def TopoG [Kraken.Labels] (tb : BitVec 64) (q : BitVec 64) : Prop := InRange (addrOf topologyLabel) topoSize q ∨ InStatics (topoStatics tb) q
+def TopoG [Host] (tb : BitVec 64) (q : BitVec 64) : Prop := InRange (addrOf topologyLabel) topoSize q ∨ InStatics (topoStatics tb) q
 
 end
 
 public section
 
-variable [Kraken.Labels] {I : Image} {K : DispSite} {c : DispCtx} {σ σ' : RtState} {tb cell p wp : BitVec 64} {off T : Nat} {line : BitVec 64 × Nat}
+variable [Host] {I : Image} {K : DispSite} {c : DispCtx} {σ σ' : RtState} {tb cell p wp : BitVec 64} {off T : Nat} {line : BitVec 64 × Nat}
   {d0 d1 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The head's writes are `IN_TASK` and the frame. -/
 theorem headW_stk (hf : FrameOk K c) (hsl : slotsOk K = true) {q : BitVec 64} (h : HeadW K c q) : q = c.X.it ∨ K.Stk c q := by
   rcases h with h | h | ⟨s, hs, h⟩
@@ -100,7 +100,7 @@ theorem SetupHead.setUp {rt : Runtime} (hrt : c.rt = rt) (ca : ColdAt I rt σ tb
 
 /-! ## The shared memory -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem table_obj : Obj.static (gPowTablesLabel, 56) ∉ setupObjs := by decide +kernel
 
 variable {σs : RtState} {ms : MachineData} {M : BitVec 64 → Prop} {t : Option GPowHdr}

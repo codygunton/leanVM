@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotDrop.Slots
 public meta import ProverX64V3Clmul.KeccakGkr.SlotDrop.Slots
 public import Bridge.ProverX64V3Clmul.Code.Field.BitFoldBitFoldVec
 public meta import Bridge.ProverX64V3Clmul.Code.Field.BitFoldBitFoldVec
+import ProverAsm.Heavy
 
 /-!
 # The drop of a `Vec<BitFold>` (x86-64)
@@ -40,7 +41,7 @@ def ElemV.blocks (e : ElemV) : List Blk := vb e.tab ++ vb e.nib
 
 /-- **The drop's precondition**: `VecPre` for the blocks the `BitFold`s free, and each one's vectors'
 words. -/
-structure ElemPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
+structure ElemPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
     (nOut : Nat) (es : Nat → ElemV) (m : MachineData) : Prop
     extends VecPre L rt S σ cap0 p lenBV nOut (fun i ↦ (es i).blocks) m where
   elems : ∀ i < lenBV.toNat, VecAt m.dmem (sb L p i) 0 (es i).tab ∧ VecAt m.dmem (sb L p i) 24 (es i).nib
@@ -251,8 +252,6 @@ theorem drop_vec_spec (hp : Placed code k)
 
 end
 
-/-- info: 'ProverX64V3Clmul.BitFold.DropVec.drop_vec_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_vec_spec
+#guard_axioms drop_vec_spec
 
 end ProverX64V3Clmul.BitFold.DropVec

@@ -83,7 +83,7 @@ def gPowersConstWord : Nat := 0x99_82_af_b4_f5_ee_c3_d8_41_5a_77_6c_2d_36_1b_00
 `base`, the view's 24 bytes not wrapping around (the trampoline reads them as one region); the
 buffer mapped and not wrapping around; the constant holding its pinned contents and
 16-aligned; and the words, which do not wrap around, and the constant apart from the buffer. -/
-def GPowersInv [Kraken.Labels] (data e v base : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
+def GPowersInv [Host] (data e v base : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
   WordAt d data 8 e.toNat ∧ WordAt d (e + 8#64) 8 v.toNat ∧ WordAt d v 8 base.toNat ∧
     WordAt d (v + 8#64) 8 4096 ∧ WordAt d (v + 16#64) 8 n ∧ v.toNat + 24 ≤ 2 ^ 64 ∧
     Mapped d base (8 * n) ∧
@@ -95,20 +95,20 @@ def GPowersInv [Kraken.Labels] (data e v base : BitVec 64) (n : Nat) (d : DataMe
 
 /-- The job's bytes, which the trampoline's stack must not hold: the buffer, the words it reads and
 the constant. -/
-def GPowersJ [Kraken.Labels] (data e v base : BitVec 64) (n : Nat) (p : BitVec 64) : Prop :=
+def GPowersJ [Host] (data e v base : BitVec 64) (n : Nat) (p : BitVec 64) : Prop :=
   InRange base (8 * n) p ∨ (∃ a ∈ gPowersWords data e v, InRange a 8 p) ∨
     InRange (addrOf gPowersConst) 16 p
 
-theorem GPowersInv.envAt [Kraken.Labels] {data e v base : BitVec 64} {n : Nat} {d : DataMem}
+theorem GPowersInv.envAt [Host] {data e v base : BitVec 64} {n : Nat} {d : DataMem}
     (h : GPowersInv data e v base n d) : GPowersEnvAt d data base n :=
   ⟨e, v, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
 
 /-- The job that the dispatch publishes. -/
-def gPowersJob [Kraken.Labels] (data vt : BitVec 64) (n : Nat) : Job :=
+def gPowersJob [Host] (data vt : BitVec 64) (n : Nat) : Job :=
   ⟨data, vt, (n + 4096 - 1) / 4096, Kraken.label! gPowersTrampoline⟩
 
 /-- The vtable gives the job's trampoline: with the pool's job words, `JobAt`. -/
-theorem gPowers_jobAt [Kraken.Labels] {d : DataMem} {p data vt : BitVec 64} {n : Nat} (h0 : data ≠ 0)
+theorem gPowers_jobAt [Host] {d : DataMem} {p data vt : BitVec 64} {n : Nat} (h0 : data ≠ 0)
     (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 data.toNat)
     (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
     (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 ((n + 4096 - 1) / 4096))
@@ -250,7 +250,7 @@ theorem gPowers_kept (gw : Nat → BitVec 64) (base : BitVec 64) (n : Nat) (c : 
 
 /-- **The invariant reads no byte that a claim writes**: the words it reads lie outside the
 buffer. -/
-theorem gPowers_invFrame [Kraken.Labels] (data e v base : BitVec 64) (n : Nat) :
+theorem gPowers_invFrame [Host] (data e v base : BitVec 64) (n : Nat) :
     InvFrame (GPowersInv data e v base n) (gPowersW base n) := by
   intro d d' h hk hs
   obtain ⟨h0, h1, h2, h3, h4, hv, hm, hb, hcm, hca, hwords, hc⟩ := h

@@ -36,7 +36,7 @@ structure SlotVec (sl : BitVec 64) (n : Nat) (d : DataMem) (p : BitVec 64) (a : 
 abbrev SlotAt (x : Ctx) : DataMem → BitVec 64 → (Nat → UInt8) → Prop := SlotVec x.sl x.slots
 
 /-- The vector's block: the claim's to write, off its other bytes. -/
-structure Blk [Kraken.Labels] (x : Ctx) (p : BitVec 64) (bs : List (BitVec 64 × Nat)) : Prop where
+structure Blk [Host] (x : Ctx) (p : BitVec 64) (bs : List (BitVec 64 × Nat)) : Prop where
   noWrap : NoWrap p x.len
   off : ∀ i < x.len, x.rd bs (p + BitVec.ofNat 64 i) ∧ x.wr bs (p + BitVec.ofNat 64 i) ∧ ¬ x.Fix (p + BitVec.ofNat 64 i) ∧
     ¬ scratchRet x.m0 x.S (p + BitVec.ofNat 64 i) ∧ ¬ InRange x.sl 24 (p + BitVec.ofNat 64 i)
@@ -73,7 +73,7 @@ def runs (δ : Nat → Nat → UInt8) : Nat → Nat → (Nat → UInt8) → Nat 
   | n + 1, t, a => runs δ n (t + 1) fun i ↦ a i ^^^ δ t i
 
 /-- **The claim's return.** -/
-structure Done [Kraken.Labels] (x : Ctx) (p : BitVec 64) (a : Nat → UInt8) (st : MachineState) : Prop where
+structure Done [Host] (x : Ctx) (p : BitVec 64) (a : Nat → UInt8) (st : MachineState) : Prop where
   pc : st.pc = retOf x.m0
   rsp : rspOf st.data = rspOf x.m0 + 8#64
   regs : ∀ g, calleeSaved g = true → st.data.regs.get64 g = x.m0.regs.get64 g

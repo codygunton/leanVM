@@ -27,12 +27,12 @@ set_option Elab.async false
 @[expose] public section
 
 /-- At group `gi`: `Base`, its ghosts, the rows below `64 gi` written. -/
-def InGroup [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def InGroup [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (gi : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base rt σ0 m0 ly b g d ∧ gi < nG ly ∧ Loop b gi g ∧ RowsBelow ly d.dmem (g 26) (64 * gi)
 
 /-- A step of the search, from `base` over `size > 1` runs: the half, the middle, its run (region 6). -/
-def PBs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def PBs [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ gi base size, InGroup rt σ0 m0 ly b gi g d ∧ g 36 = BitVec.ofNat 64 (16 * gi) ∧
     BsInv ly.ones (16 * gi) base size ∧ 1 < size ∧ g 37 = BitVec.ofNat 64 base ∧
@@ -41,20 +41,20 @@ def PBs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : 
     g 39 = b.op + g 42
 
 /-- The search's last test: one run left at `base` (region 6). -/
-def PB6 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def PB6 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ gi base, InGroup rt σ0 m0 ly b gi g d ∧ g 36 = BitVec.ofNat 64 (16 * gi) ∧ BsInv ly.ones (16 * gi) base 1 ∧
     g 41 = BitVec.ofNat 64 base ∧ g 42 = BitVec.ofNat 64 (16 * base) ∧ g 39 = b.op + g 42
 
 /-- The covering run's end: the index `pp > 0`, the run before it (region 6). -/
-def PB8 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def PB8 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ gi, InGroup rt σ0 m0 ly b gi g d ∧ 0 < pp ly.ones (16 * gi) ∧
     g 36 = BitVec.ofNat 64 (16 * gi) ∧ g 44 = BitVec.ofNat 64 (16 * gi + 16) ∧
     g 43 = BitVec.ofNat 64 (16 * pp ly.ones (16 * gi)) ∧ g 39 = b.op + BitVec.ofNat 64 (16 * (pp ly.ones (16 * gi) - 1))
 
 /-- Copy `j` of a written group `gi`, not covered: the rows `64 gi + j' + 8 p`, `j' < j`, written. -/
-def PCp [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def PCp [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ gi j grp, InGroup rt σ0 m0 ly b gi g d ∧ j < 8 ∧ ly.groups[gi]? = some (some grp) ∧
     ProverAsm.Model.Gkr.Vertical.covered ly.ones (16 * gi) (16 * gi + 16) = false ∧
@@ -63,7 +63,7 @@ def PCp [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : 
     ∀ j' < j, ∀ p < 8, RowAt ly d.dmem (g 26) (64 * gi + j' + 8 * p)
 
 /-- The identity rows of a covered group `gi`, four at a time: the rows below `64 gi + 4 q` written. -/
-def POn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def POn [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ gi q, InGroup rt σ0 m0 ly b gi g d ∧ q < 16 ∧
     ProverAsm.Model.Gkr.Vertical.covered ly.ones (16 * gi) (16 * gi + 16) = true ∧
@@ -109,7 +109,7 @@ theorem Inp.kept_frame (hA : AtL k S σ0 m0 c P g st)
 theorem Inp.ones_facts {i : Nat} (hi : i < 16 * ly.ones.length) :
     (m0.dmem.get? (b.op + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b.op + BitVec.ofNat 64 i) ∧
       ¬scratchRet m0 S (b.op + BitVec.ofNat 64 i) := by
-  obtain ⟨hn, hs, -⟩ := I.reg_facts (ones_mem m0 ly b) hi
+  obtain ⟨hn, hs, -⟩ := I.reg_facts (ones_mem m0 b (by omega)) hi
   obtain ⟨-, hr⟩ := I.ones_at
   refine ⟨?_, hn, hs⟩
   obtain ⟨h1, h2⟩ := hr (i / 16) (by omega)

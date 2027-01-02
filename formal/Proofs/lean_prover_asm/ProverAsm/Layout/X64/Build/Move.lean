@@ -32,7 +32,7 @@ def moveOk (A : Cut2) (C : List (Nat × Nat × Nat)) : Bool :=
       A.labels.all (fun q ↦ A.labels.lookup q.1 == some q.2) &&
   A.bounds.all fun q ↦ flat q.1
 
-theorem eval_flat [Kraken.Labels] {E E' : Env} (hv : E'.vars = E.vars) (hb : ∀ r, E'.base r = E.base r) :
+theorem eval_flat [Host] {E E' : Env} (hv : E'.vars = E.vars) (hb : ∀ r, E'.base r = E.base r) :
     ∀ s, flat s = true → Sym.eval E' s = Sym.eval E s
   | .lit _, _ => by simp only [Sym.eval]
   | .var _, _ => by simp only [Sym.eval, hv]

@@ -6,19 +6,19 @@ import ProverAsm.Heavy
 /-!
 # The pieces of Prove's end statement
 
-Each open piece of `ProveCorrect` is here as one premise with a name. None is a field of a structure.
+Each piece of `ProveCorrect` is here as one statement with a name. None is a field of a structure.
 
 **All speak of an execution `r` of a legal call (`ProveRun`) that stands still at the return address of the call** (`Halts1`). The end statement is taken at the host that has data there, so this is no loss: it makes "the first return" the same as "a return".
 
 On the way of the proof:
 
-- `ToExecution`: `r` passed the entry of `prove_execution` with what the executor left there;
+- `ToExecution`: `r` passed the entry of `prove_execution` with what the executor left there (proved, `toExecution`);
 - from that entry to the return with the specification's proof: the rows of C8, C9 and C10, and the stretches between them (`Rows/Stages.lean`);
 - `FromExecutionReturn`: from there to `cpu::prove`'s return.
 
 On the ends. The contracts say that a function succeeds or fails, and not why:
 
-- `CauseOfRefusal`: where an allocation has failed, `r` asked for memory and got none, or it is inside a dispatch;
+- `CauseOfRefusal`: where the process ends for want of memory, `r` asked for memory and got none, or it is inside a dispatch;
 - `CauseOfStatus4`: a return with status 4 comes after a request for memory that got none;
 - `SetupStopNamed`, `SetupStopInExecution`, `RandomStopNamed`: a stop in a setup of the pool, or in a request for random bytes, is one of the ends of the end statement.
 -/
@@ -35,7 +35,7 @@ open ProverAsm.Statement.Closed (End NoMemory NotLeft)
 open ProverX64V3Clmul.DispKit (BackFrom PoolOwn SetupStopOf TopoOwn)
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Hints (GPowHdr)
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (MemoryAbort)
 open ProverX64V3Clmul.Shim.StartK (StartRefusedAt StartEndlessAt StartBlockedAt)
 open ProverAsm.Contract.Bus.Rows ProverX64V3Clmul.Shim.ProveJoin.Rows
 
@@ -65,7 +65,7 @@ structure ExecutionPlace [Host] (r : Nat → MachineState) (b : Ctx) (x : Input)
   entry : AtProveExecution C b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc
   clean : ∀ j, i ≤ j → ¬ FrontErr (warmHold σ1 tb T pool wp sc mx.dmem) C b.rt (execStack b) ke σ1 x program e ks ebl kbl x.rho mx (r j)
 
-/-- **Open: the entry of `prove_execution` on the same execution.** An execution that comes to the build's start passed the entry of `prove_execution` after its call of `cpu::prove`. -/
+/-- **The entry of `prove_execution` on the same execution** (proved, `toExecution` in `ToExecution.lean`). An execution that comes to the build's start passed the entry of `prove_execution` after its call of `cpu::prove`. -/
 def ToExecution : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ i c σ program bl m z, BuildPlace r b x R M t tb off kp ke i c σ program bl m z →
   ∃ C Rel σ1 e ks ebl kbl mx cold T pool wp sc q, c ≤ q ∧ ExecutionPlace r b x M t tb off ke σ program bl m C Rel σ1 e ks ebl kbl mx cold T pool wp sc q
 
@@ -86,8 +86,9 @@ def FromExecutionReturn : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp 
 
 /-! ## The ends -/
 
-/-- **Open: the cause of a failed allocation.** -/
-def CauseOfRefusal : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ n, NotLeft r n → AllocAbort (r n) → Ends eno r
+/-- **Open: the cause of an end for want of memory.** For a refused allocation it is a request of `r` that got none, or `r` is inside a dispatch. For the C library's own end (`LibAbort`), which `transform` and
+the opening have, the end statement has no case outside of the pool's setup: `End.taskMemory` asks for a handler of Rust. So this premise can not be proved until `End` names that end. -/
+def CauseOfRefusal : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ n, NotLeft r n → MemoryAbort (r n) → Ends eno r
 
 /-- **Open: the cause of the status 4.** -/
 def CauseOfStatus4 : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ n, NotLeft r n → BackFrom b.m0 (r n) → status (r n).data = 4 → NoMemory r 0 n

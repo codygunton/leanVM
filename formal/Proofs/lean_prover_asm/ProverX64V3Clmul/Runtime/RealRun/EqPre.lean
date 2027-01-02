@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Mle.PackedEq (PackedEqPre)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `r.length`, for the three words of `fill_eq_table`'s call: `rsi`. -/
 def eqLenF (s : Stop) : Nat := (s.reg .rsi).toNat
@@ -38,7 +38,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {R : Rec} {s : Stop}
+variable [Host] {R : Rec} {s : Stop}
 
 theorem fillTabPre_of {rt : Runtime} {S Sc : Nat} (hf : fits s.dataRegions = true)
     (hrt : rtPreB R s S = true) (hinv : rt.Inv (s.σP R) s.data.dmem)

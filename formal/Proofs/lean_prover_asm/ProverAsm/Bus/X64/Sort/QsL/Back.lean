@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The right part's length, `n - k - 1`. -/
 theorem ev_restN {k n : Nat} (h30 : E.vars 30 = BitVec.ofNat 64 k) (h21 : E.vars 21 = BitVec.ofNat 64 n)

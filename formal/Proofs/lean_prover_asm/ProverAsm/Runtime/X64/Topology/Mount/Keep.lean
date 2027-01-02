@@ -48,7 +48,7 @@ abbrev core (m0 : MachineData) (w : W) : List (Nat × BitVec 64) :=
     (592, reg m0 .rdi)]
 
 /-- **The state while a line is searched.** -/
-structure An [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk)
+structure An [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk)
     (m0 : MachineData) (d : Nat) (σ : RtState) (w : W) (ex : List (Nat × BitVec 64)) (rg : List (Reg64 × BitVec 64))
     (i : Nat) (T : List UInt8) (m : MachineData) : Prop where
   fm : Fm rt S σ0 R m0 d σ w.L (ex ++ core m0 w) m
@@ -76,14 +76,14 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R : List Blk}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R : List Blk}
   {m0 m m1 : MachineData} {w : W} {ex ex' : List (Nat × BitVec 64)} {rg rg' : List (Reg64 × BitVec 64)} {i d : Nat}
   {T : List UInt8}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem An.memB : (w.B, 8192) ∈ w.L := List.mem_cons_self
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem An.memP : (w.p, w.cap) ∈ w.L := List.mem_cons_of_mem _ List.mem_cons_self
 
 /-- The buffer is smaller than half the address space. -/

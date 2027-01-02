@@ -28,7 +28,7 @@ open FrameAddress (Out NoH frameBytes spillLabel lk_bound fw outOfMemoryTag edge
 @[expose] public section
 
 /-- **At the put's entry** (`putE`, 1453): `PW`, and `p = fp + ptr < MAX_CELLS`. -/
-def PWP [Kraken.Labels] (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+def PWP [Host] (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   PW c ptr cell g d ∧ c.fp + ptr < maxCells
 
@@ -42,7 +42,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : HCtx} {ptr cell : Nat}
 
 omit [Host] in
 /-- **`fp + ptr`**, both `u32`s. -/
-theorem pSym_eval [Kraken.Labels] {env : Env} {fp p : Nat}
+theorem pSym_eval [Host] {env : Env} {fp p : Nat}
     (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h36 : env.vars 36 = BitVec.ofNat 64 p)
     (hfp : fp < 2 ^ 32) (hp : p < 2 ^ 32) : pSym.eval env = BitVec.ofNat 64 (fp + p) := by
   have hb : Sym.bytesOf (BitVec.ofNat 64 p) 0 4 = BitVec.ofNat 64 p := by
@@ -57,7 +57,7 @@ theorem pSym_eval [Kraken.Labels] {env : Env} {fp p : Nat}
 
 omit [Host] in
 /-- **The test `p < MAX_CELLS`.** -/
-theorem pLt_eval [Kraken.Labels] {env : Env} {fp p : Nat}
+theorem pLt_eval [Host] {env : Env} {fp p : Nat}
     (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h36 : env.vars 36 = BitVec.ofNat 64 p)
     (hfp : fp < 2 ^ 32) (hp : p < 2 ^ 32) :
     (SBool.cmp .ult .W64 pSym (.lit 268435456)).eval env = decide (fp + p < 268435456) := by

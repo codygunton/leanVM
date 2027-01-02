@@ -39,7 +39,7 @@ theorem growOne_L (hE : E.Ok) {code : List Directive} {sym : Label} {size align 
     (ProverX64V3Clmul.Runtime.GrowRun.fg_run hE hpf (Nat.le_refl _) (Nat.le_refl _))
     (by omega) hsz hsz64 hdvd h0 σ h m hpre hin.stk hin.hdr hin.thaw
     fun st h hr ↦ hin.fit.elim (fun hA ↦ hA st ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩) fun hf ↦
-      have a := ProverX64V3Clmul.Runtime.AllocAbort.of_raw h (hr hf)
+      have a := ProverX64V3Clmul.Runtime.AllocAbort.of_raw h (hr hf).1 (hr hf).2
       hE.stop st a.1 a.2
 
 /-- `grow_one` of the pending counts' `Vec<(u8, u32)>`. -/

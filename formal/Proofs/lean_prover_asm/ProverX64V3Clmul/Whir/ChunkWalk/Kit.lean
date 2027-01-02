@@ -579,7 +579,7 @@ theorem walkL {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀
     (hx : ∀ p ∈ rxA, RdReg x (g p.1) p.2) (hw : Own L.F x wsA g) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hrun : run code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually tr R st') lv) : Eventually tr R st :=
-  At2.walkR hl hp hA ((regs_of hC hP.con hx hw).cutIn h hA.fixed hsA) hrun hret cont
+  At2.walkR (fun s P h ↦ .single (hl s P h)) hp hA ((regs_of hC hP.con hx hw).cutIn h hA.fixed hsA) hrun hret cont
 
 /-- **What a leaf may write**: its frame, and the cut's own regions. -/
 theorem lim_own (h : Ok L.F x) (hsA : ShapeL L rxA wsA A) (hf : Fixed x.m0 L.F g) {q : BitVec 64}
@@ -723,7 +723,7 @@ theorem walk {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀ 
     (hx : ∀ p ∈ rxA, RdReg x (g p.1) p.2) (hw : ∀ p ∈ wA, WrReg x (g p.1) p.2) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hrun : run code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually tr R st') lv) : Eventually tr R st :=
-  At2.walkR hl hp hA ((regs_of hC hA.p.con hx (.of_opt hw)).cutIn h hA.fixed hsA) hrun hret cont
+  At2.walkR (fun s P h ↦ .single (hl s P h)) hp hA ((regs_of hC hA.p.con hx (.of_opt hw)).cutIn h hA.fixed hsA) hrun hret cont
 
 /-- The same state with the elements counted from here. -/
 theorem rebase (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G dT a b Q) g st) (e : Nat) (he : e ≤ x.J.n) :

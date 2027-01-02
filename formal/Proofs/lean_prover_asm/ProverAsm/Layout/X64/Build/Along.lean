@@ -34,7 +34,7 @@ open ProverAsm.Commit.X64.Keep (FreshK)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The runtime along the fragment** at `σ` in `d`, `IN_TASK` at `it`. -/
 structure Along (rt : Runtime) (S : Nat) (σ0 : RtState) (it : BitVec 64) (m0 : MachineData) (σ : RtState)
@@ -70,11 +70,11 @@ abbrev AtB [Host] (k : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (a : Buil
   At2 k m0 8 (OutA it m0) (fun _ _ ↦ False) A P g st (rtRel (LooseA σ0 T sc a m0))
 
 section
-variable [Kraken.Labels] {rt rt₀ : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {rt rt₀ : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb it : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 d d1 d2 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem unm_none {q : BitVec 64} (h : Unm m0 q) (hs : (m0.dmem.get? q).isSome) : False := by
   unfold Unm at h
   rw [Option.isNone_iff_eq_none.mp h] at hs
@@ -347,7 +347,7 @@ theorem keep_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
 theorem outA_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
     (hq : LooseA σ0 T sc a m0 q) : OutA (tb + addrOf inTaskDtpoffLabel) m0 q := fun hk ↦ keep_loose h hS hk hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem loose_own {q : BitVec 64} (h : σ0.own q ∨ Unm m0 q) : LooseA σ0 T sc a m0 q :=
   .inl (h.imp_right .inl)
 
@@ -358,7 +358,7 @@ theorem freshK_out (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
   obtain ⟨i, hi, rfl⟩ := inRange_eq hq
   exact outA_loose h hS (loose_own (hf.2.2.2.2 i hi))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A handed-out block across a step that keeps it live and its bytes data memory. -/
 theorem freshK_step {b : BitVec 64 × Nat} (hf : FreshK σ0 σ m0 b d) (hl : b ∈ σ'.live) (hm : Mapped d1.dmem b.1 b.2) :
     FreshK σ0 σ' m0 b d1 := ⟨hl, hf.2.1, hm, hf.2.2.2⟩
@@ -461,7 +461,7 @@ theorem callEffA (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuil
 
 omit [Host] in
 /-- A region of `labR` at its label is one of the start's. -/
-theorem lab_mem [Kraken.Labels] {it : BitVec 64} {m : MachineData} {q : Label × Nat × Nat} (hq : q ∈ labR) :
+theorem lab_mem [Host] {it : BitVec 64} {m : MachineData} {q : Label × Nat × Nat} (hq : q ∈ labR) :
     ((Kraken.Labels.label! q.1).toBitVec, q.2.2) ∈ buildRegions it m :=
   List.mem_append_left _
     (List.mem_append_right _ (List.mem_map_of_mem (f := fun q : Label × Nat × Nat => (addrOf q.1, q.2.2)) hq))

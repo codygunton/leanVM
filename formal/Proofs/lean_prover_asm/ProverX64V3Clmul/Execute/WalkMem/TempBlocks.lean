@@ -316,7 +316,7 @@ out fresh): from the loop's state `s` at `m`, the handler's spills to the call `
 callee's `σ'`, `TABLE` as it was, the handler's locals kept. -/
 theorem On.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : SpillLeaf c s m m1)
     (hrsp : rspOf m1 = c.R - 8#64) {σ' : RtState} {n : Nat} {al : BitVec 64 → Prop}
-    (hal : Allocated c.rt c.S s.σ σ' m1 m' (reg m' .rax) n al) (hdf : m'.df = false)
+    (hal : Allocated c.rt c.S s.σ σ' m1 m' (reg m' .rax) n al Host.refuses) (hdf : m'.df = false)
     (hrsp' : rspOf m' = c.R) :
     On c { s with σ := σ' } L m' ∧ KeepsLocals c false m m' ∧
       ∀ b ∈ allocBlocks (reg m' .rax) n, Handed c.S s.σ σ' (fun _ ↦ False) m1 m' b.1 b.2 := by
@@ -332,7 +332,7 @@ theorem On.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : Sp
     unfold allocBlocks
     by_cases h0 : reg m' .rax = 0
     · simp only [h0, ↓reduceIte]
-      rcases hcase with ⟨-, hl⟩ | ⟨hne, -⟩
+      rcases hcase with ⟨-, hl, -⟩ | ⟨hne, -⟩
       · exact ⟨fun b ↦ by rw [hl]; simp, by simp⟩
       · exact absurd h0 hne
     · simp only [h0, ↓reduceIte]
@@ -361,7 +361,7 @@ theorem On.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : Sp
 out the block (none if null). -/
 theorem Step.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : SpillLeaf c s m m1)
     (hrsp : rspOf m1 = c.R - 8#64) {σ' : RtState} {n : Nat} {al : BitVec 64 → Prop}
-    (hal : Allocated c.rt c.S s.σ σ' m1 m' (reg m' .rax) n al) :
+    (hal : Allocated c.rt c.S s.σ σ' m1 m' (reg m' .rax) n al Host.refuses) :
     Step c s { s with σ := σ' } (allocBlocks (reg m' .rax) n) m m' := by
   have H := h.held
   obtain ⟨hpost, hcase⟩ := hal
@@ -374,7 +374,7 @@ theorem Step.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : 
     unfold allocBlocks
     by_cases h0 : reg m' .rax = 0
     · simp only [h0, ↓reduceIte]
-      rcases hcase with ⟨-, hl⟩ | ⟨hne, -⟩
+      rcases hcase with ⟨-, hl, -⟩ | ⟨hne, -⟩
       · exact ⟨fun b ↦ by rw [hl]; simp, by simp⟩
       · exact absurd h0 hne
     · simp only [h0, ↓reduceIte]
@@ -447,7 +447,7 @@ theorem On.of_malloc {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
     (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
       ¬ HeldReads c s p ∧ ¬ slotBytes c p)
     {σ' : RtState} {n : Nat} {al : BitVec 64 → Prop}
-    (hal : Allocated c.rt c.S s.σ σ' m m' (reg m' .rax) n al) (hdf' : m'.df = false)
+    (hal : Allocated c.rt c.S s.σ σ' m m' (reg m' .rax) n al Host.refuses) (hdf' : m'.df = false)
     (hrsp' : rspOf m' = c.R) (hn : 0 < n) (hbaby : BabyBlocksPos) :
     ∃ (σ'' : RtState) (tb' : Option GPowHdr),
       On c { s with σ := σ'', tb := tb' } L m' ∧
@@ -462,7 +462,7 @@ theorem On.of_malloc {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
       ∀ b ∈ (if reg m' .rax = 0 then [] else [(reg m' .rax, n)]), 0 < b.2 := by
     by_cases h0 : reg m' .rax = 0
     · simp only [h0, ↓reduceIte]
-      rcases hcase with ⟨-, hl⟩ | ⟨hne, -⟩
+      rcases hcase with ⟨-, hl, -⟩ | ⟨hne, -⟩
       · exact ⟨fun b ↦ by rw [hl]; simp, by simp, by simp⟩
       · exact absurd h0 hne
     · simp only [h0, ↓reduceIte]

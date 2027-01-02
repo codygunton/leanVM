@@ -170,7 +170,7 @@ theorem mirror_apply {i m n : Nat} (hm : m + 1 = 2 ^ n) (hn : n ≤ 64) :
     show i + 16 * (2 ^ n - 1) + 16 = i + 2 ^ n * 16 by omega, Nat.add_mul_mod_self_left]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- An alias's fact, from the address of its region. -/
 theorem al0 {env : Env} {r n : Nat} {a : BitVec 64} {x : Sym} (hb : env.regions[r]? = some (a, n))

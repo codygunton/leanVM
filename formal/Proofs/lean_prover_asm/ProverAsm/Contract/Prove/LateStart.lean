@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.BuildFrame
+public import ProverAsm.Contract.Prove.RegOk
 public import ProverAsm.Contract.Prove.LateImage
 public import ProverAsm.Contract.Prove.CommitSizes
 import ProverAsm.Heavy
@@ -34,43 +35,14 @@ open LeanVM.Parameters
 
 @[expose] public section
 
-/-- What a dispatch reads and what the pool's threads use. -/
-abbrev Shared [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (d : DataMem)
-    (q : BitVec 64) : Prop :=
-  DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q
-
-/-- **A region that the commitment's facts may speak of.** -/
-structure RegOk [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
-    (m : MachineData) (r : BitVec 64 × Nat) : Prop where
-  pos : 0 < r.2
-  noWrap : NoWrap r.1 r.2
-  got : GotApart r.1 r.2
-  some : ∀ q, InRange r.1 r.2 q → (m.dmem.get? q).isSome
-  own : ∀ q, InRange r.1 r.2 q → ¬ σ.own q
-  stack : ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q
-  shared : ∀ q, InRange r.1 r.2 q → ¬ Shared σ T pool wp cell sc m.dmem q
-  scratch : ∀ q, InRange r.1 r.2 q → ¬ InRegions (sc.regions T) q
-
 section
 variable {cold : Option Nat}
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σe : RtState} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S T : Nat} {σ σe : RtState} {pool wp cell tb : BitVec 64} {sc : Scratches}
   {me m : MachineData} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {r r' : BitVec 64 × Nat}
-
-theorem RegOk.offStack (h : RegOk S σ T pool wp cell sc m r) (hstk : StackOk m S) : OffStack m S r.1 r.2 := by
-  refine ⟨h.noWrap, Fragment.apart_of_disjoint h.pos (Nat.succ_pos _) h.noWrap ?_ h.stack⟩
-  have h0 := hstk.1
-  have h1 := hstk.2.1
-  unfold NoWrap
-  rw [Fragment.sub_toNat h0]
-  omega
-
-theorem RegOk.apart (h : RegOk S σ T pool wp cell sc m r) (h' : RegOk S σ T pool wp cell sc m r')
-    (hd : ∀ q, InRange r.1 r.2 q → ¬ InRange r'.1 r'.2 q) : Apart r.1 r.2 r'.1 r'.2 :=
-  Fragment.apart_of_disjoint h.pos h'.pos h.noWrap h'.noWrap hd
 
 /-! ## The image's bytes -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte that is not on the callees' stack and not in the frame with its return slot is off the call's stack. -/
 theorem not_scratchRet_of (hstk : StackOk m S) (h8 : 8 ≤ (rspOf m).toNat) (hnw : NoWrap (rspOf m) 2888)
     {q : BitVec 64} (h1 : ¬ scratch m S q) (h2 : ¬ Fragment.InFrag m 2888 q) : ¬ scratchRet m S q := fun hx ↦ by
@@ -164,10 +136,10 @@ theorem commitRo_readOnly (hr : r ∈ commitRo) : r ∈ proveImageAll.readOnly :
 
 theorem commitRo_fixed (hr : r ∈ commitRo) : r ∈ proveImageAll.fixed := List.mem_append_left _ (commitRo_readOnly hr)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem commitTables_pos : ∀ t ∈ commitTables, 0 < t.2.length := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oodTables_pos : ∀ t ∈ oodTables, 0 < t.2.length := by decide +kernel
 
 theorem commitRo_pos (hr : r ∈ commitRo) : 0 < r.2 := by
@@ -204,7 +176,7 @@ theorem threadRo_fixed {q : BitVec 64} (hq : ThreadRo q) : FixedByte q := by
 
 /-! ## Slots of the frame -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slot_num (hnw : NoWrap (rspOf m) 2888) {o k : Nat} (ho : o + k ≤ 2888) (h0 : 0 < k) :
     (frameAt m o).toNat = (rspOf m).toNat + o ∧ NoWrap (frameAt m o) k := by
   unfold NoWrap at hnw ⊢
@@ -214,7 +186,7 @@ theorem slot_num (hnw : NoWrap (rspOf m) 2888) {o k : Nat} (ho : o + k ≤ 2888)
     omega
   exact ⟨e, by omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two slots of the frame that do not overlap. -/
 theorem slots_apart (hnw : NoWrap (rspOf m) 2888) {o k o' k' : Nat} (ho : o + k ≤ 2888) (ho' : o' + k' ≤ 2888)
     (h0 : 0 < k) (h0' : 0 < k') (hd : o + k ≤ o' ∨ o' + k' ≤ o) : Apart (frameAt m o) k (frameAt m o') k' := by
@@ -316,16 +288,16 @@ def frmSlots : List (Nat × Nat) :=
   [(0, 8), (80, 8), (96, 8), (104, 8), (112, 8), (120, 8), (144, 8), (160, 8), (192, 8), (240, 40), (296, 8), (320, 72),
     (480, 328), (1264, 40), (1344, 328), (1712, 48)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem resSlots_ok : (∀ s ∈ resSlots, 8 ≤ s.1 ∧ s.1 + s.2 ≤ 2888 ∧ 0 < s.2) ∧
     resSlots.Pairwise (fun s s' ↦ s.1 + s.2 ≤ s'.1 ∨ s'.1 + s'.2 ≤ s.1) ∧
     (∀ s ∈ frmSlots, s.1 + s.2 ≤ 2888 ∧ 0 < s.2) ∧
     ∀ s ∈ frmSlots, ∀ s' ∈ resSlots, s.1 + s.2 ≤ s'.1 ∨ s'.1 + s'.2 ≤ s.1 := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem results_eq : startLoc.results m = resSlots.map fun s ↦ (frameAt m s.1, s.2) := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem frame_eq : startLoc.frame m = frmSlots.map fun s ↦ (frameAt m s.1, s.2) := rfl
 
 /-- The regions of `CommitPre`: the message, the results, the read-only objects. -/
@@ -447,7 +419,7 @@ theorem panic_shared {d : DataMem} {q : BitVec 64}
     (hq : InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 q) : Shared σ T pool wp cell sc d q :=
   .inl (.inr (.inr (.inr (.inr hq))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem commitSlots : ∀ v ∈ commitVtables ++ transformVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by
   intro v hv
   have hm : (v.1, vtableCall, v.2) ∈ callSlots commitVtables ∨ (v.1, vtableCall, v.2) ∈ callSlots transformVtables :=
@@ -458,7 +430,7 @@ theorem commitSlots : ∀ v ∈ commitVtables ++ transformVtables, (v.1, vtableC
   simp only [List.mem_append]
   rcases hm with hm | hm <;> simp only [hm, true_or, or_true]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oodSlots : ∀ v ∈ mleEvalVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by
   intro v hv
   have hm : (v.1, vtableCall, v.2) ∈ callSlots mleEvalVtables ∨ (v.1, vtableCall, v.2) ∈ callSlots fillEqVtables :=

@@ -110,7 +110,7 @@ theorem cold_start_ends [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : R
     obtain ⟨σb, T', pool, wp, sc, w, hEnd, t, htb, hoff, rfl, hK, hY⟩ := Cx.Ended.backReady (rt := rt) (σ := σ)
       (c := coldCxS G rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m) rfl rfl W.hole_owned n1 F.dispatcher
       hseed (fun q hq ↦ (F.seedOff q hq).2.2.2.1) (F.rate.1 ▸ F.rate.2) hkeep n6 h2 hT hR hQ hE
-    exact retained_of_build K B F hpow W hpc hEnd t hK hY htb hoff hT hle
+    exact retained_of_build K B F hpow W hpc hEnd t hK hY htb hoff hT hle ⟨fun _ h ↦ topologyAt_unique ht h, fun hu ↦ absurd hc.once hu⟩
 
 /-- The run with no pool and two threads or more: `run_two`, with the memory that the process keeps. The setup of `POOL` ends in `Ep` only (`hE`). -/
 private theorem retained_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
@@ -138,7 +138,7 @@ private theorem retained_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {�
   -- a stop of the run is one of the build's
   have hstop : ∀ {e}, ColdEndStopOf Ep (ProverX64V3Clmul.Runtime.holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩ e →
       BuildStopOf Ep rt k tb tlsOff m e := fun he ↦
-    he.imp (·.failure) fun he ↦ ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, he⟩
+    he.imp (fun hx ↦ ⟨hx.failure.1, hx.2.2, hx.failure.2⟩) fun he ↦ ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, he⟩
   refine (coldCx_run_ends hE W F.args.lanesHeld F.spanBound F.link n1 F.imageOffFrame hc hT F.dispatcher B hcb hka hfc hcs).mono
     fun cut hx ↦ ?_
   rcases hx with hx | ⟨hpc, hw, hx⟩

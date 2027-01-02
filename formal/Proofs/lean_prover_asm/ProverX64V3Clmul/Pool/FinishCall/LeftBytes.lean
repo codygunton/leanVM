@@ -25,7 +25,7 @@ public section
 
 namespace FinG
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ : RtState} {l1 l2 l : Nat → BitVec 64 × Nat}
+variable [Host] {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ : RtState} {l1 l2 l : Nat → BitVec 64 × Nat}
   {m1 m2 d1 dS d : DataMem} {hh : VecHdr} {pp b rs : BitVec 64} {m : MachineData} {D : List (BitVec 64 × Nat)}
   {W sb : BitVec 64 → Prop} {obl : Nat → List (BitVec 64 × Nat)}
 

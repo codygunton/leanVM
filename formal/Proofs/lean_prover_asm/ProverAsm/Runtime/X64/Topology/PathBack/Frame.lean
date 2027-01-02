@@ -122,7 +122,7 @@ theorem scr_ret (h : StackOk m S) (hp : scratch m S p) : scratchRet m S p := by
   omega
 
 /-- **The runtime's side of such a call**: its state unchanged. -/
-theorem MemEff.eff [Kraken.Labels] {rt : Runtime} {σ : RtState} (h0 : CallOk rt S σ [] m) (h : MemEff S G m m1)
+theorem MemEff.eff [Host] {rt : Runtime} {σ : RtState} (h0 : CallOk rt S σ [] m) (h : MemEff S G m m1)
     (hG : ∀ p, G p → (m.dmem.get? p).isSome ∧ ¬ σ.own p)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ G (gotAddr l + BitVec.ofNat 64 i)) : Eff rt S σ σ G [] [] m m1 := by
   obtain ⟨⟨hpre, -, -⟩, -, -⟩ := h0
@@ -312,12 +312,12 @@ theorem EnvOf.at_ (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz)) : E.region
 theorem EnvOf.base (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz)) : E.base r = b := Env.base_eq (h.at_ hr)
 
 /-- A loaded word. -/
-theorem EnvOf.load [Kraken.Labels] (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz))
+theorem EnvOf.load [Host] (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz))
     (hw : WordAt m.dmem (b + BitVec.ofNat 64 o) n v) : (Sym.load r o n).eval E = BitVec.ofNat 64 v :=
   load_word (by rw [h.base hr]) (by rw [h.mem]; exact hw)
 
 /-- A loaded word's number. -/
-theorem EnvOf.loadN [Kraken.Labels] (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz))
+theorem EnvOf.loadN [Host] (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz))
     (hw : WordAt m.dmem (b + BitVec.ofNat 64 o) n v) (hn : v < 2 ^ 64) : ((Sym.load r o n).eval E).toNat = v := by
   rw [h.load hr hw, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
@@ -350,7 +350,7 @@ theorem word_head {d : DataMem} {a : BitVec 64} {v t : Nat} (h : WordAt d a 8 v)
   omega
 
 /-- A byte that a walk writes. -/
-theorem byte_written [Kraken.Labels] {E : Env} {L : SState} {m1 : MachineData} (hm : Match E L m1) {r o i sz : Nat}
+theorem byte_written [Host] {E : Env} {L : SState} {m1 : MachineData} (hm : Match E L m1) {r o i sz : Nat}
     {b : BitVec 64} {v : Sym} (hr : E.regions[r]? = some (b, sz)) (ho : o < sz)
     (hw : findWrite r o L.mem = some (v, i)) :
     m1.dmem.get? (b + BitVec.ofNat 64 o) = some (byteOf (v.eval E) i) := by
@@ -361,19 +361,19 @@ theorem byte_written [Kraken.Labels] {E : Env} {L : SState} {m1 : MachineData} (
 theorem bt_lt (d : DataMem) (a : BitVec 64) : bt d a < 256 := UInt8.toNat_lt _
 
 /-- A loaded byte. -/
-theorem EnvOf.byte [Kraken.Labels] (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz))
+theorem EnvOf.byte [Host] (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz))
     (hm : (m.dmem.get? (b + BitVec.ofNat 64 o)).isSome) :
     ((Sym.load r o 1).eval E).toNat = bt m.dmem (b + BitVec.ofNat 64 o) :=
   h.loadN hr (wordAt_byte hm) (Nat.lt_trans (bt_lt _ _) (by decide))
 
 /-- A pointer into a region. -/
-theorem EnvOf.ptr [Kraken.Labels] (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz)) {z : Int} (hz : z = (o : Int)) :
+theorem EnvOf.ptr [Host] (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz)) {z : Int} (hz : z = (o : Int)) :
     (Sym.ptr r z).eval E = b + BitVec.ofNat 64 o := by
   subst hz
   exact eval_ptr (h.at_ hr) o
 
 /-- **A word of a region that a walk does not write.** -/
-theorem EnvOf.wordKeep [Kraken.Labels] (h : EnvOf E m regs) {L : SState} {m1 : MachineData} (hm : Match E L m1)
+theorem EnvOf.wordKeep [Host] (h : EnvOf E m regs) {L : SState} {m1 : MachineData} (hm : Match E L m1)
     (hr : regs[r]? = some (b, sz)) (hle : o + n ≤ sz) (hno : ∀ i < n, findWrite r (o + i) L.mem = none)
     (hw : WordAt m.dmem (b + BitVec.ofNat 64 o) n v) : WordAt m1.dmem (b + BitVec.ofNat 64 o) n v :=
   hw.of_agree fun i hi ↦ by
@@ -382,30 +382,30 @@ theorem EnvOf.wordKeep [Kraken.Labels] (h : EnvOf E m regs) {L : SState} {m1 : M
     rw [hno i hi, h.mem]
 
 /-- The address of a region. -/
-theorem EnvOf.ptr0 [Kraken.Labels] (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz)) : (Sym.ptr r 0).eval E = b :=
+theorem EnvOf.ptr0 [Host] (h : EnvOf E m regs) (hr : regs[r]? = some (b, sz)) : (Sym.ptr r 0).eval E = b :=
   (h.ptr (o := 0) hr rfl).trans (BitVec.add_zero b)
 
-theorem EnvOf.regv [Kraken.Labels] (h : EnvOf E m regs) (q : Reg64) : (Sym.reg q).eval E = m.regs.get64 q := h.reg q
+theorem EnvOf.regv [Host] (h : EnvOf E m regs) (q : Reg64) : (Sym.reg q).eval E = m.regs.get64 q := h.reg q
 
 /-- Its number. -/
-theorem EnvOf.regN [Kraken.Labels] (h : EnvOf E m regs) {q : Reg64} {x : Nat} (hx : (m.regs.get64 q).toNat = x) :
+theorem EnvOf.regN [Host] (h : EnvOf E m regs) {q : Reg64} {x : Nat} (hx : (m.regs.get64 q).toNat = x) :
     ((Sym.reg q).eval E).toNat = x := by
   rw [h.regv]
   exact hx
 
 /-- A register that a walk leaves. -/
-theorem EnvOf.keepR [Kraken.Labels] (h : EnvOf E m regs) {L : SState} {m1 : MachineData} (hm : Match E L m1) {q : Reg64}
+theorem EnvOf.keepR [Host] (h : EnvOf E m regs) {L : SState} {m1 : MachineData} (hm : Match E L m1) {q : Reg64}
     (hq : L.reg q = some (.reg q)) :
     m1.regs.get64 q = m.regs.get64 q := (hm.regs q _ hq).trans (h.reg q)
 
 /-- Its number. -/
-theorem EnvOf.keepN [Kraken.Labels] (h : EnvOf E m regs) {L : SState} {m1 : MachineData} (hm : Match E L m1) {q : Reg64}
+theorem EnvOf.keepN [Host] (h : EnvOf E m regs) {L : SState} {m1 : MachineData} (hm : Match E L m1) {q : Reg64}
     (hq : L.reg q = some (.reg q)) {x : Nat} (hx : (m.regs.get64 q).toNat = x) : (m1.regs.get64 q).toNat = x := by
   rw [h.keepR hm hq]
   exact hx
 
 /-- A register that a walk leaves at a region's start. -/
-theorem EnvOf.ptrR [Kraken.Labels] (h : EnvOf E m regs) {L : SState} {m1 : MachineData} (hm : Match E L m1) {q : Reg64}
+theorem EnvOf.ptrR [Host] (h : EnvOf E m regs) {L : SState} {m1 : MachineData} (hm : Match E L m1) {q : Reg64}
     (hr : regs[r]? = some (b, sz)) (hq : L.reg q = some (.ptr r 0)) : m1.regs.get64 q = b :=
   (hm.regs q _ hq).trans (h.ptr0 hr)
 
@@ -473,7 +473,7 @@ theorem env_wf (F : Fn S f lo G rs m0) (hk : Kept m0.dmem m.dmem) (ho : ∀ r �
     · exact hx w hw r hr
 
 /-- **A byte of the caller's path**, loaded in a walk from its region at the path's byte `i`. -/
-theorem In.pathByte [Kraken.Labels] (F : Fn S f lo G rs m0) (h : In S f G rs kp m0 m) {p : BitVec 64}
+theorem In.pathByte [Host] (F : Fn S f lo G rs m0) (h : In S f G rs kp m0 m) {p : BitVec 64}
     {n r i o sz : Nat} (ho : Off S m0 p n) (hG : ∀ i < n, ¬ G (p + BitVec.ofNat 64 i)) {E : Env}
     {regs : List (BitVec 64 × Nat)} (hE : EnvOf E m regs) (hr : regs[r]? = some (p + BitVec.ofNat 64 i, sz))
     (hi : i + o < n) : ((Sym.load r o 1).eval E).toNat = bt m0.dmem (p + BitVec.ofNat 64 (i + o)) := by
@@ -483,7 +483,7 @@ theorem In.pathByte [Kraken.Labels] (F : Fn S f lo G rs m0) (h : In S f G rs kp 
   rw [h1]
 
 /-- The registers the entry's walk saved. -/
-theorem saves_written [Kraken.Labels] {E : Env} {L : SState} (hE : EnvOf E m0 (regsOf f m0 Os Rs))
+theorem saves_written [Host] {E : Env} {L : SState} (hE : EnvOf E m0 (regsOf f m0 Os Rs))
     (hm : Match E L m1) (h : savesOk L rs = true) (hoff : ∀ q ∈ rs, q.1 + 8 ≤ f) :
     ∀ q ∈ rs, WordAt m1.dmem (fr f m0 + BitVec.ofNat 64 q.1) 8 (reg m0 q.2).toNat := fun q hq ↦ by
   have h1 := List.all_eq_true.mp h q hq
@@ -495,7 +495,7 @@ theorem saves_written [Kraken.Labels] {E : Env} {L : SState} (hE : EnvOf E m0 (r
   exact h3
 
 /-- **A leaf that writes only the locals**, of a walk whose other leaves write more. -/
-theorem In.quiet [Kraken.Labels] (F : Fn S f lo G rs m0) (h : In S f G rs kp m0 m) {E : Env}
+theorem In.quiet [Host] (F : Fn S f lo G rs m0) (h : In S f G rs kp m0 m) {E : Env}
     (hE : EnvOf E m (regsOf f m0 Os Rs)) {L : SState} (hm : Match E L m1)
     (hw : leafOk 0 [(0, 0, lo)] kp ⟨[], L, .at 0⟩ = true) (hd : m1.df = false) : In S f G rs kp m0 m1 := by
   simp only [leafOk, Bool.and_eq_true] at hw
@@ -572,7 +572,7 @@ theorem In.walk (hp : NativeRustcX64.Placed code k) (F : Fn S f lo G rs m0) {st 
 end
 
 /-- **The function's return**, from a leaf that popped the caller's registers. -/
-theorem In.done [Kraken.Labels] (h : In S f G rs kp m0 m) {E : Env} {L : SState} {st : MachineState}
+theorem In.done [Host] (h : In S f G rs kp m0 m) {E : Env} {L : SState} {st : MachineState}
     (hE : EnvOf E m (regsOf f m0 Os Rs)) (hm : Match E L st.data) (h1 : In S f G rs kp m0 st.data)
     (hx : exitChk L f rs kp = true) (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 f 8).eval E)) :
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ MemEff S G m0 st.data := by

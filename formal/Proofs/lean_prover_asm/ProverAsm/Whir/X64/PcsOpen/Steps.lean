@@ -68,7 +68,7 @@ theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : σ.all (fun q =>
   rfl
 
 /-- The ghosts below 21 that a call leaves. -/
-theorem gC_low [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : σ.all (fun q => decide (21 ≤ q.1)) = true)
+theorem gC_low [Host] {σ : List (Nat × Sym)} (hσ : σ.all (fun q => decide (21 ≤ q.1)) = true)
     {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     (hx : (exOf res resM).all (fun j => decide (21 ≤ j)) = true) {env : Env} {d : MachineData} {j : Nat} (hj : j < 21) :
     gC σ res resM env d j = env.vars j := by
@@ -170,8 +170,8 @@ theorem stop_leaf (hp : NativeRustcX64.Placed ProverX64V3Clmul.Whir.PcsOpen.code
     (hok : edgeOk2 [] A (stopC i j r) 1 Sy [] = true) {l : Label} {Sz : SState} {cs : List (SBool × Bool)}
     {jt : List (Nat × Nat)} {cuts : List Nat}
     (hw : run ProverX64V3Clmul.Whir.PcsOpen.code jt cuts (stopC i j r).i (stopC i j r).S = some [⟨cs, Sz, .call l j⟩])
-    (hl : l = handleAllocErrorLabel ∨ (l = rawVecHandleErrorLabel ∧ Sz.reg .rdi = some (.lit 8))) :
-    Eventually (step1 Host.exe) AllocStop st1 := by
+    (hl : l = handleAllocErrorLabel ∨ (l = rawVecHandleErrorLabel ∧ Sz.reg .rdi = some (.lit 8)))
+    (href : Host.refuses) : Eventually (step1 Host.exe) AllocStop st1 := by
   have hB : At2 k m0 336 (Out a m0) NoH (stopC i j r) (fun _ _ => True) (gOf [] (A.envAt k g st.data)) st1
       (rtRel (Out a m0)) := by
     refine hA.next_out (B := stopC i j r) (H' := NoH) (σ := []) (p := 1) (lim := []) hm hpc hok
@@ -186,8 +186,8 @@ theorem stop_leaf (hp : NativeRustcX64.Placed ProverX64V3Clmul.Whir.PcsOpen.code
       (fun h => .inr (.inl (by rw [h]; rfl))) id⟩
   refine hB.walk hp hw ⟨rfl, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ => .done _ ?_, trivial⟩
   rcases hl with rfl | ⟨rfl, hr⟩
-  · exact .inl hpc2.1
-  · refine .inr ⟨hpc2.1, ?_⟩
+  · exact ⟨.inl hpc2.1, href⟩
+  · refine ⟨.inr ⟨hpc2.1, ?_⟩, href⟩
     rw [show reg st2.data .rdi = _ from hm2.regs .rdi _ hr]
     exact (by decide : BitVec.ofNat 64 8 ≠ 0)
 
@@ -268,7 +268,7 @@ theorem malloc_call {Sg : Nat} (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S) 
     {p : Nat} {lim : List (Nat × Nat × Nat)} (hok : callOk2 σ [(.rax, x)] [] A B p Sy lim [] [] = true)
     (hck : callCk A B σ [(.rax, x)] [] Sy lim [] = true) (hH : HeapAt rt S σ0 m0 old new txt st1.data)
     (hb : BornIn A g new) (hn : 0 < (reg st1.data .rdi).toNat) {Stp : MachineState → Prop}
-    (hB : ∀ d2, (reg d2 .rax = 0 ∧ HeapAt rt S σ0 m0 old new txt d2 ∨
+    (hB : ∀ d2, (reg d2 .rax = 0 ∧ HeapAt rt S σ0 m0 old new txt d2 ∧ Host.refuses ∨
         reg d2 .rax ≠ 0 ∧ MallocAligned (reg st1.data .rdi).toNat (reg d2 .rax) ∧
           HeapAt rt S σ0 m0 old ((reg d2 .rax, (reg st1.data .rdi).toNat) :: new) txt d2) →
       Fresh2 m0 d2 (Out a m0) B (gC σ [(.rax, x)] [] (A.envAt k g st.data) d2) p ∧
@@ -284,8 +284,9 @@ theorem malloc_call {Sg : Nat} (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S) 
     ⟨callee_rtPre hE ho hSg h hd, hn, ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf⟩ hi hok hck fun d2 ⟨⟨τ', hal⟩, hdf'⟩ => ?_
   refine ⟨callEff hE ho hSg ho h hd (Gx := fun _ => False) hal.1 (fun _ hq => hq.elim) (fun _ hq => hq.elim)
     (fun _ hq => hq) (regs_ok hA hb (fun _ hx => hx) fun _ _ _ _ hq => hq), (fun c hc => by cases hc), hB d2 ?_⟩
+  have why := cause_of_null hal.2.1
   rcases h.malloc (stOk hE ho) hn hal fun q hq => callee_st hE hSg hd (scratch_ret hq) with ⟨h1, h2⟩ | ⟨h1, h2, h3, -⟩
-  · exact .inl ⟨h1, ⟨_, h2⟩, hdf', hpw⟩
+  · exact .inl ⟨h1, ⟨⟨_, h2⟩, hdf', hpw⟩, why h1⟩
   · have hpw' : τ'.live.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := hal.1.2.2.1.2.1
     obtain ⟨-, -, -, hl⟩ := hal.2.1.resolve_left fun h => h1 h.1
     rw [hl] at hpw'

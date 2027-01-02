@@ -27,7 +27,7 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `jb`'s condition on two small values. -/
 theorem ult_eval {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x)

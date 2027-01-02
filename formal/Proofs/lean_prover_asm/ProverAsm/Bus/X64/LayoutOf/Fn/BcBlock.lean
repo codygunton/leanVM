@@ -82,7 +82,7 @@ theorem pm_ok (h : BlockPre rt S σ lb cnt m) (hS : 64 ≤ S) : (pm rt S σ m).O
 /-- To the call of `malloc`. -/
 theorem stepE (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hmal : MallocSpec rt Sr) (hS : Sr + 64 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtO (pm rt S σ m) k 4 [1] c10 (fun g ↦ mal (g 19) 96)
-      (fun g _ ↦ g 19 ≠ 0 → Al8 (g 19)) g st) ⟨m, Host.addrOf k⟩ := by
+      (fun g _ ↦ (g 19 = 0 → Host.refuses) ∧ (g 19 ≠ 0 → Al8 (g 19))) g st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨C, hob⟩ := pm_ok h (by omega)
   have hA := AtO.start (k := k) (syms := ["malloc"]) (ret := 10) (ro := [2]) (P := fun _ _ ↦ True) C hob
     (by decide) (cs := []) (bd := []) (by simp [CstOk]) (by simp) (by show 8 ≤ 64; decide)
@@ -96,19 +96,20 @@ theorem stepE (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hmal : Mallo
 
 /-- The three coordinates written, to the call of `do_reserve_and_handle`. -/
 theorem step10 (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hst : ∀ st, AllocStop st → Stp st) (hS : 64 ≤ S)
-    (hA : AtO (pm rt S σ m) k 4 [1] c10 (fun g ↦ mal (g 19) 96) (fun g _ ↦ g 19 ≠ 0 → Al8 (g 19)) g st) :
+    (hA : AtO (pm rt S σ m) k 4 [1] c10 (fun g ↦ mal (g 19) 96) (fun g _ ↦ (g 19 = 0 → Host.refuses) ∧ (g 19 ≠ 0 → Al8 (g 19))) g st) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtO (pm rt S σ m) k 4 [1] c26 (fun g ↦ [(g 19, 96)])
       (fun g d ↦ Al8 (g 19) ∧ Hd cnt (g 19) d) g st) ∨ Stp st) st := by
   obtain ⟨C, hob⟩ := pm_ok h hS
   refine Eventually.bind (p := fun st ↦ Stp st ∨ ∃ g, AtO (pm rt S σ m) k 4 [1] c12 (fun g ↦ [(g 19, 96)])
     (fun g _ ↦ Al8 (g 19)) g st) ?_ fun st h' ↦ h'.elim (fun h ↦ .done _ (.inr h)) fun ⟨g, hA⟩ ↦ ?_
   · refine At2.walk hp hA (cuts := [12, 26]) (jt := jumpTable code) w10 ⟨rfl, trivial, trivial⟩
-      ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inl (hst _ (allocStop_of hm hpc (.inl rfl)))),
+      ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (hst _ (allocStop_of hm hpc (.inl rfl)
+          (let ⟨_, _, H⟩ := hA.p; (H.box _ fun _ _ _ ↦ rfl).1 ((null_test (.var 19) hc.1).mpr rfl))))),
         fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inr ⟨_, AtO.edge (B := c12) (σs := []) C hA hm hpc ok10 ck10 fun σ' H ↦ ?_⟩),
         trivial⟩
     have hne : g 19 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 19) hc.1).mp h)
     have hbl : mal (g 19) 96 = [(g 19, 96)] := mal_ne hne
-    refine H.move (by show [(g 19, 96)].Perm _; rw [hbl]) ?_ fun _ hd ↦ H.box _ (fun _ _ _ ↦ rfl) hne
+    refine H.move (by show [(g 19, 96)].Perm _; rw [hbl]) ?_ fun _ hd ↦ (H.box _ fun _ _ _ ↦ rfl).2 hne
     have hl := H.live
     rw [hbl] at hl
     refine opIn_of (bl := [(g 19, 96)]) (ps := [(0, 0, 96)]) H.apart hl (fun q hq ↦ ?_) (List.pairwise_singleton _ _) ?_

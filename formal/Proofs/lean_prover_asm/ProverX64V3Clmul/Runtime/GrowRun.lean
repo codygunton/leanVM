@@ -180,7 +180,7 @@ theorem grow_one_run (hC : C.Ok) {code : List Directive} {sym fgL : Label} {alig
     (hown : ∀ q, InRange (reg m0 .rdi) 16 q → (∀ d, C.Rd d q ∧ C.Wr d q) ∨ ∃ b ∈ σ0.live, b ∉ h.block size ∧ InRange b.1 b.2 q)
     (hthaw : Thaw C σ0 S m0 fun q ↦ InRange (reg m0 .rdi) 16 q ∨ InRegions (h.block size) q)
     (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" →
-      (GrowFits size h → reg st.data .rdi ≠ 0) → Stp st) :
+      (GrowFits size h → reg st.data .rdi ≠ 0 ∧ Host.refuses) → Stp st) :
     Eventually C.tr (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align C.rt S σ0 h m0 st.data) ∨
       Stp st) ⟨m0, Kraken.label! sym⟩ := by
   obtain ⟨hT, htop, -⟩ := hpre.2.1.1

@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **After `eq_table`** (`c244`): `eq`'s buffer (ghost `52`, capacity `51`, length `53`) a block
 of the run holding `eq` of the instance, nonzero and `8`-aligned. -/
@@ -52,7 +52,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp : Sponge} {σc : RtState} {d : MachineData}
 
 /-- A callee's stack and return address, from the frame, are on the call's stack. -/
@@ -198,7 +198,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat}
   {σc : RtState} {d : MachineData}
 
 /-- **`PV` across a dispatch from the frame** that writes the callee's stack, `W` (none of the
@@ -449,7 +449,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (fun p hp ↦ by
       obtain ⟨t, ht1, ht2, rfl⟩ := frame_of_inRange hp
       exact he.frame_stack (by omega))
-    hkeep hdisp hnew harr (nb := (buf, 24 * N)) (by positivity) hlive
+    hkeep hdisp (fun i hi p hp ↦ (hnew i hi p hp).imp_right (Or.imp_right fun h ↦ .inr (.inr h))) harr (nb := (buf, 24 * N)) (by positivity) hlive
     (fun p hp ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
       exact (hown j hj).imp_right .inl)

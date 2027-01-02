@@ -33,7 +33,7 @@ def strsRegions (a : BitVec 64) (xs : List String) (ps : List (BitVec 64)) : Lis
   (a, 16 * xs.length) :: (ps.zip xs).map fun p ↦ (p.1, p.2.utf8ByteSize)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Read-only bytes a call reads: off the stack, none of the runtime's, apart from `areas` (what the call writes). -/
 def ReadOnly (σ : RtState) (S : Nat) (rs areas : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
@@ -53,7 +53,7 @@ return address, six pushes, 312 bytes of locals) and their callees'. -/
 def formAddStack (Sr : Nat) : Nat := Sr + 496
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `add(self, other)`'s precondition: `EntryOk`, RSP 8 past a multiple of 16 (`add_scaled` stores to its frame with
 `vmovaps`); RDI the 24 bytes of the result `Form`; RSI and RDX the forms `self` and `other` moved in, holding `f`
@@ -136,7 +136,7 @@ def concatFormsLabel : Label :=
 def concatFormsStack (Sr H : Nat) : Nat := specExtendStack Sr H + 64
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `[a, b].concat()`'s precondition: `EntryOk`; RDI the 24 bytes of the result `Vec<Form>`, neither the runtime's
 nor on the stack, apart from the GOT slots; RSI the two `Vec<Form>`s `a` and `b` (48 bytes), holding `fa` and `fb`
@@ -198,7 +198,7 @@ def colsLabel (n : Nat) : Label :=
 def colsStack : Nat := 160
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `cols(columns, names)`'s precondition, `n` names: the stack; RDI the `8 · n` bytes of the result, off the
 stack; RSI the `n` names `ns` (`&str`s at `pn`), RDX and RCX the slice `columns` (`cs`, at `pc`), every name one of
@@ -239,7 +239,7 @@ def namedLabel : Label := "_RNCNvNtCs2L9M1WNSt1a_8verifier6layout6tabless_0B5_"
 def namedStack (Sr : Nat) : Nat := Sr + 80
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `named(columns)`'s precondition: `RtPre`, the calling rule; RDI the 24 bytes of the result
 `Vec<String>`, neither the runtime's nor on the stack, apart from the GOT slots; RSI and RDX the slice of the names

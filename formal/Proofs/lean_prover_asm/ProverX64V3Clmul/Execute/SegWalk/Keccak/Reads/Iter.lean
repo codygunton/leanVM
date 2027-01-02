@@ -97,11 +97,11 @@ theorem LoopG.of_eq {g g' : Nat → BitVec 64} (h : LoopG c out cells s i g) (hi
   g59 := by rw [he 59 (by decide)]; exact h.g59
 
 /-- The rebased ghosts are the cut's from `18` on, but the kit's. -/
-theorem gE_keep [Kraken.Labels] (r : RC) (g : Nat → BitVec 64) {j : Nat} (h18 : 18 ≤ j)
+theorem gE_keep [Host] (r : RC) (g : Nat → BitVec 64) {j : Nat} (h18 : 18 ≤ j)
     (h20 : j ≠ 20) (h27 : j ≠ 27) (h33 : j ≠ 33) : r.gE g j = g j := by
   simp only [RowKit.RC.gE, show ¬ j < 18 by omega, h20, h27, h33, ↓reduceIte]
 
-theorem keepG_gE [Kraken.Labels] (r : RC) (g : Nat → BitVec 64) : ∀ j ∈ keepG, r.gE g j = g j :=
+theorem keepG_gE [Host] (r : RC) (g : Nat → BitVec 64) : ∀ j ∈ keepG, r.gE g j = g j :=
   fun j hj ↦ by
     have : keepG.all (fun j ↦ decide (18 ≤ j) && j != 20 && j != 27 && j != 33) = true := by
       decide
@@ -109,7 +109,7 @@ theorem keepG_gE [Kraken.Labels] (r : RC) (g : Nat → BitVec 64) : ∀ j ∈ ke
     simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at h
     exact gE_keep r g h.1.1.1 h.1.1.2 h.1.2 h.2
 
-theorem Kq_gE [Kraken.Labels] {w : LeanVM.Parameters.E} {v g : Nat → BitVec 64} (r : RC)
+theorem Kq_gE [Host] {w : LeanVM.Parameters.E} {v g : Nat → BitVec 64} (r : RC)
     (h : Kq w v g) : Kq w v (r.gE g) :=
   ⟨⟨(gE_keep r g (by decide) (by decide) (by decide) (by decide)).trans h.1.1,
     (gE_keep r g (by decide) (by decide) (by decide) (by decide)).trans h.1.2.1,
@@ -169,7 +169,7 @@ theorem seg_write_leaf (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)}
 
 omit [Host] in
 /-- **A state matching `S` matches `S` with a register set to its value.** -/
-theorem Match.setReg_same [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem Match.setReg_same [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) (q : Reg64) {u : Sym} (hu : u.eval env = m.regs.get64 q) :
     Match env (S.setReg q (some u)) m :=
   { hm with
@@ -269,7 +269,7 @@ theorem σD_lookup {j : Nat} (hl0 : j ≠ limbG 16) (hl1 : j ≠ limbG 16 + 1) (
   simp only [σD, List.lookup, beq_false_of_ne hl0, beq_false_of_ne hl1, beq_false_of_ne hc]
 
 omit [Host] in
-theorem cellS_eval [Kraken.Labels] {env : Env} {j a : Nat} (h : env.vars (cellG j) = BitVec.ofNat 64 a)
+theorem cellS_eval [Host] {env : Env} {j a : Nat} (h : env.vars (cellG j) = BitVec.ofNat 64 a)
     (ha : a < 2 ^ 32) : (cellS j).eval env = BitVec.ofNat 64 a := by
   simp only [cellS, Sym.eval, UnOp.apply, h, Sym.bytesOf]
   apply BitVec.eq_of_toNat_eq

@@ -116,7 +116,7 @@ theorem mask_ne_zero {K V : Type} [DecidableEq K] {hash : K → Nat} {t : HashTa
 
 section foot
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {m m' : MachineData}
 
@@ -173,17 +173,17 @@ end foot
 
 section pre
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The cache's header is in the segment. -/
 theorem hdr_seg {p : BitVec 64} (hnwS : NoWrap sa segBytes) (hp : InRange (sa + 192#64) 32 p) :
     InRange sa segBytes p :=
   inRange_of_off (o := 192) (k := 32) hnwS (by decide) hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A region apart from the segment is apart from the cache's header. -/
 theorem hdr_apart {y : Region} (hnwS : NoWrap sa segBytes) (hy : NoWrap y.1 y.2) (hpos : 0 < y.2)
     (hap : Apart sa segBytes y.1 y.2) : Apart (sa + 192#64) 32 y.1 y.2 := by
@@ -193,14 +193,14 @@ theorem hdr_apart {y : Region} (hnwS : NoWrap sa segBytes) (hy : NoWrap y.1 y.2)
   exact apart_of_bytes (x := (sa + 192#64, 32)) hnwH hy (Nat.succ_pos _) hpos fun p hp hpy ↦
     not_inRange_of_apart' hnwS hy hap (hdr_seg hnwS hp) hpy
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two 16-byte regions at different 16-aligned addresses, neither wrapping, are apart. -/
 theorem apart_aligned16 {a b : BitVec 64} (ha : a.toNat % 16 = 0) (hb : b.toNat % 16 = 0)
     (hne : a ≠ b) : Apart a 16 b 16 := by
   have : a.toNat ≠ b.toNat := fun e ↦ hne (BitVec.eq_of_toNat_eq e)
   unfold Apart; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The cache insert's pools: 16 bytes each, their first byte not `EMPTY`. -/
 theorem cachePools_bytes {q : Label × List UInt8} (hq : q ∈ cachePools) :
     q.2.length = 16 ∧ ∃ h0 : 0 < q.2.length, q.2[0] ≠ 0xFF := by
@@ -304,7 +304,7 @@ end pre
 
 section post
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {m m' : MachineData}
 

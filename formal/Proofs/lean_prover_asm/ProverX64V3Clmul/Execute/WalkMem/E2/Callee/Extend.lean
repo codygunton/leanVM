@@ -23,7 +23,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {n : Nat} {σ σ' : RtState} {ma : BitVec 64}
+variable [Host] {rt : Runtime} {n : Nat} {σ σ' : RtState} {ma : BitVec 64}
   {hm : MemHdrs} {x : Mem GPow} {tb : Option GPowHdr} {h' : GPowHdr} {t' : GPow}
   {m m' : MachineData}
 

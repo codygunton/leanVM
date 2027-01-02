@@ -146,7 +146,7 @@ theorem rowSetDrop_perm (rh : List RowsHdr) : (rowSetDrop rh).Perm (rowSetBlocks
 /-! ## The tests -/
 
 /-- `run.prof` is `None`: its `free` (1286) is dead. -/
-theorem profLe_none [Kraken.Labels] {E : Env} (h : (E.vars 185).toNat = 2 ^ 64 - 1) :
+theorem profLe_none [Host] {E : Env} (h : (E.vars 185).toNat = 2 ^ 64 - 1) :
     profLe.eval E = true := by
   have hv : E.vars 185 = BitVec.allOnes 64 := BitVec.eq_of_toNat_eq (by rw [h, BitVec.toNat_allOnes])
   show ((!((low .W64 (E.vars 185)).msb == CmpOp.subV.apply .W64 (E.vars 185) (BitVec.ofNat 64 0))) ||

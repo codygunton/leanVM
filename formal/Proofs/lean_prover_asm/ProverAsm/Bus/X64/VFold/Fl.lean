@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: the message's block
@@ -22,7 +23,7 @@ other facts ride along as `Y` (`YKeep`: ghost 31 and memory off the task's stack
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -58,7 +59,7 @@ def YKeep (S : Nat) (m0 : MachineData) (Y : (Nat → BitVec 64) → MachineData 
 
 /-- After `flush` (`fl`): `Pfk`, the shift (ghost 48), the flushed message with the old block at
 3712 (ghost 33), the new block (ghost 49). -/
-structure Pfl [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
+structure Pfl [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
     (dst : Fin 3 → BitVec 64) (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Pfk S inputs r dst i m0 g d where
   sh : (g 48).toNat = eq.loBits - 3
@@ -66,7 +67,7 @@ structure Pfl [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r :
   nb : (g 49).toNat = (vpreM inputs r eq i (g 31).toNat).block
 
 /-- The message's block current (`mq`): `Pfk`, the shift (ghost 48), the message `vpreM`. -/
-structure Pmq [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
+structure Pmq [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
     (dst : Fin 3 → BitVec 64) (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Pfk S inputs r dst i m0 g d where
   sh : (g 48).toNat = eq.loBits - 3
@@ -77,18 +78,18 @@ end
 public section
 
 theorem fk_mq : edgeOk2 σMq fk mq 15 wFk.S0 dirtyB = true ∧ (fk.dirty ++ dirtyB).all (covered σMq [] fk mq) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem fk_fl : callOk2 σFl [] resFl fk fl 15 wFk.S1 dirtyC [(8, 3232, 3232 + 480)] [] = true ∧
     (fk.dirty ++ dirtyB ++ [(8, 3232, 3232 + 480)]).all (covered σFl (exOf [] resFl) fk fl) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem fk_regs : wFk.S1.reg .rdi = some (.ptr 8 3232) ∧ wFk.S1.reg .rsp = some (.ptr 8 (-8)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The call to `flush` leaves the message's 496 bytes as `fk` has them. -/
 theorem fk_free : ∀ q < 496, findWrite 8 (3232 + q) wFk.S1.mem = none := by
-  decide +kernel
+  heavy_decide
 
 theorem msgV_mem : ∀ q < 62, (⟨8, 3232 + 8 * q, 8, msgV q⟩ : Write) ∈ fk.words := by
   decide
@@ -170,6 +171,7 @@ theorem xkeep_msg {S : Nat} {m0 : MachineData} {inputs : Fin 3 → Vertical.Inpu
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- **The message's block is below `hi`'s size**, at a cut with `Ph`. -/
 theorem vmsgAt_block_lt (hpre : VFoldPre rt S inputs r eq dst i inp m0) {g : Nat → BitVec 64} {d : MachineData}
@@ -264,11 +266,11 @@ theorem outs_pos : ∀ q ∈ outs inputs dst i m0, 0 < q.2 := by
 /-- **The message's block** (`fk`): the group's block the message's, to `mq`; else `flush` of the
 message at 3232, to `fl`. The task's other facts `Y` carried. -/
 theorem fk_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sf : Nat} (hF : FlushSpec Sf) (hSf : Sf + 8888 ≤ S)
+    {Sf : Nat} (hF : FlushSpecW C Sf) (hSf : Sf + 8888 ≤ S)
     {Y : (Nat → BitVec 64) → MachineData → Prop} (hY : YKeep S m0 Y) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) fk
       (fun g d => Pfk S inputs r dst i m0 g d ∧ (MsgQ (vmsgAt inputs r eq i (g 31).toNat) g ∧ Y g d)) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       AtCX k S inputs dst i m0 Y fl (fun S inputs dst i m0 => Pfl S inputs r eq dst i m0) st ∨
         AtCX k S inputs dst i m0 Y mq (fun S inputs dst i m0 => Pmq S inputs r eq dst i m0) st) st := by
   obtain ⟨hP, hQ, hy⟩ := hA.p
@@ -298,7 +300,7 @@ theorem fk_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     exact ⟨fun e => ofNat_inj (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (g 31).isLt) hBlt e, fun e => by rw [e]⟩
   have e48 : ∀ G : Nat → BitVec 64, G 48 = shSym.eval env → (G 48).toNat = eq.loBits - 3 := fun G h => by
     rw [h, eS, toNat_of (by omega)]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wFk ⟨trivial, rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFk ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the group's block the message's
     have c := hc.1
@@ -368,9 +370,9 @@ theorem fk_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     have hk1 : ∀ a, inp a → st1.data.dmem.get? a = m0.dmem.get? a := fun a ha => byte_now hpre (by omega) hM1 ha
     have hlt := vmsgAt_block_lt hpre hP.toPh
     let P' : (Nat → BitVec 64) → MachineData → Prop := fun G d => Pfl S inputs r eq dst i m0 G d ∧ Y G d
-    refine Eventually.mono (loc_call hpre hS (Sm := Sf) (l := flushLabel) (Pc := FlushPre Sf eq m)
+    refine Eventually.monoR (loc_call hpre hS (Sm := Sf) (l := flushLabel) (Pc := FlushPre Sf eq m)
       (Qc := FlushPost Sf eq m) (hF eq m) hSf (A := fk) (B := fl) rfl rfl
-      hA hP.toBase hm hpc (o := 3232) (n := 480) (N := 480) (by decide) le_rfl hrdi hrsp ?_ ?_ (σ := σFl) (res := [])
+      hA hP.toBase hm hpc (fun q hq => flushW_sub rfl hq) (o := 3232) (n := 480) (N := 480) (by decide) le_rfl hrdi hrsp ?_ ?_ (σ := σFl) (res := [])
       (resM := resFl) (p := 15) (P' := P') nil_W fk_fl.1 fk_fl.2 ?_) fun st2 h => .inl ⟨_, h⟩
     · intro hstk _ _ _ _ _
       obtain ⟨hl1, hl2, -⟩ := id hP.loc

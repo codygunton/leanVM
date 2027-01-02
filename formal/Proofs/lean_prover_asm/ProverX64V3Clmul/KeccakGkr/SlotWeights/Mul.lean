@@ -92,7 +92,7 @@ end
 /-! ## The values -/
 
 public section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The factors at the weights' head, from the loads. -/
 @[expose] def pL : F192 := ⟨(ldP 0).eval env, (ldP 8).eval env, (ldP 16).eval env⟩

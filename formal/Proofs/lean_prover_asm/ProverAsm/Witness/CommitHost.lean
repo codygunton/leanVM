@@ -41,7 +41,7 @@ open ProverAsm.Contract.Commit.Room (Rooms)
 /-- **All that the commitment's code asks of its start `m`**, at the commitment's stack over 64 bytes for the runtime,
 with two threads: the trusted precondition and the two clauses that it misses. `C` has the offsets of the
 thread-locals. -/
-def CommitPremises [Kraken.Labels] [End] (C : Label → Nat) (m : MachineData) : Prop :=
+def CommitPremises [Host] [End] (C : Label → Nat) (m : MachineData) : Prop :=
   CommitPre (wrt 64) (commitStack 64) sT 2 pE wE cellW (scW C) proveCommitLoc (zs 1024) m ∧
     KeepTls (commitStack 64) sT 2 pE wE cellW (scW C) (zs 1024) m ∧
     ImageSource (commitStack 64) sT 2 cellW (scW C) m
@@ -51,7 +51,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {S : Nat}
+variable [Host] [End] {G C : Label → Nat} {S : Nat}
 
 /-! ## `KeepTls` -/
 
@@ -67,7 +67,7 @@ theorem frame_area (hS : S ≤ 65536) {q : BitVec 64}
     omega
 
 /-- A byte outside `Area` that is none of the runtime's and that no thread uses. -/
-theorem start_byte (hF : HostFacts G C) (hS : S ≤ 65536) {q : BitVec 64} (h1 : 648 ≤ q.toNat)
+theorem start_byte (hF : HostFacts G C) (hS : S ≤ 65536) {q : BitVec 64} (h1 : 4744 ≤ q.toNat)
     (h2 : q.toNat < 0x40001000) (ha : ¬ Area q) (ho : ¬ sT.own q) (hc : ¬ InRegions ((scW C).regions 2) q)
     (hu : ¬ (DispatchReads pE wE 2 cellW (dT G C esC) q ∨ WorkerMem sT wE 2 tbE (dT G C esC) q))
     (hl : ¬ LateMem sT 2 tbE q) : StartByte S sT 2 pE wE cellW (scW C) (mC G C) q where
@@ -142,18 +142,18 @@ theorem image_at_two (hF : HostFacts G C) : ImageAt 2 (mC G C).dmem := by
   exact {
     tab := fun t h _ => ⟨hf.table t (absorb_mem h), ht (table_fixed (absorb_mem h)),
       hl.linkOff (table_fixed (absorb_mem h))⟩
-    slot := hl.linkOff (slot_fixed claim_mem)
+    slot := (hl.linkOff (slot_fixed claim_mem) :)
     apart := hl.sink_apart.sublist ((List.Sublist.refl _).append (.cons_cons _ (List.nil_sublist _)))
     sinkVt := fun _ hq => hl.sinkVt_off hq
     inputs := fun _ hr _ hq => hl.tables_off hr hq
-    errnoWrap := ht (got_fixed errno_mem)
+    errnoWrap := (ht (got_fixed errno_mem) :)
     errnoStatics := fun q hq ⟨s, hs, h⟩ =>
       (hl.linkOff (got_fixed errno_mem)).statics q hq ⟨s, List.mem_append_left _ hs, h⟩
     errnoOne := fun h => absurd h (Nat.lt_irrefl 2)
     index := index_at hF data_commit ProverAsm.Contract.Prove.EntryImage.scratch_mem
-    indexOff := hl.linkOff (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem)
+    indexOff := (hl.linkOff (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem) :)
     runJt := pass_table hF data_commit
-    runJtOff := hl.linkOff (jump_fixed runClosure_jump)
+    runJtOff := (hl.linkOff (jump_fixed runClosure_jump) :)
     cxa := (loader_at (m := mC G C) hF data_commit rfl).cxa }
 
 /-- **`ImageSource`.** -/
@@ -165,15 +165,15 @@ theorem image_source_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 6
     omega
   refine ⟨image_at_two hF, {
     tab := fun t h _ => run_off hF hT hS (table_fixed (absorb_mem h))
-    slot := run_off hF hT hS (slot_fixed claim_mem)
+    slot := (run_off hF hT hS (slot_fixed claim_mem) :)
     errnoOne := fun h => absurd h (Nat.lt_irrefl 2)
     errnoCell := fun _ q hq h => ?_
-    index := run_off hF hT hS (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem)
-    runJt := run_off hF hT hS (jump_fixed runClosure_jump)
+    index := (run_off hF hT hS (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem) :)
+    runJt := (run_off hF hT hS (jump_fixed runClosure_jump) :)
     dtpoff := (loader_at (m := mC G C) hF data_commit rfl).scratch
     inTask := fun n => inTaskImage_of n fun _ _ hr => off hr
-    inTaskIndex := off (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem)
-    inTaskRunJt := off (jump_fixed runClosure_jump)
+    inTaskIndex := (off (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem) :)
+    inTaskRunJt := (off (jump_fixed runClosure_jump) :)
     inTaskRead := fun ⟨r, hr, h⟩ => ?_ }⟩
   · have h1 := (fixed_off hF (got_fixed errno_mem) hq).1
     rw [show cellW = tbE 0 + addrOf workerIdDtpoffLabel from congrArg (· + addrOf workerIdDtpoffLabel) tb_eq] at h

@@ -46,7 +46,7 @@ def linkX (c : OpCtx) (σ' : RtState) (h' : SegHdrs) (s : SegMem GPow) (tb' : Op
   ⟨c.toHCtx.at σ' h' s tb' m, a2, 0, putEx a3 v32⟩
 
 /-- At `link`'s cuts: the kit's facts, the machine stepped to `s'`. -/
-def PLk [Kraken.Labels] (X : PCtx) (s' : SegMem GPow) : (Nat → BitVec 64) → MachineData → Prop :=
+def PLk [Host] (X : PCtx) (s' : SegMem GPow) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X [] s' fun _ ↦ True
 
 end
@@ -73,7 +73,7 @@ theorem lk_g63 (hex : X.ex = putEx a3 v32) {g : Nat → BitVec 64} (hg : Gh X g)
 
 omit [Host] in
 /-- R12's `a2`: the low 32 bits of `a2`'s 8 bytes. -/
-theorem r12S_eval [Kraken.Labels] {env : Env} (h : env.vars 63 = BitVec.ofNat 64 v32) :
+theorem r12S_eval [Host] {env : Env} (h : env.vars 63 = BitVec.ofNat 64 v32) :
     (r12S.eval env).toNat = v32 % 2 ^ 32 := by
   show (UnOp.apply .trunc .W32 (env.vars 63)).toNat = _
   rw [h]

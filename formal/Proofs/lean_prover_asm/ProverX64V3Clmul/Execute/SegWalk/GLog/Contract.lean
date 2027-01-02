@@ -97,7 +97,7 @@ structure Copy where
 /-- **After a copy, the machine `s'`**: RSP `R`, the direction flag clear, the copy's registers
 kept, the frame's bytes but the calls' return slot (`R - 8`) and the result's as at the entry; the
 machine stepped to `s'`, writing the callees' stack and the result's slot. -/
-structure GLogEnd [Kraken.Labels] (z : HCtx) (cp : Copy) (s' : SegMem GPow) (m : MachineData) :
+structure GLogEnd [Host] (z : HCtx) (cp : Copy) (s' : SegMem GPow) (m : MachineData) :
     Prop where
   rsp : rspOf m = z.R
   df : m.df = false

@@ -101,7 +101,7 @@ theorem limH_fw (H : WitnessPre c rd r sp es) {B : Cut2} {ex : List (Nat × Nat)
 
 omit [Host] in
 /-- **`24 len`** as the code forms it (`(n << 3) + 2 (n << 3)`), `n` below `2^32`. -/
-theorem len24T_eval [Kraken.Labels] {env : Env} {n : Nat}
+theorem len24T_eval [Host] {env : Env} {n : Nat}
     (h46 : env.vars 46 = BitVec.ofNat 64 n) (hn : n < 2 ^ 32) :
     (len24T.eval env).toNat = 24 * n := by
   have hsc : shiftCount .W64 (BitVec.ofNat 64 3) = 3 := by decide
@@ -141,7 +141,7 @@ theorem ptr_word (Q : PopCode) {P : (Nat → BitVec 64) → MachineData → Prop
 
 omit [Host] in
 /-- A word the walk stored: the newest write covering its 8 bytes. -/
-theorem wordAt_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem wordAt_write [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz) {v : Sym}
     (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :

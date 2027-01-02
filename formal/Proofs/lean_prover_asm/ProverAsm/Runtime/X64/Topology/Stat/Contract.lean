@@ -26,11 +26,11 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk
 def nulMsgLabel : Label := ".Lanon.d74135bdccc798679365a46b1d65ca28.74"
 
 /-- **An error of a call of the C library**: a code (tag `2`), `OS_FUNCTIONS` holding std's table. -/
-def OsErr [Kraken.Labels] (d : DataMem) (v : BitVec 64) : Prop :=
+def OsErr [Host] (d : DataMem) (v : BitVec 64) : Prop :=
   v.toNat % 4 = 2 ∧ WordAt d (Kraken.label! hrkOsFunctions).toBitVec 8 (Kraken.label! hrkOsTable).toBitVec.toNat
 
 /-- **An error of a file status function**: a code, or the constant message. -/
-def StatErr [Kraken.Labels] (d : DataMem) (v : BitVec 64) : Prop :=
+def StatErr [Host] (d : DataMem) (v : BitVec 64) : Prop :=
   OsErr d v ∨ v = (Kraken.label! nulMsgLabel).toBitVec
 
 /-! ## `CString::new` -/
@@ -72,15 +72,15 @@ def TryStatxOsSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
 /-! ## `metadata`, and its case of a long path -/
 
 /-- **`Result<Metadata>`** at `o`, 176 bytes: the tag `0` or `1` and the attributes, or `2` and an error at `8`. -/
-def AttrRes [Kraken.Labels] (d : DataMem) (o : BitVec 64) : Prop :=
+def AttrRes [Host] (d : DataMem) (o : BitVec 64) : Prop :=
   WordAt d o 8 0 ∨ WordAt d o 8 1 ∨ (WordAt d o 8 2 ∧ ∃ v, StatErr d v ∧ WordAt d (o + 8#64) 8 v.toNat)
 
 /-- The entry of `metadata` and of `run_with_cstr_allocating::<FileAttr>`: `(out, p, n)` in RDI, RSI, RDX. -/
-def AttrPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
+def AttrPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
   IoOk rt S σ tb [] m ∧ OutN σ S tb m (reg m .rdi) 176 ∧ CallerBytes σ S m (reg m .rsi) (reg m .rdx).toNat
 
 /-- Their return. -/
-def AttrPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def AttrPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   ∃ σ', Eff rt S σ σ' (fun p ↦ InRange (reg m .rdi) 176 p ∨ IoG p) [] [] m m' ∧ AttrRes m'.dmem (reg m .rdi)
 
 /-- `run_with_cstr_allocating::<FileAttr>`: the path of `metadata` copied to the heap. -/
@@ -144,7 +144,7 @@ end
 
 public section
 
-theorem OsErr.ok [Kraken.Labels] {d : DataMem} {v : BitVec 64} (h : OsErr d v) : IoErrOk v := by
+theorem OsErr.ok [Host] {d : DataMem} {v : BitVec 64} (h : OsErr d v) : IoErrOk v := by
   have := h.1
   unfold IoErrOk
   omega

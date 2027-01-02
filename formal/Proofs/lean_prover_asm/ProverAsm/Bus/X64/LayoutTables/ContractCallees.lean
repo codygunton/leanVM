@@ -52,7 +52,7 @@ to `-128(%rsp)`. -/
 def verifierKeccakFStack : Nat := 48 + 304 + 128
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The verifier's `keccak_f`'s precondition: as the `keccak256` crate's (`KeccakFPre`), the same round constants
 (`keccakFTables`, one label in both), with its own stack. -/
@@ -89,7 +89,7 @@ def addScaledLabel : Label := "_RNvMNtCs2L9M1WNSt1a_8verifier6layoutNtB2_4Form10
 def addScaledStack (Sr : Nat) : Nat := Sr + 368
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `add_scaled(&mut self, &other, E::ONE)`'s precondition. The pinned code is `add_scaled` with `weight` `E::ONE`:
 every call reaching it is `<Form as Add>::add` (`crates/verifier/src/layout.rs:57`, through `Form::sum`, `:37`), and

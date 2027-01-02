@@ -69,7 +69,7 @@ def LateRun (Stp : MachineState → Prop) (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ
         (laterWr Ss m0 msg pin cx w c i σ0 m b s))
       (fun st₁ ↦ Stp st₁ ∨ (b + 1 < segCount cx σ0 T sc 4 m0 pin a w c i ∧
         AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) ·
+          _root_.step1 Host.exe st₁ (callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) ·
             (segTo cx σ0 T sc 4 m0 pin a w c i b s))) ∨
         callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) st₁
           (segTo cx σ0 T sc 4 m0 pin a w c i b s)) st
@@ -271,13 +271,13 @@ theorem late_run (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     {Rd Wr : BitVec 64 → Prop} (hWr : ∀ q, Wr q → arriveWr Ss m0 pin m q) {n : Prop}
     (hrun : Eventually (RunStepIn Host.exe rt' Rd Wr) (fun st₁ ↦ Stp st₁ ∨
       (n ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-        step1 Host.exe st₁ (callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) ·
+        _root_.step1 Host.exe st₁ (callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) ·
           (segTo cx σ0 T sc 4 m0 pin a w c i b (dropRun s)))) ∨
       callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) st₁
         (segTo cx σ0 T sc 4 m0 pin a w c i b (dropRun s))) st) (wk : Nat) :
     Eventually (RunStepIn Host.exe rt' Rd Wr) (fun st₁ ↦ Stp st₁ ∨
       (n ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-        step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) γ none ·
+        _root_.step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) γ none ·
           (lateTo cx σ0 T sc m0 pin a w c i b s))) ∨
       (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) γ none st₁
           (lateTo cx σ0 T sc m0 pin a w c i b s) ∧ ClaimMove wk γ γ st.data.dmem st₁.data.dmem Wr)) st := by
@@ -304,7 +304,7 @@ theorem RunLate.seg (h : RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki k
         (laterWr Ss m0 msg pin cx w c i σ0 m b (dropRun s))) (fun st₁ ↦ Stp st₁ ∨
       (b + 1 < segCount cx σ0 T sc 4 m0 pin a w c i ∧
         AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-        step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) γ none ·
+        _root_.step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) γ none ·
           (lateTo cx σ0 T sc m0 pin a w c i b s))) ∨
       (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) γ none st₁
           (lateTo cx σ0 T sc m0 pin a w c i b s) ∧
@@ -324,7 +324,7 @@ theorem run_seg5 (hP : RunPast rt Ss σ0 T sc 4 m0 msg pin cx a ka ki w c i m γ
     (hSs : Absorb.fsz + 8 ≤ Ss) {rt' : Runtime} (wk : Nat) :
     Eventually (RunStepIn Host.exe rt' (claimRd Ss m0 m) (scratchRet m Ss)) (fun st₁ ↦ Stp st₁ ∨
       (True ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-        step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (1 + 1) γ none ·
+        _root_.step1 Host.exe st₁ (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (1 + 1) γ none ·
           (lateTo cx σ0 T sc m0 pin a w c i 1 s))) ∨
       (RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (1 + 1) γ none st₁
           (lateTo cx σ0 T sc m0 pin a w c i 1 s) ∧

@@ -130,6 +130,20 @@ theorem keysHeld_succ {K : G → Nat → Prop} (h : KeysHeld r i K n k) (hIS : L
   · obtain rfl : k' = k := by omega
     exact absurd hIS hn
 
+theorem dtorsOthers_succ {K : G → Nat → Prop} (h : DtorsOthers r i F K n k) (hIS : Lift.IS r i k) :
+    DtorsOthers r i F K n (k + 1) := ⟨h.1, fun k' h1 h2 hq hn ↦ by
+  rcases Nat.lt_or_ge k' k with hk | hk
+  · exact h.2 k' h1 hk hq hn
+  · obtain rfl : k' = k := by omega
+    exact absurd hIS hn⟩
+
+theorem boxOthers_succ {sp box : BitVec 64} {B : G → BitVec 64 → Nat → Prop} (h : BoxOthers r i F sp box B n k)
+    (hIS : Lift.IS r i k) : BoxOthers r i F sp box B n (k + 1) := ⟨h.1, fun k' h1 h2 hq hn ↦ by
+  rcases Nat.lt_or_ge k' k with hk | hk
+  · exact h.2 k' h1 hk hq hn
+  · obtain rfl : k' = k := by omega
+    exact absurd hIS hn⟩
+
 theorem noRead_succ {L : PoolLayout} {box : BitVec 64} (h : StartNoRead r i F L box n k) (hIS : Lift.IS r i k) :
     StartNoRead r i F L box n (k + 1) := fun k' h1 h2 hn ↦ by
   rcases Nat.lt_or_ge k' k with hk | hk
@@ -144,8 +158,8 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **A worker's move in its start, from the prefix before it** (`start_safe` up to `k + 1`): `start_safe`'s premises
-at the thread's entry `n`, the others' keeps (`KeepOn`, `CountOn`, `BoxOn`, `KeysHeld`, `StartNoRead`) before `k`
-only, the library's facts (`Lg`, `BoxNotLib`, `DtorsLive`, `BoxBlock`) up to `k + 1`, the others' references kept by
+at the thread's entry `n`, the others' keeps (`KeepOn`, `CountOn`, `BoxOn`, `KeysHeld`, `DtorsOthers`, `BoxOthers`,
+`StartNoRead`) before `k` only, the library's facts (`Lg`, `BoxNotLib`) up to `k + 1`, the others' references kept by
 the thread's own move (`ho`), and no end of the start up to `k`: the thread's move at `k` keeps `F`
 (`Lift.QuietAt`), and after it the thread runs at a place of its start (`DrainWalk.RunsAt`, `StartPlace`) or stands at
 an end of its start (`StartEnd`). -/
@@ -189,10 +203,10 @@ theorem start_move {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
     (hox : o n ≤ x0) (hgot : StackGotApart rt sp)
     -- the others' keeps, before `k` only
     (hk : Lift.KeepOn r i F R n n k) (hcnt : CountOn r i F tp o n k) (hbo : BoxOn r i F sp box n k)
-    (hkeys : KeysHeld r i K n k) (hnr : StartNoRead r i F L box n k)
+    (hkeys : KeysHeld r i K n k) (hdo : DtorsOthers r i F K n k) (hbx : BoxOthers r i F sp box B n k)
+    (hnr : StartNoRead r i F L box n k)
     -- the library's facts, up to `k + 1`
     (hLg : ∀ j, j ≤ k + 1 → Lg (r.s j).lib) (hbl : BoxNotLib r i sp box n (k + 1))
-    (hlive : DtorsLive r i K n (k + 1)) (hblk : BoxBlock r i sp box B n (k + 1))
     -- the thread's own move at `k`, and no end of its start up to `k`
     (hIS : Lift.IS r i k) (ho : o (k + 1) = o k)
     (hno : ∀ j, n ≤ j → j ≤ k → ∀ t', (r.s j).thr i = some t' →
@@ -203,8 +217,8 @@ theorem start_move {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
           StartEnd lib sp t0.tb p wp tp x0 num (view t'.st ((r.s (k + 1)).view (arch lib Call Spawn) i))) := by
   have hs := start_safe hok hspL hspM hspO hln hkts hkst hklz hks hkh hkr hkd hkg hkl hki hko hkc hkrT hTh hC hO r
     hr0 hLg (Nat.le_succ_of_le hnk) hy hFW hx0 hal ht0 hrun hstk hfit hap hca hba hwa hmid (keepOn_succ hk hIS) hox
-    (countOn_succ hcnt hIS ho) (boxOn_succ hbo hIS) hbl hlive (keysHeld_succ hkeys hIS) hgot hblk
-    (noRead_succ hnr hIS)
+    (countOn_succ hcnt hIS ho) (boxOn_succ hbo hIS) hbl (dtorsOthers_succ hdo hIS) (keysHeld_succ hkeys hIS) hgot
+    (boxOthers_succ hbx hIS) (noRead_succ hnr hIS)
   rcases hs with ⟨hra, hpl⟩ | ⟨n', h1, h2, hq, -, t', ht', hr', he⟩
   · exact ⟨hra.1 k hnk (Nat.lt_succ_self k) hIS, .inl ⟨hra, hpl⟩⟩
   · obtain rfl : n' = k + 1 := by

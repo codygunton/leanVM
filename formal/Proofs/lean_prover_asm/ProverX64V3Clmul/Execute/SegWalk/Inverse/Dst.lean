@@ -31,7 +31,7 @@ open ProverAsm.Model.Execute (maxCells)
 @[expose] public section
 
 /-- **At `vIn`**: the observe done (`GetKit.OD`), RBX the cell `p = fp + dst` (ghost 49). -/
-def PV [Kraken.Labels] (c : HCtx) (value dst : Nat) (g : Nat → BitVec 64) (m : MachineData) :
+def PV [Host] (c : HCtx) (value dst : Nat) (g : Nat → BitVec 64) (m : MachineData) :
     Prop :=
   OD (X c value dst) fr g m ∧ g 49 = BitVec.ofNat 64 (c.fp + dst)
 
@@ -43,7 +43,7 @@ theorem pD_dirty : ∀ q ∈ pD.dirty, (q.1 = 0 ∧ q.2.2 ≤ 2808) ∨ (q.1 = 1
   decide +kernel
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The cell `fp + dst`**, as `pD`'s leaf forms it from `fp` and the hint's `dst`. -/
 theorem pS_eval {fp v : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)

@@ -20,7 +20,7 @@ open ProverAsm.Contract.KeccakGkr
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The tail's context: the entry's registers, the memory of directive `331`. -/
 def Fn.tail (c : Fn) (σ2 : RtState) (ext sv : BitVec 64) (s : MachineData) : Tail.Ctx where
@@ -45,7 +45,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Fn} {σ1 σ2 : RtState} {l l2 : Nat → BitVec 64 × Nat} {ext sv : BitVec 64} {s e : MachineData}
+variable [Host] {c : Fn} {σ1 σ2 : RtState} {l l2 : Nat → BitVec 64 × Nat} {ext sv : BitVec 64} {s e : MachineData}
   {X : BitVec 64 → Prop}
 
 /-- **A byte that a dispatch reads and keeps**, seen from a later point: off the stack, off the arguments, nothing that the runtime could

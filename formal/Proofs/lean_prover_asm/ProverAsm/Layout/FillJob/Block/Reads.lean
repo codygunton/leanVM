@@ -82,7 +82,7 @@ end
 /-! ## The job's bytes -/
 
 section
-variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem}
+variable [Host] {kind : TableKind} {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem}
     {p : BitVec 64}
 
 /-- **The context holds of the memory restricted to the bytes `a.reads`.** -/
@@ -140,7 +140,7 @@ theorem frame_isSome (hS8 : 8 ≤ S) (hstk : StackOk m0 S) (hnw : NoWrap (rspOf 
 end
 
 section
-variable [Kraken.Labels] {S frameSize bufOff : Nat} {kind : TableKind}
+variable [Host] {S frameSize bufOff : Nat} {kind : TableKind}
   {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {y : FillEnv} {a : FillArgs}
   {tb : List (BitVec 64 × Nat)} {t : Nat} {m0 : MachineData} {p : BitVec 64}
 

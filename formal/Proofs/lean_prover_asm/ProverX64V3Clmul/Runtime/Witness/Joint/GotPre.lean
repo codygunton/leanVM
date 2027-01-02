@@ -30,7 +30,7 @@ attribute [local instance high] instLabelsOfHost
 /-- **A call through `l`'s GOT slot that meets the precondition `P` at the callee's entry**, and returns with `Q`. -/
 def CallAt (l : Label) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
   ∃ (k : Nat) (m a : MachineData), Host.prog[k]? = some (gotCall l) ∧ SlotBound m l ∧ StackOk m 8 ∧
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) ∧ P a ∧
+    _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) ∧ P a ∧
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ Q a st.data)
       ⟨m, Host.addrOf k⟩
 
@@ -38,6 +38,7 @@ def CallAt (l : Label) (P : MachineData → Prop) (Q : MachineData → MachineDa
 def mArg [End] (rdi rsi rdx : UInt64) : MachineData where
   regs := { rsp := 0x20100000, rdi, rsi, rdx }
   dmem := dT slotOf (startOf cellsAt) []
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 section
 variable [End] {rdi rsi rdx : UInt64}
@@ -71,7 +72,7 @@ theorem call_at {l : Label} {P : MachineData → Prop} {Q : MachineData → Mach
   have hs : StackOk (mArg rdi rsi rdx) 8 := ProverX64V3Clmul.Runtime.StackOk.mono hr.1 (by decide)
   have he := edge_callData hd hslot hs
   have h := got_call hspec hd hslot hs
-  have ha : step1 Host.exe ⟨mArg rdi rsi rdx, Host.addrOf k⟩ (fun st ↦ st.data = callData (mArg rdi rsi rdx) (Host.addrOf (k + 1)).toBitVec) :=
+  have ha : _root_.step1 Host.exe ⟨mArg rdi rsi rdx, Host.addrOf k⟩ (fun st ↦ st.data = callData (mArg rdi rsi rdx) (Host.addrOf (k + 1)).toBitVec) :=
     (got_enter hd hslot hs _).2 rfl
   exact ⟨k, _, _, hd, hslot, hs, ha, hP k _ he, h.2 _ ha (hP k _ he)⟩
 
@@ -211,7 +212,7 @@ theorem free_call : CallAt "free" (fun a => FreePre (wrt 64) 64 sT 64 a ∧ Call
 theorem realloc_call : CallAt "realloc" (fun a => RtPre (wrt 64) 64 sT a ∧ (reg a .rdi, 64) ∈ sT.live ∧ Mapped a.dmem (reg a .rdi) 64 ∧
       NoWrap (reg a .rdi) 64 ∧ (∀ i < 64, ¬ scratchRet a 64 (reg a .rdi + BitVec.ofNat 64 i)) ∧ 0 < (reg a .rsi).toNat ∧ CallRule a)
     (fun a m' => let p := reg a .rdi; let n := (reg a .rsi).toNat; let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost (wrt 64) 64 sT σ' (fun _ ↦ False) a m' ∧ σ'.live = sT.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost (wrt 64) 64 sT σ' (fun _ ↦ False) a m' ∧ σ'.live = sT.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel (wrt 64) 64 sT σ' (InRange p 64) (InRange p 64) a m' ∧ Handed 64 sT σ' (InRange p 64) a m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf a.dmem p (min 64 n)) ∧
           σ'.live = (q, n) :: sT.live.erase (p, 64))) ∧ HoleKept a m') ∧ m'.df = false) := by
@@ -243,7 +244,7 @@ theorem log10_call : CallAt "log10" (fun a => StackOk a 64 ∧ CallRule a ∧ 0 
   have hslot : SlotBound mLog "log10" := (hr.2.2.2.2.1.1 "log10" (by decide)).1
   have hs : StackOk mLog 8 := ProverX64V3Clmul.Runtime.StackOk.mono hr.1 (by decide)
   have hc := (edge_callData hd hslot hs).rtPre hr
-  have ha : step1 Host.exe ⟨mLog, Host.addrOf k⟩ (fun st ↦ st.data = callData mLog (Host.addrOf (k + 1)).toBitVec) :=
+  have ha : _root_.step1 Host.exe ⟨mLog, Host.addrOf k⟩ (fun st ↦ st.data = callData mLog (Host.addrOf (k + 1)).toBitVec) :=
     (got_enter hd hslot hs _).2 rfl
   have hz : (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0 = 1#512 := by
     rw [show (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms = logZ from callData_zmms _ _ _]; rfl

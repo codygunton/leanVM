@@ -21,14 +21,14 @@ open ProverAsm.Model.Ntt ProverAsm.Contract.Commit.TransformJobs
 @[expose] public section
 
 /-- What `replicate` may write besides the window. -/
-def FnW [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (m : MachineData)
+def FnW [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (m : MachineData)
     (q : BitVec 64) : Prop :=
   scratch m S q ∨ RtMem σ T sc.lines m.dmem q ∨ InRegions (sc.regions T) q ∨
     2 ≤ T ∧ (InRange pool poolBytes q ∨ LateFree σ wp T sc.tbs q)
 
 /-- **`replicate`'s return**: the window's words are the model's `replicate`'s, in the memory that code that dispatches
 leaves, with the runtime's step. -/
-def FnPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def FnPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (numNtts firstRow held msgRows : Nat) (msgW : List K) (m m' : MachineData) : Prop :=
   let w := reg m .rdi
   let msg : Option Buf := if reg m .rdx = 0 then none else some fun i l ↦ msgW.getD (i * numNtts + l) 0
@@ -43,7 +43,7 @@ def fnArgs (numNtts held : Nat) (msgW : List K) (m : MachineData) : List (BitVec
   winRegion (reg m .rdi) numNtts held :: (if reg m .rdx = 0 then [] else [(reg m .rdx, 8 * msgW.length)])
 
 /-- What the dispatch needs and `ReplicateFnPre` does not say; `it` is `IN_TASK`'s byte. -/
-structure FnShared [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure FnShared [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (rs : List (BitVec 64 × Nat)) (it : BitVec 64) (m : MachineData) : Prop where
   scr : ∀ q, InRegions (sc.regions T) q → ¬ scratchRet m S q
   itByte : WordAt m.dmem it 1 0

@@ -176,7 +176,7 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
 /-! ## What the cuts hold -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The live blocks from the entry's**: every block live at the entry still live, every live
 block live at the entry or fresh (`Program::new`'s precondition reads the live set). -/

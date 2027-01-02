@@ -135,8 +135,8 @@ theorem load_in {st : MachineState} {k : Nat} {i : Instr} {sz : Nat}
 
 omit [Host] in
 /-- **An atomic form that is no load is a locked access** (a `lock`-prefixed instruction or an `xchg`). -/
-theorem locked_of_form [Kraken.Labels] {i : Instr} {regs : Reg64s} {p : Std.Rco Int64} {a : BitVec 64} {w : Nat}
-    (hf : AtomicForm i regs p a w) (hn : ¬ IsLoad i) : Locked i regs p a w := by
+theorem locked_of_form [Host] {i : Instr} {regs : Reg64s} {fs : UInt64} {p : Std.Rco Int64} {a : BitVec 64} {w : Nat}
+    (hf : AtomicForm i regs fs p a w) (hn : ¬ IsLoad i) : Locked i regs fs p a w := by
   unfold AtomicForm at hf
   split at hf
   · exact hf

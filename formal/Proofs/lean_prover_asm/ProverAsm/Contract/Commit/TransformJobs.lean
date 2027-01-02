@@ -95,7 +95,7 @@ theorem bytesAt_writeWin {d : DataMem} {w : BitVec 64} {numNtts firstRow held : 
 def winRegion (w : BitVec 64) (numNtts held : Nat) : BitVec 64 × Nat := (w, 8 * (held * numNtts))
 
 /-- The trampoline a vtable of `transformVtables` holds. -/
-def vtEntry [Kraken.Labels] (v : Label) : Int64 := Kraken.label! ((transformVtables.lookup v).getD "")
+def vtEntry [Host] (v : Label) : Int64 := Kraken.label! ((transformVtables.lookup v).getD "")
 
 /-- The words `ws` (offset, value) from `a`. -/
 def WordsAt (d : DataMem) (a : BitVec 64) (ws : List (Nat × Nat)) : Prop :=
@@ -317,7 +317,7 @@ workers' scratches `sc`; RDI the window's words `w`, RSI their count, `held` row
 RDX the message held apart at `msg` (`msgW` its words) or `0`, the window's first replica; `replicate`'s
 job's vtable; the regions apart, off the stack and none of the runtime's (`Regions`, `ScratchPre`,
 `PanicFree`, `SharedApart`, as `RowsPre`). -/
-def ReplicateFnPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def ReplicateFnPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (numNtts held msgRows : Nat) (msgW : List K) (m : MachineData) : Prop :=
   let w := reg m .rdi
   let rs := winRegion w numNtts held :: (if reg m .rdx = 0 then [] else [(reg m .rdx, 8 * msgW.length)])

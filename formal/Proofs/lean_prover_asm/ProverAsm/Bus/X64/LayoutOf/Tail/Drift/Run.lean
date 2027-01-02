@@ -42,7 +42,7 @@ end
 public section
 
 /-- No key is less than the one before it. -/
-theorem desc_false [Kraken.Labels] {env : Env} {ks : List Nat} (hn : ks.length = 108) (hs : ks.Pairwise (· < ·))
+theorem desc_false [Host] {env : Env} {ks : List Nat} (hn : ks.length = 108) (hs : ks.Pairwise (· < ·))
     (hk : ∀ i (h : i < ks.length), ((Sym.load 1 (16 * i) 8).eval env).toNat = ks[i]) {c : SBool × Bool}
     (hc : c.1.eval env = c.2) (hd : desc c = true) : False := by
   have key : ∀ a b : Nat, a = b + 16 ∧ b % 16 = 0 ∧ a < 1728 →

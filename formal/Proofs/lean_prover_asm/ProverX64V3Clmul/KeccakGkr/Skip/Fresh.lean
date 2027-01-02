@@ -59,14 +59,14 @@ end
 
 public section
 
-variable [Kraken.Labels] {E : SkipEnv} {M : SkipModel} {WitInv : DataMem → Prop}
+variable [Host] {E : SkipEnv} {M : SkipModel} {WitInv : DataMem → Prop}
   {WitFp Keep : BitVec 64 → Prop} {d d' : DataMem}
 
 /-- **Every slot is empty** in `d`: its capacity word is the niche. -/
 @[expose] def SlotsEmpty (E : SkipEnv) (M : SkipModel) (d : DataMem) : Prop :=
   ∀ i < M.T, ¬ SlotFull d E i
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- With every slot empty, the job holds no block. -/
 theorem skipHeap_empty (he : SlotsEmpty E M d) : skipHeap E M d = [] :=
   List.eq_nil_iff_forall_not_mem.mpr fun _ hb ↦ by

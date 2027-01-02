@@ -299,8 +299,8 @@ theorem HA : HeapInv σA dA 0x101000A0 :=
 
 theorem liveA : LiveApart σA dA := LiveApart.kept alloc3.1.apart kept3A
 
-/-- The runtime's GOT slots are below `648`. -/
-theorem slot_low {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+/-- The runtime's GOT slots are below `4744`. -/
+theorem slot_low {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
   obtain ⟨e, -, h2⟩ := factsS.slot l (List.mem_append_right _ hl)
   rw [e, EntryLoaded.nat_add (by omega)]
   omega
@@ -327,6 +327,7 @@ theorem SA_le : SA ≤ 0x1000000 := by decide +kernel
 def mA : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20010000, rsi := 0, rdx := 0x20020000, rcx := 1 }
   dmem := dA
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem rspA : rspOf mA = 0x40000008#64 := rfl
 

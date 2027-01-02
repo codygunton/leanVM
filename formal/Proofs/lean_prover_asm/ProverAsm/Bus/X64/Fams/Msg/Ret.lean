@@ -24,7 +24,7 @@ rows are the stage's; the outer memory is the stack below the frame and the task
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup gOf_low edgeOk2_low minS_eval gap_toNat m64_toNat
@@ -87,7 +87,7 @@ theorem hdB_al {o : BitVec 64 × Nat} (h : hdB o + 64 ≤ o.2) : (o.1.toNat + hd
 
 /-- The rows' count, as the code computes it, when the length check passed: the rows' end from the
 task's first row, at most 32 rows. -/
-theorem nrows_ok [Kraken.Labels] {env : Env} {a i : Nat} (h33 : (env.vars 33).toNat = a) (h3 : (env.vars 3).toNat = i)
+theorem nrows_ok [Host] {env : Env} {a i : Nat} (h33 : (env.vars 33).toNat = a) (h3 : (env.vars 3).toNat = i)
     (ha : a < 2 ^ 61) (hi : 32 * i < 2 ^ 61)
     (hc : (BinOp.apply .mul .W64 (nRows.eval env) (BitVec.ofNat 64 4)).toNat < 129) :
     32 * i ≤ a ∧ a - 32 * i ≤ 32 ∧ (nRows.eval env).toNat = a - 32 * i := by
@@ -101,7 +101,7 @@ theorem nrows_ok [Kraken.Labels] {env : Env} {a i : Nat} (h33 : (env.vars 33).to
   refine ⟨?_, ?_, ?_⟩ <;> omega
 
 /-- The published rows' length check holds. -/
-theorem nrows_lt [Kraken.Labels] {env : Env} {a i : Nat} (h33 : (env.vars 33).toNat = a) (h3 : (env.vars 3).toNat = i)
+theorem nrows_lt [Host] {env : Env} {a i : Nat} (h33 : (env.vars 33).toNat = a) (h3 : (env.vars 3).toNat = i)
     (hi : 32 * i < 2 ^ 61) (h1 : 32 * i ≤ a) (h2 : a ≤ 32 * i + 32) :
     (BinOp.apply .mul .W64 (nRows.eval env) (BitVec.ofNat 64 4)).toNat < 129 := by
   have e5 : (BinOp.apply .shl .W64 (env.vars 3) 5#64).toNat = 32 * i := by
@@ -118,6 +118,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S Sm pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 set_option hygiene false in
 local notation "Fo" => famsOut dst r eq values rows pairs identity identityPairs index
@@ -221,7 +222,7 @@ theorem f1243_kinds' (hpre : FamsPre rt S pairs rows identity values r identityP
 
 omit [Host] in
 /-- The values the final store's leaf computes: the rows' address, their bytes, the head. -/
-theorem fvals [Kraken.Labels] {env : Env} {a : Nat} (h3 : (env.vars 3).toNat = index)
+theorem fvals [Host] {env : Env} {a : Nat} (h3 : (env.vars 3).toNat = index)
     (hld : env.load 17 0 8 = dst) (hn32 : a - 32 * index ≤ 32)
     (hn' : (nRows.eval env).toNat = a - 32 * index)
     (hL : Fo.2 = 96 * (a - 32 * index)) (hnw : Fo.1.toNat + Fo.2 ≤ 2 ^ 64) (hal : dst.toNat % 8 = 0) :
@@ -264,9 +265,9 @@ theorem hld (hpre : FamsPre rt S pairs rows identity values r identityPairs eq d
 /-- **The final store and the head's `memcpy`**: the rows' length check, then to `c1275`. -/
 theorem f1243_step (hp : Placed code k)
     (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
-    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 3840 ≤ S) {M : Msg} {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpyW C rt Sm) (hSm : Sm + 3840 ≤ S) {M : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA0 : AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243 (QE M m0) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually C.tr (fun st' =>
       ∃ g', AtC pairs rows identity values r identityPairs eq dst index S k m0 c1275 (Q75 Fo M m0) g' st') st := by
   obtain ⟨hB, tq, mq, hQF, h106⟩ := hA0.p
   have hf := hA0.fixed
@@ -281,7 +282,7 @@ theorem f1243_step (hp : Placed code k)
   have hal := hpre.2.2.2.2.2.2.1
   have hc' : (BinOp.apply .mul .W64 (nRows.eval (f1243.envAt k g st.data)) (BitVec.ofNat 64 4)).toNat < 129 :=
     nrows_lt (a := (g 33).toNat) rfl e3 (by omega) (first_le hpre tq) (by omega)
-  refine At2.walk hp hA (cuts := [1344]) (jt := jumpTargets) wFS ⟨trivial, rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [1344]) (jt := jumpTargets) wFS ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the rows' length check fails: excluded
     have c : (!(CmpOp.apply .ult .W64 (BinOp.apply .mul .W64 (nRows.eval (f1243.envAt k g st.data)) (BitVec.ofNat 64 4))
@@ -308,7 +309,7 @@ theorem f1243_step (hp : Placed code k)
       hpre hS hcpy hSm hA rfl rfl (fun j b n h => f1243_kinds' hpre hS hB hf h106 j b n h) rfl rfl hm hpc rfl
       cF (by decide) hkeep hcov ?_ (dst' := Fo.1) (src := stg g) (len := hdB Fo) ?_ ?_ ?_
       (.inl ⟨le_rfl, by omega⟩) ⟨by omega, by omega⟩
-      (fun d hB' => task_alias rfl hB' (by rw [kv 60 (by decide)]; exact tq.2.2)) fun d2 hcp hso hch => ?_).mono
+      (fun d hB' => task_alias rfl hB' (by rw [kv 60 (by decide)]; exact tq.2.2)) fun d2 hcp hso hch => ?_).monoR
       fun st2 h => ⟨_, h⟩
     · -- RSP the return slot
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 7 (-8)) aF.1]
@@ -450,7 +451,7 @@ theorem c1275_step (hp : Placed code k)
     (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {M : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC pairs rows identity values r identityPairs eq dst index S k m0 c1275 (Q75 Fo M m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       AtC pairs rows identity values r identityPairs eq dst index S k m0 c1296 (Q96 Fo M m0) g' st' ∨
       AtC pairs rows identity values r identityPairs eq dst index S k m0 c1286 (Q86 Fo M m0) g' st') st := by
   obtain ⟨hB, tq, mq, hcp, h70, h7271, h74, h73⟩ := hA.p
@@ -462,7 +463,7 @@ theorem c1275_step (hp : Placed code k)
   simp only [LayerState.pairsPerTask] at h33
   obtain ⟨hhd, hhd64⟩ := hdB_le Fo
   have hle : Fo.2 ≤ 3072 := by rw [hL]; omega
-  refine At2.walk hp hA (cuts := [c1286.i, c1296.i]) (jt := jumpTargets) w1275 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := [c1286.i, c1296.i]) (jt := jumpTargets) w1275 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no 64 bytes after the head: the rest
     let env := c1275.envAt k g st.data
@@ -797,7 +798,7 @@ theorem c1286_step (hp : Placed code k)
     (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {M : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC pairs rows identity values r identityPairs eq dst index S k m0 c1286 (Q86 Fo M m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       (AtC pairs rows identity values r identityPairs eq dst index S k m0 c1286 (Q86 Fo M m0) g' st' ∧
         g' 76 = g 76 ∧ (g' 75).toNat = (g 75).toNat + 64) ∨
       AtC pairs rows identity values r identityPairs eq dst index S k m0 c1296 (Q96 Fo M m0) g' st') st := by
@@ -805,7 +806,19 @@ theorem c1286_step (hp : Placed code k)
   obtain ⟨hnm, hnO, hapMO, hapO, hapM, hSr, hr8⟩ := copy_facts hpre
   obtain ⟨ts, t22⟩ := stg_toNat hpre hS hA.fixed hB.g22
   obtain ⟨hle, hcle, t77, t107, t108a, t108⟩ := c1286_addr hpre hS hA
-  refine At2.walk hp hA (cuts := [c1286.i, c1296.i]) (jt := jumpTargets) w1286 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hB [(107, 64), (108, 64)] (by decide) fun q hq => by
+    have hst := TaskPre.stack hpre.1
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · intro i hi
+      simp only at hi
+      refine WIn.sub (W := TaskW S Os m0) _ (.inr ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), (inRange_iff hnO).mpr ?_⟩)
+      show _ ≤ (g 107 + _).toNat ∧ _
+      rw [toNat_add_ofNat _ _ (by omega)]
+      omega
+    · show ∀ i < 64, C.Wr (g 108 + BitVec.ofNat 64 i)
+      exact wIn_kind (S := S) (labs := labRs) hpre.1 (by omega) (kd := .stk 48 3120) rfl
+        (inK_stk hpre.1 (by omega) le_rfl (by omega) (by omega) (by omega))) (cuts := [c1286.i, c1296.i]) (jt := jumpTargets) w1286 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     obtain ⟨m1, m2⟩ := c1286_mem hA hm
@@ -848,9 +861,9 @@ theorem c1306_al {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S Os m0 g d)
 /-- **The rest's `memcpy`**: the rows' last bytes, to `c1306`, the rows copied whole. -/
 theorem c1296_step (hp : Placed code k)
     (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
-    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 3840 ≤ S) {M : Msg} {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpyW C rt Sm) (hSm : Sm + 3840 ≤ S) {M : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC pairs rows identity values r identityPairs eq dst index S k m0 c1296 (Q96 Fo M m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       AtC pairs rows identity values r identityPairs eq dst index S k m0 c1306 (fun g d => CP Fo M m0 Fo.2 g d) g' st')
       st := by
   obtain ⟨hB, tq, mq, hcp, h70, h74, h73, h76⟩ := hA.p
@@ -865,7 +878,7 @@ theorem c1296_step (hp : Placed code k)
     have := hpre.2.2.2.2.2.2.1
     rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   have hh8 := hdB_8 hx8 (by rw [hL]; omega)
-  refine At2.walk hp hA (cuts := []) (jt := jumpTargets) w1296 ⟨rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := []) (jt := jumpTargets) w1296 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := c1296.envAt k g st.data
   obtain ⟨hk1, hcov⟩ := Bool.and_eq_true _ _ |>.mp k96
@@ -884,7 +897,7 @@ theorem c1296_step (hp : Placed code k)
     hpre hS hcpy hSm hA rfl rfl (base_kinds' hpre hS rfl hB hf) rfl rfl hm hpc rfl
     c96 rfl hkeep hcov ?_ (dst' := Fo.1 + BitVec.ofNat 64 (hdB Fo + (g 76).toNat))
     (src := stg g + BitVec.ofNat 64 (hdB Fo + (g 76).toNat)) (len := (Fo.2 - hdB Fo) % 64) ?_ ?_ ?_ ?_ ?_
-    (fun d hB' => c1306_al hB' (by rw [kv4 60 (by decide)]; exact tq.2.2)) fun d2 hcp2 hso hch => ?_).mono
+    (fun d hB' => c1306_al hB' (by rw [kv4 60 (by decide)]; exact tq.2.2)) fun d2 hcp2 hso hch => ?_).monoR
     fun st2 h => ⟨_, h⟩
   · rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 7 (-8)) a96.1]
     show env.base 7 + BitVec.ofInt 64 (-8) = g 23
@@ -960,7 +973,7 @@ theorem c1306_ret (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     (hS : 3840 ≤ S) {M : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC pairs rows identity values r identityPairs eq dst index S k m0 c1306 (fun g d => CP Fo M m0 Fo.2 g d) g
       st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually C.tr (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       TaskPost S Os (fun d ↦ MsgAt d (reg m0 .rdi) M ∧
         EsAt d (off dst (3072 * index)) (LayerState.foldAndMessageTask r eq values rows pairs identity identityPairs
           index).1.toList) m0 st'.data) st := by
@@ -971,7 +984,7 @@ theorem c1306_ret (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
   have hL := fo2 hpre tq
   have h33 := tq.2.1
   simp only [LayerState.pairsPerTask] at h33
-  refine At2.walk hp hA (cuts := []) (jt := jumpTargets) w1306 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := []) (jt := jumpTargets) w1306 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exitAl hm hpc exit1306
   have hww : writesWithin w1306.S0 [] = true := by
     have := exit1306
@@ -998,35 +1011,35 @@ theorem c1306_ret (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
 /-- **From the final store** (the totals the message `M`): the contract's return with the message at
 RDI and the task's rows at the output. -/
 theorem f1243_ret (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
-    (hS : 3840 ≤ S) (hcpy : MemcpySpec rt Sm) (hSm : Sm + 3840 ≤ S) {M : Msg} {g : Nat → BitVec 64} {st : MachineState}
+    (hS : 3840 ≤ S) (hcpy : MemcpyW C rt Sm) (hSm : Sm + 3840 ≤ S) {M : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243 (QE M m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually C.tr (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       TaskPost S Os (fun d ↦ MsgAt d (reg m0 .rdi) M ∧
         EsAt d (off dst (3072 * index)) (LayerState.foldAndMessageTask r eq values rows pairs identity identityPairs
           index).1.toList) m0 st'.data) st := by
   have fin : ∀ st g, AtC pairs rows identity values r identityPairs eq dst index S k m0 c1296 (Q96 Fo M m0) g st →
-      Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      Eventually C.tr (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         TaskPost S Os (fun d ↦ MsgAt d (reg m0 .rdi) M ∧
           EsAt d (off dst (3072 * index)) (LayerState.foldAndMessageTask r eq values rows pairs identity identityPairs
             index).1.toList) m0 st'.data) st := fun st g hA =>
-    (c1296_step hp hpre hS hcpy hSm hA).bind fun _ ⟨_, hA'⟩ => c1306_ret hp hpre hS hA'
+    (c1296_step hp hpre hS hcpy hSm hA).bindR fun _ ⟨_, hA'⟩ => c1306_ret hp hpre hS hA'
   have lp : ∀ {n : Nat} {st : MachineState}, (∃ g, AtC pairs rows identity values r identityPairs eq dst index S k m0
       c1286 (Q86 Fo M m0) g st ∧ n = (g 76).toNat - (g 75).toNat) →
-      Eventually (step1 Host.exe) (fun st => ∃ g,
+      Eventually C.tr (fun st => ∃ g,
         AtC pairs rows identity values r identityPairs eq dst index S k m0 c1296 (Q96 Fo M m0) g st) st := by
     refine loop (fun n st => ∃ g, AtC pairs rows identity values r identityPairs eq dst index S k m0
       c1286 (Q86 Fo M m0) g st ∧ n = (g 76).toNat - (g 75).toNat) ?_
     rintro n st ⟨g, hA, hn⟩
     obtain ⟨-, -, -, -, -, -, -, -, -, hle, -⟩ := hA.p
-    refine (c1286_step hp hpre hS hA).mono fun st' ⟨g', h⟩ => ?_
+    refine (c1286_step hp hpre hS hA).monoR fun st' ⟨g', h⟩ => ?_
     rcases h with ⟨hA', e76, e75⟩ | hA'
     · exact .inr ⟨_, by rw [e76, e75]; omega, g', hA', rfl⟩
     · exact .inl ⟨g', hA'⟩
-  refine (f1243_step hp hpre hS hcpy hSm hA).bind fun st1 ⟨g1, hA1⟩ => ?_
-  refine (c1275_step hp hpre hS hA1).bind fun st2 ⟨g2, h2⟩ => ?_
+  refine (f1243_step hp hpre hS hcpy hSm hA).bindR fun st1 ⟨g1, hA1⟩ => ?_
+  refine (c1275_step hp hpre hS hA1).bindR fun st2 ⟨g2, h2⟩ => ?_
   rcases h2 with hA2 | hA2
   · exact fin st2 g2 hA2
-  · exact (lp ⟨g2, hA2, rfl⟩).bind fun st3 ⟨g3, hA3⟩ => fin st3 g3 hA3
+  · exact (lp ⟨g2, hA2, rfl⟩).bindR fun st3 ⟨g3, hA3⟩ => fin st3 g3 hA3
 
 end
 

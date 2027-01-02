@@ -22,7 +22,7 @@ open ProverAsm.Commit.X64.RunLayers (At2.learnAll)
 @[expose] public section
 
 /-- The entry's ghosts: the machine's, then the job's objects, then the worker's block, its number's address and its number. -/
-def gE [Kraken.Labels] (x : Cx) (A : PairsIn) (j : Nat) : BitVec 64 :=
+def gE [Host] (x : Cx) (A : PairsIn) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG x.m0 fsz j else
     ((cst x A ++ [(36, x.tb), (37, x.tb + addrOf workerIdDtpoffLabel), (38, BitVec.ofNat 64 x.c.worker)]).lookup j).getD 0
 
@@ -48,7 +48,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {A : PairsIn}
+variable [Host] {x : Cx} {A : PairsIn}
 
 theorem gE_fixed (h : Hyp x A) : Fixed x.m0 x.fsz (gE x A) := by
   have e : ∀ j < 18, gE x A j = fixedG x.m0 fsz j := fun j hj ↦ ite_eq_left hj

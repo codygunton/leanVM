@@ -85,17 +85,17 @@ end
 public section
 
 /-- What each run from the place `k` of `t'` comes to, `t'` has at a first place. -/
-theorem firstOn_of_eventually [Host] {t' : Nat → MachineState} {k : Nat} {Q : MachineState → Prop} (ht : Trace t') (h : Eventually (step1 Host.exe) Q (t' k)) : FirstOn t' k Q := by
+theorem firstOn_of_eventually [Host] {t' : Nat → MachineState} {k : Nat} {Q : MachineState → Prop} (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) Q (t' k)) : FirstOn t' k Q := by
   classical
-  have h : ∃ n, k ≤ n ∧ Q (t' n) := h.along_trace ht rfl
+  have h : ∃ n, k ≤ n ∧ Q (t' n) := h.along_trace ht hbase rfl
   exact ⟨Nat.find h, (Nat.find_spec h).1, (Nat.find_spec h).2, fun j h1 h2 h3 ↦ Nat.find_min h h2 ⟨h1, h3⟩⟩
 
 /-- **The build's progress on `t'` itself**, from what each run does. -/
-theorem poolOn_of_through [Host] {t' : Nat → MachineState} {rt : Runtime} {cd k off : Nat} {σ : RtState} {tb : BitVec 64} {a : BuildArgs} {m : MachineData} (ht : Trace t') (hk : t' k = ⟨m, Host.addrOf (cd + 118)⟩)
+theorem poolOn_of_through [Host] {t' : Nat → MachineState} {rt : Runtime} {cd k off : Nat} {σ : RtState} {tb : BitVec 64} {a : BuildArgs} {m : MachineData} (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (hk : t' k = ⟨m, Host.addrOf (cd + 118)⟩)
     (h : PoolThroughBuild rt cd σ tb off a m) : PoolOn t' rt cd σ tb off a m k := by
   rcases h with ⟨T, p, wp, sc, a1, a2, a3, a4, h⟩ | ⟨a1, a2, h⟩
-  · exact .inl ⟨T, p, wp, sc, a1, a2, a3, a4, firstOn_of_eventually ht (by rw [hk]; exact h)⟩
-  · exact .inr ⟨a1, a2, firstOn_of_eventually ht (by rw [hk]; exact h)⟩
+  · exact .inl ⟨T, p, wp, sc, a1, a2, a3, a4, firstOn_of_eventually ht hbase (by rw [hk]; exact h)⟩
+  · exact .inr ⟨a1, a2, firstOn_of_eventually ht hbase (by rw [hk]; exact h)⟩
 
 variable [Host] {t' : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
@@ -104,12 +104,12 @@ variable [Host] {t' : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x :
 /-- **From Prove's entry to `cpu::prove`'s call on `t'`.** If from that call, and from each end before it, the execution comes to a place in `G`, and `G` has the places where `start` got no random bytes and those of a failed allocation, then `t'` has a place in `G`. -/
 private theorem place_of_call {So : Nat} {G : Nat → Prop} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink) (hlk : ExecLink)
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
-    (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hL : HrkCallsOn t' b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0)
     (hR : ∀ k, StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k ∨ StartBlockedAt b t' k → G k) (hA : ∀ k, AllocAbort (t' k) → G k)
     (h : ∀ st, ((EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st ∧ TablesBuilt st.data.dmem) →
       Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st → Eventually (step1 Host.exe) (fun st ↦ ∀ k, t' k = st → G k) st) : ∃ k, G k :=
-  entry_on_start hp L I ht h0 (startOnTrace_calls hl B hT0 ht hL I.image hmask) hR hA fun _ hr _ ↦ (call_of_started_built hl hp hlk hxo B I hMx hr).bind fun st hst ↦
+  entry_on_start hp L I ht hbase h0 (startOnTrace_calls hl B hT0 ht hbase hL I.image hmask) hR hA fun _ hr _ ↦ (call_of_started_built hl hp hlk hxo B I hMx hr).bind fun st hst ↦
     later_at ht h0 fun hs ↦ (h st hst hs).mono fun _ h i _ hi ↦ ⟨i, Nat.le_refl _, h i hi⟩
 
 /-- **P.05 on one given execution of a legal call of Prove**, the first of a process or a later one, for each valid input with a rate of 1 to 4. The premises are for the second part only.
@@ -126,7 +126,7 @@ theorem p05_call
     -- The state at the call, with the input. `M`, `t`: what earlier calls left.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `t'` is one execution from Prove's entry.
-    (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `t'` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     (hL : HrkCallsOn t' b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0)
     -- The replay of an execution.
@@ -138,7 +138,7 @@ theorem p05_call
   obtain rfl := I.cellEq
   rcases hx : x.execution with ⟨pc, f⟩ | ex
   · -- the executor fails
-    refine .inr ⟨⟨pc, f, rfl⟩, place_of_call (C₀ := noRun (Block := Block)) hl hp L hlk hxo B I hMx ht h0 hL hmask hT0 (fun _ h ↦ .inr (.inr (.inr (.inr h)))) (fun _ h ↦ .inr (.inr (.inl (.abort h)))) fun st h hs ↦ ?_⟩
+    refine .inr ⟨⟨pc, f, rfl⟩, place_of_call (C₀ := noRun (Block := Block)) hl hp L hlk hxo B I hMx ht hbase h0 hL hmask hT0 (fun _ h ↦ .inr (.inr (.inr (.inr h)))) (fun _ h ↦ .inr (.inr (.inl (.abort h)))) fun st h hs ↦ ?_⟩
     refine (fault_of_known (Ln := True) hl hm hp hcd L hxo B hge h1 h2 h3 I hv hρ hx (h.imp_right fun ⟨a, σ, program, bl, a1, _⟩ ↦ ⟨a, σ, program, bl, a1⟩) hs).mono fun st h k hk ↦ ?_
     subst hk
     cases (callEnds_of_fault (cd := cd) (k := 0) (ks := 0) (ke := 0) (l := [t' k]) I hv (by omega) hρ hx (List.mem_singleton_self _) h).1 trivial with
@@ -152,7 +152,7 @@ theorem p05_call
     refine .inl ⟨ex, Rp, rfl, ?_⟩
     classical
     have h : ∃ k, PoolEnd Block C₀ t' b tb off S cd V eno x Rp k := by
-      refine place_of_call (C₀ := C₀) hl hp L hlk hxo B I hMx ht h0 hL hmask hT0 (fun _ h ↦ .inr (.inr (.inr (.inr (.inr h))))) (fun _ h ↦ .inr (.inr (.inr (.inl h)))) fun st h hs ↦ ?_
+      refine place_of_call (C₀ := C₀) hl hp L hlk hxo B I hMx ht hbase h0 hL hmask hT0 (fun _ h ↦ .inr (.inr (.inr (.inr (.inr h))))) (fun _ h ↦ .inr (.inr (.inr (.inl h)))) fun st h hs ↦ ?_
       rcases h with (h | h) | ⟨hpc, σ, program, bl, C, htab⟩
       · exact .done _ fun k hk ↦ .inr (.inr (.inl (hk ▸ h.ret)))
       · exact .done _ fun k hk ↦ .inr (.inr (.inr (.inl (hk ▸ h))))
@@ -169,7 +169,7 @@ theorem p05_call
       refine (pool_of_entry hasAlloc_cause hl hm hcd L E B I hv hx Rp hparts h hr).mono fun _ ⟨mx, C, hr, h⟩ k hk ↦ ?_
       subst hk
       rcases h.main with ⟨m, σ, hold, a, e, hr', c1, c2, c3, c4⟩ | h
-      · exact .inl ⟨mx, m, σ, hold, a, hr, e, hr', c1, c2, c3, c4, poolOn_of_through ht e c4⟩
+      · exact .inl ⟨mx, m, σ, hold, a, hr, e, hr', c1, c2, c3, c4, poolOn_of_through ht hbase e c4⟩
       · exact .inr (.inl ⟨mx, C, hr, h⟩)
     exact ⟨Nat.find h, Nat.find_spec h, fun _ ↦ Nat.find_min h⟩
 

@@ -27,7 +27,7 @@ open ProverAsm.Model.Segments (SegMem)
 
 /-- **The facts after the cache insert**: the ghosts, the direction flag, and the machine stepped
 to `s'` from the handler's entry. -/
-def PS [Kraken.Labels] (c : HCtx) (o : Nat) (s' : SegMem GPow) (g : Nat → BitVec 64)
+def PS [Host] (c : HCtx) (o : Nat) (s' : SegMem GPow) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Gh c o g ∧ d.df = false ∧ ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga
     c.n c.gh c.tb c.W σ' h' s' tb' c.m0 d

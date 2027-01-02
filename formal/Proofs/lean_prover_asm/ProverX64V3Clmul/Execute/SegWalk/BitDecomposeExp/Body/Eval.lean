@@ -32,7 +32,7 @@ theorem bitOf_lanes (n j : Nat) : (wordOf (n >>> j &&& 1 : Nat)).c0.lane.toNat =
 theorem and64 : ∀ j < 128, CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 j)
     (BitVec.ofNat 64 64)) (BitVec.ofNat 64 0) = decide (j < 64) := by decide +kernel
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **Bit `j` of the `u128` `n`**, `j < 128`, from its lanes `n mod 2^64` (ghost 53) and
 `n / 2^64` (ghost 54). -/

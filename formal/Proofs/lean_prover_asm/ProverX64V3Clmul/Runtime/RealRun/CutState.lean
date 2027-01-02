@@ -29,7 +29,7 @@ open ProverAsm.Statement.Commit (off)
 def Stop.quiet (s : Stop) : Stop := { s with threads := s.threads.map fun t ↦ if t.tid == s.tid then t else { t with stackLo := 0, stackHi := 0 } }
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The blocks live at `s0`, no worker's line, that are not live at `s`. -/
 def freedOf (s0 s : Stop) : List (BitVec 64 × Nat) := (goneOf (s0.liveBV.getD []) (s.liveBV.getD [])).filter fun b ↦ !(lineRanges s0).contains b

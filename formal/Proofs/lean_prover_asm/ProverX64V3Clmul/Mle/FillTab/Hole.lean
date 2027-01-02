@@ -22,7 +22,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 
 public section
 
-variable [Kraken.Labels] {X : Disp} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {d d' d0 : DataMem}
+variable [Host] {X : Disp} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {d d' d0 : DataMem}
   {m : MachineData}
 
 /-- **The shared memory, with the hole owned.** -/

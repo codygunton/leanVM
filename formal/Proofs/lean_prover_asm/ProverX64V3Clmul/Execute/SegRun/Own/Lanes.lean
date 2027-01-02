@@ -64,7 +64,7 @@ theorem hi32_shr (z : BitVec 64) : hi32 (z >>> 32) = 0#32 := by
 theorem pack_ext (a : BitVec 32) : a.setWidth 64 = pack a 0#32 := by
   rw [eq_pack (a.setWidth 64), lo32_ext, hi32_ext]
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem eval_tr (x : Sym) : (tr x).eval env = pack (lo32 (x.eval env)) 0#32 := by
   rw [← pack_ext]; rfl

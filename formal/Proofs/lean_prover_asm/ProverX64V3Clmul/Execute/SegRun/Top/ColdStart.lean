@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.RoOff
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.EntryFresh
 public import ProverX64V3Clmul.Execute.SegRun.Top.From
 import ProverX64V3Clmul.Execute.SegRun.Top.Leave.EntryRebase
+import ProverAsm.Contract.Prove.PoolStays
 import ProverAsm.Heavy
 
 /-!
@@ -31,7 +32,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The call's context from the end of the setup on**: runtime `σ1`, memory `d1`, the call's blocks `lv`, `TABLE` at `tb`, the pool at `P`. -/
 abbrev coldCtx (c : Ctx) (P : PoolPlace) (σ1 : RtState) (l : Nat → BitVec 64 × Nat) (lv : List Region) (tb : Option GPowHdr) (d1 : DataMem) : Ctx :=
@@ -83,7 +84,7 @@ variable [Host] {I : Image} {c : Ctx} {P : PoolPlace} {σ σ1 : RtState} {p wp :
 
 omit [Host] in
 /-- What the setup writes of the program's bytes is in its objects. -/
-theorem setupW_obj [Kraken.Labels] {tls : BitVec 64} {T : Nat} (h : SetupW tls T q) : ∃ o ∈ setupObjs, InRange (o.at tls).1 (o.at tls).2 q := by
+theorem setupW_obj [Host] {tls : BitVec 64} {T : Nat} (h : SetupW tls T q) : ∃ o ∈ setupObjs, InRange (o.at tls).1 (o.at tls).2 q := by
   rcases h with (h | ⟨-, h⟩) | h
   · exact ⟨_, pool_obj, h⟩
   · obtain ⟨o, ho, hin⟩ := inStatics_objs (spawnStatics_eq (tb := tls) ▸ h)
@@ -177,7 +178,7 @@ theorem ColdStart.of_setup (so : Sofar c σ lv tb d) (C : ColdSite I c σ (c.σ0
       ro := S1.ro
       blks := S1.blks
       table := S1.table }
-    held := ⟨hoff, fun _ hq ↦ .inl hq⟩
+    held := ⟨hoff, fun _ hq ↦ .inl hq, fun h ↦ .inl (.of_ready S1.ready h)⟩
     entry := (hpre.rebase so H hpn).fresh so1 hE hstat hsh1 }
 
 namespace ColdStart

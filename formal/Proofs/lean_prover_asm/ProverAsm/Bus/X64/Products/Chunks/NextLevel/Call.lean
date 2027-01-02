@@ -18,7 +18,7 @@ namespace ProverAsm.Bus.X64.Products.NextLevelTramp
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Bus.NextLevelClosure0Closure0
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.FoldScalarTramp (JF apart_of_bytes word_J scratchRet_iff scratch_iff
   inRange_add_nw)
@@ -38,12 +38,11 @@ theorem eq_add_off {a q : BitVec 64} : q = a + BitVec.ofNat 64 (q - a).toNat := 
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+variable [Host] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
 /-- A byte of task `t`'s slice is an input. -/
-theorem Hyp.slice_in (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t n : Nat}
+theorem Hyp.slice_in (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t n : Nat}
     (hcur : 2048 * t + 4 * n ≤ cur.length) {q : BitVec 64}
     (hq : InRange (cp + BitVec.ofNat 64 (24 * (2048 * t))) (24 * (4 * n)) q) : inputs q := by
   unfold InRange at hq
@@ -52,7 +51,7 @@ theorem Hyp.slice_in (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur input
   exact reads_in hx.reads (by omega)
 
 /-- The frame's bytes from its offset `o` to `o'`, as an interval. -/
-theorem Hyp.frame_iff (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {o n : Nat}
+theorem Hyp.frame_iff (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {o n : Nat}
     (hon : o + n ≤ 12368) {q : BitVec 64} :
     InRange (fb m + BitVec.ofNat 64 o) n q ↔
       (fb m).toNat + o ≤ q.toNat ∧ q.toNat < (fb m).toNat + o + n := by
@@ -63,15 +62,15 @@ theorem Hyp.frame_iff (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inpu
 
 end
 
-variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
-  {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
+variable [Host] {C : WConf} {k : Nat} {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+  {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData} [ChW C S y cl m]
 
 /-- **`products_into`'s precondition** at task `t`'s call. -/
-theorem pi_pre (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
+theorem pi_pre (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat}
     {st : MachineState} (hl : LoopAt k S y (vals cur y) cl m t st) {st4 : MachineState}
     (hc : PiAt k m y cp t st.data.dmem st4) :
-    ProductsIntoPre rt Spi (slice' cur y t) st4.data := by
+    ProductsIntoPre rt Spi (slice' cur y t) st4.data ∧
+      ∀ q, TaskW Spi [(reg st4.data .rdx, 24 * ((slice' cur y t).length / 4))] st4.data q → scratchRet m S q := by
   obtain ⟨hn0, hn512, hnl, hc1, hcur, -⟩ := hx.nums hl.ht.2
   have hfn := hx.fb_toNat
   have hS1 := hx.st.1
@@ -141,27 +140,18 @@ theorem pi_pre (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m
     hx.fr_scratchRet (by have := hsgS q hq; omega) (by have := hsgS q hq; omega)
   have hin : ∀ {x : BitVec 64} {nn i : Nat}, NoWrap x nn → i < nn → InRange x nn (x + BitVec.ofNat 64 i) :=
     fun hnw hi ↦ inRange_add_nw hnw hi
-  -- The runtime at the call.
-  have hoff := hx.offrt
-  have hso4 : SameOutside m.dmem st4.data.dmem (fun q ↦ scratch m S q ∨ y.Dst q) := fun q hq ↦
-    hsame q (fun h ↦ hq (.inl h)) (fun h ↦ hq (.inr h))
-  have hWoff : ∀ q, scratch m S q ∨ y.Dst q → OffRt σ T tbs dtp lines q := fun q hq ↦
-    hq.elim (fun h ↦ hoff q (.inr (by unfold scratchRet; unfold scratch at h; unfold InRange at h ⊢; omega)))
-      (fun h ↦ hoff q (.inl (.inl (.inl h))))
-  have hrtpre : RtPre rt Spi σ st4.data :=
-    ⟨hst4, rt.inv_frame σ _ _ hx.rtat.1 fun q ho ↦ hso4 q fun h ↦ (hWoff q h).1 ho,
-      ProverX64V3Clmul.Runtime.LiveApart.of_kept hx.rtat.2.1 hk4,
-      fun q hq ho ↦ (hoff q (.inr (hscr4 q hq))).1 ho,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hx.rtat.2.2 hso4
-        fun l hl i hi h ↦ (hWoff _ h).2.1 l hl i hi (inRange_self1 _),
-      fun l hl i hi h ↦ (hoff _ (.inr (hscr4 _ h))).2.1 l hl i hi (inRange_self1 _)⟩
-  have hgot := (RtPre.gotAt hrtpre (syms := ["memcpy"]) (by decide)
-    (areas := [(sl, 24 * (4 * nOf y t)), (sg, 24 * nOf y t)]) (by
-      intro x hx'
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx'
-      rcases hx' with rfl | rfl
-      · exact ⟨hslNW, by omega, fun l hl i hi h ↦ (hoff _ (.inl (hslJ _ h))).2.1 l hl i hi (inRange_self1 _)⟩
-      · exact ⟨hsgNW, by omega, fun l hl i hi h ↦ (hoff _ (.inr (hsgR _ h))).2.1 l hl i hi (inRange_self1 _)⟩)).1
+  have hgot : GotAt st4.data Spi [(sl, 24 * (4 * nOf y t)), (sg, 24 * nOf y t)] ["memcpy"] := by
+    have hg : GotAt st4.data Spi [(sl, 24 * (4 * nOf y t)), (sg, 24 * nOf y t)] ["memcpy", "memset"] := by
+      refine gotAt_of_words hst4.1 hst4.2.1 (fun l hl ↦ ⟨(hx.got l hl).1.of_agree fun i hi ↦ ?_, (hx.got l hl).2⟩) hx.gotSep
+        (fun q hq ↦ hx.gotOff q (.inl (hscr4 q hq))) fun x hx' ↦ ?_
+      · have hl' := (show ["memcpy", "memset"].Sublist runtimeSyms by decide).subset hl
+        exact hsame _ (fun h ↦ hx.gotOff _ (.inl (by unfold scratchRet; unfold scratch at h; unfold InRange at h ⊢; omega)) l hl' i hi (inRange_self1 _))
+          fun h ↦ hx.gotOff _ (.inr (.inl (.inl h))) l hl' i hi (inRange_self1 _)
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx'
+        rcases hx' with rfl | rfl
+        · exact ⟨hslNW, by omega, fun l hl i hi h ↦ hx.gotOff _ (.inr (hslJ _ h)) l hl i hi (inRange_self1 _)⟩
+        · exact ⟨hsgNW, by omega, fun l hl i hi h ↦ hx.gotOff _ (.inl (hsgR _ h)) l hl i hi (inRange_self1 _)⟩
+    exact ⟨fun l hl ↦ hg.1 l (List.mem_cons.mpr (.inl (List.mem_singleton.mp hl))), List.pairwise_singleton _ _⟩
   -- The constants.
   have hTables : TablesAt st4.data Spi productsIntoRodata := by
     intro tb htb
@@ -187,11 +177,12 @@ theorem pi_pre (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m
     · exact hx.J q (hsgR q hqx) (.inr (.inl hrod))
   unfold ProductsIntoPre
   rw [hc.di, hc.dx, hc.si, hc.cx, hlen', show 4 * nOf y t / 4 = nOf y t by omega]
-  refine ⟨.of_inv (.of (by rw [hrsp, hfn]; have := hx.al; omega) hc.df) hrtpre.2.1 fun q hq ho ↦ hq.elim
-    (fun h ↦ hrtpre.2.2.2.1 q h ho)
-      fun h ↦ (hoff q (.inr (hsgR q h))).1 ho, hst4, ⟨hTables, hRA⟩, ofNat_toNat_lt' (by omega), ?_, ofNat_toNat_lt'
+  refine ⟨⟨.of_data (.of (by rw [hrsp, hfn]; have := hx.al; omega) hc.df) fun p b hf ↦ ?_, hst4, ⟨hTables, hRA⟩, ofNat_toNat_lt' (by omega), ?_, ofNat_toNat_lt'
         (by omega),
-    fun i hi ↦ ?_, ⟨hslNW, ?_⟩, ⟨hsgNW, ?_⟩, ?_, hgot, by have := hx.cur63; omega⟩
+    fun i hi ↦ ?_, ⟨hslNW, ?_⟩, ⟨hsgNW, ?_⟩, ?_, hgot, by have := hx.cur63; omega⟩, fun q hq ↦ hq.elim (hscr4 q) fun ⟨x, hx', hqx⟩ ↦ ?_⟩
+  · obtain ⟨h1, h2⟩ := hx.data p b hf
+    exact ⟨(hsame p (fun h ↦ h2 (.inl (by unfold scratchRet; unfold scratch at h; unfold InRange at h ⊢; omega))) fun h ↦ h2 (.inr h)).trans h1,
+      fun h ↦ h2 (.inl (h.elim (hscr4 p) (hsgR p)))⟩
   · exact hes'
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hk4 _ (hx.fb_mapped _ (by omega))
@@ -203,6 +194,9 @@ theorem pi_pre (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m
     bv_omega
   · exact apart_of_bytes hslNW hsgNW (by omega) (by omega) fun i hi h ↦
       hx.J _ (hsgR _ h) (hslJ _ (hin hslNW hi))
+  · rw [List.mem_singleton] at hx'
+    subst hx'
+    exact hsgR q hqx
 where
   ofNat_toNat_lt' {a : Nat} (ha : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat = a := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha]
@@ -210,11 +204,11 @@ where
 /-- **The call of `products_into`**: back at directive `96` with the stage holding task `t`'s
 values. -/
 theorem pi_call
-    (hpi : ∀ c, Spec (Kraken.label! productsIntoLabel) (ProductsIntoPre rt Spi c) (ProductsIntoPost Spi c))
-    (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
+    (hpi : ProductsIntoW C rt Spi)
+    (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat}
     {st : MachineState} (hl : LoopAt k S y (vals cur y) cl m t st) {st4 : MachineState}
     (hc : PiAt k m y cp t st.data.dmem st4) :
-    Eventually (step1 Host.exe) (PiRet k S m y cur t st.data.dmem) st4 := by
+    Eventually C.tr (PiRet k S m y cur t st.data.dmem) st4 := by
   obtain ⟨hn0, hn512, -, -, -, -⟩ := hx.nums hl.ht.2
   have hfn := hx.fb_toNat
   have hS1 := hx.st.1
@@ -227,7 +221,8 @@ theorem pi_call
     simp only [slice', Array.length_toList, Array.size_extract, List.size_toArray, hc1]
     unfold nOf at hcur ⊢
     omega
-  refine (Spec.apply (hpi (slice' cur y t)) hc.pc (pi_pre hx hl hc)).bind
+  obtain ⟨hpre, hsub⟩ := pi_pre hx hl hc
+  refine (SpecW.apply (hpi (slice' cur y t)) hc.pc hpre fun q hq ↦ ChW.stk (S := S) (y := y) (c := cl) (m := m) q (hsub q hq)).bindR
     fun st5 ⟨hpc5, hrsp5, hdf5, hrax, hrdx5, hes5, hso5, hsv5⟩ ↦ ?_
   refine .done _ ⟨hpc5.trans hc.ret, by rw [hrsp5, hc.sp], hrax.trans hc.dx,
     by rw [hrdx5, hlen']; omega, (hsv5.1 .r12 rfl).trans hc.r12, (hsv5.1 .r13 rfl).trans hc.r13,

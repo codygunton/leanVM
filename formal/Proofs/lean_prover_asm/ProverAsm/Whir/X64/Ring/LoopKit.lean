@@ -28,14 +28,14 @@ theorem lw0_add (x y : E) : lw0 (x + y) = lw0 x ^^^ lw0 y := k_add _ _
 theorem lw1_add (x y : E) : lw1 (x + y) = lw1 x ^^^ lw1 y := k_add _ _
 theorem lw2_add (x y : E) : lw2 (x + y) = lw2 x ^^^ lw2 y := k_add _ _
 
-theorem gOf_var [Kraken.Labels] {σ : List (Nat × Sym)} (env : Env) {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) :
+theorem gOf_var [Host] {σ : List (Nat × Sym)} (env : Env) {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) :
     gOf σ env j = env.vars j := by
   unfold gOf
   rw [sv_keep h]
   rfl
 
 section
-variable [Kraken.Labels] [Host]
+variable [Host]
 
 /-- **An edge's aliases**: `B`'s are the tables' at their labels, and `al`'s. -/
 theorem alias_ok {B : Cut2} {al : List (Sym × Nat × Int)} (hB : B.aliases = tabAl ++ al)
@@ -90,7 +90,6 @@ theorem alignT_ok {B : Cut2} (h6 : B.rs[6]? = some (110, 16)) (h7 : B.rs[7]? = s
       show (B.regions g)[7]? = _; rw [Cut.regions_get, h7]; rfl)]
     simp [ha111]
 
-omit [Host] in
 /-- **R9's bound**: `24 j` for `j < 8`. -/
 theorem r9_ok {env : Env} {j : Nat} (hj : j < 8) (h : env.vars 115 = BitVec.ofNat 64 (24 * j)) :
     ((Sym.var 115).eval env).toNat < 169 := by
@@ -98,7 +97,6 @@ theorem r9_ok {env : Env} {j : Nat} (hj : j < 8) (h : env.vars 115 = BitVec.ofNa
   rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   omega
 
-omit [Host] in
 /-- **A challenge's limb**, loaded from the frame past the weights: `32 + 24 i + 8 j` into it is `9888 + 24 i + 8 j`
 into the frame. -/
 theorem ch_load {m0 : MachineData} {env : Env} {ch : List E} (hb : BytesAt env.mem0 (off (rspOf m0) 9888)

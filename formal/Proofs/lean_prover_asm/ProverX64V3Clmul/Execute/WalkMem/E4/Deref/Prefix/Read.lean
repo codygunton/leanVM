@@ -37,7 +37,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E3.Set (spill_word)
 /-! ## The stores' values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The count one more, below `2^32`. -/
 theorem cntS_eval {n : Nat} (h : env.load 6 24 4 = BitVec.ofNat 64 n) (hn : n + 1 < 2 ^ 32) :
@@ -80,7 +80,7 @@ theorem maxS_eval {n t : Nat} (h : env.load 6 24 4 = BitVec.ofNat 64 n) (hn : n 
 end
 
 /-- A word of a region the leaf did not write is the one before. -/
-theorem wordAt_none [Kraken.Labels] {env : Env} {S : SState} {d' : MachineData} (hm : Match env S d')
+theorem wordAt_none [Host] {env : Env} {S : SState} {d' : MachineData} (hm : Match env S d')
     {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) {o n v : Nat}
     (hon : o + n ≤ sz) (hu : ∀ i < n, findWrite r (o + i) S.mem = none)
     (hw : WordAt env.mem0 (b + BitVec.ofNat 64 o) n v) :

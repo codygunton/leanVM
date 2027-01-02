@@ -46,7 +46,7 @@ open ProverX64V3Clmul.Field.Powers (apart_of_ne handed_ne)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop}
   {m0 m m' : MachineData}
 
 /-- **A run that only writes bytes the runtime does not own, off its GOT**, from a state where the
@@ -136,7 +136,7 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {X : Disp}
 
 omit [Host] in
-theorem nS_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.regs .rdx = BitVec.ofNat 64 n)
+theorem nS_eval [Host] {env : Env} {n : Nat} (h : env.regs .rdx = BitVec.ofNat 64 n)
     (hn : n < 64) : nS.eval env = BitVec.ofNat 64 n :=
   ProverX64V3Clmul.Mle.EqTabSer.nS_eval h hn
 
@@ -305,7 +305,7 @@ theorem eq_table_in {G : Label → MachineState → Prop} {Stp : MachineState �
       simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at h1
       exact h1
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
-    refine alloc_of_walk hp wErr rfl 8 (.inl errRdi) (by decide) hpc3 ?_ ?_ fun st h ↦ .inr ⟨h0, h⟩
+    refine alloc_of_walk hp wErr rfl 8 (.inl errRdi) (by decide) (ProverAsm.Runtime.cause_of_null hal.2.1 h0) hpc3 ?_ ?_ fun st h ↦ .inr ⟨h0, h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap2 le_rfl (by omega) (by omega)) (hm3.kept_ro hwf2)
     · rw [hsp, BitVec.add_sub_cancel]; unfold NoWrap; omega
@@ -628,7 +628,7 @@ theorem eq_table_in {G : Label → MachineState → Prop} {Stp : MachineState �
     fun b hb hpos hne ↦ hlive2 b (by rw [hlive1]; exact List.mem_cons_of_mem _ hb) hpos hne
   -- The new lines.
   have hnl0 : ∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
-      σ.own p ∨ (m0.dmem.get? p).isNone ∨ D p := fun i hi p hp ↦ by
+      RtMem σ X.T lines m0.dmem p := fun i hi p hp ↦ by
     rcases hnl2 i hi p hp with h' | h' | ⟨j, hj, hl⟩
     · rcases F03.2.2.2.2.1 p h' with h'' | h'' | h''
       · exact .inl h''
@@ -638,7 +638,7 @@ theorem eq_table_in {G : Label → MachineState → Prop} {Stp : MachineState �
       · exact .inl h''
       · exact h''.elim
       · exact .inr (.inl h'')
-    · exact .inr (.inr (hpre.dW p (.inr (.inr ⟨j, hj, hl⟩))))
+    · exact .inr (.inr ⟨j, hj, hl⟩)
   have hnlB : ∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       ¬ InRange buf N p := fun i hi p hp hb ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hb

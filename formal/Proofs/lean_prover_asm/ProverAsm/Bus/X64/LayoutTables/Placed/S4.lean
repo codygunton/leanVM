@@ -26,7 +26,7 @@ def GK2 (place : List Nat) (c : Nat) (es : List (Nat × Nat)) (i : Nat) (s : Boo
   GI place c es i s g ∧ g 55 = BitVec.ofNat 64 (min (place.getD c 0) (g 57).toNat) ∧
     g 56 = BitVec.ofNat 64 (max (place.getD c 0) (g 57).toNat)
 
-theorem maxS2_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem maxS2_toNat [Host] (env : Env) (x y : Sym) :
     ((maxS2 x y).eval env).toNat = max (x.eval env).toNat (y.eval env).toNat := by
   show (if (CmpOp.apply .ult .W64 (x.eval env) (y.eval env) || CmpOp.apply .eq .W64 (x.eval env) (y.eval env))
     = true then y.eval env else x.eval env).toNat = _
@@ -38,7 +38,7 @@ theorem maxS2_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
   · have h3 : a.toNat ≠ b.toNat := fun h => h2 (BitVec.eq_of_toNat_eq h)
     by_cases h1 : a.toNat < b.toNat <;> simp [h1, h2] <;> omega
 
-theorem Held.monoP [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {F : Nat}
+theorem Held.monoP [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {F : Nat}
     {P Q : (Nat → BitVec 64) → Prop} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {d : MachineData} (h : Held rt σ0 m0 F P r pad g d) (hPQ : P g → Q g) : Held rt σ0 m0 F Q r pad g d :=
   ⟨h.1, hPQ h.2.1, h.2.2⟩
@@ -62,7 +62,7 @@ theorem tm1_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
         g d ∧ XR m0 True 280 d) g' st') st := by
   cases s
   · refine At2.walk hp hA (cuts := cuts) (jt := jt) wTM1f ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+      ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 50 ≠ 0 := fun h0 => by
       have := (zero_test (.var 50) hc.1).mpr h0
@@ -72,7 +72,7 @@ theorem tm1_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
       (fun q hq => nomatch hq)
     exact hB.reP hB.p
   · refine At2.walk hp hA (cuts := cuts) (jt := jt) wTM1t ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+      ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 50 ≠ 0 := fun h0 => by
       have := (zero_test (.var 50) hc.1).mpr h0
@@ -148,7 +148,7 @@ theorem tm2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
       (rP (recI place fb (kOf m0) c es i s)) [(g 50, 16)] 51 544 g' d ∧ XR m0 True 280 d) g st := hA.reP hA.p
   cases s
   · refine At2.walk hp hA' (cuts := cuts) (jt := jt) wTM2f ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+      ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 51 ≠ 0 := fun h0 => by
       have := (zero_test (.var 51) hc.1).mpr h0
@@ -159,7 +159,7 @@ theorem tm2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
       tm2_within.1 (by decide) (fun q hq => nomatch hq)
     exact hB.reP hB.p
   · refine At2.walk hp hA' (cuts := cuts) (jt := jt) wTM2t ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+      ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
         fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
     have hnz : g 51 ≠ 0 := fun h0 => by
       have := (zero_test (.var 51) hc.1).mpr h0

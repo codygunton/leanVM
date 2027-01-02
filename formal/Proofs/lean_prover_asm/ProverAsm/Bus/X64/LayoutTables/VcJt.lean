@@ -16,7 +16,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.State
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The jump table a callee's frame leaves alone**, apart from `S'` bytes of stack when `S' + n ≤ S`. -/
 theorem vcJt_below {m m' : MachineData} {S S' n : Nat} (h : VcJtAt m S) (hS : S ≤ (rspOf m).toNat)

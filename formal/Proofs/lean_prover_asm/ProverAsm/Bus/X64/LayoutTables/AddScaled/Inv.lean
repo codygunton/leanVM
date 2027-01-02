@@ -51,7 +51,7 @@ def Limbs (x : E) (a b c : BitVec 64) : Prop :=
   x = eNew (UInt64.ofBitVec a) (UInt64.ofBitVec b) (UInt64.ofBitVec c)
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-! ## The memory -/
@@ -166,7 +166,7 @@ def Spare (σ : RtState) (xs : List (BitVec 64 × Nat)) (d : MachineData) : Prop
 def PKc (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t h k kb m c, Got m0 g tg t h k kb m c g' ∧ g' 38 = kb.ptr ∧ (g' 29).toNat = m.length ∧
     (g' 37).toNat = 8 * m.length ∧ 0 < m.length ∧
-    ((g' 39 = 0 ∧ nonNull = false) ∨
+    ((g' 39 = 0 ∧ nonNull = false ∧ Host.refuses) ∨
       (g' 39 ≠ 0 ∧ (g' 39).toNat % 8 = 0 ∧ ∃ σ n, World rt σ0 m0 tf σ (fk f g k) n [(g' 39, 8 * m.length)] d ∧
         Spare σ0 m0 σ [(g' 39, 8 * m.length)] d))
 
@@ -189,7 +189,7 @@ def PK0 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
 block, with the clone the world's spare ones. -/
 def PEr (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t h k kb m c xs, Got m0 g tg t h k kb m c g' ∧
-    ((g' 39 = 0 ∧ nonNull = false) ∨
+    ((g' 39 = 0 ∧ nonNull = false ∧ Host.refuses) ∨
       (g' 39 ≠ 0 ∧ (g' 39).toNat % 16 = 0 ∧ ∃ σ, World rt σ0 m0 tf σ (fk f g k) none ((g' 39, 544) :: xs) d ∧
         Clone m xs g' d ∧ Spare σ0 m0 σ ((g' 39, 544) :: xs) d))
 

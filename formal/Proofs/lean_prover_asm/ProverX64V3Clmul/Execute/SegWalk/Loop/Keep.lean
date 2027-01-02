@@ -33,7 +33,7 @@ structure MemOk (a : Start) (r : Run) (mem : SegMem GPow) : Prop where
   inv : mem.mem.g.Inv
 
 /-- **The run `E` holds the call's bytes** (`WalkIn`), the program's pointer and the g-power table's blocks as the loop's context has them. -/
-structure CallIn [Kraken.Labels] (E : RunCfg) (c : Ctx) (a : Start) : Prop where
+structure CallIn [Host] (E : RunCfg) (c : Ctx) (a : Start) : Prop where
   walk : WalkIn E c.K c.rt c.S a.x0 c.pg c.pgt c.ga c.n c.m0
   prog : WordAt c.m0.dmem (c.pl + 72#64) 8 c.ph.program.toNat
   gBlocks : c.gh.blocks a.x0.1.1.g = c.K.gBlocks c.m0.dmem c.ga a.x0.1.1.g
@@ -116,9 +116,9 @@ theorem Ctx.stack_sub (hs : StackOk c.m0 c.S) (hS : walkFrame + 8 ≤ c.S) {q : 
     clear h1 h3 h4 hRe
     omega
 
-variable [Kraken.Labels] {E : RunCfg} {a : Start} {s : LS} {eb : List Region}
+variable [Host] {E : RunCfg} {a : Start} {s : LS} {eb : List Region}
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem segOwn_eq {g g' : ProverAsm.Model.Segments.Segment} (h : g'.own = g.own) (k : Nat) : segOwn g' k = segOwn g k := by unfold segOwn; rw [h]
 
 /-- The program's sites at the entry are the run's to read. -/

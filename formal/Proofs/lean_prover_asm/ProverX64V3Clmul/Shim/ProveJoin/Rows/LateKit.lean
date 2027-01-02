@@ -47,7 +47,7 @@ open ProverAsm.Contract.Bus.Rows Deployment.C2.Target
 - `commitment`: the stack at 1824, and the commitment with its out-of-domain claim at 2192, for the opening, with the plan that it was made with (`CommitmentKept`).
 
 The blocks that the opening and the drops at the end free are in `own`. -/
-structure LateHeld [Kraken.Labels] (x : ProverAsm.Statement.Input) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches)
+structure LateHeld [Host] (x : ProverAsm.Statement.Input) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches)
     (ebl kbl : List HeapBlock) (mx : MachineData) (v : LateVals) (σ' : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (own : List (BitVec 64 × Nat)) (q : BitVec 64) (stack : List K)
     (bufs : DataBufs) (zb : BitVec 64) (sp : Sponge) (bytes : List UInt8) (δ : Nat) (m : MachineData) : Prop where
   kept : ExecKept rt S σ cold T pool wp tb cell off sc ebl kbl mx σ' T' pool' wp' sc' own δ m

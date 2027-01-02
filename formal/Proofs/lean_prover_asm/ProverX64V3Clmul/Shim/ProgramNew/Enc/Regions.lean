@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {cbs : List UInt8} {prog : List Op}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {cbs : List UInt8} {prog : List Op}
   {hints : List (Nat × List RHint)} {cbl : List HeapBlock} {m0 : MachineData}
 
 /-! ## `ProgramNewPre`'s parts -/

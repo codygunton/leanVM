@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The entry's regions, which every cut has first. -/
-def stdRs [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def stdRs [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   (rspOf m0 - BitVec.ofNat 64 80, 88) :: (reg m0 .rdi, 32) :: (gotRs ++ poolRs)
 
 section

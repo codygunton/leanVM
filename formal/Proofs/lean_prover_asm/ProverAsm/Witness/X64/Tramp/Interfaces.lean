@@ -94,7 +94,7 @@ def FrameAndBelow (m : MachineData) (n : Nat) (p : BitVec 64) : Prop :=
   InRange (rspOf m - BitVec.ofNat 64 n) (n + frameBytes) p
 
 /-- A read-only table at its label: its bytes, not wrapping, apart from `W`. -/
-def TableOff [Kraken.Labels] (d : DataMem) (t : Label × List UInt8) (W : BitVec 64 → Prop) :
+def TableOff [Host] (d : DataMem) (t : Label × List UInt8) (W : BitVec 64 → Prop) :
     Prop :=
   BytesAt d (Kraken.label! t.1).toBitVec t.2 ∧ NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
     (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0 ∧
@@ -110,7 +110,7 @@ def runTables : List Table :=
     (".LCPI213_5", [255, 0], 1)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## `SliceSpec`: `block`'s first loop (`98 → 507`) -/
 
@@ -162,7 +162,7 @@ def SliceSpec [Host] (rt : Runtime) (k : Nat) : Prop := CodeRangeIn rt k 98 507 
 def roundStack : Nat := linearStack + 8
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At a round's start** (directive `586`, `.LBB213_60`), round `r = RBX` (`1 ≤ r ≤ 24`): the
 frame, with the state at word `0`, `u` at `8`, the capacity word `40` `-1` (no extent) and the
@@ -229,7 +229,7 @@ def ColBlock (col : BitVec 64) (n slots t : Nat) (p : BitVec 64) : Prop :=
 def loopOffsets : List Nat := [88, 96, 104, 112, 144, 152]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At a task past the inputs** (directive `749`, `.LBB213_81`), task `t` (frame word `112`):
 RSI the environment's closure `c`, whose word `48` is `&padding` (the padding lanes' address `pad`,

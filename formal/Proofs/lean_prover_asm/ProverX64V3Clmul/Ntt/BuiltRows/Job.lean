@@ -312,6 +312,10 @@ theorem walk_seg (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hn : e < segs 
       rw [e1, e2]
       exact h.symm.imp (fun h => ⟨h.1, rfl, h.2⟩) fun h => h
 
+/-- The site's facts do not name the cause of a refused request. -/
+theorem _root_.ProverX64V3Clmul.Ntt.BuiltRows.BrAt.because (h : BrAt D x k ka kf kr N0) (short : Prop) (hs : ∀ st, @ClaimStop (Host.because short) (@ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls (Host.because short) kf) st → D.stop st) : @BrAt (Host.because short) D x k ka kf kr N0 := by
+  because_of h at short
+
 /-- **The job of `built_rows` is a `LocalJob`**: its claims share what they read, and each claim leaves the rows of its
 tasks in the output. -/
 theorem localJob (h : BrAt D x k ka kf kr N0) :

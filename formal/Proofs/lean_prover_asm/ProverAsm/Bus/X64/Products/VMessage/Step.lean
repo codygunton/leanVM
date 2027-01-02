@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.VMessage.Cuts
 public import Elf.X64.Sym.Cfg.At2
+public import ProverAsm.Bus.X64.Products.Closure.KitWrites
 
 /-!
 # `vertical::message`'s task: a step of the `add_message` block
@@ -20,7 +21,7 @@ accumulators the same (`accKeep`, `bstepK`) or increased by `formula`'s products
 namespace ProverAsm.Bus.X64.Products.VMessage
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Bus.X64.Products.Closure
+open ProverAsm.Bus.X64.Products.Closure ProverAsm.Runtime.X64
 open ProverAsm.Bus.X64.ProductsInto.Kernel (lwk add64)
 
 @[expose] public section
@@ -69,11 +70,11 @@ def LoadsOk [Host] (k : Nat) (Q : (Nat → BitVec 64) → MachineData → Prop)
     (k0.envAt k g d).load r off 8 = lwk q.2.1 ((arith 8 G e).val q.1 q.2.2)
 
 /-- A step of the block, from `A` to `B` with the accumulators' sums `S` to `S'`. -/
-def BStep [Host] (k : Nat) (m0 : MachineData) (Out : BitVec 64 → Prop)
+def BStep [Host] (C : WConf) (k : Nat) (m0 : MachineData) (Out : BitVec 64 → Prop)
     (Q : (Nat → BitVec 64) → MachineData → Prop) (G : ProverAsm.Model.Gkr.Vertical.Group) (e : Fin 8 → E)
     (A B : Cut2) (F F' : List (Nat × Fact At)) (S S' : Nat → E) : Prop :=
   ∀ g st, At2 k m0 48 Out (fun _ _ => False) A (PB Q G e F S) g st →
-    Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < 400, g' j = g j) ∧
+    Eventually C.tr (fun st' => ∃ g', (∀ j < 400, g' j = g j) ∧
       At2 k m0 48 Out (fun _ _ => False) B (PB Q G e F' S') g' st') st
 
 end
@@ -81,7 +82,7 @@ end
 public section
 
 /-- **The accumulators kept.** -/
-theorem accInv_keep [Kraken.Labels] {σ : List (Nat × Sym)} {F F' : List (Nat × Fact At)} {env : Env}
+theorem accInv_keep [Host] {σ : List (Nat × Sym)} {F F' : List (Nat × Fact At)} {env : Env}
     {S : Nat → E} (hI : AccInv F env.vars S) (h : accKeep σ F F' = true) :
     AccInv F' (gOf σ env) S := by
   intro k hk c hc
@@ -190,8 +191,8 @@ theorem blk_bounds {c : Cut2} (hc : c.rs = blockRs) (hb : c.bounds = alignE) {g 
   · exact hal 8 35 192 5 rfl h35 (by omega)
 
 /-- **A step of the block**: a walk from `A` with one leaf at `B`, its edge and facts checked. -/
-theorem bstep (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
-    {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}
+theorem bstep {C : WConf} (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} [hW : BlkW C k0.toCut m0 48 Q] {G : ProverAsm.Model.Gkr.Vertical.Group}
     {e : Fin 8 → E} {A B : Cut2} (hAr : A.rs = blockRs) (hBr : B.rs = blockRs)
     (hAd : A.dirty = dirtyB) (hBd : B.dirty = dirtyB)
     (hBa : B.aliases = [(.ptr 6 (-8), 7, 0), (.bin .add .W64 (.var 33) (.var 34), 8, 0)])
@@ -206,12 +207,12 @@ theorem bstep (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : Ma
       (∀ r off q, (arith 8 G e).load r off = some q →
         env.load r off 8 = lwk q.2.1 ((arith 8 G e).val q.1 q.2.2)) →
       AccInv F' (gOf (σAt lf.S B fresh) env) S')
-    {g : Nat → BitVec 64} {st : MachineState}
+    (hAo : A.ro = k0.ro) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 Out (fun _ _ => False) A (PB Q G e F S) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < 400, g' j = g j) ∧
+    Eventually C.tr (fun st' => ∃ g', (∀ j < 400, g' j = g j) ∧
       At2 k m0 48 Out (fun _ _ => False) B (PB Q G e F' S') g' st') st := by
   obtain ⟨hq, hg, hF, hI⟩ := hA.p
-  refine At2.walk hp hA hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wIn_congr (hAr.trans (show blockRs = k0.rs from rfl)) hAo (hW.wr g st.data hA.fixed hq)) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   set σ := σAt lf.S B fresh
   set env := A.envAt k g st.data
@@ -251,8 +252,8 @@ theorem bstep (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : Ma
   · exact h.elim
 
 /-- **A step of the block keeping the accumulators.** -/
-theorem bstepK (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : MachineData}
-    {Out : BitVec 64 → Prop} {Q : (Nat → BitVec 64) → MachineData → Prop}
+theorem bstepK {C : WConf} (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : MachineData}
+    {Out : BitVec 64 → Prop} {Q : (Nat → BitVec 64) → MachineData → Prop} [hW : BlkW C k0.toCut m0 48 Q]
     {G : ProverAsm.Model.Gkr.Vertical.Group} {e : Fin 8 → E} {A B : Cut2} (hAr : A.rs = blockRs)
     (hBr : B.rs = blockRs) (hAd : A.dirty = dirtyB) (hBd : B.dirty = dirtyB)
     (hBa : B.aliases = [(.ptr 6 (-8), 7, 0), (.bin .add .W64 (.var 33) (.var 34), 8, 0)])
@@ -262,13 +263,13 @@ theorem bstepK (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : M
     (hstop : lf.stop = .at B.i)
     (hok : edgeOk2 (σAt lf.S B fresh) A B 9 lf.S dirtyB = true)
     (hf : factsOk Rz (σAt lf.S B fresh) F F' (fun _ _ _ => []) = true)
-    (hk : accKeep (σAt lf.S B fresh) F F' = true) : BStep k m0 Out Q G e A B F F' S S :=
+    (hk : accKeep (σAt lf.S B fresh) F F' = true) (hAo : A.ro = k0.ro := by rfl) : BStep C k m0 Out Q G e A B F F' S S :=
   fun _ _ hA => bstep hp hAr hBr hAd hBd hBa hBb hQ hload hfresh hw hstop hok hf
-    (fun _ _ hI _ => accInv_keep hI hk) hA
+    (fun _ _ hI _ => accInv_keep hI hk) hAo hA
 
 /-- **A step of the block adding `formula`'s products to the accumulators.** -/
-theorem bstepN (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : MachineData}
-    {Out : BitVec 64 → Prop} {Q : (Nat → BitVec 64) → MachineData → Prop}
+theorem bstepN {C : WConf} (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : MachineData}
+    {Out : BitVec 64 → Prop} {Q : (Nat → BitVec 64) → MachineData → Prop} [hW : BlkW C k0.toCut m0 48 Q]
     {G : ProverAsm.Model.Gkr.Vertical.Group} {e : Fin 8 → E} {A B : Cut2} (hAr : A.rs = blockRs)
     (hBr : B.rs = blockRs) (hAd : A.dirty = dirtyB) (hBd : B.dirty = dirtyB)
     (hBa : B.aliases = [(.ptr 6 (-8), 7, 0), (.bin .add .W64 (.var 33) (.var 34), 8, 0)])
@@ -279,20 +280,20 @@ theorem bstepN (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : M
     (hstop : lf.stop = .at B.i)
     (hok : edgeOk2 (σAt lf.S B fresh) A B 9 lf.S dirtyB = true)
     (hf : factsOk Rz (σAt lf.S B fresh) F F' (mulSumSpec Rz formula) = true)
-    (hn : accNew (σAt lf.S B fresh) F' = true) (hh : accHas F' = true) :
-    BStep k m0 Out Q G e A B F F' S (fun j => S j + mulSumVal (arith 8 G e) formula j) :=
+    (hn : accNew (σAt lf.S B fresh) F' = true) (hh : accHas F' = true) (hAo : A.ro = k0.ro := by rfl) :
+    BStep C k m0 Out Q G e A B F F' S (fun j => S j + mulSumVal (arith 8 G e) formula j) :=
   fun _ _ hA => bstep hp hAr hBr hAd hBd hBa hBb hQ hload hfresh hw hstop hok hf
     (fun _ hF hI hl => accInv_step (arith_ok 8 G e)
-      (by rw [factsOk_arith, mulSumSpec_arith]; exact hf) hF hl hI (accNew_sound hn) (accHas_sound hh)) hA
+      (by rw [factsOk_arith, mulSumSpec_arith]; exact hf) hF hl hI (accNew_sound hn) (accHas_sound hh)) hAo hA
 
 /-- Two steps of the block. -/
-theorem BStep.trans {m0 : MachineData} {Out : BitVec 64 → Prop} {Q : (Nat → BitVec 64) → MachineData → Prop}
-    {G : ProverAsm.Model.Gkr.Vertical.Group} {e : Fin 8 → E} {A B C : Cut2} {F F' F'' : List (Nat × Fact At)}
-    {S S' S'' : Nat → E} (h1 : BStep k m0 Out Q G e A B F F' S S') (h2 : BStep k m0 Out Q G e B C F' F'' S' S'') :
-    BStep k m0 Out Q G e A C F F'' S S'' := fun g st hA =>
-  Eventually.bind (h1 g st hA) fun _ ⟨g', hl, hB⟩ =>
-    Eventually.mono (h2 g' _ hB) fun _ ⟨g'', hl', hC⟩ =>
-      ⟨g'', fun j hj => (hl' j hj).trans (hl j hj), hC⟩
+theorem BStep.trans {C : WConf} {m0 : MachineData} {Out : BitVec 64 → Prop} {Q : (Nat → BitVec 64) → MachineData → Prop}
+    {G : ProverAsm.Model.Gkr.Vertical.Group} {e : Fin 8 → E} {A B D : Cut2} {F F' F'' : List (Nat × Fact At)}
+    {S S' S'' : Nat → E} (h1 : BStep C k m0 Out Q G e A B F F' S S') (h2 : BStep C k m0 Out Q G e B D F' F'' S' S'') :
+    BStep C k m0 Out Q G e A D F F'' S S'' := fun g st hA =>
+  Eventually.bindR (h1 g st hA) fun _ ⟨g', hl, hB⟩ =>
+    Eventually.monoR (h2 g' _ hB) fun _ ⟨g'', hl', hD⟩ =>
+      ⟨g'', fun j hj => (hl' j hj).trans (hl j hj), hD⟩
 
 end
 

@@ -19,7 +19,11 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
 @[expose] public section
 
 /-- **An allocation failure's entry that is an `AbortStop`.** -/
-def AllocAbort [Kraken.Labels] (st : MachineState) : Prop := AtAllocFailure st ∧ AbortStop st
+def AllocAbort [Host] (st : MachineState) : Prop := AtAllocFailure st ∧ AbortStop st ∧ Host.refuses
+
+/-- **The process ends for want of memory**: a refused allocation is at its handler (`AllocAbort`), or the C library, with no memory for the record of a destructor, has ended the process (`LibAbort`). A function that
+dispatches a job whose claims register the destructor of a thread-local has these ends, and so has each function that calls it. -/
+abbrev MemoryAbort [Host] (st : MachineState) : Prop := AllocAbort st ∨ LibAbort st
 
 /-- **A contract whose run returns or reaches `AllocAbort`**: from `entry`, in any state `m` satisfying `P`, the machine inevitably returns as in `Spec`
 or reaches `AllocAbort`. -/
@@ -32,21 +36,25 @@ end
 public section
 
 /-- `handle_alloc_error`. -/
-theorem AllocAbort.of_alloc [Kraken.Labels] {st : MachineState}
-    (h : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error") : AllocAbort st :=
-  ⟨⟨_, by simp [allocFailureEntries], h⟩, .inl ⟨_, by simp [abortEntries], h⟩⟩
+theorem AllocAbort.of_alloc [Host] {st : MachineState}
+    (h : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error") (hr : Host.refuses) : AllocAbort st :=
+  ⟨⟨_, by simp [allocFailureEntries], h⟩, .inl ⟨_, by simp [abortEntries], h⟩, hr⟩
 
 /-- `raw_vec::handle_error` with RDI not `0`. -/
-theorem AllocAbort.of_raw [Kraken.Labels] {st : MachineState} (h : st.pc = Kraken.label! rawVecHandleErrorLabel) (h0 : reg st.data .rdi ≠ 0) :
+theorem AllocAbort.of_raw [Host] {st : MachineState} (h : st.pc = Kraken.label! rawVecHandleErrorLabel) (h0 : reg st.data .rdi ≠ 0) (hr : Host.refuses) :
     AllocAbort st :=
-  ⟨⟨_, by simp [allocFailureEntries, rawVecHandleErrorLabel], h⟩, .inr ⟨h, h0⟩⟩
+  ⟨⟨_, by simp [allocFailureEntries, rawVecHandleErrorLabel], h⟩, .inr ⟨h, h0⟩, hr⟩
 
 /-- A failed allocation's entry is a stop entry. -/
-theorem AllocAbort.atStop [Kraken.Labels] {st : MachineState} (h : AllocAbort st) : AtStop st := by
+theorem AllocAbort.atStop [Host] {st : MachineState} (h : AllocAbort st) : AtStop st := by
   obtain ⟨⟨l, hl, h⟩, -⟩ := h
   refine ⟨l, ?_, h⟩
   simp only [allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl | rfl <;> simp [stopEntries]
+
+/-- **An end for want of memory is a stop entry.** -/
+theorem MemoryAbort.atStop [Host] {st : MachineState} (h : MemoryAbort st) : AtStop st :=
+  h.elim AllocAbort.atStop fun h ↦ ⟨"abort", List.mem_cons_self, h⟩
 
 theorem SpecOrAbort.orAlloc [Host] {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : SpecOrAbort entry P Q) :
     Shim.SpecOrAlloc entry P Q := fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right (·.1)

@@ -2,6 +2,7 @@ module
 
 public import Bridge.Elf.X64.BinaryBridge
 public import ProverAsm.Witness.Bits
+public import ProverAsm.Runtime.LibcWitness.ThreadBase
 import ProverAsm.Heavy
 
 /-!
@@ -69,7 +70,12 @@ theorem seq_total (p : Program) : (seqSizes.apply p).sizeBefore (seqSizes.apply 
 @[instance_reducible]
 def seqHost (p : Program) (hb : bytes p < 2 ^ 64) : Host where
   prog := p
+  tp := ProverAsm.Runtime.LibcWitness.modelTp
   layout := seqSizes.toLayout p
+  library := .none _ _
+  refuses := True
+  secs := []
+  secs_law := by simp
   addr_determines_offset := by
     rw [Sizes.toLayout_apply]
     intro j k h

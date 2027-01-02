@@ -133,7 +133,7 @@ theorem leavesOk_retOk {good : Leaf → Bool} {bad : List (SBool × Bool)} {lv :
 
 omit [Host] in
 /-- **A reached leaf passes `good`** when no condition of `bad` holds. -/
-theorem leaf_good [Kraken.Labels] {good : Leaf → Bool} {bad : List (SBool × Bool)} {lv : List Leaf}
+theorem leaf_good [Host] {good : Leaf → Bool} {bad : List (SBool × Bool)} {lv : List Leaf}
     (h : leavesOk good bad lv = true) (hbad : ∀ c ∈ bad, c.1.eval env = !c.2) {lf : Leaf}
     (hlf : lf ∈ lv) (hc : CondsOk env lf.conds) : good lf = true := by
   have := List.all_eq_true.mp h lf hlf

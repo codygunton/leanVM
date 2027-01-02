@@ -33,7 +33,7 @@ set_option Elab.async false
 
 /-- **After `eq_table`**: the labels, the run with `eq`'s table live, the direction flag, `eq`'s
 `Vec` (ghosts `21` to `23`) and its entries. -/
-structure EqF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+structure EqF [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
@@ -50,11 +50,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState}
   {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop} {sh : Shape}
   {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An element's limbs where its 24 bytes are kept. -/
 theorem EAt.of_agree {d d' : DataMem} {a : BitVec 64} {e : E} (h : EAt d a e)
     (hs : ∀ t < 24, d'.get? (a + BitVec.ofNat 64 t) = d.get? (a + BitVec.ofNat 64 t)) :
@@ -97,7 +97,7 @@ theorem Area.wordAt (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact Area.same hpre h hs (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A walk's writes in the first `128` bytes of region `0`** are in the frame. -/
 theorem inLim_fr {cu : Cut} (hc : cu.rs[0]? = some (17, 136)) {g : Nat → BitVec 64}
     (hfix : Fixed m0 frameBytes g) (hT : frameBytes ≤ (rspOf m0).toNat) {dd : MachineData}
@@ -366,7 +366,7 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     · rcases hnew i hi p hp with h | h | h
       · exact .inl h
       · exact .inr (.inl (isNone_of_kept hk1 h))
-      · exact .inr (.inr h)
+      · exact .inr (.inr (hpre.dW p (.inr (.inr h))))
     · -- `buf`'s bytes are none of the shared ones.
       intro b hb p hp hs
       rw [List.mem_singleton] at hb

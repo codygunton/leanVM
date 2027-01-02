@@ -10,7 +10,7 @@ A byte is `Safe` if the runtime cannot change it at the entry, and if it is not 
 What the pool reads is safe, and stays so (`Since.reads_safe`).
 
 - `since_base`: the record at a cut before a dispatch, with the blocks that the code allocated.
-- `deep_end`: from 1528, with the rows in the output, to the return and `RowsPost`.
+- `deep_end`: from 1528, with the rows in the output, to the return and `RowsPostOff`.
 -/
 
 namespace ProverAsm.Commit.X64.Rows
@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **A byte that nobody but the pool changes.** -/
-structure Safe [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (q : BitVec 64) :
+structure Safe [Host] (S : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (q : BitVec 64) :
     Prop where
   rt : ¬RtMem σ0 T sc.lines m0.dmem q
   stack : ¬scratchRet m0 S q
@@ -204,13 +204,13 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
       { m0 with dmem := st.data.dmem })
     (hWr : ∀ q, W q → InRange (reg m0 .rdi) 24 q ∨ InRange out (8 * (n * ps.length)) q)
     (hlive : ∀ b ∈ [pt, (out, 8 * (n * ps.length)), pl], b ∈ σ.live)
-    (hline : ∀ b ∈ [pt, pl], ∀ i < T, b ≠ lineBlock (ls i))
+    (hline : ∀ b ∈ [pt, (out, 8 * (n * ps.length)), pl], ∀ i < T, b ≠ lineBlock (ls i))
     (hnew : ∀ b ∈ [pt, (out, 8 * (n * ps.length)), pl], ∀ i < b.2,
       σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i))
     (hne : pl ≠ pt ∧ (out, 8 * (n * ps.length)) ≠ pt ∧ (out, 8 * (n * ps.length)) ≠ pl) (h8 : out.toNat % 8 = 0)
     (hrows : KsAt st.data.dmem out (rowsOut N start n lane ps)) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st'.data) st := by
+      RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 st'.data) st := by
   have hS : 608 ≤ S := by omega
   have hC := hW.ctx hS
   have hsz := hW.size
@@ -311,7 +311,7 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
     (hmem b).mpr ⟨fun h => hn (by rw [h]; exact List.mem_cons_of_mem _ List.mem_cons_self),
       fun h => hn (by rw [h]; exact List.mem_cons_self), hb⟩
   have hlinesOk : ∀ i < T, lineBlock (ls i) ∈ σ.live → lineBlock (ls i) ∈ σ'.live := fun i hi hb =>
-    hnf (fun hf => hline _ hf i hi rfl) hb
+    hnf (fun hf => hline _ (hsubl _ hf) i hi rfl) hb
   have hsame : SameOutside st.data.dmem st'.data.dmem (fun p => σ.own p ∨ scratch m0 S p ∨
       (InRange (reg m0 .rdi) 24 p ∨ InRegions [pt, pl] p) ∨ (st.data.dmem.get? p).isNone) :=
     hR.same.mono fun q hq => by
@@ -397,7 +397,7 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
       · exact hne.2.2 (he.trans (List.mem_singleton.mp hb))
     · exact not_none_of_some ((hla.2.2 _ holive).1 i hi) h
   refine hS'.post (fun q hq => hq.elim (hWr q) .inl) hR.saved.regs hR.df hsz (hla.2.2 _ holive).2.2.1 h8
-    (hnf (fun hf => ?_) holive) (.inl (hnl _ hoIn))
+    (hnf (fun hf => ?_) holive) (.inl (hnl _ hoIn)) (hline _ hoIn)
     (fun i hi => ⟨(hnew _ hoIn i hi).imp id .inl, fun hq => hstkNo _ hq (inRange_ofNat hi (by omega))⟩)
     ⟨hrows.1, fun j hj => ?_⟩ hR.cap hR.ptr hR.len
   · rcases List.mem_cons.mp hf with h | h

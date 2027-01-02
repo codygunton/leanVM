@@ -45,7 +45,7 @@ def sliceStR (s : Stop) : BitVec 64 × Nat := (s.reg .r13, stateBytes)
 def sliceFrR (s : Stop) : BitVec 64 × Nat := (s.reg .rsp, frameBytes)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def tablesRegions (ts : List Table) : List (BitVec 64 × Nat) := ts.map fun t ↦ (tableAddr t, t.2.1.length)
 
@@ -90,7 +90,7 @@ theorem zeroState_of {s : Stop} {a : BitVec 64} (h : zeroStateB s a = true) : Bu
   fun k hk ↦ wordAt_of (allBelow_iff.mp h k hk)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem inTables_iff {ts : List Table} {p : BitVec 64} : InTables ts p ↔ InRegions (tablesRegions ts) p := by
   simp only [InTables, InRegions, tablesRegions, List.mem_map, exists_exists_and_eq_and]

@@ -58,7 +58,7 @@ theorem Bufs.swap {m0 : MachineData} {x y : BitVec 64} (h : Bufs m0 x y) : Bufs 
 
 /-- **The arguments of a level's call of `hash_many_from_state_uninit`**, entered at `m`: `n` nodes in one half of the
 scratch, `64` bytes per input, `ZERO_STATE`, the `n / 2` parents in the other half. -/
-def ManyArgs [Kraken.Labels] (m0 m : MachineData) : Prop :=
+def ManyArgs [Host] (m0 m : MachineData) : Prop :=
   rspOf m = rspOf m0 - BitVec.ofNat 64 fsz ∧ ∃ (x y : BitVec 64) (n : Nat), Bufs m0 x y ∧ n % 2 = 0 ∧ 2 ≤ n ∧
     n ≤ 256 ∧ reg m .rdi = x ∧ (reg m .rsi).toNat = 32 * n ∧ (reg m .rdx).toNat = 64 ∧
     reg m .rcx = (Kraken.label! zeroStateTable.1).toBitVec ∧ reg m .r8 = y ∧ (reg m .r9).toNat = 32 * (n / 2)
@@ -70,7 +70,7 @@ abbrev ClimbAt (st : Builder) (first : Nat) (xs : List K) (c k t : Nat) (d : Dat
 
 /-- At `cI`, chunk `k`'s level `t` below the cut next: its nodes at ghost 38, the other half at 39, their
 count (42), the levels left (43). -/
-def PI [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+def PI [Host] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
     Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (k t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -79,7 +79,7 @@ def PI [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : Mach
     ClimbAt st first xs (g 23).toNat k t d.dmem (g 38)
 
 /-- At `cK`, after chunk `k`'s level `t`: level `t + 1`'s nodes at ghost 39, their count (42) and bytes (44). -/
-def PK [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+def PK [Host] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
     Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (k t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -88,7 +88,7 @@ def PK [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : Mach
     Bufs m0 (g 38) (g 39) ∧ ClimbAt st first xs (g 23).toNat k (t + 1) d.dmem (g 39)
 
 /-- `PH` sees the ghosts up to `37`. -/
-theorem PH.of_eq [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 →
+theorem PH.of_eq [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 →
     Prop}
     {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)}
     {done : Nat → Bool} {first : Nat} {xs : List K} {k : Nat} {g g' : Nat → BitVec 64} {d : MachineData}
@@ -151,7 +151,7 @@ theorem level_even {c f q cut t : Nat} (hc : c = 2 ^ q) (hcq : cut ≤ q) (hf : 
   refine ⟨by simp, by rw [Nat.mul_assoc]; simp, by have := Nat.two_pow_pos (q - t - 1); omega⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
+variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 

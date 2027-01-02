@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The fragment's outer memory**: what code that dispatches may write from `m0`, or the proof's old block, but
 the frame. -/
@@ -43,7 +43,7 @@ theorem outO_of_outF {S : Nat} {σ0 : RtState} {pool wp : BitVec 64} {T : Nat} {
     OutO S σ0 pool wp T sc buf cap0 m0 a :=
   ⟨.inl h.1, h.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The outer memory of a call effect grows**: a `CallEff` with an outer memory `Out` is one with any larger. -/
 theorem _root_.NativeRustcX64.Sym.Cfg.CallEff.out_mono {E : Env} {Out Out' : BitVec 64 → Prop}
     {m0 : MachineData} {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)}
@@ -65,12 +65,24 @@ theorem outO_not {a : BitVec 64} (h : OutO S σ0 pool wp T sc buf cap0 m0 a) : �
 
 /-! ## The arguments' regions and the frame's slots -/
 
+end
+
+section
+variable [Kraken.Labels]
+
 /-- The round constants' region. -/
 abbrev rcR : BitVec 64 × Nat := (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)
 
 /-- The vtables' regions. -/
 abbrev vtR : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (mleEvalVtables ++ fillEqVtables))
+
+end
+
+section
+variable [Host]
+variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+  {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
 /-- `OodPre`'s regions: the arguments (`OodLoc.regions`), the tables, the vtables, the round constants, `IN_TASK`'s
 byte at `it`, the `tls_index` at `tls`. -/
@@ -97,28 +109,40 @@ theorem rcR_mem (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : Bi
 abbrev argW (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it : BitVec 64) : List (BitVec 64 × Nat) :=
   proveOodLoc.regions m0 buf cap0 n ++ [(it, 1)]
 
+end
+
+section
+variable [Kraken.Labels]
+
 /-- `OodPre`'s read-only regions, `RegionsRo`'s second list: the tables, the vtables, the round constants, the
 `tls_index`es. Two of them may share bytes. -/
 abbrev argRo (tls : BitVec 64) : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] ++
     ProverAsm.Statement.tlsIndexRegions [tls, addrOf workerIdTlsIndexLabel]
 
+end
+
+section
+variable [Host]
+variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+  {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
+
 section
 variable {α : Type} {x : α} {A B C D E F : List α}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The writable parts `A`, `E` first, then the read-only ones. -/
 theorem mem_rwRo (h : x ∈ A ++ B ++ C ++ D ++ E ++ F) : x ∈ (A ++ E) ++ (B ++ C ++ D ++ F) := by
   simp only [List.mem_append] at h ⊢
   tauto
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The read-only parts are some of all the parts. -/
 theorem mem_of_ro (h : x ∈ B ++ C ++ D ++ F) : x ∈ A ++ B ++ C ++ D ++ E ++ F := by
   simp only [List.mem_append] at h ⊢
   tauto
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One more read-only part. -/
 theorem mem_ro_mid (h : x ∈ B ++ C ++ F) : x ∈ B ++ C ++ D ++ F := by
   simp only [List.mem_append] at h ⊢
@@ -178,7 +202,7 @@ theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pr
 def slotsO : List (Nat × Nat) :=
   [(320, 24), (480, 40), (1344, 24), (2192, 168), (2416, 16), (960, 288), (2360, 56)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slots_eq (m : MachineData) : proveOodLoc.frame m ++
     [(proveOodLoc.ps m, 288), (proveOodLoc.claim m, stackClaimBytes)] = slotsO.map fun s => (frameAt m s.1, s.2) :=
   rfl
@@ -193,7 +217,7 @@ def InSlots (lim : List (Nat × Nat × Nat)) : Bool :=
 def SlotW (m0 : MachineData) (a : BitVec 64) : Prop :=
   InRange (Fragment.fragBase m0) 8 a ∨ InRegions (slotsO.map fun s => (frameAt m0 s.1, s.2)) a
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of ranges `InSlots` checks** is one the fragment may write. -/
 theorem slotW_of_inLim (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 2888) {env : Env}
     (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896)) {lim : List (Nat × Nat × Nat)}
@@ -334,7 +358,7 @@ abbrev rl0 (σ0 : RtState) (T : Nat) (sc : Scratches) : Option (BitVec 64 → Pr
 abbrev rl1 (σ0 : RtState) (T : Nat) (sc : Scratches) (buf : BitVec 64) (cap0 : Nat) : Option (BitVec 64 → Prop) :=
   rtRel fun a => (rtL σ0 T sc).own a ∨ InRange buf cap0 a
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a scratch's line is one of the scratches' regions. -/
 theorem blocks_regions {T : Nat} {sc : Scratches} {a : BitVec 64} (h : InRegions (sc.blocks T) a) :
     InRegions (sc.regions T) a := by
@@ -342,7 +366,7 @@ theorem blocks_regions {T : Nat} {sc : Scratches} {a : BitVec 64} (h : InRegions
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
   exact ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a scratch's line is memory the runtime may change (`RtMem`). -/
 theorem rtMem_of_blocks {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem} {a : BitVec 64}
     (h : InRegions (sc.blocks T) a) : RtMem σ T sc.lines d a := by
@@ -350,13 +374,13 @@ theorem rtMem_of_blocks {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem} 
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
   exact .inr (.inr ⟨i, List.mem_range.mp hi, hin⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the runtime may own along the fragment is memory that it may change (`RtMem`). -/
 theorem rtMem_of_rtL {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem} {a : BitVec 64} (h : (rtL σ T sc).own a) :
     RtMem σ T sc.lines d a :=
   h.elim .inl rtMem_of_blocks
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a scratch's line is one code that dispatches may write (`ScratchFree`). -/
 theorem scratchFree_of_blocks {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem} {a : BitVec 64}
     (h : InRegions (sc.blocks T) a) : ScratchFree σ T sc.tbs sc.off sc.lines d a := by

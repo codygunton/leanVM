@@ -53,7 +53,7 @@ def env3 (F inp col pad : BitVec 64) (nInputs nLog padLen : Nat) : RunEnv where
 /-- **What the build has made of the job before the site** at `s`: the environment's words, the column, whose bytes
 the
 fragment got from the runtime, the inputs, and, with a task past the inputs, the padding lanes. -/
-structure RunIn [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure RunIn [Host] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData)
     (l : Nat → BitVec 64 × Nat) (fr : List (BitVec 64 × Nat)) (σ : RtState) (e : RunEnv) (s : MachineData) : Prop where
   words : ∀ w ∈ e.ws, WordAt s.dmem w.1 8 w.2
@@ -73,7 +73,7 @@ structure RunIn [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cel
 /-- **The facts of `run`'s job at `s`**: what does not depend on memory, the invariant, and that a dispatch may use
 the
 job's bytes. -/
-structure RunOk [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure RunOk [Host] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData)
     (l : Nat → BitVec 64 × Nat) (σ : RtState) (S'' Sd : Nat) (e : RunEnv) (s : MachineData) : Prop where
   ok : e.Ok Sd (S'' + 1328)
@@ -117,7 +117,7 @@ variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {col
 omit [Host] in
 /-- **A byte of the tables and constants**, at any point: one that a job may use, off the frame, not loose, as at the
 start. -/
-theorem rod_byte [Kraken.Labels] (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rod_byte [Host] (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) {r : BitVec 64 × Nat}
     (hr : r ∈ buildRod)
     (hm : Mapped m0.dmem r.1 r.2) (hq : InRange r.1 r.2 q) :
@@ -150,7 +150,7 @@ theorem rod_byte [Kraken.Labels] (h : BuildPreAt cold rt₀ S σ0 T pool wp cell
 
 omit [Host] in
 /-- **The constants that `run`'s claims read**, at any point. -/
-theorem tables_at [Kraken.Labels] (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem tables_at [Host] (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) :
     ProverAsm.Witness.X64.Lanes.TablesIn s.dmem rdTables ∧ ∀ t ∈ rdTables, ∀ q, InRange (tableAddr t) t.2.1.length q →
       JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ ¬ InRange (rspOf m0) 2888 q ∧ ¬ LooseF σ0 T sc fr m0 q := by
@@ -184,7 +184,7 @@ theorem tables_at [Kraken.Labels] (h : BuildPreAt cold rt₀ S σ0 T pool wp cel
 
 omit [Host] in
 /-- **The facts of `run`'s job**, with `Sd` bytes of stack a claim, of which the C library gets `S''`. -/
-theorem run_facts [Kraken.Labels] {S'' Sd : Nat} (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem run_facts [Host] {S'' Sd : Nat} (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s)
     {inp col pad : BitVec 64} {nInputs nLog padLen : Nat} (hn : 9 ≤ nLog)
@@ -275,13 +275,13 @@ theorem run_facts [Kraken.Labels] {S'' Sd : Nat} (h : BuildPreAt cold rt₀ S σ
 
 omit [Host] in
 /-- The job's column, as bytes. -/
-theorem RunOk.size [Kraken.Labels] {S'' Sd : Nat} {e : RunEnv} (K : RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd e s) :
+theorem RunOk.size [Host] {S'' Sd : Nat} {e : RunEnv} (K : RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd e s) :
     (ProverAsm.Runtime.colBuf e.col e.slots e.nBlocks).size = 8 * (e.slots * e.n) :=
   ProverAsm.Witness.X64.Tramp.Run.colBuf_size K.ok.hn
 
 omit [Host] in
 /-- A claim writes the column only. -/
-theorem RunOk.writes [Kraken.Labels] {S'' Sd : Nat} {e : RunEnv} (K : RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd e s)
+theorem RunOk.writes [Host] {S'' Sd : Nat} {e : RunEnv} (K : RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd e s)
     {c : Claim}
     (hq : blocksW (bufsRanges e.bufs) c q) : e.J q ∧ InRange e.col (8 * (e.slots * e.n)) q := by
   obtain ⟨g, -, hg⟩ := hq
@@ -301,7 +301,7 @@ theorem RunOk.move {S'' Sd : Nat} {e : RunEnv} (K : RunOk S σ0 T pool wp cell s
 
 omit [Host] in
 /-- The inputs that the claims read are the state's. -/
-theorem RunOk.inputs [Kraken.Labels] {S'' Sd : Nat} {e : RunEnv} (K : RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd e s)
+theorem RunOk.inputs [Host] {S'' Sd : Nat} {e : RunEnv} (K : RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd e s)
     {d : DataMem}
     (hag : ∀ q, e.J q → d.get? q = s.dmem.get? q) : decodeInputs e.inp e.nInputs d = decodeInputs e.inp e.nInputs
     s.dmem :=

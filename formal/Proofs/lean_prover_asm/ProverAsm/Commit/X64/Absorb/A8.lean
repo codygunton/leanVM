@@ -52,7 +52,7 @@ theorem own_or_unm {σ0 : RtState} {m0 : MachineData} {d : DataMem} (hk : KeptOf
 memory at the entry; the builder's `OnceLock` holding `fp'`'s flags: each the runtime's at the entry, not data
 memory then or in `X` (the builder's buffers), none the runtime's now and none on the stack, flag `i` the
 byte `1` if block `i` is done; if there were no flags, `g 24` of them in a fresh heap block, else `fp`'s. -/
-def OnceAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop)
+def OnceAt [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ fp', RtIn rt σ0 m0 (fun _ => False) σ d ∧ (KeepsLive σ0 σ ∧ SameThreads σ0 σ) ∧
     OnceLockAt d.dmem (off (reg m0 .rdi) 288) (some fp') ∧ NoWrap fp'.1 fp'.2 ∧
@@ -63,7 +63,7 @@ def OnceAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Machin
 
 /-- At `cO` and `c13`: the shape, the block, the flags; the bytes `Y` (the nodes and the counters) as at the
 entry where they were data memory. -/
-def PO [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PO [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ Shape st xs g ∧ Block st first g ∧ OnceAt rt S σ0 m0 X fp done g d ∧
@@ -102,7 +102,7 @@ theorem onceLockAt_of_agree {d d' : DataMem} {q f : BitVec 64} {n : Nat} (h : On
 
 /-- **The flags across a change of memory** off the stack and in bytes `R`, data memory at the entry and
 none of the runtime's, keeping what was data memory, with the `OnceLock`'s bytes and the flags outside. -/
-theorem OnceAt.of_sameR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
+theorem OnceAt.of_sameR [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
     {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hrt : RtPre rt S σ0 m0) (h : OnceAt rt S σ0 m0 X fp done g d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem (fun a => scratchRet m0 S a ∨ R a)) (hk : Kept d.dmem d'.dmem)
@@ -136,7 +136,7 @@ theorem OnceAt.of_sameR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState}
 
 /-- **The flags across a change of memory** off the stack, keeping what was data memory, with the
 `OnceLock`'s bytes off the stack. -/
-theorem OnceAt.of_same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
+theorem OnceAt.of_same [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
     {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hrt : RtPre rt S σ0 m0) (h : OnceAt rt S σ0 m0 X fp done g d)
     (hs : SameOutside d.dmem d'.dmem (scratchRet m0 S)) (hk : Kept d.dmem d'.dmem)
@@ -172,7 +172,7 @@ theorem block_of {st : Builder} {first : Nat} {n f : BitVec 64} {g' : Nat → Bi
   rw [h24, h25, shr_toNat _ _ hk, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- A block a callee entered at `d1` handed out fresh is fresh since the entry. -/
 theorem fresh_entry (hrt : RtPre rt S σ0 m0) {d1 d2 : MachineData} (hk0 : KeptOff σ0.own m0.dmem d1.dmem) {Sr : Nat}

@@ -28,7 +28,7 @@ open ProverAsm.Statement (ElemsAt F192At)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The bytes of the values `vs`: `24` per element from each one's address. -/
 def ValByte (vs : List (Nat × List LeanVM.Parameters.E)) (p : BitVec 64) : Prop :=
@@ -47,9 +47,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Values whose bytes are kept. -/
 theorem vals_agree {vs : List (Nat × List LeanVM.Parameters.E)} {d d' : DataMem}
     (h : ∀ v ∈ vs, ElemsAt 24 (F192At fun _ ↦ True) d v.1 v.2)
@@ -215,7 +215,7 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
   have hgj : gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data j = reg st2.data .rax := by
     simp [gC]
   have hlive2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
-    rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hres with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hold : ∀ b ∈ bl, b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
@@ -426,7 +426,7 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
         d.dmem.get? (b.1 + BitVec.ofNat 64 i) = st.data.dmem.get? (b.1 + BitVec.ofNat 64 i)) →
       (∀ p, scratchRet c.m0 c.n p → ¬scratch st1.data c.S p →
         d.dmem.get? p = st1.data.dmem.get? p) →
-      ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j = 0 ∧
+      ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j = 0 ∧ Host.refuses ∧
           PV c bl vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) ∨
         (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j ≠ 0 ∧
           (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j).toNat % 8 = 0 ∧
@@ -459,7 +459,7 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
   have hgj : gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data j = reg st2.data .rax := by
     simp [gC]
   have hlive2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
-    rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hres with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hold : ∀ b ∈ bl, b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
@@ -513,8 +513,8 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
     show some (g' 17, 2016) = _
     rw [hg 17 (by simp), hA.fixed.base_eq]
   · rw [hgj]
-    rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, hal8, hl⟩
-    · exact .inl ⟨h0, hPV hold hP1.pk.disj (fun _ h ↦ h) hP1.pos⟩
+    rcases hres with ⟨h0, -, hrf⟩ | ⟨hne, hh, hal8, hl⟩
+    · exact .inl ⟨h0, hrf, hPV hold hP1.pk.disj (fun _ h ↦ h) hP1.pos⟩
     · set n := (reg st1.data .rdi).toNat
       have hnew : ∀ p, InRange (reg st2.data .rax) n p →
           (σc.own p ∨ (st1.data.dmem.get? p).isNone) := fun p hp ↦ by

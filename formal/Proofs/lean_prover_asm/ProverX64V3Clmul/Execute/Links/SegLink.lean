@@ -169,7 +169,7 @@ theorem half_stage (hp : Placed SegmentLink.code k)
 
 omit [Host] in
 /-- **`used` raised in the body.** -/
-theorem SB.ensure [Kraken.Labels] {d : DataMem} (P : c.Pre) (B : SB c σ1 h1 s1 tb1 d)
+theorem SB.ensure [Host] {d : DataMem} (P : c.Pre) (B : SB c σ1 h1 s1 tb1 d)
     {d2 : DataMem} {x : Nat}
     (hk : Kept d d2) (hw : SameOutside d d2 (InRange (c.sa + 248#64) 8))
     (hu : WordAt d2 (c.sa + 248#64) 8 (max s1.seg.used (x + 1))) :

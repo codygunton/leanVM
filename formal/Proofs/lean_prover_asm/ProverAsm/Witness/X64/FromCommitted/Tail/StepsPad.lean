@@ -34,7 +34,7 @@ variable [Host] {k : Nat} {x : Ctx} {A : Cut2} {P : (Nat → BitVec 64) → Mach
 
 omit [Host] in
 /-- `n` bytes of the frame at offset `o`: their place, and each clean. -/
-theorem Ok.frSub [Kraken.Labels] (hx : Ok x) {o n : Nat} (h : o + n ≤ 232) (hn : 0 < n) :
+theorem Ok.frSub [Host] (hx : Ok x) {o n : Nat} (h : o + n ≤ 232) (hn : 0 < n) :
     (x.fr + BitVec.ofNat 64 o).toNat = x.fr.toNat + o ∧ NoWrap (x.fr + BitVec.ofNat 64 o) n ∧
       ∀ i < n, scratchRet x.m0 x.S (x.fr + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
   have e := (hx.frameByte (i := o) (by omega)).1

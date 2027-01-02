@@ -96,7 +96,7 @@ def lkChk (A : Cut2) (K : List (Sym × Val)) (e hi ln : Sym) (N : Nx) (lv : List
     (hi == hiIx e || hi == .bin .shr .W32 e (.lit 16)) && lv.all (lkLeaf A K e hi ln N)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- No more facts of the frame. -/
 abbrev noF : Nat → (Nat → BitVec 64) → MachineData → Prop := fun _ _ _ => True
@@ -132,7 +132,7 @@ public section
 variable [Host] {k : Nat} {J : Job}
 
 omit [Host] in
-theorem hi_eval [Kraken.Labels] {env : Env} {e hi : Sym} {x : Nat} (hx : e.eval env = BitVec.ofNat 64 x)
+theorem hi_eval [Host] {env : Env} {e hi : Sym} {x : Nat} (hx : e.eval env = BitVec.ofNat 64 x)
     (hlt : x < 2 ^ 32) (h : hi = hiIx e ∨ hi = .bin .shr .W32 e (.lit 16)) :
     hi.eval env = BitVec.ofNat 64 (x / 2 ^ 16) := by
   rcases h with rfl | rfl
@@ -144,7 +144,7 @@ theorem hi_eval [Kraken.Labels] {env : Env} {e hi : Sym} {x : Nat} (hx : e.eval 
     omega
 
 omit [Host] in
-theorem wordS_eval [Kraken.Labels] {env : Env} {b x : Sym} {n : Nat} (hx : (x.eval env).toNat = n) :
+theorem wordS_eval [Host] {env : Env} {b x : Sym} {n : Nat} (hx : (x.eval env).toNat = n) :
     (wordS b x).eval env = b.eval env + BitVec.ofNat 64 (8 * n) := by
   have e : x.eval env = BitVec.ofNat 64 n := by rw [← hx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   simp only [wordS, Sym.eval, e, mul64', mul8_eq, add64]

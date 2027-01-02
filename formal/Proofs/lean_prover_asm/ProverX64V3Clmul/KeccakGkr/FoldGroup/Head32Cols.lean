@@ -28,7 +28,7 @@ end
 public section
 
 /-- The loop's condition, another slot, holds but after the fourth. -/
-theorem nextS_eval [Kraken.Labels] {env : Env} {i : Nat} (hi : i < 4)
+theorem nextS_eval [Host] {env : Env} {i : Nat} (hi : i < 4)
     (h : env.regs .r14 = BitVec.ofNat 64 i) :
     nextS.eval env = decide (i + 1 ≠ 4) := by
   simp only [nextS, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, h]
