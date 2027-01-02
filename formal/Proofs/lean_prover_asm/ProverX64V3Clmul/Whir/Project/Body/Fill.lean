@@ -140,7 +140,7 @@ theorem Zs.next {Q : DataMem → Prop} {s z i n N : Nat} {p : BitVec 64} {new : 
 
 /-- **The run of a fill**, from its eight-element loop with `i` elements done, or from its one-element loop, up to the last element. -/
 theorem FillCode.run {s z : Nat} {W : List Write} {a8 a1 aE : Cut2} (F : FillCode s z W a8 a1 aE) (T : Tk x k kf ka kd y t o) {new : List (BitVec 64 × Nat)} {p : BitVec 64} {N : Nat}
-    (hbl : (p, s * N) ∈ new) (hN : N < 2 ^ 58) {Q : DataMem → Prop} (hQ : ∀ d d', Q d → (∀ q, Live x new q → ¬ InRange p (s * N) q → d'.get? q = d.get? q) → Q d') :
+    (hbl : (p, s * N) ∈ new) (hN : N < 2 ^ 59) {Q : DataMem → Prop} (hQ : ∀ d d', Q d → (∀ q, Live x new q → ¬ InRange p (s * N) q → d'.get? q = d.get? q) → Q d') :
     (∀ r i (g : Nat → BitVec 64) st, i + 8 * (r + 1) + (N - 1) % 8 = N - 1 → HAt x k a8 new (fun g d ↦ Gh y t o b g ∧ g 110 = p + BitVec.ofNat 64 (s * i) ∧ (g 111).toNat = 8 * (r + 1) ∧
         (g 112).toNat = (N - 1) % 8 ∧ Zs Q s z p i d.dmem) g st →
       Eventually (x.c.tr (new ++ x.old)) (fun st' ↦ ∃ g', HAt x k aE new (fun g d ↦ Gh y t o b g ∧ g 110 = p + BitVec.ofNat 64 (s * (N - 1)) ∧ Zs Q s z p (N - 1) d.dmem) g' st') st) ∧
