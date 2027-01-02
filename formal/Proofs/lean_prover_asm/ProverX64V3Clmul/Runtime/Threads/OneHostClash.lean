@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Design.X64
+import ProverX64V3Clmul.Runtime.Threads.Start.TextOff
 import ProverAsm.Runtime.LibcWitness.NoReturn
 import ProverAsm.Transcript.X64Tier.Announce.Start
 
@@ -11,7 +12,8 @@ are `Spec`s of `step1 Host.exe`: they ask that the library's code is host code t
 the library's places and lets the host have no code there (`TextOk.off`: a directive with bytes at a place of `lib`
 is data). The two meet only on the rebuild's host (`Instance.lean`, "The two on one host").
 
-- `lib_stays`: at a place of `lib` a step of the host changes nothing (labels only) or has no next state (data);
+- `Start.step_lib_stays` (`Start/TextOff.lean`): at a place of `lib` a step of the host changes nothing (labels only)
+  or has no next state (data);
 - `mallocSpec_empty`: so `MallocSpec rt Sr` holds only if no state meets its precondition;
 - `call_of_frame`: but a state of `ProveFrame`'s runtime precondition, with `Sr + 16` bytes of stack to spare, gives
   one (RSP 8 lower, RDI `1`);
@@ -27,39 +29,6 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 Pr
 section
 variable [Host]
 
-/-- **A directive with bytes that is data has no next state.** -/
-theorem data_stuck {k : Nat} {d : Directive} (hd : Host.prog[k]? = some d) (hD : IsData d)
-    (hz : 0 < Host.layout.size k) {m : MachineData} {P : MachineState → Prop} :
-    ¬ step1 Host.exe ⟨m, Host.addrOf k⟩ P := fun hs ↦ by
-  have h' := LibcWitness.interp_of_step1 hd hz hs
-  cases d with
-  | byteArray bs =>
-    simp only [Kraken.Layout.size, hd] at hz
-    simp [Directive.interp, ByteArray.isEmpty, Nat.pos_iff_ne_zero.mp hz, Kraken.Effects.All] at h'
-  | word b e =>
-    simp only [Kraken.Layout.size, hd] at hz
-    simp [Directive.interp, Nat.pos_iff_ne_zero.mp hz, Kraken.Effects.All] at h'
-  | _ => exact hD.elim
-
-/-- **At a place of the library the host's step changes nothing**, on a host whose library places are its text
-(`TextOk`): the directives there with no bytes pass, and one with bytes is data, which has no next state. -/
-theorem lib_stays {lib : Int64 → Prop} (hT : TextOk lib) {s : MachineState} (hl : lib s.pc)
-    {P : MachineState → Prop} (h : step1 Host.exe s P) : P s := by
-  by_cases hz : ∀ c ∈ Host.exe.directivesAtAddress s.pc, c.size = 0
-  · unfold step1 Executable.step at h
-    rw [show Host.exe = Host.prog.toExecutable from rfl,
-      Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog) (rest := [])
-        ⟨_, (List.append_nil _).symm, hz⟩] at h
-    exact h
-  · simp only [not_forall] at hz
-    obtain ⟨c, hc, hpos⟩ := hz
-    obtain ⟨i, rfl, ha⟩ := Kraken.Program.mem_directivesAtAddress Host.prog hc
-    have hd : Host.prog[i.1]? = some Host.prog[i] := List.getElem?_eq_getElem i.isLt
-    have hpos' : 0 < Host.layout.size i := Nat.pos_of_ne_zero hpos
-    obtain ⟨m, pc⟩ := s
-    obtain rfl : Host.addrOf i = pc := ha
-    exact (data_stuck hd (hT.off i _ hd hpos' hl) hpos' h).elim
-
 /-- **`malloc`'s one-thread contract holds only vacuously** on such a host: no run from `malloc` returns, so no state
 meets its precondition. -/
 theorem mallocSpec_empty {lib : Int64 → Prop} (hT : TextOk lib) {rt : Runtime} {Sr : Nat} (hmal : MallocSpec rt Sr)
@@ -68,7 +37,7 @@ theorem mallocSpec_empty {lib : Int64 → Prop} (hT : TextOk lib) {rt : Runtime}
   have hl : lib (Kraken.label! "malloc") := hT.entries _ (by simp [libEntries, glibcAlloc])
   refine LibcWitness.never (J := fun s ↦ s = ⟨m, Kraken.label! "malloc"⟩) ?_ ?_ rfl (hmal σ m ⟨hpre, hdi, hc⟩)
   · rintro s rfl P hs
-    exact ⟨_, rfl, lib_stays hT hl hs⟩
+    exact ⟨_, rfl, Start.step_lib_stays hT hl hs⟩
   · rintro s rfl ⟨-, hr, -⟩
     exact absurd hr (by bv_omega)
 
