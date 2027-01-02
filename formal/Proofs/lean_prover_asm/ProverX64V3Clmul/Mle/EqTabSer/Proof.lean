@@ -16,7 +16,7 @@ the program, with `malloc`'s contract and `fill_eq_doubling`'s code, meets its c
 
 The run: `wEntry` (the pushes, then `malloc(24 · 2^n)` from `m1`, RSP the frame's base `F`, 64
 below the entry's), `malloc` (`MallocSpec`) to `m2`, `wAlloc` (`fill_eq_doubling(r, n, buf, 2^n)`
-from `m3`), `fill_eq_doubling` (`FillDbl.fill_eq_doubling_spec`) to `m4`, `wExit` (the `Vec`'s
+from `m3`), `fill_eq_doubling` (`FillDbl.fill_eq_doubling_df`) to `m4`, `wExit` (the `Vec`'s
 stores, the pops, `ret`). Memory between the states: `m1` is `m0` but the frame's 64 bytes; `m2`
 is `m1` but the runtime's memory, `malloc`'s stack and the unmapped bytes; `m3` is `m2` but the
 return slot; `m4` is `m3` but the buffer and `fill_eq_doubling`'s 152 bytes of stack.
@@ -104,7 +104,7 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hmap : Mapped st.data.dmem (reg st.data .rsp - 8#64) 8)
     (hnw : NoWrap (reg st.data .rsp - 8#64) 8) {R : MachineState → Prop}
-    (hR : ∀ st, st.pc = Kraken.label! l → R st) : Eventually (step1 Host.exe) R st := by
+    (hR : ∀ st, st.pc = Kraken.label! l → (∀ v, S'.reg .rdi = some (.lit v) → reg st.data .rdi = BitVec.ofNat 64 v) → R st) : Eventually (step1 Host.exe) R st := by
   let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 8)] (fun _ ↦ 0)
     (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
@@ -121,7 +121,7 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
         rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel], trivial⟩
       trivial trivial trivial
   exact walk_then hp hw hwf (by simp [AllOf, Stop.RetOk, env]) hpc hm
-    ⟨fun st' h ↦ .done _ (h.2.2.call_stop hR), trivial⟩
+    ⟨fun st' h ↦ .done _ (hR st' h.2.2.1 fun _ hv ↦ h.1.regs _ _ hv), trivial⟩
 
 end
 
@@ -304,7 +304,7 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
     obtain ⟨hm3, -, hpc3⟩ := h
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
     refine stop_of_walk hp wErr hpc3 ?_ ?_
-      fun st h ↦ .inr ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩
+      fun st h hd ↦ .inr (Runtime.AllocAbort.of_raw h (by rw [hd 8 errArg]; decide))
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap2 le_rfl (by omega) (by omega))
         (hm3.kept_ro hwf2)
@@ -426,11 +426,11 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
     apFOne := subApart hpre.oneA.2.2.1
     apFS32 := subApart hpre.s32A.2.2.1
     apFS16 := subApart hpre.s16A.2.2.1 }
-  refine call_leaf hpc3 (ProverX64V3Clmul.Mle.FillDbl.fill_eq_doubling_spec hpF r) hfill
+  refine call_leaf hpc3 (ProverX64V3Clmul.Mle.FillDbl.fill_eq_doubling_df hpF r) hfill
     fun st4 hpc4 hrsp4 hpost4 ↦ ?_
   -- Back from `fill_eq_doubling` in `m4`.
   set m4 := st4.data with hm4def
-  obtain ⟨hvals4, s34, hsv34, k34⟩ := hpost4
+  obtain ⟨⟨hvals4, s34, hsv34, k34⟩, hdf34⟩ := hpost4
   rw [hrdx3] at hvals4 s34
   have hrsp4 : reg m4 .rsp = F + 8#64 := by
     rw [show reg m4 .rsp = rspOf m4 from rfl, hrsp4, hrsp3]
@@ -541,7 +541,7 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
   rw [hN1] at hal'
   refine .done _ (.inl ⟨hpc5.trans (load_ret ⟨by omega, hR8, hFmap⟩ hret),
     (hm5.regs _ _ hsp5).trans (ProverX64V3Clmul.Calib.frame_rsp (m0 := m0) 64 8),
-    ⟨fun q hq ↦ ?_, k05⟩, buf, ?_, ?_, ?_, hval5, hbuf0, m1, m2, σ', hrdi1, hrsp1, s01, k01, hal',
+    ⟨fun q hq ↦ ?_, k05⟩, hm5.df.trans (hdf34.trans (hm3.df.trans hdf2)), buf, ?_, ?_, ?_, hval5, hbuf0, m1, m2, σ', hrdi1, hrsp1, s01, k01, hal',
     fun p h ↦ hm5.kept hwf4 p (k34 p (hm3.kept_ro hwf2 p h)), fun p hp ↦ ?_⟩)
   · cases q <;> simp [calleeSaved] at hq
     · exact popVal 0 (by omega)
