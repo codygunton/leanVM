@@ -93,6 +93,7 @@ theorem pub_claim (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok)
         · exact hP.td i hi g' h
         · exact htd.sublist List.filter_sublist
       · rw [hb'] at hg'; cases hg')
+    (fun h ↦ by rw [hw _ fun x ↦ Site.wd_ctr]; exact hP.drawn h)
   have hNoW : ∀ c', P.Cl c' → (∀ x, P.wr c' x → ¬ P.wr c x) → ∀ j < P.T, NoW R P S j c' → NoW R P S' j c' :=
     fun c' hc' hd j _ hn e he x hne hx ↦ by
       by_cases hji : j = i

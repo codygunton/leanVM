@@ -193,6 +193,8 @@ structure Pub (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (jc : Nat →
     (∃ c, P.Cl c ∧ P.wr c x) ∧ ((∃ c, ps i = .claim c) ∨ ps i = .take)
   claims : ∀ c, P.Cl c → ClaimSt A R P V Prog Post S ps ls c
   td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g
+  /-- Thread 0 drew its ticket past the tasks: every claim's ticket is drawn. -/
+  drawn : (ps 0).d0 P.n → P.n ≤ W R S P.ctr
 
 /-- **The site's invariant**: the threads `0 .. T-1` and no other, each at a phase, thread 0 the dispatcher, and
 `Pre` (no join yet) or `Pub`, with the ghost counts of joins; no buffer of a thread that is not there. -/

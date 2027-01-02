@@ -184,7 +184,8 @@ theorem pub_next {S S' : Sys L M B G} {ps ps' : Nat → Ph} {ls ls' : Nat → L}
     (hbufi : ∀ e ∈ (S'.buf i).flatten, ∀ x, R.Names e x → P.Trk x →
       (∃ c, P.Cl c ∧ P.wr c x) ∧ ((∃ c, ps' i = .claim c) ∨ ps' i = .take))
     (hclaims : ∀ c, P.Cl c → ClaimSt A R P V Prog Post S' ps' ls' c)
-    (htdi : ∀ g ∈ S'.buf i, TD R P.Trk g) : Pub A R C P V Prog Post S' ps' ls' jc' where
+    (htdi : ∀ g ∈ S'.buf i, TD R P.Trk g) (hdrawn : (ps' 0).d0 P.n → P.n ≤ W R S' P.ctr) :
+    Pub A R C P V Prog Post S' ps' ls' jc' where
   p0 := by
     by_cases h0 : i = 0
     · exact hp0 h0
@@ -236,6 +237,7 @@ theorem pub_next {S S' : Sys L M B G} {ps ps' : Nat → Ph} {ls ls' : Nat → L}
     by_cases hji : j = i
     · subst hji; exact htdi g hg
     · rw [hbuf j hji] at hg; exact hP.td j hj g hg
+  drawn := hdrawn
 
 /-! ## Counting around one thread -/
 

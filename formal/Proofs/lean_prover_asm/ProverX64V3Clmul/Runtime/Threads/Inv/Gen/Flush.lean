@@ -92,6 +92,7 @@ theorem pub_flush (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok)
     rd := fun x hx ↦ (hm x (hNr x hx)).trans (hP.rd x hx)
     bufT := fun j hj e he ↦ hP.bufT j hj e (hE j e he)
     td := fun j hj g' hg' ↦ by obtain ⟨g, hg, hs⟩ := hg j g' hg'; exact td_sub (hP.td j hj g hg) hs
+    drawn := fun h ↦ by rw [hW _ fun x ↦ Site.wd_ctr]; exact hP.drawn h
     claims := fun c hc ↦ by
       have hct : W R S' P.ctr = W R S P.ctr := hW _ fun x ↦ Site.wd_ctr
       rcases hP.claims c hc with ⟨h1, h2, h3⟩ | ⟨k, hk, h1, h2, h3⟩ | ⟨k, hk, h1, h2, h3⟩ | ⟨h0, h1, k, hk, h2, h3⟩

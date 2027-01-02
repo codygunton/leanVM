@@ -72,7 +72,8 @@ theorem pub_start (hok : P.Ok) {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat →
     bufT := fun i hi e he x hn hx' ↦ absurd hx' (hb i hi e he x hn)
     claims := fun c hc' ↦ .inl ⟨by rw [hc]; exact Nat.zero_le _, fun x h ↦ hx x (.inr ⟨c, hc', h⟩),
       fun j hj e he x hn hw' ↦ hb j hj e he x hn (Site.trk_wr hc' hw')⟩
-    td := htd }
+    td := htd
+    drawn := fun h ↦ by rw [h0] at h; cases h }
 
 end ProverAsm.Threads.Inv.Gen
 

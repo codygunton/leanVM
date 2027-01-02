@@ -141,6 +141,10 @@ theorem pub_quiet (hL : Laws A R) (hC : Claims A R C P V Prog Post) {S S' : Sys 
       rcases hg i g' hg' with h | h
       · exact hP.td i hi g' h
       · exact td_off h)
+    (fun h ↦ by
+      rw [hw _ fun x ↦ Site.trk_ctr]
+      have := h0' (fun p ↦ p.d0 P.n = true) (fun h0 ↦ by rw [(hk0 h0).2.1])
+      exact hP.drawn (this ▸ h))
   by_cases hin : (ps i).holds c ∨ p'.holds c
   · rcases hcl c hc hin with ⟨hp, hnc⟩ | h
     · exact claimSt_next hC (hP.claims c hc) hps (fun j hj ↦ upd_ne ls l hj)

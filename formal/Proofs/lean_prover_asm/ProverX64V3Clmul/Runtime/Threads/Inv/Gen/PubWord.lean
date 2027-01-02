@@ -92,6 +92,7 @@ theorem pub_join (hp : ps i = .gated) (hk : Keep C (ls i) l) (hnc : ¬ Closed (w
     (fun c hc ↦ hcl .take c (fun h ↦ h) (fun h ↦ by rw [hp] at h; exact h) hc (by rw [ec]; exact id)
       (by rw [ec]; exact id))
     (fun g hg ↦ by rw [hbuf, (sd_word hL hsd hd hs).1] at hg; cases hg)
+    (fun h ↦ by rw [ec]; exact hP.drawn (by rwa [h0'] at h))
 
 /-- **A ticket drawn**: the counter `b` more (no wrap: `Site.Ok.room`), the claim of the ticket held. -/
 theorem pub_xadd (hp : ps i = .take) (hk : Keep C (ls i) l)
@@ -153,6 +154,11 @@ theorem pub_xadd (hp : ps i = .take) (hk : Keep C (ls i) l)
     (fun e he ↦ by rw [hbuf, (sd_word hL hsd hd hs).1] at he; cases he)
     (fun c hc' ↦ ?_)
     (fun g hg ↦ by rw [hbuf, (sd_word hL hsd hd hs).1] at hg; cases hg)
+    (fun h ↦ by
+      rw [hW]; rw [upd0] at h
+      split at h
+      · simp only [Ph.d0, decide_eq_true_eq] at h; omega
+      · have := hP.drawn h; omega)
   by_cases hcc : c = W R S P.ctr
   · subst hcc
     rcases hP.claims _ hc' with ⟨-, h2, h3⟩ | ⟨j, hj, h1, -⟩ | ⟨j, hj, h1, -⟩ | ⟨h0, -⟩
@@ -202,6 +208,7 @@ theorem pub_exit (hp : ps i = .exit) (hk : Keep C (ls i) l)
     (fun c hc' ↦ hcl .idle c (fun h ↦ h) (fun h ↦ by rw [hp] at h; exact h) hc' (by rw [ec]; exact id)
       (by rw [ec]; exact id))
     (fun g hg ↦ by rw [hbuf, (sd_word hL hsd hd hs).1] at hg; cases hg)
+    (fun h ↦ by rw [ec]; exact hP.drawn (by rwa [h0'] at h))
 
 /-- **Thread 0's bump of the generation**: `G0 + 1`. -/
 theorem pub_bump (hp : ps i = .bump) (hk : Keep C (ls i) l)
@@ -235,6 +242,7 @@ theorem pub_bump (hp : ps i = .bump) (hk : Keep C (ls i) l)
     (fun c hc' ↦ hcl .wake c (fun h ↦ h) (fun h ↦ by rw [hp] at h; exact h) hc' (by rw [ec]; exact id)
       (by rw [ec]; exact id))
     (fun g hg ↦ by rw [hbuf, (sd_word hL hsd hd hs).1] at hg; cases hg)
+    (fun h ↦ by rw [upd_same] at h; cases h)
 
 /-- **Thread 0's close**: the entry word's closed bit set, the joins frozen in its hand. -/
 theorem pub_close (hp : ps i = .close) (hk : Keep C (ls i) l)
@@ -273,6 +281,7 @@ theorem pub_close (hp : ps i = .close) (hk : Keep C (ls i) l)
     (fun c hc' ↦ hcl (.wait (W R S P.ent)) c (fun h ↦ h) (fun h ↦ by rw [hp] at h; exact h) hc' (by rw [ec]; exact id)
       (by rw [ec]; exact id))
     (fun g hg ↦ by rw [hbuf, (sd_word hL hsd hd hs).1] at hg; cases hg)
+    (fun h ↦ by rw [ec]; exact hP.drawn (by rw [hp]; rfl))
 
 end
 
