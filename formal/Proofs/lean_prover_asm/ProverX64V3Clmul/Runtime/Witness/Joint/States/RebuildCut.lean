@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Runtime.Witness.Joint.States.RebuildBytes
+import ProverX64V3Clmul.Runtime.Witness.Joint.States.DropsTwo
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Stages
 import ProverAsm.Heavy
 
@@ -69,8 +69,8 @@ theorem shape0 : (toGkrShape (ProverAsm.Model.Orch.shape 0)).nLog = 9 ∧ (toGkr
 
 /-! ## The state -/
 
-/-- The registers of the call: the result's place, the shape, no instance, and the column at `c`. -/
-def regsF (c : BitVec 64) : Reg64s := { rsp := 0x3FE488, rdi := 0x3FE670, rsi := 9, rdx := 12, rcx := 0, r8 := ⟨c⟩, r9 := 0x8000 }
+/-- The registers of the call: the result's place, the shape, no instance, and the column at `c`, whose index is `i`; RBP has the capacity of the output claim's first buffer. -/
+def regsF (c i : BitVec 64) : Reg64s := { rsp := 0x3FE488, rdi := 0x3FE670, rsi := 9, rdx := 12, rcx := 0, r8 := ⟨c⟩, r9 := 0x8000, rbx := ⟨i⟩, rbp := 42, r12 := ⟨c⟩, r14 := 0x8000 }
 
 section
 variable [Host] [End] {G C : Label → Nat} {σ : RtState} {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K} {s : BusState} {xi : E} {chi : List E} {r : E} {o : ProverAsm.Model.Orch.OutputClaim}
@@ -86,6 +86,8 @@ structure Now (G C : Label → Nat) (σ : RtState) (d : DataMem) (W : Witness) (
   vals : RVals W z ps sp q s xi chi r o sp4 bytes
   proc : Proc G C σ d W (sizesT ++ sizesO) (ownT ++ newO) (restF W z ps sp q s xi chi r o sp4 bytes ret)
 
+/-- The column's index. -/
+abbrev idxF (W : Witness) : BitVec 64 := BitVec.ofNat 64 (W.layout.placement qkeccak).index
 /-- The column's place. -/
 abbrev colF (W : Witness) : BitVec 64 := off aQ (8 * (W.layout.placement qkeccak).index)
 
@@ -93,7 +95,7 @@ variable (P : Now G C σ d W z ps sp q s xi chi r o sp4 bytes ret)
 include P
 
 local notation "dF" => dmB d W (restF W z ps sp q s xi chi r o sp4 bytes ret)
-local notation "mF" => mB (regsF (colF W)) (dmB d W (restF W z ps sp q s xi chi r o sp4 bytes ret))
+local notation "mF" => mB (regsF (colF W) (idxF W)) (dmB d W (restF W z ps sp q s xi chi r o sp4 bytes ret))
 
 theorem Now.holds {e : Ent} (he : e ∈ restT W z ps q (argsE W ps sp) s xi ret sp4 (ps.proof ++ bytes)) : HoldsAt dF e.1 e.2.2 := P.proc.holds (List.mem_append_left _ he)
 
@@ -138,6 +140,21 @@ theorem col_f (V : Vals W z ps sp q) {d : DataMem} (H : InMem d W z ps q) : (kec
     rw [e1] at hm e2
     exact ⟨hsz, hm, e2, e3⟩
   · exact absurd h1 (Nat.not_le.2 kaps_mem.2.2.1)
+
+omit [Host] [End] P in
+theorem idx_nat (V : Vals W z ps sp q) {d : DataMem} (H : InMem d W z ps q) : (idxF W).toNat = (W.layout.placement qkeccak).index := by
+  have := (col_f V H).2.2.2
+  rw [idxF, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+
+/-- **What the code drops from the call on.** -/
+theorem Now.drops : LateOwn (ownT ++ newO) (takenLater (ownT ++ newO) (psT sp4 (ps.proof ++ bytes)).heap ⟨aEv, aTb, aNodes⟩ aQ aZ (mxC (dxC G C W)) mF) [] [] (mxC (dxC G C W)) 42#64 ([] ++ dropB (openP W z ps sp s xi chi r).length) (layC dF) L1 mF := by
+  have e : takenLater (ownT ++ newO) (psT sp4 (ps.proof ++ bytes)).heap ⟨aEv, aTb, aNodes⟩ aQ aZ (mxC (dxC G C W)) mF = takT := by
+    unfold takenLater
+    rw [xf_eq, show (mF).dmem = dF from rfl, data_blocks P.inMem, filterO]
+    rfl
+  rw [e]
+  exact drops_at P.vals.base P.inMem (fun _ he ↦ P.holds (List.mem_append_right _ (List.mem_append_left _ he))) P.inNew rfl open_few (open_ok P.vals) (fun c hc ↦ hc.elim (fun h ↦ List.mem_append_left _ ((ownT_iff c).2 (.inl h))) (List.mem_append_right _)) rfl
+    (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil ⟨takT_ok.1, fun c hc ↦ ⟨List.mem_append_left _ (takT_own c hc), List.not_mem_nil, takT_off P.inMem open_few c hc⟩⟩
 
 /-- **The callee's whole precondition.** -/
 theorem Now.pre : FromCommittedPre ProverAsm.Witness.States.holeLib (sC - 2944) (held σ) 2 pE wE cellW (scW C) (toGkrShape (ProverAsm.Model.Orch.shape (keccakSteps W))) (keccakSteps W) (keccakColumn W) mF := by
@@ -223,10 +240,10 @@ abbrev retW (cd : Nat) : Nat := (Host.addrOf (cd + (fromCommittedCall + 1))).toB
 /-- **All clauses of `RebuildAt` hold at the state.** -/
 theorem Now.rebuildAt (cd : Nat) (P : Now G C σ d W z ps sp q s xi chi r o sp4 bytes (retW cd)) :
     RebuildAt cd sInput ProverAsm.Witness.States.holeLib sC (held σL) none 2 pE wE tbP cellW (C scratchDtpoffLabel) (scW C) [] [] (mxC (dxC G C W)) (lateV W z ps sp s xi chi) r o (held σ) 2 pE wE (scW C) (ownT ++ newO) aQ q ⟨aEv, aTb, aNodes⟩ aZ sp4 bytes aS
-      ((List.range (openP W z ps sp s xi chi r).length).map sP) ⟨mB (regsF (colF W)) (dmB d W (restF W z ps sp q s xi chi r o sp4 bytes (retW cd))), Kraken.label! ProverX64V3Clmul.Shim.ProveJoin.Rows.fromCommittedLabel⟩ := by
-  refine ⟨rfl, ?_, P.vals.run, P.late, by rw [xf_eq]; exact P.slots, by rw [xf_eq]; exact output_in P.inNew (out_ok P.vals) fun _ h ↦ List.mem_append_right _ h, P.pre, by rw [xf_eq]; rfl, rfl⟩
+      ((List.range (openP W z ps sp s xi chi r).length).map sP) ⟨mB (regsF (colF W) (idxF W)) (dmB d W (restF W z ps sp q s xi chi r o sp4 bytes (retW cd))), Kraken.label! ProverX64V3Clmul.Shim.ProveJoin.Rows.fromCommittedLabel⟩ := by
+  refine ⟨rfl, ?_, P.vals.run, P.late, by rw [xf_eq]; exact P.slots, by rw [xf_eq]; exact output_in P.inNew (out_ok P.vals) fun _ h ↦ List.mem_append_right _ h, P.pre, by rw [xf_eq]; rfl, rfl, idx_nat P.vals.base P.inMem, rfl, rfl, _, _, _, _, by rw [xf_eq]; exact P.psPre.1, P.drops⟩
   have h1 := usizeAt_of (P.inCall (e := (0x3FE488#64, 8, w (retW cd))) List.mem_cons_self) (BitVec.isLt _)
-  exact ProverAsm.Runtime.LibcWitness.retOf_word (m := mB (regsF (colF W)) (dmB d W (restF W z ps sp q s xi chi r o sp4 bytes (retW cd)))) (ProverAsm.Bus.X64.wordAt_of_usizeAt h1)
+  exact ProverAsm.Runtime.LibcWitness.retOf_word (m := mB (regsF (colF W) (idxF W)) (dmB d W (restF W z ps sp q s xi chi r o sp4 bytes (retW cd)))) (ProverAsm.Bus.X64.wordAt_of_usizeAt h1)
 
 end
 

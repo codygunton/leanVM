@@ -43,7 +43,10 @@ def RebuildAt [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtime) (
     LateHeld x rt S σ cold T pool wp tb cell offS sc ebl kbl mx v σ' T' pool' wp' sc' own q stack bufs zb sp bytes 8 st.data ∧
     SlotsHeld own st.data.dmem (xf mx 296) b ptrs v.W.layout.stackLog (openingClaims x v r) ∧ OutputHeld own st.data.dmem (xf mx 1712) o ∧
     FromCommittedPre rt (S - 2944) σ' T' pool' wp' cell sc' (toGkrShape (ProverAsm.Model.Orch.shape (keccakSteps v.W))) (keccakSteps v.W) (keccakColumn v.W) st.data ∧
-    reg st.data .rdi = xf mx 480 ∧ reg st.data .r8 = off q (8 * (v.W.layout.placement qkeccak).index)
+    reg st.data .rdi = xf mx 480 ∧ reg st.data .r8 = off q (8 * (v.W.layout.placement qkeccak).index) ∧
+    (reg st.data .rbx).toNat = (v.W.layout.placement qkeccak).index ∧ reg st.data .r12 = reg st.data .r8 ∧ reg st.data .r14 = reg st.data .r9 ∧
+    ∃ h bl ls L, ProverAsm.Statement.TranscriptTier.ProverStateAt σ' st.data.dmem (xf mx 960) sp (v.ps.proof ++ bytes) [] h ∧
+      LateOwn own (takenLater own h bufs q zb mx st.data) [] [] mx (reg st.data .rbp) bl ls L st.data
 
 /-- **C9.11:toKeccak, from the tables to the Keccak reduction**: from the entry of `prove_execution` to its call of `Witness::from_committed`. New here, after C8.10 at the caller: the drops of the bus's and the tables'
 inputs, the draws, the output claim, `finish_claims`, and the window of `q_keccak`.
@@ -54,7 +57,8 @@ At the call:
 - the `Vec` at 296 has **the claims that the opening takes** (`openingClaims`), in the specification's order;
 - the output claim at 1712 is the one of these draws and of the Keccak table's values;
 - the callee's precondition holds for the steps of the Keccak table and for the committed column. The column is read in place: R8 points into the stack;
-- `prove_execution` holds the commitment and the stack for the opening (`LateHeld`).
+- `prove_execution` holds the commitment and the stack for the opening (`LateHeld`);
+- it holds what it drops from here to its return, each block named once and none of them one that the opening takes (`LateOwn`); RBX, R12 and R14 have the column's place and size for the code after the call.
 
 The ends are those of C8.10 at the caller, with the allocations of the new stretch. No panic is an end: the asserts on the layout's columns hold for the layout of a witness. The call is made once, so the run comes to the
 cut once. -/
@@ -74,7 +78,9 @@ def OpeningAt [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtime) (
     (a.μ = v.W.layout.stackLog ∧ a.ρ = x.rho ∧ (a.z, a.v) = v.z ∧ a.stack = stack ∧ a.stackBuf = q ∧ a.dataBufs = bufs ∧ a.zBuf = zb ∧ a.committed = xf mx 1344 ∧ a.stackVec = xf mx 720) ∧
     (a.rest = openingClaims x v r ∧ a.rest.length < maxStackedClaims) ∧
     (a.ring = xf mx 848 ∧ a.layout = v.W.layout ∧ a.point = op.point ∧ a.slices = op.slices) ∧
-    ∀ b ∈ a.owned ++ [a.oodBlock st.data.dmem] ++ a.psBufs.blocks, b ∈ own
+    (∀ b ∈ a.owned ++ [a.oodBlock st.data.dmem] ++ a.psBufs.blocks, b ∈ own) ∧
+    reg st.data .r12 = BitVec.ofNat 64 (2 ^ 63) ∧
+    ∃ bl ls L, LateOwn own (a.owned ++ [a.oodBlock st.data.dmem] ++ a.psBufs.blocks) (ringFree st.data.dmem (xf mx 848)) [(848, 48)] mx (reg st.data .rbp) bl ls L st.data
 
 /-- **C9.17:pcsEntry, the call of the opening**: from the entry of `prove_execution` to its call of `pcs::open`, over the whole Keccak reduction.
 
@@ -83,7 +89,7 @@ At the call:
 - the transcript is the specification's after the Keccak reduction (`KeccakRun`);
 - `pcs::open`'s whole entry condition holds (`PcsEntry`), on the stack that is left. Its arguments are: the `ProverState`; the commitment with its out-of-domain claim, and the stack, as they were after the commitment
   (moved to 1344 and 720); **the claims of the specification** (`openingClaims`), fewer than `maxStackedClaims`; and the ring claim on `q_keccak` at the reduction's point with its 64 slices;
-- the blocks that the callee takes are held.
+- the blocks that the callee takes are held, and so is what the code drops after the call, the ring claim first (`LateOwn`).
 
 The ends are those of `ToKeccak` with the allocations of the Keccak reduction and of its jobs. The call is made once, so the run comes to the cut once. -/
 def ToPcsOpen [Host] : Prop :=

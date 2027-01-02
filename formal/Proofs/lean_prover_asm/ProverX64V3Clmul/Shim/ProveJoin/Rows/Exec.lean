@@ -5,6 +5,7 @@ import ProverAsm.Contract.Bus.Rows.Balance
 import ProverAsm.Commit.X64.CallMatrixTarget
 import ProverAsm.Contract.Prove.ProveToOod
 import ProverAsm.Contract.Bus.LayoutDrop
+import ProverAsm.Contract.Bus.LayoutHeight
 import ProverX64V3Clmul.DropGlue.Contract
 import ProverAsm.Model.KeccakGkr.Stage.Adapter
 import ProverAsm.Contract.Whir.PcsOpen
@@ -123,6 +124,12 @@ structure ApartKept [Kraken.Labels] (S : Nat) (mx : MachineData) (σ' : RtState)
   powers : ∀ q, PowByte m.dmem q → (m.dmem.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InRegions (sc'.regions T') q ∧ ¬ PoolMem pool' wp' T' m.dmem q ∧ (2 ≤ T' → ¬ LateMem σ' T' sc'.tbs q) ∧
     q ≠ tb + addrOf inTaskDtpoffLabel
 
+/-- **The result's 296 bytes stay the caller's**, at a state `m` of the call entered at `mx`: each is data memory, off the call's stack, the heap, the runtime's memory and the scratches, none of the linked file's, and none that a dispatch or the pool's
+threads use. The code writes the result before it drops what it holds. -/
+def ResultKept [Kraken.Labels] (S : Nat) (mx : MachineData) (σ' : RtState) (T' : Nat) (pool' wp' tb cell : BitVec 64) (sc' : Scratches) (m : MachineData) : Prop :=
+  NoWrap (reg mx .rdi) 296 ∧ GotApart (reg mx .rdi) 296 ∧ ∀ q, InRange (reg mx .rdi) 296 q → (m.dmem.get? q).isSome ∧ ¬ scratchRet mx S q ∧ ¬ σ'.own q ∧ (∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q) ∧ ¬ InRegions (sc'.regions T') q ∧
+    ¬ InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb) q ∧ ¬ DispatchReads pool' wp' T' cell m.dmem q ∧ ¬ WorkerMem σ' wp' T' sc'.tbs m.dmem q ∧ q ≠ tb + addrOf inTaskDtpoffLabel
+
 /-- **What a cut in `prove_execution` keeps of the call entered at `mx`**, at a state `m` with the runtime at `σ'`, the pool `T'`, `pool'`, `wp'`, `sc'` and the heap blocks `own`. `ebl`, `kbl`: the blocks that the
 call takes.
 
@@ -133,7 +140,8 @@ call takes.
 - `mem`, `hole`: what may have changed;
 - `source`: what the code may change from here on, it may change at the entry;
 - `taken`, `offLines`, `own`: the held blocks are in their places, none is a block that the caller keeps, and none is a scratch's lines, which a dispatch may take;
-- `frame`, `image`, `apart`: the call's stack and the linked file's objects are in their places, and the call's own memory is apart from what it shares. -/
+- `frame`, `image`, `apart`: the call's stack and the linked file's objects are in their places, and the call's own memory is apart from what it shares;
+- `result`: the bytes of the result are still the caller's. -/
 structure ExecKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches) (ebl kbl : List HeapBlock)
     (mx : MachineData) (σ' : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (own : List (BitVec 64 × Nat)) (δ : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = xf mx 0 - BitVec.ofNat 64 δ
@@ -158,6 +166,7 @@ structure ExecKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cold
   image : ImageKept mx tb cell σ' T' pool' wp' sc' m
   apart : ApartKept S mx σ' T' pool' wp' tb cell sc' own m
   own : OwnOk S mx σ' own
+  result : ResultKept S mx σ' T' pool' wp' tb cell sc' m
 
 /-- **The columns are views, not copies** (C7.09): a committed column lies in the stack at `q`, at its placement; a virtual column of the Keccak table, which the layout does not place, in a held block
 of its own. -/
@@ -195,7 +204,7 @@ open ProverX64V3Clmul.DropGlue (vecFree vecVecFree vecVecReads VecOk) in
 
 - `spans`, `slices`, `aligned`: the tables' spans, the slices of the columns, whose array is aligned, and their number;
 - `owners`, `columns`, `layout`: the three owners' `Vec`s, the two `Vec`s of virtual columns and the `Layout`, each with the blocks that its drop frees. The `Layout` is the one that `layout_of` makes for the witness (`layoutOf_live`): its
-  placements are the witness's, but it has none for a column on a slot of `q_keccak` (`stackedPlacements`);
+  placements are the witness's, but it has none for a column on a slot of `q_keccak` (`stackedPlacements`). Its coordinates have height 2 at most, by which its drop has a bounded stack;
 - `virtual`: a column that is not committed has a block of its own among `columns`;
 - `shape`: the three numbers that `Witness::from_committed` takes;
 - `input`: the limbs of the public input, `result`: the result's address;
@@ -209,7 +218,8 @@ structure LiveWords [Kraken.Labels] (own others : List (BitVec 64 × Nat)) (x : 
     ∀ r ∈ vecVecReads m.dmem (xf mx 1848) ++ vecVecReads m.dmem (xf mx 1872), ∃ c ∈ b.columns, Shim.Drop.Within r.1 r.2 c.1 c.2
   virtual : ∀ i < a.cols.length, W.layout.placements.getD i none = none → (∃ n, (a.colBufs.getD i 0#64, n) ∈ b.columns) ∧
     ∀ j < i, W.layout.placements.getD j none = none → a.colBufs.getD j 0#64 ≠ a.colBufs.getD i 0#64
-  layout : ProverAsm.Contract.Bus.Callees.LayoutIn m.dmem (xf mx 1896) b.layout b.L ∧ b.L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ b.L.taus.toList = W.layout.tableLogHeights ∧ b.L.rows.toList = W.rows
+  layout : ProverAsm.Contract.Bus.Callees.LayoutIn m.dmem (xf mx 1896) b.layout b.L ∧ b.L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ b.L.taus.toList = W.layout.tableLogHeights ∧ b.L.rows.toList = W.rows ∧
+    ProverAsm.Contract.Bus.LayoutDrop.layoutHeight b.L ≤ 2
   shape : WordAt m.dmem (xf mx 2112) 8 (ProverAsm.Model.Orch.shape (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)).nLog ∧ WordAt m.dmem (xf mx 2120) 8 (ProverAsm.Model.Orch.shape (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)).depth ∧
     WordAt m.dmem (xf mx 2128) 8 (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)
   input : ∀ p ∈ [(912, 0), (1336, 1), (128, 3), (904, 4)], WordAt m.dmem (xf mx p.1) 8 ((ProverAsm.Statement.publicInputWords x.input).getD p.2 0)
@@ -219,14 +229,14 @@ structure LiveWords [Kraken.Labels] (own others : List (BitVec 64 × Nat)) (x : 
 /-- **The model's `Layout` of a witness meets the clause `layout` of `LiveWords`**: `layout_of`, at the witness's sizes and rows. -/
 theorem layoutOf_live {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog} {W : Witness} (hW : witness? prog input t = some W) :
     let L := ProverAsm.Model.Layout.layoutOf W.layout.logBytecode W.layout.logMemory (ProverAsm.Model.OrchA.rowsVec W.rows)
-    L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ L.taus.toList = W.layout.tableLogHeights ∧ L.rows.toList = W.rows := by
+    L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ L.taus.toList = W.layout.tableLogHeights ∧ L.rows.toList = W.rows ∧ ProverAsm.Contract.Bus.LayoutDrop.layoutHeight L ≤ 2 := by
   have h := ProverAsm.Model.OrchA.buildLayout_of_witness hW
   obtain ⟨hlen, hm, -⟩ := ProverAsm.Model.Layout.buildLayout_some h
   have hr := ProverAsm.Model.OrchA.toList_rowsVec hlen
   rw [← hr] at h
   obtain ⟨h1, -, -, -, h5, -⟩ := ProverAsm.Model.Layout.layoutOf_eq h
   rw [hm]
-  exact ⟨h5, h1, hr⟩
+  exact ⟨h5, h1, hr, ProverAsm.Contract.Bus.LayoutDrop.layoutHeight_layoutOf _ _ _⟩
 
 /-- **The blocks that the opening takes**, at the state `m`: the transcript's, the commitment's, and each held block at the stack `q` or at the out-of-domain point `zb`. -/
 def takenLater (own : List (BitVec 64 × Nat)) (h : ProverAsm.Statement.TranscriptTier.PsHeap) (bufs : DataBufs) (q zb : BitVec 64) (mx m : MachineData) : List (BitVec 64 × Nat) :=

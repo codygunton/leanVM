@@ -124,12 +124,12 @@ theorem inputs_in (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = bu
 
 /-! ### The bus's result -/
 
-theorem uP_held {i : Nat} (hi : i < 46) (ho : ∀ b ∈ busB, b ∈ own) {n : Nat} (hn : n ≤ uN) : Held own (uP i) n := .inr ⟨_, ho _ (List.mem_cons_of_mem _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)), rfl, hn⟩
+theorem uP_held {i : Nat} (hi : i < 46) (ho : ∀ b ∈ busB, b ∈ own) {n : Nat} (hn : n ≤ uN) : Held own (uP i) n := .inr ⟨_, ho _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))), rfl, hn⟩
 
 /-- A `Vec` of scalars with its buffer in a block. -/
 theorem vecE_in {p : BitVec 64} {i : Nat} {xs : List E} (hi : i < 46) (h1 : HoldsAt d p (hdr 2730 (uP i) xs.length)) (h2 : HoldsAt d (uP i) (pad uN (es xs))) (hl : xs.length ≤ 2730) (ho : ∀ b ∈ busB, b ∈ own) :
     VecEAt d p (uP i) xs ∧ Held own (uP i) (24 * xs.length) ∧ UsizeAt d p 2730 := by
-  have hN : uN = 65536 := rfl
+  have hN : uN = 65520 := rfl
   obtain ⟨k1, k2⟩ := uP_ok hi
   have := uP_at hi
   obtain ⟨g1, g2⟩ := vecAt_of h1 ⟨hl, by decide, k1, k2⟩
@@ -164,6 +164,11 @@ theorem claim_in (hs : s.point.length = busD) (ho : ∀ b ∈ busB, b ∈ own) {
 
 theorem claims_vec : VecAt d (fA 480) (uP 0) 5 ∧ UsizeAt d (fA 480) 1170 := vecAt_of (head_mem H (e := (fA 480, 24, hdr 1170 (uP 0) 5)) 0 rfl) ⟨by decide, by decide, (uP_ok (by decide)).1, (uP_ok (by decide)).2⟩
 
+/-- **The claims' `Vec` holds its whole block.** -/
+theorem claims_own : VecOwn busB d 56 (fA 480) := by
+  obtain ⟨⟨-, -, h1, -⟩, h2⟩ := claims_vec H
+  exact ⟨uP 0, 1170, h2, h1, .inr (by decide +kernel)⟩
+
 /-- **The bus's claims.** -/
 theorem claims_in (hs : s.point.length = busD) (ho : ∀ b ∈ busB, b ∈ own) : ClaimsHeld own d (fA 480) (busProofOf a s).claims := by
   refine ⟨uP 0, (claims_vec H).1, uP_held (by decide) ho (by show 56 * 5 ≤ _; decide), fun i hi ↦ ?_⟩
@@ -187,7 +192,7 @@ theorem form_in (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = busD
     (VecEAt d (off (uP (7 + 13 * l)) (72 * t)) (uP (8 + 13 * l + 2 * t)) (sideForm a s l t).coeffs.toList ∧ Held own (uP (8 + 13 * l + 2 * t)) (24 * (sideForm a s l t).coeffs.toList.length) ∧ UsizeAt d (off (uP (7 + 13 * l)) (72 * t)) 2730) ∧
     (VecAt d (off (off (uP (7 + 13 * l)) (72 * t)) 24) (uP (9 + 13 * l + 2 * t)) (sideForm a s l t).prods.length ∧ UsizeAt d (off (off (uP (7 + 13 * l)) (72 * t)) 24) 1638 ∧ ProdsAt d (uP (9 + 13 * l + 2 * t)) (sideForm a s l t).prods ∧
       Held own (uP (9 + 13 * l + 2 * t)) (40 * (sideForm a s l t).prods.length)) ∧ HoldsAt d (off (off (uP (7 + 13 * l)) (72 * t)) 48) (sideForm a s l t).constant.toBytes := by
-  have hN : uN = 65536 := rfl
+  have hN : uN = 65520 := rfl
   obtain ⟨-, ⟨f1, f2⟩, f3⟩ := form_ok (a := a) (s := s) h hL hs hl ht
   have hw := (widths_ok t ht).2.2.2
   have g := chunks_at (s := 72) 6 (fun _ _ ↦ length_formB _ _ _) (pad_at (side_mem H hl (List.mem_cons_of_mem _ List.mem_cons_self))) t ht

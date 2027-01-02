@@ -159,6 +159,10 @@ theorem ps_at {σ : RtState} [Kraken.Labels] (V : Vals W z ps sp q) (T : InTr d 
 /-! ## The `Layout` -/
 
 omit H in
+/-- The coordinates of the example's `Layout` have height 2 at most. -/
+theorem height1 : ProverAsm.Contract.Bus.LayoutDrop.layoutHeight L1 ≤ 2 := by decide +kernel
+
+omit H in
 theorem small1 : LayoutSmall L1 = true ∧ layoutN hp0 L1 < 2 ^ 63 := by decide +kernel
 
 omit H in

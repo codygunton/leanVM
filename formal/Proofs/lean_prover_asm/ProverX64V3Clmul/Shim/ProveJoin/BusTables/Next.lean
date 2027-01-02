@@ -59,8 +59,23 @@ theorem rt_mine (h : RtMem σ' T' sc'.lines m.dmem q) : ¬ DispatchReads pool' w
   · subst hx
     exact off C.task_off.1 C.task_off.2.1 C.task_scr
 
-variable (h : KeptAt rt S σ' T' pool' wp' tb cell sc' (2936 + δ') own own (atEntry mx m) σ'' lines'' own'' m'')
-include h
+omit C in
+theorem pow_static : (gPowTablesLabel, 56) ∈ proveImageAll.statics := by decide +kernel
+
+/-! The state of the kit may be one where the code also wrote the result: `rw` has no other bytes. -/
+
+variable {rw W : List (BitVec 64 × Nat)} (H : Home rt S σ' T' pool' wp' tb cell sc' own rw W (atEntry mx m)) (hrw : ∀ q, InRegions rw q → InRange (reg mx .rdi) 296 q)
+  (h : KeptAt rt S σ' T' pool' wp' tb cell sc' (2936 + δ') own W (atEntry mx m) σ'' lines'' own'' m'')
+include H hrw h
+
+theorem image_rw (hq : InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb) q) : ¬ InRegions rw q := fun hx ↦ (C.kept.result.2.2 q (hrw q hx)).2.2.2.2.2.1 hq
+
+theorem pow_rw (hq : PowByte m.dmem q) : ¬ InRegions rw q := by
+  rcases hq with hq | ⟨b, hb, hq⟩
+  · refine C.image_rw H hrw h ⟨(addrOf gPowTablesLabel, 56), List.mem_append_left _ (List.mem_append_right _ ?_), hq⟩
+    unfold Image.writable
+    exact List.mem_map.mpr ⟨_, pow_static, rfl⟩
+  · exact fun hx ↦ (C.kept.result.2.2 q (hrw q hx)).2.2.2.1 b (gPow_live C.kept.tables.1 hb) hq
 
 /-- A live block now: it was live at the cut, or its bytes were the runtime's to change, or a held block's. -/
 theorem new_live {b : BitVec 64 × Nat} (hb : b ∈ σ''.live) (hq : InRange b.1 b.2 q) : b ∈ σ'.live ∨ RtMem σ' T' sc'.lines m.dmem q ∨ InRegions own q := by
@@ -68,10 +83,22 @@ theorem new_live {b : BitVec 64 × Nat} (hb : b ∈ σ''.live) (hq : InRange b.1
   · exact .inl hl
   · exact .inr (h.run.2.2.2.2.2.1 b hb hl q hq)
 
-theorem same_free (hf : Free S mx σ' T' pool' wp' tb sc' own m.dmem q) : m''.dmem.get? q = m.dmem.get? q ∧ Free S mx σ'' T' pool' wp' tb { sc' with lines := lines'' } own'' m''.dmem q := by
-  have H := C.home
+theorem same_free (hf : Free S mx σ' T' pool' wp' tb sc' own m.dmem q) (hn : ¬ InRegions rw q) : m''.dmem.get? q = m.dmem.get? q ∧ Free S mx σ'' T' pool' wp' tb { sc' with lines := lines'' } own'' m''.dmem q := by
   have hq : InRegions [(q, 1)] q := ⟨_, List.mem_singleton.mpr rfl, by simp [InRange]⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := (C.free_byte hf).now H h hq
+  have R : RoAt S σ' T' pool' wp' tb cell sc' own rw (atEntry mx m) [(q, 1)] := by
+    have R0 := C.free_byte hf
+    refine ⟨R0.map, R0.off, fun p hp ↦ ?_⟩
+    obtain ⟨a, b, c, d⟩ := R0.free p hp
+    obtain ⟨r, hr, hp⟩ := hp
+    obtain rfl := List.mem_singleton.mp hr
+    obtain rfl := eq_of_inRange_one hp
+    refine ⟨a, fun ⟨r, hr, hx⟩ ↦ ?_, c, d⟩
+    rcases List.mem_append.mp hr with hr | hr
+    · exact b ⟨r, List.mem_append_left _ hr, hx⟩
+    rcases List.mem_append.mp hr with hr | hr
+    · exact hn ⟨r, hr, hx⟩
+    · exact b ⟨r, List.mem_append_right _ hr, hx⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := R.now H h hq
   refine ⟨h1, h2, h6, h3, h4, fun ⟨b, hb, hx⟩ ↦ ?_, h5, fun h2 hx ↦ hf.late h2 (lateMem_threads h.threads hx), hf.task⟩
   rcases h.own_src hb hx with (hx | hx | ⟨i, hi, hx⟩) | hx
   · exact hf.rt hx
@@ -80,14 +107,13 @@ theorem same_free (hf : Free S mx σ' T' pool' wp' tb sc' own m.dmem q) : m''.dm
   · exact hf.blocks hx
 
 theorem pow_same : gPowBlocks m''.dmem = gPowBlocks m.dmem ∧ ∀ q, PowByte m.dmem q → m''.dmem.get? q = m.dmem.get? q := by
-  have key : ∀ q, PowByte m.dmem q → m''.dmem.get? q = m.dmem.get? q := fun q hq ↦ (C.same_free h (C.free_pow hq)).1
+  have key : ∀ q, PowByte m.dmem q → m''.dmem.get? q = m.dmem.get? q := fun q hq ↦ (C.same_free H hrw h (C.free_pow hq) (C.pow_rw H hrw h hq)).1
   exact ⟨gPowBlocks_same fun i hi ↦ key _ (.inl (inRange_offset hi)), key⟩
 
-theorem next : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' pool' wp' { sc' with lines := lines'' } own'' δ' m'' := by
-  have H := C.home
+theorem nextR : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' pool' wp' { sc' with lines := lines'' } own'' δ' m'' := by
   have K := C.kept
   have hla := K.rt.2.1
-  obtain ⟨hpw, hps⟩ := C.pow_same h
+  obtain ⟨hpw, hps⟩ := C.pow_same H hrw h
   have hpow : ∀ q, PowByte m''.dmem q ↔ PowByte m.dmem q := fun q ↦ by unfold PowByte; rw [hpw]
   have ownLive : ∀ {q}, InRegions own q → ∃ b ∈ σ'.live, InRange b.1 b.2 q := fun h ↦ let ⟨b, _, hb, hq⟩ := C.own_live' h; ⟨b, hb, hq⟩
   -- a byte of the image now
@@ -99,7 +125,7 @@ theorem next : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' poo
     · exact ProverAsm.Runtime.not_none_of_some h1 hx
     · exact h3 _ (line_live (cold := none) K.ready hi hx) hx
   have stk : ∀ q, scratchRet mx S q → ¬ RtMem σ' T' sc'.lines m.dmem q ∧ ¬ InRegions own q := fun q hq ↦
-    ⟨(H.stk_rt (q := q) hq).2, fun hx ↦ H.stk_blocks (q := q) hq hx⟩
+    ⟨(H.stk_rt (q := q) hq).2, fun hx ↦ H.stk_blocks (q := q) hq (inr_reg hx)⟩
   have e : ∀ n o : Nat, n + o = 2936 → xf mx o = rspOf mx - BitVec.ofNat 64 n := fun n o hno ↦ by
     unfold xf
     rw [show (2936#64 : BitVec 64) = BitVec.ofNat 64 (n + o) by rw [hno], BitVec.ofNat_add, ← BitVec.sub_sub, BitVec.sub_add_cancel]
@@ -138,7 +164,8 @@ theorem next : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' poo
       frame := ?_
       image := ?_
       apart := ?_
-      own := ⟨h.own.live, h.own.apart, h.own.stack⟩ }
+      own := ⟨h.own.live, h.own.apart, h.own.stack⟩
+      result := ?_ }
   · have hs := h.saved
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
@@ -152,7 +179,7 @@ theorem next : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' poo
     · exact (K.taken b (.inr hx) hb h0).elim h1 h2
     · exact (K.taken b (.inl hx) hb h0).elim h1 h2
   · have ht := gPowTables_same K.tables.1 (fun i hi ↦ hps _ (.inl (inRange_offset hi))) fun p hp ↦ hps p (.inr hp)
-    refine ⟨⟨fun i hi ↦ (C.same_free h (C.free_pow (.inl (inRange_offset hi)))).2.rt, gPowMem_live ht.2 fun b hb ↦ ?_⟩, ?_⟩
+    refine ⟨⟨fun i hi ↦ (C.same_free H hrw h (C.free_pow (.inl (inRange_offset hi))) (C.pow_rw H hrw h (.inl (inRange_offset hi)))).2.rt, gPowMem_live ht.2 fun b hb ↦ ?_⟩, ?_⟩
     · rw [hpw] at hb
       have hl := gPow_live K.tables.1 hb
       have h0 : 0 < b.2 := (hla.2.2 b hl).2.2.2.2.1
@@ -184,7 +211,10 @@ theorem next : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' poo
     · exact src (.inl (.inl hx))
     · exact src (.inl (.inr (.inl hx)))
     · exact ht (eq_of_inRange_one hx)
-    · exact src (.inr (.inr (.inr hx)))
+    · obtain ⟨r, hr, hx⟩ := (H.written q).mpr hx
+      rcases List.mem_append.mp hr with hr | hr
+      · exact hq (.inr (.inr (.inr (.inr ⟨_, List.mem_cons_self, hrw q ⟨r, hr, hx⟩⟩))))
+      · exact src (.inr (.inr (.inr ⟨r, hr, hx⟩)))
   · refine K.source q ?_
     rcases hq with hq | (hq | ⟨h2, hq⟩) | hq | ⟨b, hb, hq⟩
     · exact (h.back hq).elim .inl fun hx ↦ .inr (.inr (.inr hx))
@@ -205,15 +235,15 @@ theorem next : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' poo
     refine ⟨K.frame.rule, ⟨hst.1, hst.2.1, fun i hi ↦ show (m''.dmem.get? _).isSome = true from h.stk_map H (inRange_lt' hi)⟩, K.frame.low, fun q hq hx ↦ h.stk_rt H hq (.inl hx), fun b hb ↦ ?_, K.frame.got⟩
     have hb' := h.la.2.2 b hb
     refine ⟨hb'.2.1, Fragment.apart_of_disjoint hb'.2.2.2.2.1 (by omega) hb'.2.1 C.stk_wrap fun q hq hs ↦ ?_⟩
-    rcases C.new_live h hb hq with hl | hl | hl
+    rcases C.new_live H hrw h hb hq with hl | hl | hl
     · exact C.live_stack hl hq hs
     · exact (stk q hs).1 hl
     · exact (stk q hs).2 hl
-  · refine ⟨fun q hq ↦ (C.same_free h (C.free_fixed hq)).1.trans (K.image.same q hq), fun q hq ↦ ?_, K.image.threads, fun h2 ↦ ?_⟩
+  · refine ⟨fun q hq ↦ (C.same_free H hrw h (C.free_fixed hq) (C.image_rw H hrw h (fixed_image hq))).1.trans (K.image.same q hq), fun q hq ↦ ?_, K.image.threads, fun h2 ↦ ?_⟩
     · obtain ⟨h1, h3⟩ := img q hq
       obtain ⟨h4, h5, h6⟩ := C.image_off hq
       refine ⟨h.kept q (fun hx ↦ hx.elim h1 h3) h4, fun hx ↦ (h.back (.inl hx)).elim h1 h3, fun b hb hx ↦ ?_⟩
-      rcases C.new_live h hb hx with hl | hl | hl
+      rcases C.new_live H hrw h hb hx with hl | hl | hl
       · exact h6 b hl hx
       · exact h1 hl
       · exact h3 hl
@@ -229,8 +259,24 @@ theorem next : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' poo
             q ≠ tb + addrOf inTaskDtpoffLabel ∧ (2 ≤ T' → ¬ ThreadRo q) ∧ ¬ PowByte m.dmem q)
       obtain ⟨h1, h2, h3, h4, h5, h6⟩ := key
       exact ⟨fun hx ↦ (h.shared_back (.inl hx)).elim h1 h2, fun hx ↦ (h.shared_back (.inr hx)).elim h1 h2, h3, h4, h5, fun hx ↦ h6 ((hpow q).mp hx)⟩
-    · have hf := (C.same_free h (C.free_pow ((hpow q).mp hq))).2
+    · have hf := (C.same_free H hrw h (C.free_pow ((hpow q).mp hq)) (C.pow_rw H hrw h ((hpow q).mp hq))).2
       exact ⟨hf.map, hf.rt, hf.scr, hf.pool, hf.late, hf.task⟩
+  · obtain ⟨r1, r2, r3⟩ := K.result
+    refine ⟨r1, r2, fun q hq ↦ ?_⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := r3 q hq
+    have hb : ¬ InRegions own q := fun hx ↦ let ⟨b, hb, hq⟩ := ownLive hx; h4 b hb hq
+    have hrt : ¬ RtMem σ' T' sc'.lines m.dmem q := fun hx ↦ hx.elim h3 fun hx ↦ hx.elim (ProverAsm.Runtime.not_none_of_some h1) fun ⟨i, hi, hl⟩ ↦ h5 (line_region hi hl)
+    have hrt' : ¬ RtMem σ'' T' lines'' m''.dmem q := fun hx ↦ (h.back hx).elim hrt hb
+    refine ⟨h.kept q (fun hx ↦ hx.elim hrt hb) h1, h2, fun hx ↦ hrt' (.inl hx), fun b hb' hx ↦ ?_, fun hx ↦ (scr_now hx).elim (fun ⟨i, hi, hc⟩ ↦ h5 (cell_region hi hc)) hrt', h6,
+      fun hx ↦ (h.shared_back (.inl hx)).elim h7 h8, fun hx ↦ (h.shared_back (.inr hx)).elim h7 h8, h9⟩
+    rcases C.new_live H hrw h hb' hx with hl | hl | hl
+    · exact h4 b hl hx
+    · exact hrt hl
+    · exact hb hl
+
+omit H hrw h in
+theorem next (h : KeptAt rt S σ' T' pool' wp' tb cell sc' (2936 + δ') own own (atEntry mx m) σ'' lines'' own'' m'') :
+    Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' pool' wp' { sc' with lines := lines'' } own'' δ' m'' := C.nextR C.home (fun _ ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil) h
 
 end Cut
 
