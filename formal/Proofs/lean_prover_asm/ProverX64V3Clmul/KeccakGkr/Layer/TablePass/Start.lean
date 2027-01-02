@@ -57,10 +57,20 @@ structure TaskDiv [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ �
   r15 : reg m .r15 = BitVec.ofNat 64 (x.M.seg t)
   rsi : reg m .rsi = BitVec.ofNat 64 (t % x.M.tasks)
 
+/-- The locals' words once the task's rows are counted. -/
+def lNum (x : Cx) (a : BitVec 64) (t : Nat) : List (Nat × BitVec 64) := [(128, x.E.liveP), (56, x.E.groupF), (64, BitVec.ofNat 64 (x.M.r0 t))] ++ lLoop x a t
+
+/-- **The task's rows counted** (100): in RAX. -/
+structure TaskNum [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends At x a (lNum x a t) v t m where
+  rbx : reg m .rbx = x.E.fold
+  r15 : reg m .r15 = BitVec.ofNat 64 (x.M.seg t)
+  rsi : reg m .rsi = BitVec.ofNat 64 (t % x.M.tasks)
+  rax : reg m .rax = BitVec.ofNat 64 (x.M.n t)
+
 /-- The locals' words in the blocks loop. -/
 def lBlk (x : Cx) (T : TableEnv) (a : BitVec 64) (t : Nat) : List (Nat × BitVec 64) :=
-  [(24, BitVec.ofNat 64 (x.M.n t)), (56, x.E.groupF), (64, BitVec.ofNat 64 (x.M.r0 t / 2)), (120, BitVec.ofNat 64 (t % x.M.tasks)), (128, x.E.liveP), (136, T.layer),
-    (144, a + BitVec.ofNat 64 (76800 * (x.M.n t / 2))), (152, BitVec.ofNat 64 (x.M.seg t)), (160, T.build)] ++ lLoop x a t
+  [(24, BitVec.ofNat 64 (x.M.n t)), (64, BitVec.ofNat 64 (x.M.r0 t / 2)), (120, BitVec.ofNat 64 (t % x.M.tasks)), (136, T.layer), (144, a + BitVec.ofNat 64 (76800 * (x.M.n t / 2))),
+    (152, BitVec.ofNat 64 (x.M.seg t)), (160, T.build), (128, x.E.liveP), (56, x.E.groupF)] ++ lLoop x a t
 
 /-- **At the head of block `g`** of the task `t`: the rows of the blocks before it are in the buffer. -/
 structure BlkSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
@@ -75,7 +85,7 @@ def putOk (S : SState) (ws : List (Nat × Sym)) : Bool :=
   ws.all fun w ↦ decide (w.1 + 8 ≤ 1416) && (List.range 8).all fun i ↦ decide (findWrite 0 (w.1 + i) S.mem = some (w.2, i))
 
 /-- The values written are `vs`. -/
-def Puts (E : Env) : List (Nat × Sym) → List (Nat × BitVec 64) → Prop
+def Puts [Kraken.Labels] (E : Env) : List (Nat × Sym) → List (Nat × BitVec 64) → Prop
   | [], [] => True
   | w :: ws, v :: vs => w.1 = v.1 ∧ w.2.eval E = v.2 ∧ Puts E ws vs
   | _, _ => False
@@ -113,8 +123,9 @@ theorem put_words (hx : TOk x P W T slots dst) {p : Option (BitVec 64)} {d : Dat
     | cons u vs =>
       obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.1 hw
       obtain ⟨h3, h4⟩ := Bool.and_eq_true_iff.1 h1
-      refine (ih h2 he.2.2).cons (LibcWitness.wordAt_of_write hm (r := 0) (b := x.B) (sz := x.F) rfl (by rw [hx.hF, ← he.1]; exact of_decide_eq_true h3)
-        (v := w.2) (fun i hi ↦ by rw [← he.1]; exact of_decide_eq_true (List.all_eq_true.1 h4 i (List.mem_range.2 hi))) ?_)
+      have e1 : w.1 = u.1 := he.1
+      refine (ih h2 he.2.2).cons (LibcWitness.wordAt_of_write hm (r := 0) (b := x.B) (sz := x.F) rfl (by rw [hx.hF, ← e1]; exact of_decide_eq_true h3)
+        (v := w.2) (fun i hi ↦ by rw [← e1]; exact of_decide_eq_true (List.all_eq_true.1 h4 i (List.mem_range.2 hi))) ?_)
       rw [he.2.1]
       exact Nat.mod_eq_of_lt (BitVec.isLt _)
 
@@ -235,16 +246,15 @@ theorem tdiv_go (hx : TOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed Prov
   (144, .bin .add .W64 (.load 0 16 8) (.bin .mul .W64 (.bin .shr .W64 (.bin .mulhi .W64 (.lit 7870610804782742023) (.bin .mul .W64 (.reg .rax) (.lit 4800))) (.lit 12)) (.lit 76800))),
   (152, .reg .r15), (160, .load 2 0 8)]
 
-/-- **From the divided task to its first block.** -/
-theorem start_go (hx : TOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed ProverSumsClosure1.code k) (ht : t < x.c.stop) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 87))
-    (h : TaskDiv x a v t st.data) : Eventually (x.tr bs) (fun s ↦ s.pc = Host.addrOf (k + 123) ∧ BlkSt x T a v t 0 s.data) st := by
+/-- **The task's rows counted.** -/
+theorem num_go (hx : TOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed ProverSumsClosure1.code k) (ht : t < x.c.stop) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 87))
+    (h : TaskDiv x a v t st.data) : Eventually (x.tr bs) (fun s ↦ s.pc = Host.addrOf (k + 100) ∧ TaskNum x a v t s.data) st := by
   obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9⟩ := hx.toOk.task ht
-  obtain ⟨t1, t2, t3, t4, t5, t6, -⟩ := hx.task ht
+  obtain ⟨t1, -, -, -, t5, -, -⟩ := hx.task ht
   have hle := Nat.le_of_lt ht
   obtain ⟨RF, eF⟩ := hx.toOk.foldR (some a)
   obtain ⟨RL, eL⟩ := hx.toOk.liveR (some a)
   obtain ⟨RG, eG⟩ := hx.toOk.groupFR (some a)
-  obtain ⟨RW, eW⟩ := hx.writeR (some a)
   have W1 : Win (x.rd bs) (x.wr bs) st.data.dmem [(x.B, x.F), (x.E.fold, 80), (x.E.liveP, 8), (x.E.groupF, 8)] [1, 2, 3] :=
     h.body.mem.win hx.toOk hb.opt (rs := [(.loc, x.B, x.F), (.fix, x.E.fold, 80), (.fix, x.E.liveP, 8), (.fix, x.E.groupF, 8)]) ⟨hx.toOk.locR, RF, RL, RG, trivial⟩ rfl
   obtain ⟨-, f1, f2, -⟩ := eF _ _ h.body.mem
@@ -275,55 +285,74 @@ theorem start_go (hx : TOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed Pro
     simp only [hE, tn_ite, cv_ult, tn_sub, nr, nl, ng, decide_eq_true_eq]
     unfold PassModel.n
     split <;> omega
-  have hcx : reg s1.data .rcx = BitVec.ofNat 64 x.M.group := (h1.regs .rcx (.load 3 0 8) (by decide +kernel)).trans (ld (b := x.E.groupF) rfl gr0)
-  have hbx : reg s1.data .rbx = x.E.fold := (h1.regs .rbx (.ptr 1 0) (by decide +kernel)).trans (ptr0 _)
-  have hsp : rspOf s1.data = x.B + 8#64 := h1.regs .rsp (.ptr 0 8) (by decide +kernel)
-  -- the number of blocks
+  exact .done _ ⟨h3, ⟨h1.regs .rsp (.ptr 0 8) (by decide +kernel), h1.df.trans h.df, (st1 _ (by simp)).trans h.rbp, m1, b1.slot, b1.tab⟩,
+    (h1.regs .rbx (.ptr 1 0) (by decide +kernel)).trans (ptr0 _), (st1 _ (by simp)).trans h.r15, (st1 _ (by simp)).trans h.rsi, BitVec.eq_of_toNat_eq (by
+      rw [hax, BitVec.toNat_ofNat]; omega)⟩
+
+/-- The values that the code puts in the locals before the first block. -/
+theorem blk0_vals (hx : TOk x P W T slots dst) (ht : t < x.c.stop) {m : MachineData} (h : TaskNum x a v t m) :
+    Puts (wenv m [(x.B, x.F), (x.E.fold, 80), (x.E.write, 16)] [1, 2] 0) ws100 [(24, BitVec.ofNat 64 (x.M.n t)), (64, BitVec.ofNat 64 (x.M.r0 t / 2)),
+      (120, BitVec.ofNat 64 (t % x.M.tasks)), (136, T.layer), (144, a + BitVec.ofNat 64 (76800 * (x.M.n t / 2))), (152, BitVec.ofNat 64 (x.M.seg t)), (160, T.build)] := by
+  obtain ⟨t1, -, -, -, t5, -, -⟩ := hx.task ht
+  have m1 := h.body.mem
+  obtain ⟨w0, w8, -⟩ := (hx.writeR (some a)).2 _ _ m1
+  generalize hE2 : wenv m [(x.B, x.F), (x.E.fold, 80), (x.E.write, 16)] [1, 2] 0 = E2
+  have na : ((Sym.reg .rax).eval E2).toNat = x.M.n t := by rw [← hE2]; exact (congrArg _ h.rax).trans ((BitVec.toNat_ofNat _ _).trans (by omega))
+  have vb : (Sym.load 2 0 8).eval E2 = T.build := hE2 ▸ ldW (b := x.E.write) rfl w0
+  have vl : (Sym.load 2 8 8).eval E2 = T.layer := hE2 ▸ ldW (b := x.E.write) rfl w8
+  have va : (Sym.load 0 16 8).eval E2 = a := hE2 ▸ m1.load (by simp [lNum, lLoop])
+  have vr : (Sym.bin .shr .W64 (.load 0 64 8) (.lit 1)).eval E2 = BitVec.ofNat 64 (x.M.r0 t / 2) :=
+    RowsSums.nv_shr (x := x.M.r0 t) (show (Sym.load 0 64 8).eval E2 = _ from hE2 ▸ m1.load (by simp [lNum])) t5 (by decide)
+  have ve : (Sym.bin .add .W64 (.load 0 16 8) (.bin .mul .W64 (.bin .shr .W64 (.bin .mulhi .W64 (.lit 7870610804782742023) (.bin .mul .W64 (.reg .rax) (.lit 4800))) (.lit 12))
+      (.lit 76800))).eval E2 = a + BitVec.ofNat 64 (76800 * (x.M.n t / 2)) := by
+    have ea : (Sym.reg .rax).eval E2 = BitVec.ofNat 64 (x.M.n t) := BitVec.eq_of_toNat_eq (by rw [na, BitVec.toNat_ofNat]; omega)
+    rw [show ∀ p q : Sym, (Sym.bin .add .W64 p q).eval E2 = p.eval E2 + q.eval E2 from fun p q ↦ by simp only [Sym.eval, BinOp.apply, low_W64, ext_W64], va]
+    refine congrArg (a + ·) ?_
+    simp only [Sym.eval] at ea ⊢
+    rw [ea]
+    rcases t1 with e | e <;> rw [e] <;> decide
+  exact ⟨rfl, BitVec.eq_of_toNat_eq (by rw [na, BitVec.toNat_ofNat]; omega), rfl, vr, rfl, hE2 ▸ h.rsi, rfl, vl, rfl, ve, rfl, hE2 ▸ h.r15, rfl, vb, trivial⟩
+
+/-- **From the counted task to its first block.** -/
+theorem blk0_go (hx : TOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed ProverSumsClosure1.code k) (ht : t < x.c.stop) {s1 : MachineState} (hpc : s1.pc = Host.addrOf (k + 100))
+    (h : TaskNum x a v t s1.data) : Eventually (x.tr bs) (fun s ↦ s.pc = Host.addrOf (k + 123) ∧ BlkSt x T a v t 0 s.data) s1 := by
+  obtain ⟨-, -, -, g4, g5, -, -, -, -⟩ := hx.toOk.task ht
+  obtain ⟨t1, t2, t3, -, -, -, -⟩ := hx.task ht
+  have hle := Nat.le_of_lt ht
+  obtain ⟨RF, eF⟩ := hx.toOk.foldR (some a)
+  obtain ⟨RW, eW⟩ := hx.writeR (some a)
+  have m1 := h.body.mem
   obtain ⟨-, -, -, f3, -⟩ := eF _ _ m1
-  obtain ⟨w0, w8, -⟩ := eW _ _ m1
   have W2 : Win (x.rd bs) (x.wr bs) s1.data.dmem [(x.B, x.F), (x.E.fold, 80), (x.E.write, 16)] [1, 2] :=
     m1.win hx.toOk hb.opt (rs := [(.loc, x.B, x.F), (.fix, x.E.fold, 80), (.fix, x.E.write, 16)]) ⟨hx.toOk.locR, RF, RW, trivial⟩ rfl
   let E2 := wenv s1.data [(x.B, x.F), (x.E.fold, 80), (x.E.write, 16)] [1, 2] 0
   have hE2 : wenv s1.data [(x.B, x.F), (x.E.fold, 80), (x.E.write, 16)] [1, 2] 0 = E2 := rfl
-  have hm2 : Match E2 s100 s1.data := match_ofMachine_ro ⟨hx.hF.symm, rfl, rfl, trivial⟩ ⟨hsp, hbx.trans (ptr0 _).symm, trivial⟩ trivial trivial
+  have hm2 : Match E2 s100 s1.data := match_ofMachine_ro ⟨hx.hF.symm, rfl, rfl, trivial⟩ ⟨h.rsp, h.rbx.trans (ptr0 _).symm, trivial⟩ trivial trivial
     ⟨(show (Sym.load 1 24 8).eval E2 = _ from ldW (b := x.E.fold) rfl f3).trans (ptr0 _).symm, trivial⟩
-  have na : ((Sym.reg .rax).eval E2).toNat = x.M.n t := hax
+  have na : ((Sym.reg .rax).eval E2).toNat = x.M.n t := (congrArg _ h.rax).trans ((BitVec.toNat_ofNat _ _).trans (by omega))
   have hg4 : 4800 * x.M.group < 2 ^ 64 := by omega
-  have nL : ((Sym.load 0 8 8).eval E2).toNat = 4800 * x.M.group := m1.loadN (by simp [lLoop]) hg4
-  have hb2 : Body x a (_ ++ lLoop x a t) v t s1.data.dmem := ⟨m1, b1.slot, b1.tab⟩
-  refine W2.walk hx.toOk.lift hp w100 (ret := 0) h3 hm2 (by ats) ⟨fun s ⟨k1, c1, k3⟩ ↦ ?_, fun s ⟨k1, c1, k3⟩ ↦ ?_, fun s ⟨k1, c1, k3⟩ ↦ ?_, trivial⟩
+  have nL : ((Sym.load 0 8 8).eval E2).toNat = 4800 * x.M.group := m1.loadN (by simp [lNum, lLoop]) hg4
+  refine W2.walk hx.toOk.lift hp w100 (ret := 0) hpc hm2 (by ats) ⟨fun s ⟨k1, c1, k3⟩ ↦ ?_, fun s ⟨k1, c1, k3⟩ ↦ ?_, fun s ⟨k1, c1, k3⟩ ↦ ?_, trivial⟩
   · ev [hE2, na, nL] at c1
     omega
   · ev [hE2, na, nL] at c1
     omega
-  · obtain ⟨b3, -⟩ := hb2.walk hx.toOk hb (l' := [(128, x.E.liveP), (56, x.E.groupF)] ++ lLoop x a t) hle (rs := [(.fix, x.E.fold, 80), (.fix, x.E.write, 16)])
+  · obtain ⟨b3, -⟩ := h.body.walk hx.toOk hb (l' := [(128, x.E.liveP), (56, x.E.groupF)] ++ lLoop x a t) hle (rs := [(.fix, x.E.fold, 80), (.fix, x.E.write, 16)])
       ⟨hx.toOk.locR, RF, RW, trivial⟩ W2.wf k1 (lim := [(0, 24, 32), (0, 64, 72), (0, 120, 128), (0, 136, 168)]) (by decide +kernel) (by rw [hx.hF]; rfl)
-      (fun w h ↦ by simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.mem_cons] at h ⊢; tauto)
+      (fun _ h ↦ (List.Sublist.cons_cons _ (.cons_cons _ (.cons _ (.refl _)))).mem h)
       (by rw [hx.hF]; simp [lLoop]) (fun κ hκ ↦ by cases κ <;> first | rfl | exact absurd rfl hκ)
-    have vb : (Sym.load 2 0 8).eval E2 = T.build := ldW (b := x.E.write) rfl w0
-    have vl : (Sym.load 2 8 8).eval E2 = T.layer := ldW (b := x.E.write) rfl w8
-    have va : (Sym.load 0 16 8).eval E2 = a := m1.load (by simp [lLoop])
-    have vr : (Sym.bin .shr .W64 (.load 0 64 8) (.lit 1)).eval E2 = BitVec.ofNat 64 (x.M.r0 t / 2) :=
-      RowsSums.nv_shr (x := x.M.r0 t) (show (Sym.load 0 64 8).eval E2 = _ from m1.load (by simp)) t5 (by decide)
-    have ve : (Sym.bin .add .W64 (.load 0 16 8) (.bin .mul .W64 (.bin .shr .W64 (.bin .mulhi .W64 (.lit 7870610804782742023) (.bin .mul .W64 (.reg .rax) (.lit 4800))) (.lit 12))
-        (.lit 76800))).eval E2 = a + BitVec.ofNat 64 (76800 * (x.M.n t / 2)) := by
-      have ea : (Sym.reg .rax).eval E2 = BitVec.ofNat 64 (x.M.n t) := BitVec.eq_of_toNat_eq (by rw [na, BitVec.toNat_ofNat]; omega)
-      rw [show ∀ p q : Sym, (Sym.bin .add .W64 p q).eval E2 = p.eval E2 + q.eval E2 from fun p q ↦ by simp only [Sym.eval, BinOp.apply, low_W64, ext_W64], va]
-      refine congrArg (a + ·) ?_
-      simp only [Sym.eval] at ea ⊢
-      rw [ea]
-      rcases t1 with e | e <;> rw [e] <;> decide
-    have m3 := put_words hx b3.mem rfl k1 (ws := ws100) (vs := [(24, BitVec.ofNat 64 (x.M.n t)), (64, BitVec.ofNat 64 (x.M.r0 t / 2)), (120, BitVec.ofNat 64 (t % x.M.tasks)),
-      (136, T.layer), (144, a + BitVec.ofNat 64 (76800 * (x.M.n t / 2))), (152, BitVec.ofNat 64 (x.M.seg t)), (160, T.build)]) (by decide +kernel)
-      ⟨rfl, BitVec.eq_of_toNat_eq (by rw [na, BitVec.toNat_ofNat]; omega), rfl, vr, rfl, (st1 .rsi (by simp)).trans h.rsi, rfl, vl, rfl, ve, rfl, (st1 .r15 (by simp)).trans h.r15, rfl, vb,
-        trivial⟩
+    have m3 := put_words hx b3.mem rfl k1 (ws := ws100) (by decide +kernel) (blk0_vals hx ht h)
     have st2 := stays_at k1 (L := [.rbp, .r15]) (by decide +kernel)
-    refine .done _ ⟨k3, ⟨⟨k1.regs .rsp (.ptr 0 8) (by decide +kernel), k1.df.trans (h1.df.trans h.df), (st2 _ (by simp)).trans ((st1 _ (by simp)).trans h.rbp),
-      m3.sub fun w hw ↦ ?_, b3.slot, b3.tab⟩, fun i hi ↦ absurd hi (by omega), ?_, k1.regs .r14 (.lit 0) (by decide +kernel), (st2 _ (by simp)).trans ((st1 _ (by simp)).trans h.r15),
-      (k1.regs .rcx _ (by decide +kernel)).trans vl⟩⟩
-    · simp only [lBlk, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.mem_cons] at hw ⊢
-      tauto
-    · exact (k1.regs .rbx _ (by decide +kernel)).trans (va.trans (BitVec.add_zero _).symm)
+    refine .done _ ⟨k3, ⟨⟨k1.regs .rsp (.ptr 0 8) (by decide +kernel), k1.df.trans h.df, (st2 _ (by simp)).trans h.rbp,
+      m3, b3.slot, b3.tab⟩, fun i hi ↦ absurd hi (by omega), ?_, k1.regs .r14 (.lit 0) (by decide +kernel), (st2 _ (by simp)).trans h.r15,
+      (k1.regs .rcx (.load 2 8 8) (by decide +kernel)).trans (ldW (b := x.E.write) rfl (eW _ _ m1).2.1)⟩⟩
+    exact (k1.regs .rbx (.load 0 16 8) (by decide +kernel)).trans ((m1.load (v := a) (by simp [lNum, lLoop])).trans (BitVec.add_zero _).symm)
+
+
+/-- **From the divided task to its first block.** -/
+theorem start_go (hx : TOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed ProverSumsClosure1.code k) (ht : t < x.c.stop) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 87))
+    (h : TaskDiv x a v t st.data) : Eventually (x.tr bs) (fun s ↦ s.pc = Host.addrOf (k + 123) ∧ BlkSt x T a v t 0 s.data) st :=
+  (num_go hx hb hp ht hpc h).bindR fun _ ⟨p1, h1⟩ ↦ blk0_go hx hb hp ht p1 h1
 
 end
 
