@@ -427,6 +427,36 @@ theorem runPre : RunPre (h.site.call (2 ^ (N - deep) / 8)) (rbX N start deep max
   exact h.reb.toArmPre.cnt.of_agree fun j hj => h.site.since.keeps h.site.pre h.site.wr
     (h.site.more.argByte _ (inRange_ofNat hj (by decide)))
 
+/-- The number of batches is a task count. -/
+theorem batches : 2 ^ (N - deep) / 8 ≤ 2 ^ 62 := by
+  have hN63 := h.reb.N_le
+  have := Nat.pow_le_pow_right (n := 2) (by decide) (show N - deep ≤ 63 by omega)
+  omega
+
+/-- RSP at 583. -/
+theorem rsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 608 + 8#64 := by
+  refine (h.cut.m.regs .rsp (.ptr 0 8) rfl).trans ?_
+  show (nT.envAt k g st1.data).base 0 + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 608 + 8#64
+  rw [Env.base_eq (show (nT.envAt k g st1.data).regions[0]? = some (g 17, 616) from rfl), base17 h.cut]
+  rfl
+
+/-- **The store that opens the dispatch is reached** from 583, with two batches and two threads or more. -/
+theorem opened {kb ka kf kr kl N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.dmem (reg m0 .rsi) ev tb N)
+    (hE : RowsEnv rt S cell (sc.tbs 0) sc.off ka kf kr N0 Sd Sc)
+    (hkb : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure02.code kb)
+    (hkl : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.StageFill.code kl)
+    (hent : Kraken.label! runSite.tramp = Host.addrOf (kb + 0)) (hT : 2 ≤ T) (hn : 2 ≤ 2 ^ (N - deep) / 8) :
+    Eventually (step1 Host.exe) (fun o => ∃ σ' m1,
+      ProverX64V3Clmul.Ntt.RowsDisp.PoolSite runSite (h.site.call (2 ^ (N - deep) / 8)) sc.lines σ' m1 ∧
+      o.pc = Host.addrOf (k + runSite.opens) ∧
+      ProverX64V3Clmul.Ntt.RowsDisp.Opened runSite (h.site.call (2 ^ (N - deep) / 8)) m1 o.data) st1 := by
+  have hO : ∀ q, (rbX N start deep maxG nl n msg ps m0 cs ev tb g).Out q →
+      ∃ b ∈ rbL ps N deep n L g, InRange b.1 b.2 q := out_mem
+  exact ProverX64V3Clmul.Ntt.RowsDisp.run_opened hp (h.site.site h.batches (by decide))
+    (h.site.since.taskOk h.site.pre h.site.more) (h.site.since.headOk h.site.pre h.site.more h.site.wr)
+    (h.rbJob hN hkb hE.reserve hE.grow hE.register hkl hE.layers hent) (h.site.outOk hO) (h.site.outRo (by decide) hO)
+    hE.tlsStack hE.tls hE.lib h.cut.pc rfl h.rsp h.rebT.df h.runPre hT hn
+
 /-- **The dispatch runs** from 583 to 729, or to a failed allocation, or to the C library's `abort` where a claim on a worker registers a destructor. -/
 theorem run {kb ka kf kr kl N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.dmem (reg m0 .rsi) ev tb N)
     (hE : RowsEnv rt S cell (sc.tbs 0) sc.off ka kf kr N0 Sd Sc)
@@ -436,27 +466,20 @@ theorem run {kb ka kf kr kl N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.
     (hb2 : rt.budget + N0 + 368 ≤ Sd) (hb3 : 504 ≤ Sd) :
     Eventually (step1 Host.exe) (fun st => MemoryAbort st ∨ RunEnd (h.site.call (2 ^ (N - deep) / 8))
       (rbX N start deep maxG nl n msg ps m0 cs ev tb g) k st1.data st) st1 := by
-  have hnt : 2 ^ (N - deep) / 8 ≤ 2 ^ 62 := by
-    have hN63 := h.reb.N_le
-    have := Nat.pow_le_pow_right (n := 2) (by decide) (show N - deep ≤ 63 by omega)
-    omega
   have hO : ∀ q, (rbX N start deep maxG nl n msg ps m0 cs ev tb g).Out q →
       ∃ b ∈ rbL ps N deep n L g, InRange b.1 b.2 q := out_mem
-  refine (ProverX64V3Clmul.Ntt.RowsDisp.run_dispatch hp (h.site.site hnt (by decide))
+  exact (ProverX64V3Clmul.Ntt.RowsDisp.run_dispatch hp (h.site.site h.batches (by decide))
     (h.site.since.taskOk h.site.pre h.site.more) (h.site.since.headOk h.site.pre h.site.more h.site.wr)
     (h.rbJob hN hkb hE.reserve hE.grow hE.register hkl hE.layers hent) (h.site.outOk hO) (h.site.outRo (by decide) hO)
-    (h.site.argOk hO) hE.tlsStack hE.claimStack hb1 hb2 hb3 hE.tls hE.lib hE.drain h.cut.pc rfl ?_ h.rebT.df h.runPre).mono
+    (h.site.argOk hO) hE.tlsStack hE.claimStack hb1 hb2 hb3 hE.tls hE.lib hE.drain h.cut.pc rfl h.rsp h.rebT.df h.runPre).mono
       fun st hst => hst.imp (.imp_left fun hc => (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
       .of_alloc fun h => .of_raw h.1 h.2) id
-  refine (h.cut.m.regs .rsp (.ptr 0 8) rfl).trans ?_
-  show (nT.envAt k g st1.data).base 0 + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 608 + 8#64
-  rw [Env.base_eq (show (nT.envAt k g st1.data).regions[0]? = some (g 17, 616) from rfl), base17 h.cut]
-  rfl
 
 end RbSite
 
 end
 
+#guard_axioms RbSite.opened
 #guard_axioms RbSite.run
 
 end

@@ -50,12 +50,15 @@ job, which takes the inline path without opening the gate. Results belong to the
 caller, outside runtime-owned bytes in the library view and unchanged by late worker
 activity without a new dispatch. The caller must supply `expected` from the job's
 semantics, not choose it after the run.
+
+`Stp` is the set of stops that a claim may reach (`StopsOk`), as the `handle_alloc_error` of a refused allocation;
+it is empty for a job whose claims never stop.
 -/
 def joinedDispatchRelease [Host] {code : List Directive} {K : DispSite}
     (D : DispCode code K) (k n S : Nat) (c : DispCtx) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (before : DataMem) (m : MachineData) (o : MachineState)
     (offs : List Nat) (kn : List (Reg64 × Nat)) (priv : BitVec 64 → Prop)
-    (J : MachineState → Prop) (μ : MachineState → Nat) (out : BitVec 64)
+    (J : MachineState → Prop) (μ : MachineState → Nat) (Stp : MachineState → Prop) (out : BitVec 64)
     (expected : List UInt8) : Prop :=
   let p := c.X.p
   let wp := c.X.wp
@@ -109,13 +112,14 @@ def joinedDispatchRelease [Host] {code : List Directive} {K : DispSite}
   (∀ a, (w, a) ∈ tb → ∀ t d, Quiet.Sat ctx t a d →
     rspOf d = c.base + 16#64 ∧ reg d D.pR = p ∧
     (∀ r ∈ K.itRegs, reg d r = c.X.it) ∧ (∀ r ∈ K.lockRegs, reg d r = lock)) →
+  StopsOk Stp →
   (∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
     let W := dispOf c.rt S T c.X.tbs c.X.off job c.X.cell σ lines 0 m ctx.Slot priv
-      (fun _ ↦ False) stk mem
+      Stp stk mem
     W.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot),
       Safe W (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
         ∀ σ' d', Late c.rt T wp c.X.tbs γ.rt d σ' d' → post { γ with rt := σ' } d') Inv fp) →
-  Eventually (step1 Host.exe) (fun u ↦
+  Eventually (step1 Host.exe) (fun u ↦ Stp u ∨
     u.pc = Host.addrOf (k + D.un) ∧
     WordAt u.data.dmem lock 4 1 ∧ WordAt u.data.dmem c.X.it 1 1 ∧
     ∃ j < entryClosed, Waited p j u.data.dmem ∧ ∃ σ' ls, result σ' u.data.dmem ∧
@@ -136,10 +140,10 @@ def joinedDispatchReleaseAt [Host] {code : List Directive} {K : DispSite}
     (D : DispCode code K) (k n S : Nat) (c : DispCtx) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (before : DataMem) (m : MachineData) (o : MachineState)
     (offs : List Nat) (kn : List (Reg64 × Nat)) (priv : BitVec 64 → Prop)
-    (J : MachineState → Prop) (μ : MachineState → Nat) (out : BitVec 64)
+    (J : MachineState → Prop) (μ : MachineState → Nat) (Stp : MachineState → Prop) (out : BitVec 64)
     (expected : List UInt8) : Prop :=
   ¬ DispatchStatics c.X.cell c.X.it →
-    joinedDispatchRelease D k n S c σ lines before m o offs kn priv J μ out expected
+    joinedDispatchRelease D k n S c σ lines before m o offs kn priv J μ Stp out expected
 
 end
 
