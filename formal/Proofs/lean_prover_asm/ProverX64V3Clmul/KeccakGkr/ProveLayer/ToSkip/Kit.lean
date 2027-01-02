@@ -112,12 +112,12 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.blockReg (he : LEntry 
     fun _ hq hin ↦ (h.blockKeep he hb hq).2.2 (he.frameOk.1.frame_stk hin)⟩
 
 /-- **After a callee that writes only its stack and the frame's `n` bytes from `o`.** -/
-theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.wrote (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Si ≤ 32760) {o n : Nat} (ho : o + n ≤ 74480)
+theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.wrote (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) {o n : Nat} (ho : o + n ≤ 74480)
     (hk : Kept d.dmem d'.dmem) (hs : SameOutside d.dmem d'.dmem fun q ↦ InRange (c.l + BitVec.ofNat 64 o) n q ∨ scratch d Si q) (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) :
     LRun c lines bl sp' pf' pv σc d' ∧ LSt c.dc 16 (KeepBut c σc d.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16), (o, o + n)] d σc d' := by
   have hst : ∀ q, (scratch d Si q ∨ InRange (c.l + BitVec.ofNat 64 o) n q) → scratchRet c.m0 c.N q := fun q hq ↦ he.stk_ret <| by
     rcases hq with hq | hq
-    · exact scratchRet_stk he.frameOk.1 hr (by have := he.frameOk.2; omega) (scratch_ret hq)
+    · exact scratchRet_stk he.frameOk.1 hr (he.fits hSi) (scratch_ret hq)
     · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       rw [add_add_ofNat]
       exact he.frameOk.1.frame_stack (o := o + i) (show o + i < 74480 by omega)

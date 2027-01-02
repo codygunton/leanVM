@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 `value_run`: from the return of `mu_at` (`PointCut`, 1282) to the call of `calloc` before 1417 (`ValueCut`). The instance weights go to their slots, the claim's value is the product polynomial at `s` (the loop at
 1358, `HL.loop`), and the operands of a product by `s` go to the frame.
 
-- `Row.LayerEntry.blocks`: the witness that the row names holds the specification's masks;
+- `Row.LayerEntry.masks`: the witness that the row names holds the specification's masks;
 - `value_point`: the product polynomial at `s` is the value of the specification's state.
 -/
 
@@ -113,7 +113,7 @@ theorem L1_ok [Kraken.Labels] : L1.Ok code jumpTargets := by
 /-! ## The value at the point -/
 
 /-- **The witness that the row names holds the specification's masks.** -/
-theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.LayerEntry.blocks [Kraken.Labels] {rt : Runtime} {S off d : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData} (h : Row.LayerEntry rt S tb cell off a d m0) :
+theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.LayerEntry.masks [Kraken.Labels] {rt : Runtime} {S off d : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData} (h : Row.LayerEntry rt S tb cell off a d m0) :
     5 ≤ packLog a.steps ∧ ProverAsm.Model.KeccakGkr.Layer.BlocksHold (layerView a.witness) d (packLog a.steps) (layerMasks a.word (packLog a.steps) (11 - d)) := by
   obtain ⟨inputs, hsize, hw⟩ := h.column
   obtain ⟨hP, hn⟩ := packLog_spec a.steps
@@ -213,7 +213,7 @@ theorem value_run (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (
   refine P0.toAtL.walk hp he (P0.run.tRegs he P0.rsp P0.df hfs) (ret := (Host.addrOf (k + 1358)).toBitVec)
     (P0.run.tMatch he P0.rsp P0.df hfs (by decide) (fun _ h ↦ absurd h List.not_mem_nil) fun _ h ↦ absurd h List.not_mem_nil) (T := toLoop) rfl w1282 trivial fun s1 W1 ↦ ?_
   have P1 : Pl k c lines P.blocks sp pf pv σc 1358 keptV P.blocks st.data.dmem s1 :=
-    P0.step he (W1.at he P0.toAtL (fun q h ↦ (noHeap rfl h).elim) rfl rfl) W1.lst (by decide) hL fun q _ ↦ ⟨id, fun h ↦ noHeap rfl h⟩
+    P0.step he (W1.at he P0.toAtL (fun q h ↦ (noHeap rfl h).elim) (.inl rfl) rfl) W1.lst (by decide) hL fun q _ ↦ ⟨id, fun h ↦ noHeap rfl h⟩
   have mw := muWords_mem
   have slots : ∀ i < 12, SplitAt s1.data.dmem (lf m0 (muSlots.getD i (0, 0)).1) (lf m0 (muSlots.getD i (0, 0)).2) (muOf x.s i) := fun i hi ↦ by
     obtain ⟨m1, m2, m3⟩ := mu i (by omega)

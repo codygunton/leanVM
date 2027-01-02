@@ -47,7 +47,7 @@ public section
 variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {Si : Nat}
 
 /-- Bytes off the callee's stack are apart from it. -/
-theorem LRun.stackApart (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Si ≤ 32760) {a : BitVec 64} {n : Nat} (hn : NoWrap a n) (h0 : 0 < n)
+theorem LRun.stackApart (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Fits c Si) {a : BitVec 64} {n : Nat} (hn : NoWrap a n) (h0 : 0 < n)
     (hoff : ∀ q, InRange a n q → ¬scratchRet d Si q) : Apart a n (rspOf d - BitVec.ofNat 64 Si) (Si + 8) := by
   obtain ⟨⟨⟨a1, a2, -⟩, -⟩, -, -⟩ := h.callPre he hr hdf hSi
   have hN : NoWrap (rspOf d - BitVec.ofNat 64 Si) (Si + 8) := by
@@ -58,7 +58,7 @@ theorem LRun.stackApart (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (
   exact apartB (a := (a, n)) (b := (_, _)) hn hN h0 (Nat.succ_pos _) fun q h1 h2 ↦ hoff q h1 h2
 
 /-- A range of the frame from the offset `16` on: mapped, no wrap, apart from the callee's stack. -/
-theorem LRun.frameArg (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Si ≤ 32760) {o n : Nat} (h16 : 16 ≤ o) (h0 : 0 < n) (ho : o + n ≤ 74480) :
+theorem LRun.frameArg (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Fits c Si) {o n : Nat} (h16 : 16 ≤ o) (h0 : 0 < n) (ho : o + n ≤ 74480) :
     Mapped d.dmem (c.l + BitVec.ofNat 64 o) n ∧ NoWrap (c.l + BitVec.ofNat 64 o) n ∧ Apart (c.l + BitVec.ofNat 64 o) n (rspOf d - BitVec.ofNat 64 Si) (Si + 8) := by
   have hfr := he.frameOk.1
   have L := h.lst he (r := 8) hr hdf
@@ -71,14 +71,14 @@ theorem LRun.frameArg (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr
   refine ⟨fun i hi ↦ by rw [add_add_ofNat]; exact (L.frameAt (o := o + i) (by omega)).1, hnw, h.stackApart he hr hdf hSi hnw h0 fun q hq hs ↦ ?_⟩
   obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
   rw [add_add_ofNat] at hs
-  exact L.offScratch (by have := he.frameOk.2; omega) (by omega) (by omega) hs
+  exact L.offScratch (he.fits hSi) (by omega) (by omega) hs
 
 /-- Tables of the linked file, as a callee asks for them. -/
-theorem LRun.tablesAt (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Si ≤ 32760) {ts : List (Label × List UInt8)}
+theorem LRun.tablesAt (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Fits c Si) {ts : List (Label × List UInt8)}
     (hts : ts ⊆ proveImageAll.tables) (hpos : ∀ t ∈ ts, 0 < t.2.length) : TablesAt d Si ts := fun t ht ↦ by
   have K := h.const he (hts ht)
   refine ⟨⟨K.bytes, (he.image.1.table t (hts ht)).2⟩, fun i hi ↦ by rw [K.bytes i hi]; rfl, K.noWrap, h.stackApart he hr hdf hSi K.noWrap (hpos t ht) fun q hq hs ↦ (K.off q hq).1 (he.stk_ret ?_)⟩
-  exact scratchRet_stk he.frameOk.1 hr (by have := he.frameOk.2; omega) hs
+  exact scratchRet_stk he.frameOk.1 hr (he.fits hSi) hs
 
 /-- A range of the frame is apart from the tables. -/
 theorem LRun.frameTables (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {o n : Nat} (h16 : 16 ≤ o) (h0 : 0 < n) (ho : o + n ≤ 74480)
@@ -114,23 +114,23 @@ omit [Kraken.Labels] in
 theorem rmfe_emb : (ProverAsm.Statement.KeccakGkr.rmfeBytes.drop 2048).take 64 = Layer.MuAt.embBytes ∧ ProverAsm.Statement.KeccakGkr.rmfeBytes.length = 2116 ∧ Layer.MuAt.embBytes.length = 64 := by decide +kernel
 
 /-- A table of the linked file as an area that a callee reads, its first `n` bytes. -/
-theorem LRun.tableArea (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Si + powersFrame ≤ 32760) {t : Label × List UInt8}
+theorem LRun.tableArea (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Fits c (Si + powersFrame)) {t : Label × List UInt8}
     (ht : t ∈ proveImageAll.tables) {n : Nat} (h0 : 0 < n) (hn : n ≤ t.2.length) : Area Si σc d (addrOf t.1) n := by
   have K := h.const he ht
   have sub : ∀ q, InRange (addrOf t.1) n q → InRange (addrOf t.1) t.2.length q := fun q hq ↦ Nat.lt_of_lt_of_le hq hn
   have hnw : NoWrap (addrOf t.1) n := Nat.le_trans (Nat.add_le_add_left hn _) K.noWrap
   refine ⟨fun i hi ↦ (by have := K.bytes i (by omega); show (d.dmem.get? ((Kraken.label! t.1).toBitVec + _)).isSome = true; rw [this]; rfl), hnw, Or.symm (h.stackApart he hr hdf hSi hnw h0 fun q hq hs ↦ (K.off q (sub q hq)).1 (he.stk_ret ?_)),
     fun i hi ho ↦ (K.off _ (sub _ (inRange_of_lt _ hi))).2.1 (.inl ho)⟩
-  exact scratchRet_stk he.frameOk.1 hr (by have := he.frameOk.2; omega) hs
+  exact scratchRet_stk he.frameOk.1 hr (he.fits hSi) hs
 
 /-- A range of the frame as an area that a callee reads or writes. -/
-theorem LRun.frameArea (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Si + powersFrame ≤ 32760) {o n : Nat} (h16 : 16 ≤ o) (h0 : 0 < n)
+theorem LRun.frameArea (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Fits c (Si + powersFrame)) {o n : Nat} (h16 : 16 ≤ o) (h0 : 0 < n)
     (ho : o + n ≤ 74480) : Area Si σc d (c.l + BitVec.ofNat 64 o) n := by
   obtain ⟨a1, a2, a3⟩ := h.frameArg he hr hdf hSi h16 h0 ho
   exact ⟨a1, a2, Or.symm a3, fun i hi ↦ by rw [add_add_ofNat]; exact ((h.lst he (r := 8) hr hdf).frameAt (o := o + i) (by omega)).2⟩
 
 /-- The GOT slots of some of the runtime's functions, as a callee asks for them. -/
-theorem LRun.gotAt (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Si ≤ 32760) {syms : List Label} (hs : ∀ l ∈ syms, l ∈ runtimeSyms) (hd : syms.Nodup) :
+theorem LRun.gotAt (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Fits c Si) {syms : List Label} (hs : ∀ l ∈ syms, l ∈ runtimeSyms) (hd : syms.Nodup) :
     GotAt d Si [] syms := by
   have hg := h.frame.2.2.2.2.2.1
   have hsy : Std.Symm fun l l' : Label ↦ Apart (gotAddr l) 8 (gotAddr l') 8 := ⟨fun _ _ h ↦ h.symm⟩
@@ -138,7 +138,7 @@ theorem LRun.gotAt (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : 
   obtain ⟨h1, h2, -⟩ := hg.1 l (hs l hl)
   refine ⟨bytesAt_of_word h1, h2, h.stackApart he hr hdf hSi h2 (by decide) fun q hq hs' ↦ ?_, fun _ ha ↦ absurd ha List.not_mem_nil⟩
   obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
-  exact (h.got_off he (hs l hl) hi).1 (he.stk_ret (scratchRet_stk he.frameOk.1 hr (by have := he.frameOk.2; omega) hs'))
+  exact (h.got_off he (hs l hl) hi).1 (he.stk_ret (scratchRet_stk he.frameOk.1 hr (he.fits hSi) hs'))
 
 end
 
@@ -147,7 +147,7 @@ public section
 variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState} {Si : Nat} {R : MachineState → Prop}
 
 /-- **A call of `E::square`** of the element at the frame's offset `p`, its result at `o`. -/
-theorem LRun.square (hsq : ESquareSpec Si) (hSi : Si ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
+theorem LRun.square (hsq : ESquareSpec Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! eSquareLabel) {o p : Nat} (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 o) (hsi : reg st.data .rsi = c.l + BitVec.ofNat 64 p) (ho : 16 ≤ o ∧ o + 24 ≤ 74480)
     (hp : 16 ≤ p ∧ p + 24 ≤ 74480) {x : E} (hx : ElemAt st.data.dmem (c.l + BitVec.ofNat 64 p) x)
     (cont : ∀ st', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LRun c lines bl sp' pf' pv σc st'.data →
@@ -166,7 +166,7 @@ theorem LRun.square (hsq : ESquareSpec Si) (hSi : Si ≤ 32760) (he : LEntry c) 
   exact cont st' h1 (fun r hr ↦ hsv.1 r hr) a1 a2 (.of_bytes (by have := hv.2; rwa [List.flatMap_singleton] at this))
 
 /-- **A call of `<E as Mul>::mul`** of the element at the frame's offset `p` and the element `y` at `b`, a constant, its result at `o`. -/
-theorem LRun.mul (hmul : EMulSpec Si) (hSi : Si ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
+theorem LRun.mul (hmul : EMulSpec Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! eMulLabel) {o p : Nat} (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 o) (hsi : reg st.data .rsi = c.l + BitVec.ofNat 64 p) (ho : 16 ≤ o ∧ o + 24 ≤ 74480)
     (hp : 16 ≤ p ∧ p + 24 ≤ 74480) {x y : E} (hx : ElemAt st.data.dmem (c.l + BitVec.ofNat 64 p) x) (hy : ConstAt c bl pv σc st.data (reg st.data .rdx) y.toBytes)
     (cont : ∀ st', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LRun c lines bl sp' pf' pv σc st'.data →
@@ -179,21 +179,21 @@ theorem LRun.mul (hmul : EMulSpec Si) (hSi : Si ≤ 32760) (he : LEntry c) (h : 
     unfold EMulPre
     rw [hdi, hsi]
     exact ⟨(h.callPre he hr hdf hSi).1.1, h.tablesAt he hr hdf hSi clmul_image (by decide), ⟨fp.2.1, by rw [List.flatMap_singleton]; exact hx.bytes⟩, ⟨hy.noWrap, by rw [List.flatMap_singleton]; exact hy.bytes⟩,
-      fo.1, fo.2, fp.2, hy.noWrap, h.stackApart he hr hdf hSi hy.noWrap (by decide) fun q hq hs ↦ (hy.off q hq).1 (he.stk_ret (scratchRet_stk he.frameOk.1 hr (by have := he.frameOk.2; omega) hs))⟩
+      fo.1, fo.2, fp.2, hy.noWrap, h.stackApart he hr hdf hSi hy.noWrap (by decide) fun q hq hs ↦ (hy.off q hq).1 (he.stk_ret (scratchRet_stk he.frameOk.1 hr (he.fits hSi) hs))⟩
   refine Eventually.bind ((hmul x y).apply hpc hpre) fun st' ⟨h1, h2, hsv, hv, hs, hdf'⟩ ↦ ?_
   rw [hdi] at hv hs
   obtain ⟨a1, a2⟩ := h.wrote he hr hdf hSi ho.2 hsv.2 hs h2 (hdf'.trans hdf)
   exact cont st' h1 (fun r hr ↦ hsv.1 r hr) a1 a2 (.of_bytes (by have := hv.2; rwa [List.flatMap_singleton] at this))
 
 /-- **A call of `mu_at`** on the element at the frame's offset `p`, its 16 weights at `o`. Its other end is a failed allocation. -/
-theorem LRun.muAt (hmu : MuAtAt c.rt Si) (hSi : Si + muFrame + powersFrame ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64)
+theorem LRun.muAt (hmu : MuAtAt c.rt Si) (hSi : Fits c (Si + muFrame + powersFrame)) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64)
     (hdf : st.data.df = false) (hpc : st.pc = Kraken.label! muAtLabel) {o p : Nat} (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 o) (hsi : reg st.data .rsi = c.l + BitVec.ofNat 64 p)
     (ho : 16 ≤ o ∧ o + 384 ≤ 74480) (hp : 16 ≤ p ∧ p + 24 ≤ 74480) (hop : o + 384 ≤ p ∨ p + 24 ≤ o) {x : E} (hx : ElemAt st.data.dmem (c.l + BitVec.ofNat 64 p) x)
     (hab : ∀ st', AllocAbort st' → Reaches st st' → R st')
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LRun c lines bl sp' pf' pv σ' st'.data →
       LSt c.dc 16 (KeepBut c σc st.data.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16), (o, o + 384)] st.data σ' st'.data →
       (ElemsAt st'.data.dmem (c.l + BitVec.ofNat 64 o) 16 fun i ↦ (keccakInstanceWeights x).getD i 0) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
-  have hN : Si + muFrame + powersFrame ≤ 32760 := hSi
+  have hN : Fits c (Si + muFrame + powersFrame) := hSi
   have fo := h.frameArea he hr hdf (Si := Si + muFrame) hN ho.1 (by decide : 0 < 384) ho.2
   have fp := h.frameArea he hr hdf (Si := Si + muFrame) hN hp.1 (by decide : 0 < 24) hp.2
   obtain ⟨t1, t2⟩ := List.cons_subset.mp powers_image
