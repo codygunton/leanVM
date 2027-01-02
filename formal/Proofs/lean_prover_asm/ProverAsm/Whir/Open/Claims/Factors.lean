@@ -319,7 +319,7 @@ theorem factors_all (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hmal : Ma
   have w32 := go_word hrs hl 32 (.var 20) (n := i) (by decide +kernel) (natW (by omega))
   have w128 := go_word hrs hl 128 (.ptr 1 0) (n := (claimPtr a i).toNat) (by decide +kernel) (congrArg BitVec.toNat (int0 _))
   have hdi : (reg z.data .rdi).toNat = 32 * a.μ := by rw [go_reg hl .rdi (.var 25) (by decide +kernel) rfl]; exact natW (by omega)
-  refine go_malloc (calls := calls) (more' := loopWords a pw) E hmal hSr B hc (by decide +kernel) rfl (fun _ h ↦ h) hl.2.2.1 (i := 2595) hl.2.2.2 (by decide +kernel) hdi (by omega) hz fun r σ2 hpc2 hsv _ hs2 hr2 hx ↦ ?_
+  refine go_malloc (calls := calls) (more' := loopWords a pw) E hmal hSr B hc (by decide +kernel) rfl (fun _ h ↦ h) hl.2.2.1 (i := 2595) hl.2.2.2 (malloc_site (by decide +kernel)) hdi (by omega) hz fun r σ2 hpc2 hsv _ hs2 hr2 hx ↦ ?_
   have w32' := hs2.word (by decide) (by decide) w32
   have w128' := hs2.word (by decide) (by decide) w128
   have sv : ∀ (g' : Reg64) (v : Sym) {x : BitVec 64}, calleeSaved g' = true → wT.S2.reg g' = some v → v.eval (tT.envAt k g st.data) = x → reg r.data g' = x := fun g' v _ hg h hx ↦ (hsv g' hg).trans (go_reg hl g' v h hx)
@@ -334,7 +334,7 @@ theorem factors_all (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hmal : Ma
   have hrs2 : tM.regions g2 = frameReg m0 openFrame 16 :: [] := rfl
   rcases hx with ⟨h0, hstop, B2⟩ | ⟨h0, hal, -, B2⟩
   · refine built_go (s0 := r) E B2 [] (fun _ hb ↦ (nomatch hb)) wM hrs2 trivial .nil hpc2 rfl ⟨rfl, r14, r12, rbp, r15, trivial⟩ ⟨word_in (n := 16) (B2.late (o := 72) (v := a.μ) (by simp [openLate])) (natW (by omega)), trivial⟩
-      trivial trivial trivial trivial ⟨rfl, trivial, trivial, trivial⟩ (.refl _) ⟨fun z2 hl2 hz2 _ ↦ .done _ (.inl (hstop z2 hz2 ⟨hl2.2.2.1, ?_⟩)), fun z2 hl2 _ _ ↦ ?_, fun z2 hl2 _ _ ↦ ?_, trivial⟩
+      trivial trivial trivial trivial ⟨rfl, trivial, trivial, trivial⟩ (.refl _) ⟨fun z2 hl2 hz2 _ ↦ .done _ (.inl (hstop z2 hz2 (.inl ⟨hl2.2.2.1, ?_⟩))), fun z2 hl2 _ _ ↦ ?_, fun z2 hl2 _ _ ↦ ?_, trivial⟩
     · rw [go_reg hl2 .rdi (.lit 8) (by decide +kernel) rfl]; show BitVec.ofNat 64 8 ≠ 0; decide
     · exact absurd h0 (of_decide_eq_false (zax.symm.trans hl2.2.1.2.1))
     · exact absurd h0 (of_decide_eq_false (zax.symm.trans hl2.2.1.2.1))
