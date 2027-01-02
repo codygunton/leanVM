@@ -212,7 +212,7 @@ theorem free_call : CallAt "free" (fun a => FreePre (wrt 64) 64 sT 64 a ∧ Call
 theorem realloc_call : CallAt "realloc" (fun a => RtPre (wrt 64) 64 sT a ∧ (reg a .rdi, 64) ∈ sT.live ∧ Mapped a.dmem (reg a .rdi) 64 ∧
       NoWrap (reg a .rdi) 64 ∧ (∀ i < 64, ¬ scratchRet a 64 (reg a .rdi + BitVec.ofNat 64 i)) ∧ 0 < (reg a .rsi).toNat ∧ CallRule a)
     (fun a m' => let p := reg a .rdi; let n := (reg a .rsi).toNat; let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost (wrt 64) 64 sT σ' (fun _ ↦ False) a m' ∧ σ'.live = sT.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost (wrt 64) 64 sT σ' (fun _ ↦ False) a m' ∧ σ'.live = sT.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel (wrt 64) 64 sT σ' (InRange p 64) (InRange p 64) a m' ∧ Handed 64 sT σ' (InRange p 64) a m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf a.dmem p (min 64 n)) ∧
           σ'.live = (q, n) :: sT.live.erase (p, 64))) ∧ HoleKept a m') ∧ m'.df = false) := by

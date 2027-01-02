@@ -74,7 +74,7 @@ after the 23 rounds of the first batch, at `post` with `fact mN 23`, is reached 
 theorem c202_premises : ∃ k g st, Placed ProverX64V3Clmul.Keccak.LanesFirstNonce.code k ∧ StackOk mN firstNonceStack ∧
     At2 k mN 24 Out0 H0 post (fact mN 23) g st := by
   obtain ⟨k, hk⟩ := placedS_Keccak_LanesFirstNonce
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ nomatch h) (⟨mN, Host.addrOf k⟩ : MachineState)
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) (⟨mN, Host.addrOf k⟩ : MachineState)
   obtain ⟨j, -, g, hA⟩ := NativeRustcX64.Eventually.along_trace
     (post_of_entry (tr := step1 Host.exe) (fun _ _ h ↦ h.step1) hk preN rangeN) ht (by rw [h0]; rfl) h0
   exact ⟨k, g, t j, hk, stackN, hA⟩
