@@ -43,7 +43,7 @@ def headT : Cut2 where
 
 def bufT : Cut2 where
   i := 34
-  ret := 84
+  ret := 5770
   rs := [(17, 3848), (19, 8), (20, 8), (21, 8)]
   regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r14, .var 22), (.rax, .var 23)]
   words := [⟨1, 0, 8, .lit 4⟩, ⟨2, 0, 8, .lit (2 ^ 63)⟩, ⟨3, 0, 8, .lit 8⟩]
