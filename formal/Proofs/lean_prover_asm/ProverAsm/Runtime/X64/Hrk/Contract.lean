@@ -169,7 +169,7 @@ def ReadFailed (V : Seen) (e : BitVec 64) : Prop :=
 
 /-- **The fallback device may not supply the bytes**: `GETRANDOM_AVAILABLE` is clear at the entry `m` or a `getrandom` in
 `V` fails so that std goes to the device, and an `open64` or a `read` in `V` fails. -/
-def NoDevice [Host] (V : Seen) (e : BitVec 64) (m : MachineData) : Prop :=
+def NoDevice [Kraken.Labels] (V : Seen) (e : BitVec 64) (m : MachineData) : Prop :=
   (WordAt m.dmem (Kraken.label! hrkAvail).toBitVec 1 0 ∨ FellBack V e) ∧ (OpenFailed V e ∨ ReadFailed V e)
 
 /-! ## The function's statement -/

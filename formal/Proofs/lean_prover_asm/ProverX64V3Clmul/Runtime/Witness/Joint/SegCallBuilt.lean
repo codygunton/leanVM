@@ -59,7 +59,7 @@ theorem seg_call_built_of (hw : ∀ σ d, HeapInv σ d 0x10300BD0 → rt.Inv σ 
       x program bl true m)
     (hi : HeapInv σ m.dmem Cells1216.bump0) (hbase : 0x20000000 + 2896 ≤ (rspOf m).toNat) (hT : TopologyAt T m.dmem)
     (h1 : program.decoded.prog.length = 1) (h2 : program.decoded.hints = []) (h3 : program.decoded.witness = []) (h4 : program.decoded.mainFrame = 0) (seg : Bool) :
-    ∃ (wb : List HeapBlock) (t : Nat → MachineState) (j : Nat) (r : RtState) (tab : Option Hints.GPowHdr), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧
+    ∃ (wb : List HeapBlock) (t : Nat → MachineState) (j : Nat) (r : RtState) (tab : Option Hints.GPowHdr), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ (t 0).data.fsBase = Host.tp ∧
       EndAtOf rt (callOf rt (S + segRunFrame) σ program m) wb
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
@@ -140,7 +140,7 @@ theorem seg_call_built_of (hw : ∀ σ d, HeapInv σ d 0x10300BD0 → rt.Inv σ 
   have hoff : ∀ q, HeldMem r H1 q → ¬ scratchRet (t j).data (S + segRunFrame) q ∧ ¬ WalkMem.WalkW (t j).data (Fo ++ hk'.block _) q := fun q hq ↦ ⟨fun hx ↦
     he.ok.not_scratchRet_of_heapish (hrt'.own q (.inr (.inl (.inl (hheld q hq))))) (he.ok.scratch_sub hd.rsp hx),
     fun hx ↦ (wOwn_call he hS.live hrt' hd hb q hx).1 (.inr (.inl (.inl (hheld q hq))))⟩
-  refine ⟨wb, t, j, r, tab, ht, ?_, endAtOf_of (c := callOf rt (S + segRunFrame) σ program m) (c' := c) hks hke rfl rfl rfl rfl (show NoWrap c.fr.base (frameSize + 8) from frame_noWrap he)
+  refine ⟨wb, t, j, r, tab, ht, ?_, by rw [h0, hst, htp], endAtOf_of (c := callOf rt (S + segRunFrame) σ program m) (c' := c) hks hke rfl rfl rfl rfl (show NoWrap c.fr.base (frameSize + 8) from frame_noWrap he)
     ⟨d0, pb, _, hd0, hpb, hcb, ?_⟩, fun hs q h1 h2 ↦ (hout hs q fun h ↦ h2 (Nat.lt_of_lt_of_le h (by decide))).trans (hkeep q h1 h2)⟩
   rotate_left
   · cases seg with
@@ -159,7 +159,7 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
       x program bl true m)
     (hi : HeapInv σ m.dmem Cells1216.bump0) (hbase : 0x20000000 + 2896 ≤ (rspOf m).toNat) (hT : TopologyAt T m.dmem)
     (h1 : program.decoded.prog.length = 1) (h2 : program.decoded.hints = []) (h3 : program.decoded.witness = []) (h4 : program.decoded.mainFrame = 0) (seg : Bool) :
-    ∃ (wb : List HeapBlock) (t : Nat → MachineState) (j : Nat) (r : RtState) (tab : Option Hints.GPowHdr), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧
+    ∃ (wb : List HeapBlock) (t : Nat → MachineState) (j : Nat) (r : RtState) (tab : Option Hints.GPowHdr), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ (t 0).data.fsBase = Host.tp ∧
       EndAtOf ((wrt B).withBudget B) (callOf ((wrt B).withBudget B) (S + segRunFrame) σ program m) wb
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
@@ -168,8 +168,8 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
           TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams (t j).data ∧
           ∃ H1, (publishVocab tb off σ0 m0 m0.dmem).Sh.At r (t j).data.dmem H1 ∧ ∀ q, HeldMem r H1 q → ¬ scratchRet (t j).data (S + segRunFrame) q ∧ ¬ WalkMem.WalkW (t j).data bl q)
         S T k ke ks seg r tab (t j) := by
-  obtain ⟨wb, t, j, r, tab, h1, h2, h3, -⟩ := seg_call_built_of (rt := (wrt B).withBudget B) (fun _ _ h ↦ ⟨_, h⟩) (fun _ _ h ↦ h) hpl hks hke hnl htp hs loaded hsp hv h hi hbase hT h1 h2 h3 h4 seg
-  exact ⟨wb, t, j, r, tab, h1, h2, h3⟩
+  obtain ⟨wb, t, j, r, tab, h1, h2, hb, h3, -⟩ := seg_call_built_of (rt := (wrt B).withBudget B) (fun _ _ h ↦ ⟨_, h⟩) (fun _ _ h ↦ h) hpl hks hke hnl htp hs loaded hsp hv h hi hbase hT h1 h2 h3 h4 seg
+  exact ⟨wb, t, j, r, tab, h1, h2, hb, h3⟩
 
 /-! ## The heap's place at the call -/
 
@@ -190,7 +190,7 @@ theorem seg_call_low (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (hk
       x program bl true m)
     (hi : HeapInv σ m.dmem Cells1216.bump0) (hbase : 0x20000000 + 2896 ≤ (rspOf m).toNat) (hT : TopologyAt T m.dmem)
     (h1 : program.decoded.prog.length = 1) (h2 : program.decoded.hints = []) (h3 : program.decoded.witness = []) (h4 : program.decoded.mainFrame = 0) :
-    ∃ (wb : List HeapBlock) (t : Nat → MachineState) (j : Nat) (r : RtState) (tab : Option Hints.GPowHdr), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧
+    ∃ (wb : List HeapBlock) (t : Nat → MachineState) (j : Nat) (r : RtState) (tab : Option Hints.GPowHdr), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ (t 0).data.fsBase = Host.tp ∧
       EndAtOf ((wrt B).withBudget B) (callOf ((wrt B).withBudget B) (S + segRunFrame) σ program m) wb
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
@@ -201,10 +201,10 @@ theorem seg_call_low (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (hk
         S T k ke ks true r tab (t j) ∧ (∃ hb ≤ 0x10300BD0, HeapInv r (t j).data.dmem hb) ∧
       (rspOf (t j).data).toNat ≤ (rspOf m).toNat ∧ ∀ q, ¬ σ.own q → ¬ InRange (rspOf m - 2896#64) 2896 q → (t j).data.dmem.get? q = m.dmem.get? q := by
   have hl : ∀ σ d, (lowRt B 0x10300BD0).Inv σ d → ((wrt B).withBudget B).Inv σ d := fun _ _ ⟨h, _, hi⟩ ↦ ⟨h, hi⟩
-  obtain ⟨wb, t, j, r, tab, ht, h0, ⟨a1, a2, pb, bl1, a3, a4, a5, a6, a7⟩, a8⟩ := seg_call_built_of (rt := lowRt B 0x10300BD0) (fun _ _ h ↦ ⟨_, Nat.le_refl _, h⟩) hl hpl hks hke hnl htp hs loaded hsp hv
+  obtain ⟨wb, t, j, r, tab, ht, h0, hbt, ⟨a1, a2, pb, bl1, a3, a4, a5, a6, a7⟩, a8⟩ := seg_call_built_of (rt := lowRt B 0x10300BD0) (fun _ _ h ↦ ⟨_, Nat.le_refl _, h⟩) hl hpl hks hke hnl htp hs loaded hsp hv
     { h with rt := ⟨h.rt.1, ⟨_, by decide, hi⟩, h.rt.2.2⟩ } hi hbase hT h1 h2 h3 h4 true
   obtain ⟨hb, hle, hH⟩ := (a6 (fun _ ↦ False) fun _ h ↦ h.elim).rt.2.1
-  refine ⟨wb, t, j, r, tab, ht, h0, ⟨a1, a2, pb, bl1, a3, a4, a5, fun W hW ↦ { a6 W hW with rt := ⟨(a6 W hW).rt.1, hl _ _ (a6 W hW).rt.2.1, (a6 W hW).rt.2.2⟩ }, a7⟩, ⟨hb, hle, hH⟩, ?_, a8 rfl⟩
+  refine ⟨wb, t, j, r, tab, ht, h0, hbt, ⟨a1, a2, pb, bl1, a3, a4, a5, fun W hW ↦ { a6 W hW with rt := ⟨(a6 W hW).rt.1, hl _ _ (a6 W hW).rt.2.1, (a6 W hW).rt.2.2⟩ }, a7⟩, ⟨hb, hle, hH⟩, ?_, a8 rfl⟩
   rw [a1.1]
   show (rspOf m - 2896#64).toNat ≤ _
   bv_omega

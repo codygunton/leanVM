@@ -30,6 +30,7 @@ theorem wrt_fixes (B : Nat) {i : Nat} (h4 : 4 ≤ i) (h8 : i < 8) : (wrt B).Fixe
   rw [hi.bump.byte h8, Nat.div_eq_of_lt (Nat.lt_of_lt_of_le hh (Nat.pow_le_pow_right (by decide) h4))]
   rfl
 
+set_option maxRecDepth 100000 in
 /-- **`DataRule` at the entry of `memcpy`, called by the pinned `prove_execution` on the joint host.** The runtime fixes the byte `bumpW + 4`. -/
 theorem dataRule_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
     RtPre (wrt 64) (64 + 8) σ m ∧ (wrt 64).Fixes (bumpW + 4#64) (some 0) ∧
@@ -41,7 +42,7 @@ theorem dataRule_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed 
   have hoff : ∀ q, InRange 0x20002000#64 296 q → ¬ scratchRet mCpy (64 + 8) q ∧ ¬ sT.own q := fun q hq ↦
     area_off hs (A := 0x20002000) (n := 296) (by decide) (by decide) hq
   refine ⟨k, sT, mCpy, hk, h2, wrt_fixes 64 (by decide) (by decide),
-    StepRel.mono (exe := Host.exe) (fun c e ↦ ?_) (StepRel.lift (fun h ↦ h) (got_edge (st := ⟨mCpy, Host.addrOf (k + 2631)⟩) (S := 64) (i := 2631) (l := "memcpy") hk (by decide) (by decide +kernel) memcpy_ok h2 rfl))⟩
+    step1_mono (NativeRustcX64.Sym.StepRel.lift (NativeRustcX64.Sym.instr_off (hk.1.getElem?_of (i := 2631) rfl rfl)) (got_edge (S := 64) (i := 2631) (st := ⟨mCpy, Host.addrOf (k + 2631)⟩) (l := "memcpy") hk (by decide) (by decide +kernel) memcpy_ok h2 rfl)) fun c e ↦ ?_⟩
   have ed : reg c.data .rdi = 0x20002000#64 := e.args .rdi (by simp)
   have es : reg c.data .rsi = 0x20003000#64 := e.args .rsi (by simp)
   have en : reg c.data .rdx = 296#64 := e.args .rdx (by simp)

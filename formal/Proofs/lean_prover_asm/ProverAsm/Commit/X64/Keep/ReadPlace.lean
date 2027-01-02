@@ -32,7 +32,7 @@ open ProverAsm.Contract.Commit.Merkle
 @[expose] public section
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- **The bytes of the region `r` are off what the run changes or shares**, at the start `m0`: `off` what the fragment
 writes (`OffStart`), apart from the runtime's GOT slots (`got`), off the statics that a dispatch reads (`statics`). -/

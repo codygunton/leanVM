@@ -87,7 +87,7 @@ section
 variable [Host] {G C : Label → Nat} {S : Nat}
 
 theorem ood_image : oodRo = partsO.map partOf := by
-  unfold partsO
+  unfold oodRo ProverAsm.Commit.X64.Ood.argRo partsO
   rw [List.map_append, List.map_append, List.map_append, ← tab_parts, ← vt_parts]
   refine congrArg₂ _ (congrArg _ ?_) ?_
   · exact congrArg (fun x => [x]) (Prod.ext (BitVec.add_zero _).symm rfl)

@@ -34,9 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
-  {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {rs ro bs : List (BitVec 64 × Nat)}
-  {slots : List (Nat × Nat)} {pv : VecHdr} {iv pi : Digest256} {p w : BitVec 64} {len : Nat}
+variable [Kraken.Labels]
 
 /-- What the code from 2656 to 3267 reads off its frame, besides the round constants: the layout's placements, the
 constants of `committed_size`, the IV in the program, the public input at `w`. -/
@@ -54,6 +52,13 @@ structure LateIn (S : Nat) (σ : RtState) (bs : List (BitVec 64 × Nat)) (iv pi 
   noWrap : ∀ r ∈ [(ivAddr m, digestSize), (w, 48)], NoWrap r.1 r.2
   apart : ∀ r ∈ [(ivAddr m, digestSize), (w, 48)], Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 2888)
   off : ∀ q, InRegions (lateReads p len w m) q → ¬ σ.own q ∧ ¬ InRegions bs q ∧ ¬ scratchRet m S q
+
+end
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
+  {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {rs ro bs : List (BitVec 64 × Nat)}
+  {slots : List (Nat × Nat)} {pv : VecHdr} {iv pi : Digest256} {p w : BitVec 64} {len : Nat}
 
 omit [Host] in
 theorem piBytes_len (pi : Digest256) : (piBytes pi).length = 48 := by
