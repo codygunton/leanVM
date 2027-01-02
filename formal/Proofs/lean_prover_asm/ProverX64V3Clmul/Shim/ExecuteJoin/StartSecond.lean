@@ -110,7 +110,8 @@ private theorem table_same {H H' : Host} (e : @instLabelsOfHost H' = @instLabels
   simp only [ha]
   rw [e]
 
-private theorem decode_noData : noData Prove.LeanvmProverPinDecodeOp.code = true := by decide +kernel
+/-- `decode_op` is instructions only. -/
+theorem decode_noData : noData Prove.LeanvmProverPinDecodeOp.code = true := by decide +kernel
 
 /-- The data in one host are the data in another one with the same labels, if each place of `decode_op` in the second is one in the first. -/
 private theorem contentK_of {H H' : Host} {σ : RtState} {d : DataMem} (e : @instLabelsOfHost H' = @instLabelsOfHost H) (ht : ∀ k, @Placed H' Prove.LeanvmProverPinDecodeOp.code k → @Placed H Prove.LeanvmProverPinDecodeOp.code k)
@@ -141,10 +142,6 @@ theorem sameData_second (hA : @Clear K startBodies A) : SameData K (K.second (·
   labels := second_labels
   addr := second_addrOf
   decode k := ⟨fun hk ↦ placed_unmask (H := K) decode_noData hk, fun hp ↦ second_placed hp fun j hj hz hc ↦ hA _ (List.mem_of_getElem? (i := 7) rfl) k hp _ hc ⟨j, hj, hz, rfl⟩⟩
-
-/-- So is the program with data at the addresses `B`, where `decode_op` has none of them. -/
-theorem sameData_mask {H' : Host} {B : Int64 → Prop} (h1 : @instLabelsOfHost H' = @instLabelsOfHost K) (h2 : ∀ k, @Host.addrOf H' k = @Host.addrOf K k) (h3 : ∀ k, @Placed H' Prove.LeanvmProverPinDecodeOp.code k → @Placed (K.mask (AtBad B)) Prove.LeanvmProverPinDecodeOp.code k)
-    (h4 : ∀ k, @Placed K Prove.LeanvmProverPinDecodeOp.code k → @Placed H' Prove.LeanvmProverPinDecodeOp.code k) : SameData K H' := ⟨h1, h2, fun k ↦ ⟨fun hk ↦ placed_unmask (H := K) decode_noData (h3 k hk), h4 k⟩⟩
 
 section
 variable {H' : Host}

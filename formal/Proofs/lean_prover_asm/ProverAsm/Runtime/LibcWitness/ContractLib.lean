@@ -13,11 +13,10 @@ import ProverAsm.Heavy
 /-!
 # The library that does what its contracts allow
 
-`contractLib rt tb e` is a library beside a program, with an entry for each function of `Fn`. Its answers to a call are ALL the states that the function's contracts allow, for the runtime `rt`, the thread's block `tb` and `errno` at `e`. So it meets each
-of these contracts by its definition, whatever the program is, and no code of a library is needed: `contract_answers`.
+`contractLib rt tb e` is a library beside a program, with an entry for each function of `Fn`. Its answers to a call are the states that the function's contracts allow (`Allowed`), for the runtime `rt`, the thread's block `tb` and `errno` at `e`; of these, the ones in `more`. So it meets each
+of these contracts by its definition, whatever the program is, and no code of a library is needed.
 
-What is to be proved is that it answers: **`contract_live`**. Each call has an answer, also one that returns into the library. The answer that is shown there refuses each request for memory, and the library may also grant it.
-So `Host.refuses` has to be true at such a host, or the library is not as the contracts say.
+What is to be proved is that it answers. **`allowed_exists`**: the contracts allow an answer to each call, also to one that returns into the library. The answer that is shown there refuses each request for memory. `ContractGrant.lean` has one that grants it.
 -/
 
 namespace ProverAsm.Runtime.LibcWitness
@@ -101,12 +100,15 @@ def Fn.Ok [Labels] (rt : Runtime) (tb e : BitVec 64) : Fn → MachineData → Ma
 /-- The library's entries. -/
 def LibEntry [Labels] (a : Int64) : Prop := ∃ f : Fn, a = Kraken.label! f.label
 
-/-- **The library**: each state that the contracts allow is an answer. `off`: the program has no code at an entry. -/
-def contractLib [Host] (rt : Runtime) (tb e : BitVec 64) (off : ∀ k d, Host.prog[k]? = some d → 0 < Host.layout.size k → LibEntry (Host.addrOf k) → IsData d) : Lib where
+/-- **The contracts allow the answer `t`** to the call at `s`. -/
+def Allowed [Labels] (rt : Runtime) (tb e : BitVec 64) (s t : MachineState) : Prop := t.data.fsBase = s.data.fsBase ∧ ∀ f : Fn, s.pc = Kraken.label! f.label → f.Ok rt tb e s.data t
+
+/-- **The library**: each state that the contracts allow, and that is in `more`, is an answer. `off`: the program has no code at an entry. -/
+def contractLib [Host] (rt : Runtime) (tb e : BitVec 64) (more : MachineState → MachineState → Prop) (off : ∀ k d, Host.prog[k]? = some d → 0 < Host.layout.size k → LibEntry (Host.addrOf k) → IsData d) : Lib where
   entry := LibEntry
-  ans s t := t.data.fsBase = s.data.fsBase ∧ ∀ f : Fn, s.pc = Kraken.label! f.label → f.Ok rt tb e s.data t
+  ans s t := Allowed rt tb e s t ∧ more s t
   off := off
-  fs _ _ h := h.1
+  fs _ _ h := h.1.1
 
 /-- The return of the call entered at `m` with `v` in RAX and the data memory `d`. -/
 def back (m : MachineData) (v : BitVec 64) (d : DataMem) : MachineState := ⟨{ m with regs := (m.regs.set64 .rsp (rspOf m + 8#64)).set64 .rax v, dmem := d }, retOf m⟩
@@ -285,9 +287,9 @@ private theorem ok_exists [Labels] {rt : Runtime} {tb e : BitVec 64} {m : Machin
   | log10 => exact ⟨_, log10_ok, rfl⟩
   | cxa => exact ⟨_, cxa_ok, rfl⟩
 
-/-- **The library answers each call** where its functions are at different places. Of the runtime: a block can go out of the list of the live ones (`hfree`), and `e` is in its memory (`herr`). -/
-theorem contract_live [Host] {rt : Runtime} {tb e : BitVec 64} {off} (hne : ∀ f g : Fn, Kraken.label! f.label = Kraken.label! g.label → f = g) (hfree : ∀ (σ : RtState) d b, rt.Inv σ d → rt.Inv { σ with live := σ.live.erase b } d)
-    (herr : ∀ σ d, rt.Inv σ d → ErrnoOwned σ d e) (s : MachineState) (h : LibEntry s.pc) : ∃ t, (contractLib rt tb e off).ans s t := by
+/-- **The contracts allow an answer to each call**, where the library's functions are at different places. Of the runtime: a block can go out of the list of the live ones (`hfree`), and `e` is in its memory (`herr`). -/
+theorem allowed_exists [Labels] {rt : Runtime} {tb e : BitVec 64} (hne : ∀ f g : Fn, Kraken.label! f.label = Kraken.label! g.label → f = g) (hfree : ∀ (σ : RtState) d b, rt.Inv σ d → rt.Inv { σ with live := σ.live.erase b } d)
+    (herr : ∀ σ d, rt.Inv σ d → ErrnoOwned σ d e) (s : MachineState) (h : LibEntry s.pc) : ∃ t, Allowed rt tb e s t := by
   obtain ⟨m, pc⟩ := s
   obtain ⟨f, rfl⟩ := h
   obtain ⟨t, h1, h2⟩ := ok_exists (tb := tb) (m := m) hfree herr f
@@ -299,4 +301,4 @@ end
 
 end ProverAsm.Runtime.LibcWitness
 
-#guard_axioms ProverAsm.Runtime.LibcWitness.contract_live
+#guard_axioms ProverAsm.Runtime.LibcWitness.allowed_exists
