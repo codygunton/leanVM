@@ -160,11 +160,11 @@ theorem bumpQ (hv : bp < 2 ^ 64) : ProverAsm.Runtime.WordAt (dQ ws bp G C) bumpW
 /-! ## The heap -/
 
 /-- The runtime's facts at the bump value `bp`. -/
-def HeapQ (ws : List Nat) (G C : Label → Nat) (σ : RtState) (bp : Nat) : Prop := HeapInv σ (dQ ws bp G C) bp ∧ LiveApart σ (dQ ws bp G C) ∧ GotSlots σ (dQ ws bp G C)
+@[expose] def HeapQ (ws : List Nat) (G C : Label → Nat) (σ : RtState) (bp : Nat) : Prop := HeapInv σ (dQ ws bp G C) bp ∧ LiveApart σ (dQ ws bp G C) ∧ GotSlots σ (dQ ws bp G C)
 
 omit [End] in
 theorem slot_low (hF : HostFacts G C) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
-    160 ≤ (gotAddr l + BitVec.ofNat 64 i).toNat ∧ (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+    160 ≤ (gotAddr l + BitVec.ofNat 64 i).toNat ∧ (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
   obtain ⟨e, h1, h2⟩ := hF.slot l (List.mem_append_right _ hl)
   rw [e, nat_add (by omega)]
   omega
@@ -291,7 +291,7 @@ theorem mine_at {q : BitVec 64} (h : callMine stackX (mQ ws G C) q) : (0x2800040
   h.elim (fun h ↦ .inr (stack_atQ h)) fun ⟨_, ho, h⟩ ↦ .inl (object_at ho h)
 
 omit [End] in
-theorem got_objects (hF : HostFacts G C) {A n : Nat} (hA : 648 ≤ A) (hn : A + n < 2 ^ 64) : GotApart (BitVec.ofNat 64 A) n := fun l hl i hi h ↦ by
+theorem got_objects (hF : HostFacts G C) {A n : Nat} (hA : 4744 ≤ A) (hn : A + n < 2 ^ 64) : GotApart (BitVec.ofNat 64 A) n := fun l hl i hi h ↦ by
   have h1 := rgN h hn
   have h2 := slot_low hF hl hi
   omega

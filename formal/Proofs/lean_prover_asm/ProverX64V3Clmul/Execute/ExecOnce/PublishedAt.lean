@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.LayoutStage
 public import ProverX64V3Clmul.Execute.ExecOnce.PublishLegs
 public import ProverX64V3Clmul.Execute.ExecOnce.PlaceStep
 public import ProverX64V3Clmul.Shim.OwnLegs
@@ -40,9 +41,12 @@ open ProverX64V3Clmul.Shim (cpuProveLabel)
 
 @[expose] public section
 
-/-- **A failed allocation at the place `z` inside the call of `layout_of`** that `prove_execution` makes on the way from the state `m` at its directive 69, which is the place `d`. -/
+/-- **A named stop of `layout_of`'s stage** (`layoutStage`), for the run from its entry with the state `m`. -/
+def LayoutNamedStop [Host] (m : MachineData) (q : MachineState) : Prop := ∃ k, Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k ∧ StageStop (layoutStage k) ⟨m, Kraken.label! layoutOfLabel⟩ q
+
+/-- **A failed allocation at the place `z` inside the call of `layout_of`** that `prove_execution` makes on the way from the state `m` at its directive 69, which is the place `d`. It is a named stop of `layout_of`'s stage, from the state of `r` at this call. -/
 def LayoutStop [Host] (r : Nat → MachineState) (rt : Runtime) (S ke : Nat) (m : MachineData) (d z : Nat) : Prop :=
-  ∃ u, d ≤ u ∧ Own r (OnTo118 ke) (Kraken.label! layoutOfLabel) (Host.addrOf (ke + 104)) d u ∧ StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry rt S ke m) (LayoutBack rt S m) u z
+  ∃ u, d ≤ u ∧ Own r (OnTo118 ke) (Kraken.label! layoutOfLabel) (Host.addrOf (ke + 104)) d u ∧ StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry rt S ke m) (LayoutBack rt S m) u z ∧ LayoutNamedStop (r u).data (r z)
 
 /-- **The published run of the call of `cpu::prove` at the place `c`, at the places `p`, `d` and `z` of `r`**: on the program `program` in the blocks `bl` with the runtime at `σ`; `m` is the state at the call. `own23`, `own69` and `end_` say how `r` went from one to the next. Or the call of `layout_of` ended in `Ly`. -/
 inductive PublishedAt [CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat)
@@ -66,7 +70,8 @@ structure CalleeRuns [CallShape] [Host] (tc : MachineState → (MachineState →
   executor : ∀ C : Callees (EntryTypes RunTrace Block), (∀ p, OnceRuns C (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) x p) →
     ExecuteWithSharedBy tc Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) C (pagedReprOf Block PagesOf) b.rt (b.S - 1024) x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m
   copy : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy b.rt tc (b.S - 1024)
-  layout : ∀ d g, ReturnsBy tc AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d g) (LayoutBack b.rt (execStack b) d g)
+  layout : ∀ d g m, LayoutEntry b.rt (execStack b) ke d g m →
+    Eventually tc (fun q ↦ (q.pc = retOf m ∧ rspOf q.data = rspOf m + 8#64 ∧ LayoutBack b.rt (execStack b) d g m q.data) ∨ LayoutNamedStop m q) ⟨m, Kraken.label! layoutOfLabel⟩
 
 end
 
@@ -85,6 +90,9 @@ private theorem ret_ne (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.co
   obtain ⟨k, hk⟩ := hlc
   obtain ⟨p, h1, h2, -, h3, h4⟩ := site_in site104 hke
   exact off_first layout_ret hke hk ⟨p, by omega, h3, (hk.label (j := 0) layout_first).symm.trans (e.symm.trans h4)⟩
+
+/-- A named stop of `layout_of` is a failed allocation. -/
+theorem LayoutNamedStop.abort {m : MachineData} {q : MachineState} (h : LayoutNamedStop m q) : AllocAbort q := let ⟨_, _, h⟩ := h; layoutStage_abort h
 
 /-- **The three stretches between places of `r`.** -/
 theorem legSteps_place {r : Nat → MachineState} (hr : Trace r) {c : Nat} {m : MachineData} (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hlc : ∃ k, Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k)
@@ -116,8 +124,8 @@ theorem publish_places [CallShape] (hke : Placed ProverX64V3Clmul.Prove.CpuProve
     (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) {Stp : MachineState → Prop} (hcal : ∀ y es m1, SerialRun x program m1 y es → CalleeRuns tc Block Stp ke b x tb off Hm σ program m y es) :
     (∃ p d z, PublishedAt r Block PagesOf (LayoutStop r b.rt (execStack b) ke) kp ke b tb off x σ program bl m c p d z ∧ PassedWay r kp ke Y c p d z) ∨ ∃ n, c ≤ n ∧ Stp (r n) := by
   obtain ⟨y, es, hrate, hpow0, hser, hrun⟩ := publish_legs_by (Block := Block) (tc := tc) (Stp := Stp) (Ly := fun _ _ ↦ False)
-    (tc₃ := fun d ↦ CallEnds r c (Kraken.label! layoutOfLabel) Y fun u ↦ ∃ n, StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d) (LayoutBack b.rt (execStack b) d) u n ∧ Along r Y u n)
-    hke hkp L hS0 hv hρ hex A hap htab fun y es m1 h ↦ ⟨(hcal y es m1 h).executor, (hcal y es m1 h).copy, fun d _ ↦ callEnds_of hp ((hcal y es m1 h).layout d _)⟩
+    (tc₃ := fun d ↦ CallEnds r c (Kraken.label! layoutOfLabel) Y fun u ↦ ∃ n, (StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d) (LayoutBack b.rt (execStack b) d) u n ∧ LayoutNamedStop (r u).data (r n)) ∧ Along r Y u n)
+    hke hkp L hS0 hv hρ hex A hap htab fun y es m1 h ↦ ⟨(hcal y es m1 h).executor, (hcal y es m1 h).copy, fun d _ ↦ callEnds_named (E := AllocAbort) (G := LayoutNamedStop) (P := LayoutEntry b.rt (execStack b) ke d) (Q := LayoutBack b.rt (execStack b) d) hp (fun _ _ h ↦ h.abort) ((hcal y es m1 h).layout d _)⟩
   rcases along_seg (hrun (legSteps_place hr hkp hke hlc (hrate ▸ hρ) hp)) (Nat.le_refl c) hc with ⟨p, hcp, o23, h⟩ | ⟨u, h1, -, n, h2, h3⟩
   swap
   · exact .inr ⟨n, Nat.le_trans h1 h2, h3⟩
@@ -130,7 +138,7 @@ theorem publish_places [CallShape] (hke : Placed ProverX64V3Clmul.Prove.CpuProve
   rcases along_seg h hcd rfl with ⟨z, hdz, o, h⟩ | ⟨u, hdu, o, z, h, hy⟩
   · refine .inl ⟨p, d, z, .mk ⟨hcp, hpd, hdz⟩ hpow0 hser hP h23 o23.1 hpc69 h69 o69.1 (.inl ⟨?_, o.1⟩), o23.2, o69.2, o.2⟩
     exact h.imp id fun h ↦ h.resolve_right id
-  · exact .inl ⟨p, d, z, .mk ⟨hcp, hpd, Nat.le_trans hdu h.1⟩ hpow0 hser hP h23 o23.1 hpc69 h69 o69.1 (.inr ⟨u, hdu, o.1, h⟩), o23.2, o69.2, o.2.trans fun k h1 h2 ↦ .inr (hy k h1 h2)⟩
+  · exact .inl ⟨p, d, z, .mk ⟨hcp, hpd, Nat.le_trans hdu h.1.1⟩ hpow0 hser hP h23 o23.1 hpc69 h69 o69.1 (.inr ⟨u, hdu, o.1, h⟩), o23.2, o69.2, o.2.trans fun k h1 h2 ↦ .inr (hy k h1 h2)⟩
 
 end
 

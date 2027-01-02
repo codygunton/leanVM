@@ -130,9 +130,10 @@ private theorem walk_shared_err {e : ProverAsm.Model.Execute.ExecError} (hw : Pr
   have hstate : (readyVocab tb cell off σs ms).Sh.At r' m'.dmem H1' := ⟨Ha, TableMem t', hra', ⟨t', ht1, fun _ ↦ Iff.rfl, offT⟩, fun q hq hx ↦ aT hq hx, fun _ ↦ Iff.rfl⟩
   have from' : ∀ {q}, H1' q → H1 q ∨ (r.own q ∨ (m.dmem.get? q).isNone ∨ InRegions bl q) := fun hq ↦
     hq.elim (fun hq ↦ .inl (inA hq)) fun hq ↦ (tableMem_step ht2 hq).imp inT tnew
-  -- a built `TABLES`
-  have hkT' : TablesKept w0 r' m'.dmem H1' := fun hb ↦ by
-    obtain ⟨k1, k2⟩ := hkT hb
+  -- a built `TABLES`, the count and the pool
+  have hkT' : TablesKept w0 r' m'.dmem H1' := by
+    refine ⟨fun hb ↦ ?_, .of_state hstate (hkT.2.words.trans (hrs.wordsStay fun q hq ↦ sameA q ((hHa q).2 hq)))⟩
+    obtain ⟨k1, k2⟩ := hkT.1 hb
     have eg : gPowBlocks m.dmem = gPowBlocks w0 := gPowBlocks_same fun i hi ↦ (k1 _ (.inl (inRange_offset hi))).2
     have tA : ∀ p, TablesMem w0 p → Ha p := fun p hp ↦ (hHa p).mpr (hp.symm.imp (fun hx ↦ hrs.tablesMem p (eg ▸ hx)) (stat_ready (l := (gPowTablesLabel, 56)) (by decide +kernel)))
     exact ⟨fun p hp ↦ ⟨.inl (tA p hp), (sameA p (tA p hp)).trans (k1 p hp).2⟩, fun b hb ↦
