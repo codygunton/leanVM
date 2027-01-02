@@ -260,7 +260,7 @@ theorem step_cA00 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 0) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA00_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA00_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA00_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA00_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -273,7 +273,7 @@ theorem step_cA01 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 1) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA01_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA01_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA01_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA01_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -286,7 +286,7 @@ theorem step_cA02 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 2) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA02_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA02_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA02_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA02_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -299,7 +299,7 @@ theorem step_cA03 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 3) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA03_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA03_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA03_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA03_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -312,7 +312,7 @@ theorem step_cA04 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 4) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA04_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA04_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA04_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA04_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -325,7 +325,7 @@ theorem step_cA05 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 5) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA05_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA05_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA05_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA05_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -338,7 +338,7 @@ theorem step_cA10 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 0) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA10_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA10_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA10_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA10_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -351,7 +351,7 @@ theorem step_cA11 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 1) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA11_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA11_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA11_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA11_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -364,7 +364,7 @@ theorem step_cA12 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 2) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA12_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA12_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA12_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA12_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -377,7 +377,7 @@ theorem step_cA13 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 3) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA13_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA13_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA13_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA13_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -390,7 +390,7 @@ theorem step_cA14 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 4) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA14_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA14_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA14_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA14_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -403,7 +403,7 @@ theorem step_cA15 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 5) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA15_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA15_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA15_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA15_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -416,7 +416,7 @@ theorem step_cA20 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 0) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA20_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA20_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA20_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA20_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -429,7 +429,7 @@ theorem step_cA21 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 1) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA21_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA21_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA21_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA21_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -442,7 +442,7 @@ theorem step_cA22 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 2) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA22_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA22_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA22_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA22_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -455,7 +455,7 @@ theorem step_cA23 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 3) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA23_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA23_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA23_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA23_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -468,7 +468,7 @@ theorem step_cA24 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 4) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA24_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA24_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA24_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA24_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 
@@ -481,7 +481,7 @@ theorem step_cA25 (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + fsz
     ⟨fun _ ⟨hm, hc, hpc⟩ _ => (memset_cZ (t := 5) hset hSr h (by decide) hA
       (nz_of_not_test (env := (cA _ _).envAt k g st.data) (j := 200) hc) hm hpc rfl rfl
       wA25_ok.1).mono fun _ h => .inr h,
-     fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wA25_ok.2) (by decide) hpc
+     fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wA25_ok.2) (by decide) hpc
         (fun _ => r15_of hm wA25_r15)).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 200) rfl).trans (z_of_not_test hc)⟩, trivial⟩
 

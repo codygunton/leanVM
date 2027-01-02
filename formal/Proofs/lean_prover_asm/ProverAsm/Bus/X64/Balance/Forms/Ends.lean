@@ -13,7 +13,7 @@ A stop of the forms' part is a refused allocation: a call of `malloc` or `__rust
 (`raw_vec::handle_error` with a layout). Each is a `BalanceRefused`: a call of the function's stage.
 
 - `stop_frameQ`: a panic block's walk to a property of the state at the exit;
-- `refused_leaf`: a leaf at a block that calls `handle_error` with a nonzero layout comes to `RefusedExit`;
+- `refused_form`: a leaf at a block that calls `handle_error` with a nonzero layout comes to `RefusedExit`;
 - `balance_lib`: that, after the answer `0` of a call of the function, is a `BalanceRefused`;
 - `formAllocs`: the calls of the forms' part that allocate, each a call of the code.
 -/
@@ -99,7 +99,7 @@ theorem refused_block (hp : Placed code k) {d : Nat} (hd : d = 3818 ∨ d = 4747
         exact refused_of_call hok hm (v := .lit 8) wStop4751_rdi (by simp [Sym.eval])) hpc hnw hmap hr
 
 /-- **A leaf at a refused allocation's block** (RSP 8 into region 0, the frame): the run comes to the exit. -/
-theorem refused_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
+theorem refused_form (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
     (hA : At2 k m0 fsz Out H A P g st rel)
