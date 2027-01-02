@@ -48,8 +48,8 @@ overflows; and six clauses that the precondition does not have:
   (`GotSlots`) and so is its stack (`GotOffStack`);
 - `vtablesOff`: so are the jobs' vtables. The linked file gives it: they are in its read-only data, and the pool's statics are in its written data;
 - `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is;
-- `bytecodeRo`: that slice is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the pool's threads read. The caller gives it: the slice is in a live heap block, which is none
-  of the linked file's read-only data and GOT;
+- `inputsRo`: the inputs are in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the pool's threads read: the call evaluates the bytecode and each committed column. The caller gives it: the
+  inputs are in live heap blocks and in its own frame, which are none of the linked file's read-only data and GOT;
 - `rcOff`: the `tls_index` of `IN_TASK` and the round constants, which the call only reads, are apart. `ProductsPre` asks it, and `BalancePre` says of what is only read nothing but that it is off the writes. The linked file gives it: the one is in the GOT, the other in read-only data;
 - `hole`: no byte of the hole is data memory. The leaves' claims allocate, and a claim's run asks this of the memory. The caller has it (`HoleUnmapped` at its own entry, and `HoleKept`).
 
@@ -66,7 +66,7 @@ structure BalanceCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
   inputsGot : ∀ q, a.inputs q → GotApart q 1
   vtablesOff : ThreadsOff σ T pool wp tb cell sc (InRegions (vtableRegions (dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables)))) m.dmem
   bytecode : BitVec.ofNat 64 (stackArg m 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg m 4)).toNat % 8 = 0
-  bytecodeRo : ∀ q, InRange (BitVec.ofNat 64 (stackArg m 4)) (8 * a.L.bytecode.length) q →
+  inputsRo : ∀ q, a.inputs q →
     ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q
   hole : HoleUnmapped m.dmem
   rcOff : Apart (addrOf inTaskTlsIndexLabel) 16 ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.TranscriptTier.rcSize
@@ -152,6 +152,10 @@ def LeavesAtProductsCall [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 6
 def ClaimsHeld (own : List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64) (cs : List LeanVM.Protocol.Verifier.ColumnClaim) : Prop :=
   ∃ b, VecAt d p b cs.length ∧ Held own b (56 * cs.length) ∧ ∀ i (h : i < cs.length), ColumnClaimAt d (off b (56 * i)) cs[i] ∧ VecHeld own d (off b (56 * i)) cs[i].point
 
+/-- **The `Vec` at `p`, of elements of `size` bytes, holds its whole block**: the buffer with the size of its capacity. A call that grows the `Vec` gives this block back. -/
+def VecOwn (own : List (BitVec 64 × Nat)) (d : DataMem) (size : Nat) (p : BitVec 64) : Prop :=
+  ∃ b cap, UsizeAt d p cap ∧ UsizeAt d (off p 8) (BitVec.toNat b) ∧ (cap = 0 ∨ (b, size * cap) ∈ own)
+
 /-- A `Vec<BusForm>` of `fs` at `p`, its buffer and the forms' held. -/
 def FormsHeld (own : List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64) (fs : Array BusForm) : Prop :=
   ∃ b, VecAt d p b fs.size ∧ Held own b (72 * fs.size) ∧ ∀ t (h : t < fs.size), BusFormAt d (off b (72 * t)) fs[t] ∧ VecHeld own d (off b (72 * t)) fs[t].coeffs.toList ∧
@@ -178,12 +182,12 @@ def BalanceBack [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool w
     transcriptRun (busAt a.L a.colsA 3) a.ps.sponge = some (s, sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (balancePs m0) a.ps sp bytes ∧
     ClaimsHeld own st.data.dmem (reg m0 .rdi) (busProofOf a s).claims ∧ VecHeld own st.data.dmem (off (reg m0 .rdi) 24) s.point ∧
     (∀ l < 3, FormsHeld own st.data.dmem (off (reg m0 .rdi) (48 + 24 * l)) (sideForms a s l)) ∧
-    Named own (proofFree st.data.dmem (balancePs m0) ++ busFree st.data.dmem (reg m0 .rdi))
+    Named own (proofFree st.data.dmem (balancePs m0) ++ busFree st.data.dmem (reg m0 .rdi)) ∧ VecOwn own st.data.dmem 56 (reg m0 .rdi)
 
 /-- **C8.07, the bytecode's share and the bus's return**: the whole run of `leaf::prove_balance`.
 
 At the return the transcript is the specification's after the whole bus phase (`busAt … 3`, which is `busFast`): the share, the four rounds over the slots, the program's last value. The result holds the five
-claims, the point and the three sides' forms (`busProofOf`), each in a block of its own, which the caller can free (`busFree`). The program's last value is in the proof's bytes and no claim of the result: it is public.
+claims, the point and the three sides' forms (`busProofOf`), each in a block of its own, which the caller can free (`busFree`); the claims' `Vec` holds its whole block (`VecOwn`), as the caller grows it. The program's last value is in the proof's bytes and no claim of the result: it is public.
 
 The one other end is a refused allocation. The cut is the return, so the run comes to it once. -/
 def BytecodeShareReturn [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (offS : Nat) : Prop :=

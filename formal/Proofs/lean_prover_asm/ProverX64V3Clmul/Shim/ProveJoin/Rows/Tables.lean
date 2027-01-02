@@ -29,12 +29,13 @@ structure AfterBus (own : List (BitVec 64 × Nat)) (T : Nat) (x : ProverAsm.Stat
   point : VecHeld own m.dmem (xf mx 504) s.point
 
 /-- **What the bus's result holds**, its blocks in `bus`: the claims at 480, the point at 504 and the three sides' forms from 528. Each block is
-named once, and the transcript's proof, which the bus may have moved, has another. -/
+named once, and the transcript's proof, which the bus may have moved, has another; the claims' `Vec`, which grows later, holds its whole block. -/
 structure BusHeld (bus : List (BitVec 64 × Nat)) (mx : MachineData) (a : BalanceArgs) (s : BusState) (m : MachineData) : Prop where
   claims : ClaimsHeld bus m.dmem (xf mx 480) (busProofOf a s).claims
   point : VecHeld bus m.dmem (xf mx 504) s.point
   forms : ∀ l < 3, FormsHeld bus m.dmem (xf mx (528 + 24 * l)) (sideForms a s l)
   drops : Named bus (proofFree m.dmem (xf mx 960) ++ busFree m.dmem (xf mx 480))
+  claimsBlock : VecOwn bus m.dmem 56 (xf mx 480)
 
 open ProverX64V3Clmul.DropGlue (vecFree) in
 /-- **The six inputs at `p` have their own blocks**, which the code frees after the table sumcheck: the array, and for each table its coefficients' and its products' buffers (`inputs`), unless their capacity is `0`. The
@@ -60,7 +61,8 @@ def TablesAt [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtime) (S
     (ta.ps.sponge = sp ∧ ta.ps.proof = ps.proof ++ bytes ∧ ta.ps.openings = [] ∧ reg st.data .r8 = xf mx 960 ∧ ∀ b ∈ ta.ps.heap.blocks, b ∈ own) ∧
     reg st.data .rdi = xf mx 1712 ∧ AfterBus own T' x W z mx a s q stack bufs zb st.data ∧
     reg st.data .r14 = reg st.data .rsi ∧ ∃ rest bus b, InputsOwn own rest st.data.dmem (reg st.data .rsi) ∧ AfterBus rest T' x W z mx a s q stack bufs zb st.data ∧ (∀ c ∈ ta.ps.heap.blocks, c ∈ rest) ∧
-      LiveWords rest (takenLater rest ta.ps.heap bufs q zb mx st.data) x W a mx b st.data ∧ BusHeld bus mx a s st.data ∧ ∀ c ∈ bus, c ∈ rest ∧ c ∉ b.all a.cols.length
+      LiveWords rest (takenLater rest ta.ps.heap bufs q zb mx st.data) x W a mx b st.data ∧ BusHeld bus mx a s st.data ∧
+      ∀ c ∈ bus, c ∈ rest ∧ c ∉ b.all a.cols.length ∧ (c ∈ takenLater rest ta.ps.heap bufs q zb mx st.data → c ∈ ta.ps.proofBlock)
 
 /-- **C8.08, the table sumcheck's inputs** (`cpu/mod.rs`, `table_inputs`): from the entry of `prove_execution` to its call of `table_sumcheck::prove`, over the whole bus.
 

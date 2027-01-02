@@ -486,7 +486,7 @@ theorem own_off (B : Base p σ K m lo0) (T : Again p.rt rt' σ σ' m.dmem) (hs :
 /-- **The call after it is a proper call of Prove.** `hout`, `hstop`: the return address is at no code of the prover and at no function that ends the process. -/
 theorem properProve_base (B : Base p σ K m lo0) (hlo : lo ≤ 4096) (T : Again p.rt rt' σ σ' m.dmem) (h : Small x A) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hc : cap ≤ 0x4000000) (hn : n ≤ 0x800000)
     (htp : Host.tp = ProverAsm.Runtime.LibcWitness.modelTp) (hback : ¬ Host.library.entry (Int64.ofBitVec ra))
-    (hroom : 2 * rt'.budget + 131072 ≤ n ∧ rt'.budget + 68736 ≤ Sw)
+    (hroom : 2 * rt'.budget + 131072 ≤ n ∧ rt'.budget + 68848 ≤ Sw)
     (hout : ∀ f ∈ X64.proverFunctions ++ X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, Int64.ofBitVec ra ≠ Host.addrOf (k + i)) (hstop : ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ Kraken.label! l) :
     ProperProve { p with rt := rt', Sw := Sw } K σ' ⟨x, inR x A, BitVec.ofNat 64 bufAt, cap, n⟩ (callM x A lo cap ra m.dmem) := by
   have hs := small_size h

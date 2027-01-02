@@ -99,6 +99,8 @@ abbrev cRest : Cut2 := tm 4221 4230 (sides ++ [(.r12, .var 22)]) [fw 104 (.var 1
 abbrev cBuf : Cut2 := tm 4230 4234 (sides ++ [(.r12, .var 22)]) [fw 80 (.var 23), got 1 "free"] [(40, 8)] [1] [(gotLabel "free", 1)]
 abbrev cAll : Cut2 := tm 4234 4271 sides [fw 1264 (.var 18), fw 1272 (.var 19), fw 1712 (.var 20), fw 1720 (.var 21), fw 320 (.var 22), fw 328 (.var 23), fw 336 (L 49), fw 920 (L 9223372036854775800), got 1 "malloc"]
   [(40, 8)] [1] [(gotLabel "malloc", 1)]
+/-- The refused buffer of all sources. -/
+abbrev cErr : Cut2 := tm 4260 4262 [(.rdi, L 8)] []
 /-- The three sources: the capacities at 160, 112 and 192, the buffers at 96, 104 and 120. -/
 abbrev srcW : List Write := [fw 160 (.var 18), fw 96 (.var 19), fw 112 (.var 20), fw 104 (.var 21), fw 192 (.var 22), fw 120 (.var 23), fw 144 (L 59)]
 abbrev cCpy1 : Cut2 := tm 4271 4299 [(.rbp, L 59), (.rbx, L 49), (.r12, L 2672), (.r15, L 167), (.rax, .var 24)] (srcW ++ [got 1 "memcpy"]) [(40, 8)] [1] [(gotLabel "memcpy", 1)]
@@ -124,7 +126,7 @@ abbrev cOwn2' : Cut2 := tm 4439 4510 [(.rax, .var 18), (.rbx, L 1416), (.rbp, L 
 abbrev cBlk (s v : Nat) : Cut2 := tm (if s = 1 then 4465 else 4534) 0 [(.rax, .var 18), (.rdx, .ptr 1 16), (.rcx, .var 19), (.rbp, L 59), (.r12, L 49), (.r13, .var 21), (.r14, .ptr 2 0), (.r15, .var 20)] (⟨2, 0, 8, L v⟩ :: baseW 3)
   [(40, 24), (41, 16), (42, 48)] [2, 3] [(basesL, 3)]
 abbrev cOwn3 : Cut2 := tm 4482 4503 [(.rax, .var 18), (.rbp, L 59), (.r12, L 49), (.r13, .ptr 1 2672), (.r14, .ptr 1 1888), (.r15, L 59)] [] [(40, 2672)] [1]
-abbrev cOwn3' : Cut2 := tm 4503 4510 [(.rax, .var 18), (.rbx, L 1176), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 49)] []
+abbrev cOwn3' : Cut2 := tm 4503 4510 [(.rax, .var 18), (.rbx, L 1176), (.rbp, L 59), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 49)] []
 
 /-! ## The spans, and the columns -/
 
@@ -132,17 +134,15 @@ abbrev cSrcF : Cut2 := tm 4547 4566 [(.rax, .var 18), (.r12, L 49), (.r15, L 49)
   [(gotLabel "free", 1)]
 abbrev cSpA : Cut2 := tm 4566 4570 [] [got 1 "malloc"] [(40, 8)] [1] [(gotLabel "malloc", 1)]
 abbrev cSpN : Cut2 := tm 4570 7878 [(.rax, .var 18)] []
-/-- The constants of the spans. -/
-abbrev spanW : List Write := [⟨2, 0, 8, L 6⟩, ⟨2, 8, 8, L 15⟩, ⟨2, 16, 8, L 21⟩, ⟨2, 24, 8, L 15⟩, ⟨3, 0, 8, L 36⟩, ⟨3, 8, 8, L 8⟩, ⟨3, 16, 8, L 44⟩, ⟨3, 24, 8, L 15⟩, ⟨4, 0, 8, L 59⟩, ⟨4, 8, 8, L 14⟩, ⟨4, 16, 8, L 73⟩, ⟨4, 24, 8, L 137⟩]
-abbrev spanL : List (Label × Nat) := [(".LCPI325_5", 2), (".LCPI325_6", 3), (".LCPI325_7", 4)]
-/-- The spans, the owners' three `Vec`s at their place, and the array of slices: region 5 is the array of placements, with the entry of `q_keccak`. -/
-abbrev cSpans : Cut2 := { tm 4572 4599 [(.rax, .ptr 1 0)] (fws 1344 20 9 ++ spanW ++ [fw 1984 (L 210), fw 1976 (.ptr 5 0), ⟨5, 120, 1, L 1⟩, ⟨5, 136, 8, .var 30⟩, fw 2048 (.var 31), got 6 "malloc"])
-  [(40, 96), (41, 32), (42, 32), (43, 32), (44, 5040), (45, 8)] [2, 3, 4, 5, 6] (spanL ++ [(gotLabel "malloc", 6)]) with bounds := [alignFactAt 2 0 32, alignFactAt 3 0 32, alignFactAt 4 0 32] }
+/-- The spans are made in three pieces, each with one constant as region 2. -/
+abbrev cSpan (i : Nat) (l : Label) (a b x y : Nat) : Cut2 := tmB [alignFactAt 2 0 32] i 0 [(.rax, .ptr 1 0)] [⟨2, 0, 8, L a⟩, ⟨2, 8, 8, L b⟩, ⟨2, 16, 8, L x⟩, ⟨2, 24, 8, L y⟩] [(40, 96), (41, 32)] [2] [(l, 2)] [] [] []
+/-- The owners' three `Vec`s at their place, and the array of slices: region 1 is the array of placements, with the entry of `q_keccak`. -/
+abbrev cSpans : Cut2 := tm 4579 4599 [] (fws 1344 20 9 ++ [fw 1984 (L 210), fw 1976 (.ptr 1 0), ⟨1, 120, 1, L 1⟩, ⟨1, 136, 8, .var 30⟩, fw 2048 (.var 31), got 2 "malloc"]) [(40, 5040), (41, 8)] [1, 2] [(gotLabel "malloc", 2)]
 abbrev cSlN : Cut2 := tm 4599 7890 [(.rax, .var 18), (.rbx, L 3360), (.r12, .var 31), (.r14, .var 19), (.r15, .var 30)] [fw 1832 (.var 20), fw 1840 (.var 21)]
 
 /-- **Column `i`**: region 1 is its slice, region 2 its placement, with the tag `p`. R9, R11 are the stack and its length, R12 the KECCAK table's log height, RBX its height, R15 the place of `q_keccak`. -/
 abbrev colR : List (Reg64 × Sym) := [(.r8, L 1), (.r9, .var 20), (.r11, .var 21), (.r12, .var 22), (.rbx, .var 23), (.r15, .var 24)]
-abbrev cCol (i p : Nat) : Cut2 := tm 4625 0 (colR ++ [(.rbp, L i), (.r10, .ptr 1 8), (.r14, .ptr 2 16)]) [⟨2, 0, 1, L p⟩, ⟨2, 8, 8, .var 25⟩, ⟨2, 16, 8, .var 26⟩, fw 144 (L 210)] [(40, 16), (41, 24)] [2]
+abbrev cCol (i p : Nat) : Cut2 := tm 4625 6842 (colR ++ [(.rbp, L i), (.r10, .ptr 1 8), (.r14, .ptr 2 16)]) [⟨2, 0, 1, L p⟩, ⟨2, 8, 8, .var 25⟩, ⟨2, 16, 8, .var 26⟩, fw 144 (L 210)] [(40, 16), (41, 24)] [2]
 
 /-- `n` entries of a `Vec<Vec<F64>>` at region `r`: capacity, pointer, length. -/
 abbrev vecW (r g : Nat) : Nat → List Write
@@ -241,9 +241,10 @@ abbrev eRest : List Exp := [into dropL 4230 [] (sides ++ [(.rsi, zero1), (.rdi, 
 abbrev eBuf : List Exp := [here 4234 [(no (.var 23), true)] sides [] [], into "free" 4234 [(no (.var 23), false)] (sides ++ [(.rdi, .var 22)]) [] []]
 /-- The size is no overflow, as the code tests it. -/
 abbrev fits : SBool := .cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 (.reg .rcx) (L 0)) (L 1152921504606846720)) (L 0)
-abbrev eAll : List Exp := [into "malloc" 4271 [(fits, true)] [(.rbx, L 49), (.rbp, L 59), (.rdi, L 2672), (.r12, L 2672), (.r15, L 167)] srcW [(96, 128), (144, 152), (160, 168), (192, 200)], into handleL 4262 [(fits, false)] [] [] [(96, 120), (160, 168), (192, 200)]]
+abbrev eAll : List Exp := [into "malloc" 4271 [(fits, true)] [(.rbx, L 49), (.rbp, L 59), (.rdi, L 2672), (.r12, L 2672), (.r15, L 167)] srcW [(96, 128), (144, 152), (160, 168), (192, 200)], here 4260 [(fits, false)] [] [] [(96, 120), (160, 168), (192, 200)]]
 abbrev eCpy1 : List Exp := [into "memcpy" 4299 [(nz (.var 24), true)] [(.rdx, L 944), (.rbx, L 49), (.rsi, .var 19), (.rdi, .var 24), (.r12, L 0), (.r13, .var 24), (.r14, L 59), (.r15, L 167)] [fw 480 (L 167), fw 488 (.var 24)] [(480, 504)],
-  into handleL 4262 [(nz (.var 24), false)] [(.rdi, L 8)] [] []]
+  here 4260 [(nz (.var 24), false)] [(.rdi, L 8)] [] []]
+abbrev eErr : List Exp := [into handleL 4262 [] [(.rdi, L 8)] [] []]
 abbrev eCpy2 : List Exp := [into "memcpy" 4317 [] [(.rdx, L 944), (.rbx, L 49), (.rsi, .var 21), (.rdi, ad (.var 24) (L 944)), (.r12, L 59), (.r13, .var 24), (.r14, L 59), (.r15, L 167)] [] [(496, 504)]]
 abbrev eCpy3 : List Exp := [into "memcpy" 4333 [] [(.rdx, L 784), (.rbx, L 49), (.rsi, .var 23), (.rdi, ad (.var 24) (L 1888)), (.r12, L 118), (.r13, .var 24)] [] [(496, 504)]]
 /-- A source's buffer is freed where it has one. -/
@@ -265,15 +266,17 @@ abbrev eBlk (s v : Nat) : List Exp := let n := if s = 1 then 59 else 49
   let rs : List (Reg64 × Sym) := [(.rax, .var 18), (.rcx, ad (.var 19) (L 1)), (.rdx, .ptr 1 40), (.rbp, L 59), (.r12, L 49), (.r13, .var 21), (.r14, .ptr 2 16), (.r15, .var 20)]
   [here (if s = 1 then 4478 else 4549) [(isE (.ptr 2 0) (.var 21), true)] [] [] [], here (if s = 1 then 4482 else 4547) [(isE (L n) (ad (.var 19) (L 1)), true), (isE (.ptr 2 0) (.var 21), false)] rs (ownW v) [] [] [(1, 0, 24)],
     here (if s = 1 then 4465 else 4534) [(isE (L n) (ad (.var 19) (L 1)), false), (isE (.ptr 2 0) (.var 21), false)] rs (ownW v) [] [] [(1, 0, 24)]]
-abbrev eOwn3 : List Exp := [into allocL 4503 [] [(.rbx, L 1176), (.rsi, L 8), (.rdi, L 1176), (.r12, L 49), (.r13, .ptr 1 2672), (.r14, .ptr 1 1888), (.r15, L 49)] [fw 504 (L 59), fw 512 (.var 18), fw 520 (L 59)] [(504, 528)]]
-abbrev eOwn3' : List Exp := [here 4534 [(nz (.var 18), true)] [(.rax, .var 18), (.rcx, L 0), (.rdx, ad (.var 18) (L 16)), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 49)] [] [], into handleL 4510 [(nz (.var 18), false)] [(.rdi, L 8)] [] []]
+abbrev eOwn3 : List Exp := [into allocL 4503 [] [(.rbx, L 1176), (.rbp, L 59), (.rsi, L 8), (.rdi, L 1176), (.r12, L 49), (.r13, .ptr 1 2672), (.r14, .ptr 1 1888), (.r15, L 49)] [fw 504 (L 59), fw 512 (.var 18), fw 520 (L 59)] [(504, 528)]]
+abbrev eOwn3' : List Exp := [here 4534 [(nz (.var 18), true)] [(.rax, .var 18), (.rcx, L 0), (.rdx, ad (.var 18) (L 16)), (.rbp, L 59), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 49)] [] [], into handleL 4510 [(nz (.var 18), false)] [(.rdi, L 8)] [] []]
 /-- The owners' three `Vec`s, at 1344. -/
 abbrev eSrcF : List Exp := [into "free" 4566 [] [(.rdi, .var 19)] [fw 1344 (L 59), fw 1352 (.var 20), fw 1360 (L 59), fw 1368 (L 59), fw 1376 (.var 21), fw 1384 (L 59), fw 1392 (L 49), fw 1400 (.var 18), fw 1408 (L 49)] [(528, 544), (1344, 1416)]]
 
 abbrev eSpA : List Exp := [into "malloc" 4570 [] [(.rdi, L 96)] [] []]
 abbrev eSpN : List Exp := [into handleL 7878 [(isZ (.var 18), true)] [(.rdi, L 8)] [] [], here 4572 [(isZ (.var 18), false)] [(.rax, .var 18)] [] []]
-abbrev eSpans : List Exp := [intoW "malloc" 4599 [(.rbx, L 3360), (.rdi, L 3360), (.r12, .var 31), (.r14, .ptr 5 0), (.r15, .var 30)] ([fw 96 (.ptr 1 0), fw 144 (L 210)] ++ fws 1264 20 9 ++
-  [⟨1, 0, 8, L 6⟩, ⟨1, 8, 8, L 15⟩, ⟨1, 16, 8, L 21⟩, ⟨1, 24, 8, L 15⟩, ⟨1, 32, 8, L 36⟩, ⟨1, 40, 8, L 8⟩, ⟨1, 48, 8, L 44⟩, ⟨1, 56, 8, L 15⟩, ⟨1, 64, 8, L 59⟩, ⟨1, 72, 8, L 14⟩, ⟨1, 80, 8, L 73⟩, ⟨1, 88, 8, L 137⟩]) [(96, 104), (144, 152), (1264, 1336)] [(1, 0, 96)]]
+/-- Four words of the spans at `o`. -/
+abbrev spanW (o a b x y : Nat) : List Write := [⟨1, o, 8, L a⟩, ⟨1, o + 8, 8, L b⟩, ⟨1, o + 16, 8, L x⟩, ⟨1, o + 24, 8, L y⟩]
+abbrev eSpan (i o a b x y : Nat) (ws : List Write) (fl : List (Nat × Nat)) : List Exp := [here i [] [(.rax, .ptr 1 0)] (ws ++ spanW o a b x y) fl [] [(1, o, o + 32)]]
+abbrev eSpans : List Exp := [into "malloc" 4599 [] [(.rbx, L 3360), (.rdi, L 3360), (.r12, .var 31), (.r14, .ptr 1 0), (.r15, .var 30)] (fw 144 (L 210) :: fws 1264 20 9) [(144, 152), (1264, 1336)]]
 abbrev low6 : Sym := .bin .and .W32 (.var 31) (L 63)
 abbrev eSlN : List Exp := [into handleL 7890 [(isZ (.var 18), true)] [(.rdi, L 8)] [] [],
   here 4625 [(isZ (.var 18), false)] [(.rbx, .bin .shl .W64 (L 1) low6), (.rbp, L 0), (.r8, L 1), (.r9, .var 20), (.r10, ad (.var 18) (L 8)), (.r11, .var 21), (.r12, low6), (.r14, ad (L 16) (.var 19)), (.r15, .var 30)] [fw 120 (.var 18)] [(120, 128)]]
@@ -293,9 +296,9 @@ def eCol (i p : Nat) : List Exp := match slotOf i with
       fail [(leB plen (.bin .sub .W64 (.var 21) (.var 26)), false), (.cmp .ult .W64 (.var 21) (.var 26), false)]]
 
 abbrev vecR (o n : Nat) (rcx : Nat) : List (Reg64 × Sym) := [(.rax, .ptr 2 0), (.rcx, L rcx), (.rbx, L 2305843009213693951), (.r10, L (210 - o)), (.r12, .ptr 1 0), (.r14, .var 18), (.r15, fp 1264), (.r8, L (2305843009213693951 + n))]
-abbrev eOutA : List Exp := [here 4678 [] (vecR 116 36 108 ++ [(.rdx, L 0), (.r9, .bin .bzhi .W64 (L 2305843009213693987) (.bin .merge .W8 (.reg .r11) (L 61)))]) [] []]
+abbrev eOutA : List Exp := [here 4678 [] (vecR 116 36 108 ++ [(.rdx, L 0), (.r9, .bin .bzhi .W64 (L 2305843009213693987) (.bin .merge .W8 (.reg .r11) (L 61))), (.r11, .bin .merge .W8 (.reg .r11) (L 61))]) [] []]
 abbrev eOutB : List Exp := [here 4685 [] (vecR 116 36 108 ++ [(.rdx, .bin .bzhi .W64 (L 2305843009213693987) (.reg .r11)), (.r9, L 35), (.rdi, .ptr 1 1856), (.rsi, .ptr 2 0)]) [] []]
-abbrev eInA : List Exp := [here 4761 [] (vecR 152 27 81 ++ [(.rdx, L 0), (.r9, .bin .bzhi .W64 (L 2305843009213693978) (.bin .merge .W8 (.reg .r11) (L 61)))]) [] []]
+abbrev eInA : List Exp := [here 4761 [] (vecR 152 27 81 ++ [(.rdx, L 0), (.r9, .bin .bzhi .W64 (L 2305843009213693978) (.bin .merge .W8 (.reg .r11) (L 61))), (.r11, .bin .merge .W8 (.reg .r11) (L 61))]) [] []]
 abbrev eInB : List Exp := [here 4768 [] (vecR 152 27 81 ++ [(.rdx, .bin .bzhi .W64 (L 2305843009213693978) (.reg .r11)), (.r9, L 26), (.rdi, .ptr 1 2432), (.rsi, .ptr 2 0)]) [] []]
 /-- A word that went through two vector lanes. -/
 abbrev dw (v : Sym) : Sym := .bin .or .W64 (.un .trunc .W32 v) (.bin .shl .W64 (.bin .shr .W64 v (L 32)) (L 32))

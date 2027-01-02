@@ -37,7 +37,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
-open ProverAsm.Contract.Commit (TransformSpecOnce TransformPreOnceTo)
+open ProverAsm.Contract.Commit (TransformSpecOnce TransformPreOnceTo ExactPlanAt)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 open ProverAsm.Contract.Commit.Room
 
@@ -227,7 +227,7 @@ abbrev TransformCall := TransformCallTo AtStop
 
 /-- **`transform`'s run from the calls of the commitment**, from the runtime `rtC` to `rt'`: from each state at a call
 with all premises at `rt` (`TransformCallAt`) where the invariant of `rtC` holds, `transform` returns with
-`TransformPost` at `rt'` and the hole left alone, or stops (`Stp`). The invariants of `rtC` and `rt'` can say how much
+`TransformPost` at `rt'`, the hole left alone and the exact plan, or stops (`Stp`). The invariants of `rtC` and `rt'` can say how much
 room the heap has. -/
 def TransformOnceTo (StpS Stp : MachineState → Prop) (rtC rt rt' : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K) (m0 : MachineData) : Prop :=
@@ -235,7 +235,8 @@ def TransformOnceTo (StpS Stp : MachineState → Prop) (rtC rt rt' : Runtime) (S
     TransformCallAtTo StpS rt Sr Ss lanes σ0 T pool wp cell sc msg m0 b w buf σ lines cx pin a d → rtC.Inv σ d.dmem →
     Eventually (step1 Host.exe) (fun s => (s.pc = retOf d ∧ rspOf s.data = rspOf d + 8#64 ∧
       TransformPost rt' Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf)
-        (readJobP cx σ0 T sc lanes m0 msg pin a) (readHeap lanes m0 pin) d s.data ∧ HoleKept d s.data) ∨ Stp s)
+        (readJobP cx σ0 T sc lanes m0 msg pin a) (readHeap lanes m0 pin) d s.data ∧ HoleKept d s.data ∧
+        ExactPlanAt T (keepArgs m0 msg b w buf) (reg d .rdi) s.data.dmem) ∨ Stp s)
       ⟨d, Kraken.label! transformLabel⟩
 
 /-- `TransformOnceTo` for a sink with each stop entry as a stop. -/

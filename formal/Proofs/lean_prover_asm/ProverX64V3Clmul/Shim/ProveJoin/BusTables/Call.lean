@@ -231,7 +231,7 @@ theorem call_regions (C : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx 
   have arrR : ∀ c ∈ rest, c ≠ (arr, 576) := fun c hc e ↦ nA (e ▸ List.mem_append_right _ hc)
   have coR : ∀ c ∈ b.columns, c ∈ rest := fun c hc ↦ l1 c (hco c hc)
   have IR : ∀ c ∈ inputBlocks (busLoop a s xi P b pow) g 6, c ∈ rest → False := fun c hc hc' ↦ nIR c hc c hc' rfl
-  have busL : zc ∉ b.all a.cols.length := (N.sub zc hzc).2
+  have busL : zc ∉ b.all a.cols.length := (N.sub zc hzc).2.1
   have slco : (b.slices, 16 * a.cols.length) ∉ b.columns := fun hx ↦ (List.nodup_cons.mp (List.nodup_cons.mp l2).2).1 (List.mem_append_left _ (List.mem_append_right _ hx))
   have dis : ∀ i j c, i < j → Q i c → Q j c → False := by
     intro i j c hij hi hj
@@ -362,7 +362,7 @@ theorem table_call (C : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ
     (hown : own = (arr, 576) :: (inputBlocks (busLoop a s xi P b pow) g 6 ++ rest)) (D : Done (busLoop a s xi P b pow) arr g 6 m.dmem)
     (hP : TranscriptTier.ProverStateAt σ' m.dmem (xf mx 960) ps.sponge ps.proof ps.openings ps.heap) (hg : ps.sponge.ground = none) (hpf : ps.proof.length < 2 ^ 32) (few : FewThreads T')
     (hh : ∀ c ∈ ps.heap.blocks, c ∈ rest) (hsep : ∀ c ∈ ps.heap.blocks, c ∉ ps.heap.proof.block 1 → c ∉ bus) (hbq : ∀ c ∈ bus, c.1 ≠ q)
-    (r1 : reg m .rdi = xf mx 1712) (r2 : reg m .rsi = arr) (r3 : WordAt m.dmem (xf mx 512) 8 (reg m .rdx).toNat) (r4 : reg m .rcx = BitVec.ofNat 64 s.point.length) (r5 : reg m .r8 = xf mx 960) :
+    (r1 : reg m .rdi = xf mx 1712) (r2 : reg m .rsi = arr) (r3 : WordAt m.dmem (xf mx 512) 8 (reg m .rdx).toNat) (r4 : reg m .rcx = BitVec.ofNat 64 s.point.length) (r5 : reg m .r8 = xf mx 960) (hhu : HoleUnmapped m.dmem) :
     TableCall rt (S - 2944) σ' T' pool' wp' tb cell sc' (callArgs a s xi b g ps) m := by
   have H := C.home
   have h := C.start
@@ -384,7 +384,7 @@ theorem table_call (C : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ
   have la := own_live h (b := (arr, 576)) (hown ▸ List.mem_cons_self)
   have e1 : (rspOf m).toNat = (rspOf mx).toNat - 2944 := by rw [h.rsp]; exact H.sub (by omega)
   have hal : (rspOf mx).toNat % 16 = 8 := C.kept.frame.rule
-  refine ⟨⟨C.kept.df, by omega, s1, C.kept.ready, fun i hi ↦ ?_, rfl, rfl, fun t ht ↦ ?_, z1, z2, ?_, hze, z3, ⟨by rw [r5]; exact hP, hg, s13⟩, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12⟩, C.kept.tbs.1, few, hpf, z4, z5⟩
+  refine ⟨⟨C.kept.df, by omega, s1, C.kept.ready, fun i hi ↦ ?_, rfl, rfl, fun t ht ↦ ?_, z1, z2, ?_, hze, z3, ⟨by rw [r5]; exact hP, hg, s13⟩, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12⟩, C.kept.tbs.1, few, hpf, z4, z5, hhu⟩
   · rw [r1, ← xf_add]
     exact h.stk_map H (H.xslot_stk (o := 1712 + i) (by omega))
   · rw [r2]

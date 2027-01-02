@@ -26,10 +26,6 @@ public section
 
 theorem few_one : FewThreads 1 := by unfold FewThreads; decide
 
-/-- **The entry of `table_sumcheck::prove` holds** of six small tables. -/
-theorem table_call : TableCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aT sT :=
-  ⟨table_pre, rfl, few_one, by decide, by decide, by decide⟩
-
 /-- No byte of the regions `rs`, above the pool's memory and the threads' words, is one of them. -/
 theorem threadsOffE (rs : List (BitVec 64 × Nat)) (h : ∀ r ∈ scr.regions 1 ++ rs, r.2 = 0 ∨ (r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (0x6500 ≤ r.1.toNat ∨ (0x3900 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x4000))))
     (ht : RegionsApart rs [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) : ThreadsOff σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr (InRegions rs) dmE := fun q hq ↦ by
@@ -67,6 +63,10 @@ theorem products_call : ProductsCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000
 
 /-- The constants of `prove_products_with` are among those of `prove_balance`. -/
 example : ∀ t ∈ productsRodata, t ∈ balanceRodata := by decide +kernel
+
+/-- **The entry of `table_sumcheck::prove` holds** of six small tables. -/
+theorem table_call : TableCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aT sT :=
+  ⟨table_pre, rfl, few_one, by decide, by decide, by decide, holeE⟩
 
 /-- The inputs are above the GOT slots. -/
 theorem inputsGotE : ∀ q, aB.inputs q → GotApart q 1 := fun q ⟨r, hr, hq⟩ ↦ by

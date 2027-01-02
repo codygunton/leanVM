@@ -62,13 +62,17 @@ def executeImageAll : Image := (startImage.add setupImage).add runImageAll
 def gPowersTables : List (Label × List UInt8) :=
   [(gPowersConst, [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153])]
 
+/-- **The vtables of the Keccak reduction's jobs, whole**: `from_committed`'s (`fromCommittedVtables`), and those of the layers and of the opening. -/
+def keccakVtableReads : List (Label × Nat) :=
+  ["2", "7", "8", "9", "10", "12", "13", "14", "15", "16", "17", "18", "19"].map fun n ↦ (".Lanon.1c3fde9392cb6b7d548c96c127253740." ++ n, vtableCall + 8)
+
 /-- **The vtables of the jobs of `rows`, the bus, the table sumcheck and WHIR, whole.** The contracts ask that each does not wrap around and is off what the call writes; the pool reads only
 their `call` words, which are in `slots`. -/
 def jobVtableReads : List (Label × Nat) :=
   (Commit.X64.rowsVtables ++ Bus.X64.gkrVtables ++ Bus.X64.tableVtables ++ Bus.X64.balanceVtables ++ TranscriptTier.grindVtables ++ Whir.X64.whirVtables ++ Whir.X64.openVtables).map fun v ↦ (v.1, vtableCall + 8)
 
 /-- **What the proving stages read beside it**: `proveOnly`, with the objects of the assembly, the build's vtables and the later jobs' whole
-(`buildVtables`, `jobVtableReads`) and the constant of `g_pow`'s powers. -/
+(`buildVtables`, `jobVtableReads`, `keccakVtableReads`) and the constant of `g_pow`'s powers. -/
 def proveOnlyAll : Image where
   tables := ProverAsm.Contract.Commit.Merkle.absorbTables ++ Commit.X64.transformTables ++ Commit.X64.standardTables ++
     Commit.X64.oodTables ++ Keccak.firstNonceTables ++ Keccak.linearTables ++ Build.X64.buildTables ++
@@ -77,7 +81,7 @@ def proveOnlyAll : Image where
     Bus.tablesRodata ++ Bus.balanceRodata ++ Bus.tableRodata ++ Whir.X64.openTables ++ Whir.X64.calleeTables ++
     Whir.X64.foldRowsTables ++ proveAllTables ++ layoutExtra.tables ++ gPowersTables
   parts := layoutExtra.parts ++ proveAllParts
-  reads := commitVtableReads ++ (layoutExtra.reads ++ (ProverAsm.Contract.Layout.buildVtables ++ jobVtableReads))
+  reads := commitVtableReads ++ (layoutExtra.reads ++ (ProverAsm.Contract.Layout.buildVtables ++ (jobVtableReads ++ keccakVtableReads)))
   aligns := proveAllAligns ++ layoutExtra.aligns ++ [(gPowersConst, 16)]
   slots := [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut, Commit.X64.claimOnceClosureLabel)] ++
     callSlots Commit.X64.transformVtables ++ callSlots Commit.X64.rowsVtables ++ callSlots Commit.X64.fillEqVtables ++

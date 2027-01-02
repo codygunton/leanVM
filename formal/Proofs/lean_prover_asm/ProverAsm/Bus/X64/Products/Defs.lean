@@ -4,6 +4,7 @@ public import ProverAsm.Contract.Bus.Callees
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.Order
 public import ProverAsm.Runtime.Sites.BusGkr
+public import ProverX64V3Clmul.DropGlue.Contract
 public import ProverX64V3Clmul.Mle.EqTab.Contract
 public import Bridge.ProverAsm.Statement.Bus.X64
 public import Bridge.ProverAsm.Statement.RawVec
@@ -47,7 +48,8 @@ thread, a claim of every task; `next_level`'s is its only call of `next_level::{
 (`ProverX64V3Clmul.Mle.EqTab.EqTableSpec`); `do_reserve_and_handle` of `lean_vm_core` for `F192`s
 (`RawVec.ReserveSpecFor coreReserveSym 24 8 true`) and of `fiat_shamir` for bytes
 (`TranscriptTier.ReserveSpec`); `RawVec<F192>::grow_one` (`RawVec.GrowOneSpecFor growOneLabel 24 8`);
-and six drop glues, each freeing the buffers of the `Vec`s it reaches (`DropVecsSpec`).
+and the drop glue of `[Vec<Vec<F192>>; 3]` (`DropGlue.VecVec3DropSpecH`, proved: `vecVec3DropH_spec`). Its other calls of drop glue
+(`[Leaves]`, `[QuaternaryLayerState]`, `SplitEq`, `Vec<Vec<F192>>`, an array's guard) are in landing pads: only an unwinding panic comes there.
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -88,30 +90,6 @@ def trampoline (i : Fin 6) : Label := (gkrVtables[i]'(by simp [gkrVtables])).2
 /-- `RawVec<F192>::grow_one`. -/
 def growOneLabel : Label :=
   "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192E8grow_oneBS_"
-
-/-- `drop_glue::<[Leaves]>`. -/
-def dropLeavesLabel : Label :=
-  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueSNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr6LeavesEBG_"
-
-/-- `drop_glue::<[QuaternaryLayerState]>`. -/
-def dropLayersLabel : Label :=
-  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueSNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr20QuaternaryLayerStateEBG_"
-
-/-- `drop_glue::<SplitEq>`. -/
-def dropSplitEqLabel : Label :=
-  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr7SplitEqEBF_"
-
-/-- `drop_glue::<[Vec<Vec<F192>>; 3]>`. -/
-def dropLayerVecsLabel : Label :=
-  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueAINtNtCsgFX3jaOk65H_5alloc3vec3VecIBD_NtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EEj3_ECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
-
-/-- `drop_glue::<array::Guard<Vec<Range<usize>>>>`: the slice at RDI of RSI `Vec`s. -/
-def dropGuardLabel : Label :=
-  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtB4_5array5GuardINtNtCsgFX3jaOk65H_5alloc3vec3VecINtNtNtB4_3ops5range5RangejEEEECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
-
-/-- `drop_glue::<Vec<Vec<MaybeUninit<F64>>>>`, which the tier's code shares for every `Vec` of `Vec`s. -/
-def dropVecVecLabel : Label :=
-  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtCsgFX3jaOk65H_5alloc3vec3VecIBC_INtNtNtB4_3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64EEEECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
 
 /-! ## A closure's frame -/
 
@@ -666,66 +644,6 @@ def NextLevelJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Pr
       (LeanVM.Prover.mulPairsA (LeanVM.Prover.mulPairsA
         (cur.toArray.extract (4 * (y.chunk t).1) (4 * ((y.chunk t).1 + (y.chunk t).2))))).toList
 
-/-! ## The drop glues -/
-
-/-- The buffers of the `Vec`s with headers `vs` at `hs` (address, element size). -/
-def vecBlocks (hs : List (BitVec 64 × Nat)) (vs : List VecHdr) : List (BitVec 64 × Nat) :=
-  (hs.zip vs).flatMap fun p ↦ p.2.block p.1.2
-
-/-- A drop glue's entry state: the runtime at `σ`, the calling rule; at each of the
-addresses `hs m` the glue reads a `Vec` header `vs` (capacity, pointer), its buffer of the
-header's element size live; the buffers apart from each other and the stack; the headers none of
-the runtime's and off the stack. -/
-def DropVecsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
-    (hs : MachineData → List (BitVec 64 × Nat)) (vs : List VecHdr) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ CallRule m ∧ (hs m).length = vs.length ∧
-    (∀ p ∈ (hs m).zip vs, RawVecAt m.dmem p.1.1 p.2 ∧ p.1.2 * p.2.cap.toNat < 2 ^ 63 ∧
-      OffStack m S p.1.1 16 ∧ NotOwned σ [(p.1.1, 16)]) ∧
-    BlocksLive σ m.dmem (vecBlocks (hs m) vs) ∧ TranscriptTier.Disjoint (stackRegion m S :: vecBlocks (hs m) vs)
-
-/-- A drop glue's return: the runtime took the buffers back, memory changed only in them, its
-memory and the stack. -/
-def DropVecsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
-    (hs : MachineData → List (BitVec 64 × Nat)) (vs : List VecHdr) (m m' : MachineData) : Prop :=
-  ∃ σ', RtPost rt S σ σ' (InRegions (vecBlocks (hs m) vs)) m m' ∧ m'.df = false ∧
-    σ.live.Perm (vecBlocks (hs m) vs ++ σ'.live)
-
-/-- **A drop glue's contract**: it frees the buffers of the `Vec`s whose headers are at `hs`. -/
-def DropVecsSpec [Host] (sym : Label) (hs : MachineData → List (BitVec 64 × Nat)) (rt : Runtime) (S : Nat) :
-    Prop :=
-  ∀ σ vs, Spec (Kraken.label! sym) (DropVecsPre rt S σ hs vs) (DropVecsPost rt S σ hs vs)
-
-/-- The `n` records of `stride` bytes from `a`, the `Vec`s at the offsets `fs` (offset, element
-size) of each. -/
-def recordHdrs (a : BitVec 64) (n stride : Nat) (fs : List (Nat × Nat)) : List (BitVec 64 × Nat) :=
-  (List.range n).flatMap fun i ↦ fs.map fun f ↦ (off a (stride * i + f.1), f.2)
-
-/-- The headers of a `Vec<Vec<_>>` at `a`, inner elements of `size` bytes: the inner `Vec`s in its
-buffer, then itself. -/
-def vecVecHdrs (d : DataMem) (a : BitVec 64) (size : Nat) : List (BitVec 64 × Nat) :=
-  recordHdrs (BitVec.ofNat 64 (wordOf d (off a 8) 8)) (wordOf d (off a 16) 8) 24 [(0, size)] ++ [(a, 24)]
-
-/-- `drop_glue::<[Leaves]>` (RDI, RSI): `values`, `fours`, `sixteens`, `ones`. -/
-def leavesHdrs (m : MachineData) : List (BitVec 64 × Nat) :=
-  recordHdrs (reg m .rdi) (reg m .rsi).toNat 96 [(0, 24), (24, 24), (48, 24), (72, 16)]
-
-/-- `drop_glue::<[QuaternaryLayerState]>` (RDI, RSI): `values`, `groups`, `spare`, `ones`. -/
-def layersHdrs (m : MachineData) : List (BitVec 64 × Nat) :=
-  recordHdrs (reg m .rdi) (reg m .rsi).toNat 104 [(0, 24), (24, 1536), (48, 1536), (72, 16)]
-
-/-- `drop_glue::<SplitEq>` (RDI): `lo`, `hi`, `lo8`. -/
-def splitEqHdrs (m : MachineData) : List (BitVec 64 × Nat) := recordHdrs (reg m .rdi) 1 80 [(0, 24), (24, 24), (48, 192)]
-
-/-- `drop_glue::<[Vec<Vec<F192>>; 3]>` (RDI). -/
-def layerVecsHdrs (m : MachineData) : List (BitVec 64 × Nat) :=
-  (List.range 3).flatMap fun k ↦ vecVecHdrs m.dmem (off (reg m .rdi) (24 * k)) 24
-
-/-- `drop_glue::<array::Guard<Vec<Range<usize>>>>` (RDI, RSI): a slice of `Vec<Range<usize>>`s. -/
-def guardHdrs (m : MachineData) : List (BitVec 64 × Nat) := recordHdrs (reg m .rdi) (reg m .rsi).toNat 24 [(0, 16)]
-
-/-- `drop_glue::<Vec<Vec<_>>>` (RDI), inner elements of `size` bytes. -/
-def vecVecHdrsAt (size : Nat) (m : MachineData) : List (BitVec 64 × Nat) := vecVecHdrs m.dmem (reg m .rdi) size
-
 /-! ## The callees' contracts together -/
 
 /-- The stack each callee uses. -/
@@ -765,12 +683,7 @@ structure Callees [Host] (enc : GroupEnc) (rt : Runtime) (F : Frames) (X : Prove
   growOne : RawVec.GrowOneSpecFor growOneLabel 24 8 rt F.growOne
   reserveCore : RawVec.ReserveSpecFor RawVec.coreReserveSym 24 8 true rt F.reserve
   reserveFs : TranscriptTier.ReserveSpec rt F.reserve
-  dropLeaves : DropVecsSpec dropLeavesLabel leavesHdrs rt F.drop
-  dropLayers : DropVecsSpec dropLayersLabel layersHdrs rt F.drop
-  dropSplitEq : DropVecsSpec dropSplitEqLabel splitEqHdrs rt F.drop
-  dropLayerVecs : DropVecsSpec dropLayerVecsLabel layerVecsHdrs rt F.drop
-  dropGuard : DropVecsSpec dropGuardLabel guardHdrs rt F.drop
-  dropVecVec : DropVecsSpec dropVecVecLabel (vecVecHdrsAt 24) rt F.drop
+  dropLayerVecs : ProverX64V3Clmul.DropGlue.VecVec3DropSpecH rt F.drop
 
 end
 

@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 # C4.07: the commitment's call of `transform`
 
 `KeepWindowReturn` is the run from the entry of `transform`, called at 3567, to its return at 3568, for a window and the
-Merkle sink of `commit_keeping`. `KeepWindowReturn_holds` proves it from `transform_exactTo`.
+Merkle sink of `commit_keeping`. `KeepWindowReturn_holds` proves it from `transform_onceTo`.
 
 `KeepWindowPremises` has all premises of the row on one state, and `keep_window_premises_two`
 (`Witness/CommitRows.lean`) shows a state that has them.
@@ -22,6 +22,7 @@ namespace Deployment.C4.Target
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open LeanVM.Parameters ProverX64V3Clmul.Ntt.Transform ProverAsm.Commit.X64.Keep
+open ProverAsm.Contract.Commit (ExactPlanAt)
 
 @[expose] public section
 
@@ -81,7 +82,7 @@ theorem allocStops [Host] (h : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.St
 theorem KeepWindowReturn_holds [Host] : KeepWindowReturn := by
   intro rt Sr Ss lanes σ0 T pool wp cell tb sc msg m0 m k kt Sc St Sg Sm _ htb H hret b w buf σ lines cx pin a _ _ _ _ _
     args j hP hsink hst hC hfr
-  refine (transform_exactTo (Bad := InHole) (allocStops H.finish) (fun _ h => h) H σ T pool wp { sc with lines := lines } args j _ _ htb rfl hsink
+  refine (transform_onceTo (Bad := InHole) (allocStops H.finish) (fun _ h => h) H σ T pool wp { sc with lines := lines } args j _ _ htb rfl hsink
     hst hC hfr m hP).mono fun st h => h.symm.imp_right fun ⟨h1, h2, h3⟩ => ⟨h1.trans hret, h2, h3⟩
 
 end

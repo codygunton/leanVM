@@ -81,7 +81,7 @@ theorem ood_entry_msgIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
       (AtOodHeld rt' S σ0 T pool wp cell sc msg sponge proof pv m0 s.data ∧
-        proveOodLoc.stack s.data = proveCommitLoc.msg m0 ∧ WordsKept m0 s.data) ∧
+        proveOodLoc.stack s.data = proveCommitLoc.msg m0 ∧ WordsKept m0 s.data lateWords) ∧
       ∃ n, WordAt s.data.dmem (frameAt m0 960 + BitVec.ofNat 64 240) 8 n ∧ Cap n) ∨ Stp s)
       ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hS : 8 ≤ S := by omega
@@ -133,7 +133,7 @@ theorem ood_entry_msgIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat
     hdat.step (fun i hi => hframe 2720 168 (by decide) (by decide) _
       (ProverAsm.Transcript.X64Tier.inRange_add _ hi)) fun r h0 hr _ => hmade r h0 hr⟩, ?_⟩
   refine ⟨congrArg (BitVec.ofNat 64) (hword 160 _ (by decide) (by decide) w160), haft.rsp, fun o ho i hi => ?_⟩
-  obtain ⟨h1, h2, h3, -⟩ := keptWords_ok o ho
+  obtain ⟨h1, h2, h3, -⟩ := lateWords_ok o ho
   exact (hframe o 8 h1 h2 _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)).trans
     (c.get_slot hRt hS e h1 h3 (ProverAsm.Transcript.X64Tier.inRange_add _ hi))
 
