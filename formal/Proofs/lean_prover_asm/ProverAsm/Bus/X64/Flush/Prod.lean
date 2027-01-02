@@ -154,7 +154,7 @@ set_option maxRecDepth 8000 in
 /-- **The products and the stores.** With the reduced sums `r` in the registers `r_spec` leaves them in, the table in
 YMM0, `hi[block]`'s limbs `x` at RCX + 8 RAX and the total's qwords `t` at RDI + 384, the 106 instructions end with
 `hRes x r t` stored at `384`, `416`, `448(%rdi)`, the rest of memory and the general registers unchanged. -/
-theorem h_spec [Host] (n : Fin 106 → Nat) (s : MachineData) (pc : Int64)
+theorem h_spec [Kraken.Labels] (n : Fin 106 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (r : Fin 12 → BitVec 64)
     (h0 : s.zmms.zmm0 = BitVec.zeroExtend 512 (gSpillTable .W256))
     (h9 : s.zmms.zmm9 = BitVec.zeroExtend 512 (pair (r 0) (r 1)))

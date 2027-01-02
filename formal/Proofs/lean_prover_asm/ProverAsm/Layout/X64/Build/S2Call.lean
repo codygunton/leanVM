@@ -92,7 +92,7 @@ theorem allocPR (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuild
       hA hm hpc (hspec σ) (hpre σ hpre1 (call_rule_frag h hrsp1 (hm.df.trans hB.1))) hBi hok fun st2 hq => ?_).mono fun _ h2 => ⟨_, atP_of h2⟩
   obtain ⟨⟨⟨σ', hpost, hres', hh⟩, hdf2⟩, hE⟩ := hq
   have hkl : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb => by
-    rcases hres' with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb]
+    rcases hres' with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb]
   have hxo1 := hxo σ P1 hx
   refine ⟨callEffP h hSr hO P1 hrsp1 hpost (G' := fun _ => False) (fun _ hq => hq.elim) (fun _ hq => hq)
       (fun _ hq => hq.elim)
@@ -113,7 +113,7 @@ theorem allocPR (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuild
     exact (hc st2.data q hq').imp_right fun hx => .inl hx
   · have hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Handed Sr σ σ' (fun _ => False) st1.data st2.data b.1 b.2 := fun b hb
       hnb => by
-      rcases hres' with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
+      rcases hres' with ⟨-, hl, -⟩ | ⟨-, hH, -, hl⟩
       · rw [hl] at hb
         exact absurd hb hnb
       · rw [hl] at hb

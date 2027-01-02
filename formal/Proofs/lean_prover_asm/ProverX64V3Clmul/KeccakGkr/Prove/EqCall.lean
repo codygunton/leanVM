@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **After `eq_table`** (`c244`): `eq`'s buffer (ghost `52`, capacity `51`, length `53`) a block
 of the run holding `eq` of the instance, nonzero and `8`-aligned. -/

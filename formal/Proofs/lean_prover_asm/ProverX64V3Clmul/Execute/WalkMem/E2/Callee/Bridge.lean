@@ -35,7 +35,7 @@ in `h'`, from `m` to `m'` with `n` bytes of stack, `bounded_dlog`'s table from `
 callee's `GPowPost`, memory written in the table, its blocks, `Wo` and `TABLE`'s memory; `t'`
 sound; `TABLE` held, apart from the new table; the runtime owning only what it owned, what was
 unmapped and the table's old blocks. -/
-structure GPowStep [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (ma : BitVec 64)
+structure GPowStep [Host] (rt : Runtime) (n : Nat) (σ σ' : RtState) (ma : BitVec 64)
     (hm : MemHdrs) (x : Mem GPow) (tb tb' : Option GPowHdr) (h' : GPowHdr) (t' : GPow)
     (Wo : BitVec 64 → Prop) (m m' : MachineData) : Prop where
   df : m'.df = false
@@ -59,7 +59,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {n : Nat} {σ σ' : RtState} {m m' : MachineData}
+variable [Host] {rt : Runtime} {n : Nat} {σ σ' : RtState} {m m' : MachineData}
 
 /-- `RtPostRel` with more given to the runtime, and more that it may release. -/
 theorem rtPost_mono {G G' R R' : BitVec 64 → Prop} (h : RtPostRel rt n σ σ' G R m m')
@@ -103,7 +103,7 @@ theorem tableMem_not_own {d : DataMem} {tb : Option GPowHdr} (htab : DlogTableAt
 
 end
 
-variable [Kraken.Labels] {rt : Runtime} {n : Nat} {σ σ' : RtState} {ma : BitVec 64}
+variable [Host] {rt : Runtime} {n : Nat} {σ σ' : RtState} {ma : BitVec 64}
   {hm : MemHdrs} {x : Mem GPow} {tb tb' : Option GPowHdr} {h' : GPowHdr} {t' : GPow}
   {Wo : BitVec 64 → Prop} {m m' : MachineData}
 

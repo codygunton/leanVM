@@ -85,7 +85,7 @@ theorem resCapTo {n k kf : Nat} (hp : Placed ProverX64V3Clmul.Runtime.ReserveCor
   (reserve_cap_relabel id (by rwa [NativeRustcX64.Sym.map_relabel_id])
     (ProverAsm.Runtime.X64.FinishGrow.fgSpecQ_of_fgSpec (ProverAsm.Runtime.X64.FinishGrow.fg_spec hpf hmal hre
       (S := Sr + 80) (Nat.le_refl _)) (Nat.dvd_refl 8)) rfl (by omega) hn (by decide) σ h m h1 h2 h3).mono
-    fun _ hs ↦ hs.imp_right fun ⟨h4, h5⟩ ↦ .inr ⟨h4, h5⟩
+    fun _ hs ↦ hs.imp_right fun ⟨h4, h5, hr⟩ ↦ ⟨.inr ⟨h4, h5⟩, hr⟩
 
 omit [Host] in
 /-- A failed allocation's label is a stop of the trusted list `AbortStop`. -/

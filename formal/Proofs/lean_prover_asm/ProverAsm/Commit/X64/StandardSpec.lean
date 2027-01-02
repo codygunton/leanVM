@@ -40,7 +40,6 @@ theorem entryFacts_of_pre {rt : Runtime} {S : Nat} {σ : RtState} {dim : Nat} {m
   obtain ⟨hb, hbuf, hown, hap⟩ := ProverAsm.Contract.Commit.Standard.StandardPre.frob h
   exact ⟨h.1, h.2.1, frobeniusAt_of_bytes hb, hbuf, hown, hap⟩
 
-variable [Host]
 
 /-- **The tables' loop**, from the tables' block (`AtB49`) to the return's block (`AtB127`). -/
 def TablesLoop (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) : Prop :=

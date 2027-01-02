@@ -41,7 +41,7 @@ theorem s1' : Runs (sl pe 1038 12) fr0 fun S' x => x = .fall ∧ S'.reg .rsp = s
   decide +kernel
 
 /-- **What the stretch may write** is data memory at the build's start, not the runtime's and not a byte of the frame. -/
-def ObjsOff [Kraken.Labels] (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
+def ObjsOff [Host] (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
   ∀ o ∈ padObjs, ∀ q, InRange (o.at tb).1 (o.at tb).2 q → (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ Fragment.InFrag m 2888 q
 
 /-- The slice holds no byte of the frame's first 2208 and of a GOT slot. -/

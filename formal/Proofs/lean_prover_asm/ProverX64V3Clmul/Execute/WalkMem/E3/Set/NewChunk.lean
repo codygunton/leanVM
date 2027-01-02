@@ -58,6 +58,13 @@ theorem null_eval (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .ra
     beq_eq_false_iff_ne] at h
   exact h
 
+/-- **`malloc`'s null test, taken**: RAX is `0`. -/
+theorem null_eval_true (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env =
+    true) : env.regs .rax = 0 := by
+  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
+    beq_iff_eq] at h
+  exact h
+
 /-- **The chunks' `Vec`'s test** (`cmp 1552(%rsp), %rbx`): its length `l` against its capacity
 `cp`, both words. -/
 theorem full_eval {l cp : Nat} (hl : env.load 0 1576 8 = BitVec.ofNat 64 l)

@@ -46,7 +46,7 @@ def ParOk (r : Fx) (g : Nat → BitVec 64) : Prop := ParG (parLo32 r.ow) (g 59) 
 /-- At `cPages`: the block for the pages' pointers at ghost `54`, or null. -/
 def PPages [Host] (c : Ctx) (r : Fx) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   ∃ σ' nb, Mid c r nb σ' g m ∧ TabKept c r m.dmem ∧ 0 < r.pages ∧ ParOk r g ∧
-    ((g 54 = 0 ∧ nb = []) ∨ (g 54 ≠ 0 ∧ nb = [(g 54, 8 * r.pages)]))
+    ((g 54 = 0 ∧ nb = [] ∧ Host.refuses) ∨ (g 54 ≠ 0 ∧ nb = [(g 54, 8 * r.pages)]))
 
 /-- At `cCopied`: the pages' pointers copied to ghost `54`. -/
 def PCopied [Host] (c : Ctx) (r : Fx) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
@@ -373,12 +373,13 @@ theorem pages_next (hp : Placed code c.k) (hL : Layout c)
   have h8 : 8 * r.pages < 2 ^ 64 := Nat.lt_trans hr.pagesLt (by norm_num)
   have hsize : (pageSize.eval E).toNat = 8 * r.pages := by
     rw [pageSize_eval h55, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h8]
-  refine At2.walk hp hA wPages ⟨trivial, rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_,
+  refine At2.walk hp hA wPages ⟨trivial, rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `5076`: the block is null, `handle_error`
     obtain ⟨lf, l, ri, hw, hs, hl, h1⟩ := wStop5076_ok
     exact (Merge.stop_leaf_frame hp hA (pc_sc _ _ _ _) hM.sofar hm rs0 hw hs ⟨hl, _, h1, .inl rfl⟩
-      (fun h ↦ absurd (h1.symm.trans h) (by simp)) hpc).mono
+      (fun h ↦ absurd (h1.symm.trans h) (by simp)) hpc
+      (hcase.resolve_right fun h ↦ h.1 ((Merge.cond_nz hc.1).mpr rfl)).2.2).mono
       fun _ h ↦ .inl h
   · -- the copy
     have hnz : g 54 ≠ 0 := fun h ↦ absurd ((Merge.cond_nz hc.1).mp h) (by decide)

@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 @[expose] public section
 
 /-- `IN_TASK`'s address on the calling thread. -/
-def itOf [Kraken.Labels] (c : Ctx) : BitVec 64 := c.σ0.tls 0 + addrOf inTaskDtpoffLabel
+def itOf [Host] (c : Ctx) : BitVec 64 := c.σ0.tls 0 + addrOf inTaskDtpoffLabel
 
 /-- **The call may write what the dispatch that sets the pool up writes.** The same at each point of the call. -/
 def ColdWrites [Host] (c : Ctx) (off : Nat) (line : BitVec 64 × Nat) : Prop :=

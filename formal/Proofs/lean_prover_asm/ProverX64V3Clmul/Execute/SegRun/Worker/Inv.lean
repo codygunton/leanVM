@@ -210,7 +210,7 @@ theorem SegFoot.done [Host] {c : Call T} {cc : Nat} {bl : Nat → List Region}
 
 variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- A segment's writes are the worker's. -/
 theorem segW_workerW {c' : Nat} (h1 : c.lo ≤ c') (h2 : c' < c.hi) {q : BitVec 64}
     (h : SegW c c' q) : WorkerW c.s c.p c.bs c.E.base c.lo c.hi c.pg c.n q := by
@@ -330,7 +330,7 @@ theorem Between.read (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi) {σ'
   · exact (he.wOk q (segW_workerW h1 (by omega) h)).1 hq
   · exact he.read_notTab hq h
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- A cell whose bytes are unchanged. -/
 theorem cellAt_of_same {d d' : DataMem} {a : BitVec 64} {x : ProverAsm.Model.Execute.Cell}
     (h : CellAt d a x) (he : ∀ i < cellBytes, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :

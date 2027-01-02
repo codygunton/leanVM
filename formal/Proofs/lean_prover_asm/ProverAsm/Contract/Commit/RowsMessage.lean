@@ -36,7 +36,7 @@ structure RowsMessage (a : TransformArgs) (rows : List K) : Prop where
   pos : 0 < a.numNtts
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## `transform` with the source `Rows` -/
 
@@ -158,7 +158,7 @@ def SelfAt (k : Nat) (d : DataMem) : Prop :=
 end WithMessageArgs
 
 /-- The read-only data that the call reads: the `tls_index`es of `IN_TASK` and `SCRATCH`, and the `call` slots of the job's vtable and of the sink's. -/
-def withMessageRo [Kraken.Labels] (a : WithMessageArgs) : List (BitVec 64 × Nat) :=
+def withMessageRo [Host] (a : WithMessageArgs) : List (BitVec 64 × Nat) :=
   [(addrOf inTaskTlsIndexLabel, 16), (addrOf scratchTlsIndexLabel, 16), (addrOf withMessageVtableLabel + BitVec.ofNat 64 vtableCall, 8), (a.sink.vtable + BitVec.ofNat 64 vtableCall, 8)]
 
 /-- **The entry of `with_message`**, `S` its bytes of stack.
@@ -169,7 +169,7 @@ def withMessageRo [Kraken.Labels] (a : WithMessageArgs) : List (BitVec 64 × Nat
 - `regions` to `shared`: what the call reads is off all that the call, the pool's threads and the runtime write.
 - `inTask` and the three after it: the dispatcher's `IN_TASK` byte is 0, is data memory, and is off all of that and off the job.
 - `ready` to `admissible`: the sink can take each block once, its bytes and its heap are off all that the code uses, and its code is realized for the stacks off `Bad`. -/
-structure WithMessagePre [Kraken.Labels] (StpS : MachineState → Prop) (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S Ss : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure WithMessagePre [Host] (StpS : MachineState → Prop) (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S Ss : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : WithMessageArgs) (ev tb : BitVec 64) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
@@ -251,7 +251,7 @@ theorem rowsAsLanes_lane {rows : List K} {n len : Nat} {t r : Nat} (ht : t < n) 
   simp [laneMsg, rowsAsLanes, hr, hlt, Nat.mod_eq_of_lt hr, e2, e3]
 
 /-- The lane-major source gives back `transform`'s own precondition. -/
-theorem transformPre_iff [Kraken.Labels] {exe : Executable} {rt : Runtime} {S Ss : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {a : TransformArgs} {j : SinkJob} {J : BitVec 64 → Prop}
+theorem transformPre_iff [Host] {exe : Executable} {rt : Runtime} {S Ss : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {a : TransformArgs} {j : SinkJob} {J : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {m : MachineData} : TransformPreSrc LanesSource exe rt S Ss σ T pool wp cell sc a j J H m ↔ TransformPre exe rt S Ss σ T pool wp cell sc a j J H m := by
   unfold TransformPreSrc TransformPre LanesSource
   simp only [and_assoc]

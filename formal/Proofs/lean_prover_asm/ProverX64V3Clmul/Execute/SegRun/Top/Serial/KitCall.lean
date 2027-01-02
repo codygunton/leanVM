@@ -208,7 +208,7 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
     rw [hf]
   have hgift : ∀ q, σ'.own q → σ.own q ∨ (st1.data.dmem.get? q).isNone := fun q hq ↦
     (hrt.2.2.2.2.1 q hq).imp_right fun h ↦ h.elim id False.elim
-  rcases hc with ⟨h0, hl⟩ | ⟨h0, hH, ha, hl⟩
+  rcases hc with ⟨h0, hl, -⟩ | ⟨h0, hH, ha, hl⟩
   · exact ⟨σ', [], _, hrt, fun _ h ↦ False.elim h, hgift, hh, List.nodup_nil, fun b hb ↦ absurd hb List.not_mem_nil,
       fun x ↦ by rw [hl]; simp, hdf, fun hS2 hk ↦ hpost σ' m2 [] (.inl ⟨h0, rfl⟩) hZ (fun h ↦ absurd h0 h) hS2 hk ej⟩
   · exact ⟨σ', [(reg m2 .rax, n)], _, hrt, fun _ h ↦ False.elim h, hgift, hh, List.nodup_singleton _,

@@ -85,7 +85,7 @@ theorem in_of {a : BitVec 64} {m i : Nat} (h : NoWrap a m) (hi : i < m) : InRang
   inRange_ofNat hi (by unfold NoWrap at h; omega)
 
 /-- An object that the closure reads. -/
-theorem obj_of [Kraken.Labels] {a : BitVec 64} {m : Nat} (h : NoWrap a m) (h0 : 0 < m) (hR : ∀ q, InRange a m q → x.R q) : Obj x a m :=
+theorem obj_of [Host] {a : BitVec 64} {m : Nat} (h : NoWrap a m) (h0 : 0 < m) (hR : ∀ q, InRange a m q → x.R q) : Obj x a m :=
   ⟨h, h0, fun _ hi ↦ .inl (hR _ (in_of h hi))⟩
 
 /-- An object's part. -/

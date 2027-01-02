@@ -104,8 +104,8 @@ theorem staticRegions_image {r : BitVec 64 × Nat} (hr : r ∈ StartK.staticRegi
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl
       · exact .inr rfl
-      · exact .inl (slot_fixed (start_sub_all.slots vtable_in))
-      · exact .inl (tls_fixed (setup_sub_all.tls keysIndex_in))
+      · exact .inl (slot_fixed (I := proveImageAll) (start_sub_all.slots vtable_in) :)
+      · exact .inl (tls_fixed (I := proveImageAll) (setup_sub_all.tls keysIndex_in) :)
   · exact .inl (startTables_fixed r hr)
 
 theorem startWrites_region {r : BitVec 64 × Nat} (hr : r ∈ startWrites tb) : r ∈ imageRegions proveImageAll tb :=

@@ -25,7 +25,7 @@ open ProverAsm.Model.Execute (Cell CellState)
 @[expose] public section
 
 /-- At `PB1`, `PB2` (`b` own, its page in range, region 2 its slot), BL `0`. -/
-def QPB [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QPB [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac (sA r) d ∧ (sA r).own r.ab = true ∧ r.ab / 65536 < r.c.n ∧
     g 60 = r.c.pgt + BitVec.ofNat 64 (8 * (r.ab / 65536)) ∧ XJ r g
 
