@@ -114,9 +114,19 @@ omit [Host] in theorem sF2 : Shape L [] [] cF2 := ⟨rfl, rfl, rfl, rfl⟩
 /-- The stops. -/
 abbrev sites (k : Nat) : List LibSite := [.c "malloc" (Host.addrOf (k + 28)) VecExit, .c "malloc" (Host.addrOf (k + 116)) VecExit]
 
+/-- **The return address is as at the claim's entry** when a segment starts. -/
+abbrev Ret (m : MachineData) (d : DataMem) : Prop := word d (rspOf m) = word m.dmem (rspOf m)
+
+/-- The return address's ghost. -/
+theorem g16 {B : Cut2} {P : (Nat → BitVec 64) → DataMem → Prop} (hA : AT A D c m S k bs d B P g st) : g 16 = word d (rspOf m) := hA.fixed.ret
+
+/-- It stays when the ghost does. -/
+theorem Ret.next {bs' : List (BitVec 64 × Nat)} {d' : DataMem} {B B' : Cut2} {P P' : (Nat → BitVec 64) → DataMem → Prop} {g' : Nat → BitVec 64} {st' : MachineState} (h : Ret m d)
+    (hA : AT A D c m S k bs d B P g st) (hA' : AT A D c m S k bs' d' B' P' g' st') (e : g' 16 = g 16) : Ret m d' := (g16 hA').symm.trans (e.trans ((g16 hA).trans h))
+
 /-- **The first buffer**, or a stop. -/
 theorem toBuf1 (hp : Placed code k) (hcl : Clm A D c m S) (hS : 368 + rt.budget ≤ S) (hstop : ∀ st, ClaimNull (sites k) st → stop st)
-    (cont : ∀ st b g d, b.2 = 24 * El D → Sg A D c m S [b] d → AT A D c m S k [b] d cA2 (fun g _ ↦ Arg c g ∧ g 40 = b.1) g st →
+    (cont : ∀ st b g d, b.2 = 24 * El D → Sg A D c m S [b] d → Ret m d → AT A D c m S k [b] d cA2 (fun g _ ↦ Arg c g ∧ g 40 = b.1) g st →
       AllocGo rt S tb (RS A D c ids tb) (sumW A D c) m (fun _ _ ↦ True) stop End n [b] st) :
     AllocGo rt S tb (RS A D c ids tb) (sumW A D c) m (fun _ _ ↦ True) stop End (n + 1) [] ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g, hA⟩ := atE (k := k) hcl
@@ -130,14 +140,14 @@ theorem toBuf1 (hp : Placed code k) (hcl : Clm A D c m S) (hS : 368 + rt.budget 
       fun g1 e ↦ ⟨ha.of fun i hi ↦ e i (by omega) (by omega), e 40 (by decide) (by decide)⟩) fun st1 ⟨g1, h1⟩ ↦ ?_)
     refine Eventually.monoR (zeroRun (B := cA2) (Q := fun g ↦ Arg c g ∧ g 40 = g' 40) hp hcl hsg (b := (g' 40, 24 * El D)) (by simp) rfl
       (fun g1 g2 e q ↦ ⟨q.1.of fun i hi ↦ e i (by omega) (by omega), (e 40 (by decide) (by decide)).trans q.2⟩) wA8 wA7 wA1 sCut sCut sCut sA2
-      rfl rfl rfl rfl rfl rfl rfl rfl h1) fun st2 ⟨g2, h2⟩ ↦ .inr (cont st2 _ g2 _ rfl hsg h2)
+      rfl rfl rfl rfl rfl rfl rfl rfl h1) fun st2 ⟨g2, h2⟩ ↦ .inr (cont st2 _ g2 _ rfl hsg (Ret.next rfl hA hA' (hg 16 (by decide))) h2)
 
 /-- **Both buffers**, or a stop. -/
 theorem toBufs (hp : Placed code k) (hcl : Clm A D c m S) (hS : 368 + rt.budget ≤ S) (hstop : ∀ st, ClaimNull (sites k) st → stop st)
-    (cont : ∀ st b1 b2 g d, b1.2 = 24 * El D → b2.2 = 24 * El D → Sg A D c m S [b2, b1] d → AT A D c m S k [b2, b1] d cC (fun g _ ↦ Buf c b1 b2 g) g st →
+    (cont : ∀ st b1 b2 g d, b1.2 = 24 * El D → b2.2 = 24 * El D → Sg A D c m S [b2, b1] d → Ret m d → AT A D c m S k [b2, b1] d cC (fun g _ ↦ Buf c b1 b2 g) g st →
       AllocGo rt S tb (RS A D c ids tb) (sumW A D c) m (fun _ _ ↦ True) stop End n [b2, b1] st) :
     AllocGo rt S tb (RS A D c ids tb) (sumW A D c) m (fun _ _ ↦ True) stop End (n + 2) [] ⟨m, Host.addrOf k⟩ := by
-  refine toBuf1 (n := n + 1) hp hcl hS hstop fun st b1 g d hb1 hsg0 hA ↦ ?_
+  refine toBuf1 (n := n + 1) hp hcl hS hstop fun st b1 g d hb1 hsg0 hret hA ↦ ?_
   refine mallocGo hp hcl hsg0 hS hA sA2 sB rfl (B := cB) (j := 41) wA2 (by decide +kernel) (by decide) rfl rfl fun st' bs' g' hsg hA' hr hg ↦ ?_
   have ha : Arg c g' := hA.p.p.1.of fun i hi ↦ hg i (by omega)
   have h40 : g' 40 = b1.1 := (hg 40 (by decide)).trans hA.p.p.2
@@ -159,7 +169,7 @@ theorem toBufs (hp : Placed code k) (hcl : Clm A D c m S) (hS : 368 + rt.budget 
     refine goRun (Eventually.bindR (zeroStart (Q := Buf c b1 (g' 41, 24 * El D)) hp hcl hsg hA' sB (B := cB8) sCut rfl rfl wB h0 (b := (g' 41, 24 * El D)) (by simp) rfl rfl
       fun g1 e ↦ hQ g' g1 e ⟨ha, h40, rfl⟩) fun st1 ⟨g1, h1⟩ ↦ ?_)
     exact Eventually.monoR (zeroRun (B := cC) (Q := Buf c b1 (g' 41, 24 * El D)) hp hcl hsg (b := (g' 41, 24 * El D)) (by simp) rfl
-      hQ wB8 wB7 wB1 sCut sCut sCut sC rfl rfl rfl rfl rfl rfl rfl rfl h1) fun st2 ⟨g2, h2⟩ ↦ .inr (cont st2 b1 _ g2 _ hb1 rfl hsg h2)
+      hQ wB8 wB7 wB1 sCut sCut sCut sC rfl rfl rfl rfl rfl rfl rfl rfl h1) fun st2 ⟨g2, h2⟩ ↦ .inr (cont st2 b1 _ g2 _ hb1 rfl hsg (hret.next hA hA' (hg 16 (by decide))) h2)
 
 end
 

@@ -37,7 +37,7 @@ structure St (A : SumAt) (D : SumData) (c : Claim) (m : MachineData) (S : Nat) (
   g73 : g 73 = BitVec.ofNat 64 (ln (hd (dst A r s)))
   g74 : g 74 = dst A r s + BitVec.ofNat 64 (hd (dst A r s))
   g75 : g 75 = src b1 r + BitVec.ofNat 64 (hd (dst A r s) + 32)
-  lt : 64 * t < ln (hd (dst A r s))
+  more : 64 * t < ln (hd (dst A r s))
 
 /-- **After it.** -/
 structure Ml (A : SumAt) (D : SumData) (c : Claim) (m : MachineData) (S : Nat) (b1 b2 : BitVec 64 × Nat) (s r : Nat) (d0 : DataMem) (g : Nat → BitVec 64) (d : DataMem) :
@@ -64,6 +64,7 @@ variable {A : SumAt} {D : SumData} {c : Claim} {m : MachineData} {S : Nat} {bs :
 
 theorem sC1 : Shape L [] [(66, 384)] cC1 := ⟨rfl, rfl, rfl, rfl⟩
 theorem sC3 : Shape L [] [(66, 384)] cC3 := ⟨rfl, rfl, rfl, rfl⟩
+theorem sN : Shape L [] [(70, 64), (71, 64)] cN := ⟨rfl, rfl, rfl, rfl⟩
 theorem sX : Shape L [] [] cX := ⟨rfl, rfl, rfl, rfl⟩
 
 theorem RowG.of {g g' : Nat → BitVec 64} (h : RowG A D c b1 b2 s r g) (e : ∀ i, i < 66 ∨ i = 78 → g' i = g i) : RowG A D c b1 b2 s r g' :=
@@ -98,7 +99,8 @@ theorem Cop.more {n e : Nat} {d' : DataMem} [Kraken.Labels] (hcl : Clm A D c m S
   · by_cases hc : i < n
     · refine (off _ (fun hsc ↦ (hcl.fix_stk hsc).2 (hW _ ?_)) fun hi ↦ ?_).trans (h.copied i hc)
       · rw [inRange_iff hN, toNat_off hN (by omega)]; omega
-      · rw [inRange_iff hN1, toNat_off hN (by omega)] at hi; omega
+      · have hx := toNat_off hN (i := i) (by omega)
+        rw [inRange_iff hN1] at hi; omega
     · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le (Nat.le_of_not_lt hc)
       exact new j (by omega)
 
@@ -119,8 +121,9 @@ theorem noRow_eval [Kraken.Labels] {env : Env} {q : Sym} {n : Nat} (h36 : env.va
   rw [h36, toNat_ofNat_of hn, toNat_ofNat_of (by decide)]
   have e : (BitVec.ofNat 64 16 = BitVec.ofNat 64 n) ↔ 16 = n := ⟨fun q ↦ ofNat_inj (by decide) hn q, fun q ↦ by rw [q]⟩
   simp only [e]
-  rw [← Bool.decide_not, ← Bool.decide_not, ← Bool.decide_and]
-  exact decide_eq_decide.mpr (by omega)
+  rw [Bool.eq_iff_iff]
+  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq]
+  omega
 
 section
 variable (hp : Placed code k) (hcl : Clm A D c m S) (hsg : Sg A D c m S bs d) (T : Two A D b1 b2 bs)
@@ -202,8 +205,7 @@ theorem toRows (hA : AT A D c m S k bs d cS (Sm A D c b1 b2 s (2 ^ D.R - 1)) g s
   have hpc : st'.pc = Host.addrOf (k + i) := by rw [hs] at hpc; exact hpc
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hk
   rcases hk with h1 | ⟨rfl, hk⟩
-  · have h := conds_mem hcs h1
-    rw [noRow_eval (cons_at h2).1 left (by omega)] at h
+  · have h := (noRow_eval (cons_at h2).1 left (by omega)).symm.trans (conds_mem hcs h1)
     have := of_decide_eq_true h; omega
   have lo : ∀ i < 56, gOf σT ((cT 425).envAt k g2 st2.data) i = g2 i := fun i hi ↦
     ChunkWalk.gOf_none (by simp [σT, List.lookup, beq_eq_false_iff_ne.mpr (show i ≠ 62 by omega), beq_eq_false_iff_ne.mpr (show i ≠ 63 by omega),
@@ -222,14 +224,14 @@ theorem cN_al {h t : Nat} (g : Nat → BitVec 64) (d' : MachineData) (g70 : g 70
     (g72 : g 72 = BitVec.ofNat 64 (64 * t)) (g74 : g 74 = dst A r s + BitVec.ofNat 64 h) (g75 : g 75 = src b1 r + BitVec.ofNat 64 (h + 32)) :
     ∀ q ∈ cN.aliases, q.1.eval (cN.envAt k g d') = (cN.envAt k g d').base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
-  have e13 : (cN.envAt k g d').base 13 = g 70 := Env.base_eq (env := cN.envAt k g d') (sCut.own_get (i := 0) rfl g)
-  have e14 : (cN.envAt k g d').base 14 = g 71 := Env.base_eq (env := cN.envAt k g d') (sCut.own_get (i := 1) rfl g)
+  have e13 : (cN.envAt k g d').base 13 = g 70 := Env.base_eq (env := cN.envAt k g d') (sN.own_get (i := 0) rfl g)
+  have e14 : (cN.envAt k g d').base 14 = g 71 := Env.base_eq (env := cN.envAt k g d') (sN.own_get (i := 1) rfl g)
   have hq : q ∈ [(Sym.bin .add .W64 (.var 74) (.var 72), 13, (0 : Int)), (.bin .add .W64 (.lit 32) (.bin .add .W64 (.var 74) (.var 72)), 13, 32),
     (.bin .add .W64 (.var 75) (.var 72), 14, 32)] := hq
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl
   · show BinOp.apply .add .W64 (g 74) (g 72) = (cN.envAt k g d').base 13 + BitVec.ofNat 64 0
-    rw [e13, add64, g74, g72, g70, add_ofNat_add, add_ofNat_add]
+    rw [e13, add64, g74, g72, g70, add_ofNat_add, add_ofNat_add]; rfl
   · show BinOp.apply .add .W64 (BitVec.ofNat 64 32) (BinOp.apply .add .W64 (g 74) (g 72)) = (cN.envAt k g d').base 13 + BitVec.ofNat 64 32
     rw [e13, add64, add64, g74, g72, g70, add_ofNat_add, BitVec.add_comm]
   · show BinOp.apply .add .W64 (g 75) (g 72) = (cN.envAt k g d').base 14 + BitVec.ofNat 64 32
@@ -242,10 +244,13 @@ theorem cN_bd {a : BitVec 64} (g : Nat → BitVec 64) (d' : MachineData) (g70 : 
   rw [List.mem_singleton] at hq
   subst hq
   refine ChunkWalk.align_eval (e := 5) (by decide) ?_
-  rw [Env.base_eq (env := cN.envAt k g d') (sCut.own_get (i := 0) rfl g)]
+  have e13 : (cN.envAt k g d').base 13 = g 70 := Env.base_eq (env := cN.envAt k g d') (sN.own_get (i := 0) rfl g)
+  show ((cN.envAt k g d').base 13).toNat % 2 ^ 5 = 0
+  rw [e13]
   show (g 70).toNat % 2 ^ 5 = 0
   rw [g70]; omega
 
+omit hp hsg T in
 /-- The row's region at the first copy. -/
 theorem own66 {g : Nat → BitVec 64} (hr : r < D.rows) (h1 : c.start ≤ s) (h2 : s < c.stop) (h : g 66 = dst A r s) : OwnOk (CX A D c m S bs d) [(66, 384)] g :=
   own1 (by rw [h, ← BitVec.add_zero (dst A r s)]; exact dst_reg (o := 0) hcl hr h1 h2 (by decide) (by decide))
@@ -370,8 +375,8 @@ theorem stream (hR : Rd A D c b1 s r d0) : ∀ n t g st, 64 * (t + n + 1) = ln (
     have hap := row_apart hcl hsg T.m1 T.n1 hP.hr hP.ge hP.lt
     have hx : hd (dst A r s) + 64 * t + 64 ≤ 384 := by omega
     have hO := lineOwn hcl hsg T hP.hr hP.ge hP.lt hP.g70 hP.g71 hx
-    have h13 : (cN.envAt k g st.data).regions[13]? = some (g 70, 64) := sCut.own_get (i := 0) rfl g
-    have h14 : (cN.envAt k g st.data).regions[14]? = some (g 71, 64) := sCut.own_get (i := 1) rfl g
+    have h13 : (cN.envAt k g st.data).regions[13]? = some (g 70, 64) := sN.own_get (i := 0) rfl g
+    have h14 : (cN.envAt k g st.data).regions[14]? = some (g 71, 64) := sN.own_get (i := 1) rfl g
     refine walkAt hl hp hok hC sCut hA (by simp) hO wN (fun lf hk ↦ ?_) fun lf st' hk hm hcs hpc ↦ ?_
     · obtain ⟨i, hs, -⟩ := at_of hk; rw [hs]; trivial
     obtain ⟨i, hs, hk⟩ := at_of hk
@@ -390,7 +395,7 @@ theorem stream (hR : Rd A D c b1 s r d0) : ∀ n t g st, 64 * (t + n + 1) = ln (
       refine hP.cop.more hcl hP.hr hP.ge hP.lt hx (fun q a1 a2 ↦ hsm q (fun h ↦ a1 (LibcWitness.scratch_scratchRet h)) fun hlm ↦ a2 ?_) fun i hi ↦ ?_
       · have := inLim13 sCut hlm
         have e := toNat_off hN (i := hd (dst A r s) + 64 * t) (by omega)
-        rw [inRange_iff (by unfold NoWrap; omega), e]; omega
+        rw [inRange_iff (by rw [e]; omega), e]; omega
       · have h1 := stored hm h13 hst (by decide) (s := i / 8) (o := i % 8) (by omega) (Nat.mod_lt i (by decide))
         rw [hP.g70, add_ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at h1
         rw [h1]
@@ -404,7 +409,9 @@ theorem stream (hR : Rd A D c b1 s r d0) : ∀ n t g st, 64 * (t + n + 1) = ln (
           refine ChunkWalk.load_word (b := src b1 r + BitVec.ofNat 64 (hd (dst A r s) + 64 * t + 8 * (i / 8))) ?_ ?_
           · rw [Env.base_eq (env := cN.envAt k g st.data) h14, hP.g71, add_ofNat_add]
           · rw [toNat_ofNat_of (ChunkWalk.word_lt hW8)]; exact hW8
-        rw [hv, ← byte_of_word hW8 (toNat_ofNat_of (ChunkWalk.word_lt hW8)) (Nat.mod_lt i (by decide)), src8 _ (Nat.mod_lt i (by decide))]
+        refine (congrArg (fun v ↦ some (byteOf v (i % 8))) hv).trans ?_
+        show some (byteOf (BitVec.ofNat 64 _) _) = _
+        rw [← byte_of_word hW8 (toNat_ofNat_of (ChunkWalk.word_lt hW8)) (Nat.mod_lt i (by decide)), src8 _ (Nat.mod_lt i (by decide))]
         congr 2; omega
     have hmo : moreN.eval (cN.envAt k g st.data) = decide (64 * t + 64 < ln (hd (dst A r s))) := by
       rw [moreN, ev_ult]

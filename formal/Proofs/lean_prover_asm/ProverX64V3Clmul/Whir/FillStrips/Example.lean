@@ -134,8 +134,10 @@ theorem exD_first : exD.first 0 = 0 ∧ exD.first 1 = 1 := by decide
 theorem ex_rd : ∀ p, fillRd exAt exD p → p.toNat < 0x40000 := fun p hp ↦ by
     rcases hp with hp | ⟨a, ha, hp⟩ | ⟨a, ha, hp⟩ | hp | hp | hp | hp | hp | hp | hp | ⟨c, hc, hp⟩
     · exact low (by decide) hp
-    · exact low ((by decide +kernel : ∀ a ∈ [exAt.winP, exAt.lwP, exAt.ldP, exAt.rowsP, exAt.stripP, exAt.stageP, exAt.keepP], a.toNat + 8 ≤ 0x40000) a ha) hp
-    · exact low ((by decide +kernel : ∀ a ∈ [exAt.occV, exAt.nzV], a.toNat + 24 ≤ 0x40000) a ha) hp
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact low (by decide) hp
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+      rcases ha with rfl | rfl <;> exact low (by decide) hp
     · exact low (by decide) hp
     · exact low (by decide) hp
     · exact low (by decide) hp
@@ -143,7 +145,8 @@ theorem ex_rd : ∀ p, fillRd exAt exD p → p.toNat < 0x40000 := fun p hp ↦ b
     · exact low (by decide) hp
     · exact low (by decide +kernel) hp
     · exact low (by decide +kernel) hp
-    · exact low ((by decide +kernel : ∀ c ∈ consts, (addrOf c.1).toNat + 8 ≤ 0x40000) c hc) hp
+    · have h := (by decide +kernel : ∀ c ∈ consts, (addrOf c.1).toNat + 8 ≤ 0x40000) c hc
+      exact low h hp
 
 /-- `stage`. -/
 theorem ex_stage : ∀ p, InRange exAt.stage (24 * 2 ^ exD.dim) p → 0x40000 ≤ p.toNat ∧ p.toNat < 0x46000 := fun p hp ↦ by
@@ -155,11 +158,20 @@ theorem ex_stage : ∀ p, InRange exAt.stage (24 * 2 ^ exD.dim) p → 0x40000 �
 
 /-- The GOT lies below `stage`. -/
 theorem ex_got : ∀ p, HeapGot p → p.toNat < 0x40000 := fun p ⟨l, hl, _, hp⟩ ↦ by
-    exact low ((by decide +kernel : ∀ l ∈ runtimeSyms, (gotAddr l).toNat + 8 ≤ 0x40000) l hl) hp
+    have h := (by decide +kernel : ∀ l ∈ runtimeSyms, (gotAddr l).toNat + 8 ≤ 0x40000) l hl
+    exact low h hp
+
+theorem ex_words : ∀ a ∈ [exAt.winP, exAt.lwP, exAt.ldP, exAt.rowsP, exAt.stripP, exAt.stageP, exAt.keepP], NoWrap a 8 := fun a ha ↦ by
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+  rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (unfold NoWrap; decide)
+
+theorem ex_vecs : ∀ a ∈ [exAt.occV, exAt.nzV], NoWrap a 24 := fun a ha ↦ by
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+  rcases ha with rfl | rfl <;> (unfold NoWrap; decide)
 
 theorem ex_inv : FillInv exAt exD exM.dmem := by
   have hn1 := (by decide +kernel : (nttEvals 10).length = 55)
-  refine ⟨⟨by decide, rfl, by decide, by decide, by decide⟩, ⟨by unfold NoWrap; decide +kernel, by unfold NoWrap; decide +kernel, by unfold NoWrap; decide +kernel, by unfold NoWrap; decide +kernel,
+  refine ⟨⟨by decide, rfl, by decide, by decide, by decide⟩, ⟨by unfold NoWrap; decide +kernel, ex_words, ex_vecs, by unfold NoWrap; decide +kernel,
     by unfold NoWrap; decide +kernel, by unfold NoWrap; decide +kernel, by unfold NoWrap; decide +kernel, by decide⟩,
     ⟨?_, ?_, ?_, ?_, ?_, ⟨⟨⟨55, ⟨by decide, ex_bytes (a := 0x10140) (by decide)⟩, ⟨by decide, ex_bytes (a := 0x10148) (by decide)⟩, ⟨by decide +kernel, ?_⟩,
       by decide +kernel, by decide, by decide, by decide⟩, ⟨by unfold NoWrap; decide +kernel, ?_⟩⟩, ⟨10, ⟨by decide, ex_bytes (a := 0x10158) (by decide)⟩,

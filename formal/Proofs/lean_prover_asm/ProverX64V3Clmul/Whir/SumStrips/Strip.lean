@@ -36,6 +36,7 @@ theorem or_add {h l : Nat} (hh : h < 64) (hl : l % 64 = 0) : l ||| h = l + h := 
 section
 variable [Host] {rt : Runtime} {ids : Prop} {tb : BitVec 64} {k kr : Nat} {g : Nat → BitVec 64} {st : MachineState}
 
+omit [Host] in
 theorem noLim {env : Env} {q : BitVec 64} : ¬ InLim env [] q := by rintro ⟨_, h, _⟩; cases h
 
 section
@@ -230,11 +231,11 @@ theorem rowTurn (hA : AT A D c m S k bs d cR (Rw A D c b1 b2 s r) g st) : Eventu
     · show BinOp.apply .add .W64 (g5 62) (BitVec.ofNat 64 1) = _
       rw [add64, hP6.g62, ← BitVec.ofNat_add]
     · show BinOp.apply .add .W64 (g5 63) ((Sym.bin .mul .W64 (dstS.tri (.var 36)) (.lit 8)).eval _) = _
-      rw [f1, add64, hP6.g63]; unfold src; rw [add_ofNat_add]; congr 2; omega
+      rw [f1, add64, hP6.g63]; unfold src; rw [add_ofNat_add]; congr 2
     · show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g5 65) = _
       rw [add64, hP6.g65, ← BitVec.ofNat_add]; congr 1; omega
     · show BinOp.apply .add .W64 (rowS.eval _) (g5 78) = _
-      rw [f2, add64, hP6.g78]; unfold src; rw [add_ofNat_add, add_ofNat_add, BitVec.add_comm, add_ofNat_add]; congr 2; omega
+      rw [f2, add64, hP6.g78]; unfold src; rw [add_ofNat_add, add_ofNat_add, BitVec.add_comm, add_ofNat_add]; congr 2
 
 /-- **All rows of a strip.** -/
 theorem allRows : ∀ n r g st, r + n + 1 = D.rows → AT A D c m S k bs d cR (Rw A D c b1 b2 s r) g st → Eventually (Tr rt A D c ids tb m S bs) (StripEnd A D c m S k bs d b1 b2 s) st := by
