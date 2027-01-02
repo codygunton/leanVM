@@ -113,10 +113,10 @@ theorem QLen.committed (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc pro
 
 end
 
-/-- **After `q`'s `malloc`** (`c534`): `q`'s length positive, the result (ghost 95) null or a block of its `8 · qLen`
-bytes handed out along the fragment, apart from `g_powers`' buffer. -/
-def X534 (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  QLen g ∧ 0 < (g 94).toNat ∧ (g 95 = 0 ∨ Blk σs m0 (gbOf g) (g 95, 8 * (g 94).toNat) σ d)
+/-- **After `q`'s `malloc`** (`c534`): `q`'s length positive, the result (ghost 95) null, with its cause
+(`Host.refuses`), or a block of its `8 · qLen` bytes handed out along the fragment, apart from `g_powers`' buffer. -/
+def X534 [Host] (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
+  QLen g ∧ 0 < (g 94).toNat ∧ ((g 95 = 0 ∧ Host.refuses) ∨ Blk σs m0 (gbOf g) (g 95, 8 * (g 94).toNat) σ d)
 
 /-- **`q` allocated** (`c574` on): no slot and the dangling `8`, or a block of `8 · qLen` bytes handed out along the
 fragment, apart from `g_powers`' buffer. -/
@@ -303,6 +303,7 @@ theorem c534_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
     Eventually (step1 Host.exe) (fun st2 => (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨
         Stp st2 ∨ (FailStop st2 ∧ g 95 = 0)) st := by
   have hrs : c534.rs[0]? = some (17, 2896) := rfl
+  obtain ⟨-, -, _, hr0, -, hx0⟩ := id hA.p
   refine At2.walkB (cuts := cutsS2) (jt := jt) hp hA w534 ⟨trivial, trivial, trivial⟩ ?_
   obtain ⟨-, -, r1⟩ := stopsA_rsp
   refine ⟨fun st1 hl => ?_, fun s hl => ?_, trivial⟩
@@ -313,7 +314,8 @@ theorem c534_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
       simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
       intro h
       simpa using h
-    exact (fail_leaf_rawB (lf := ⟨[], w534.S1, _⟩) hp hA hrs hm r1 w534_fail rfl hpc).mono
+    exact (fail_leaf_rawB (lf := ⟨[], w534.S1, _⟩) hp hA hrs hm r1 w534_fail rfl hpc
+      (hx0.2.2.resolve_right fun hb => (hr0.rt.1.2.1.2.2 _ hb.1.1.1).2.2.1 h0).2).mono
       fun _ h => .inr (.inr ⟨h, h0⟩)
   obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
   obtain ⟨hok, hcov⟩ := w534_ok
@@ -325,7 +327,7 @@ theorem c534_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
     (fun _ hq => .inl (covered_all (fun _ _ => rfl) hcov hq)) (fresh2_none (by decide))
         (fun _ hq => absurd hq List.not_mem_nil)
     (fun _ hq => absurd hq List.not_mem_nil) fun σ hP ⟨hq, hpos, hx⟩ hkb hk => ?_⟩)
-  have hb := hx.resolve_left h95
+  have hb := hx.resolve_left fun h => h95 h.1
   exact ⟨hq, .inr ⟨hpos, hb.keep hkb hb.1.1.1⟩⟩
 
 /-- **From `q`'s `malloc`'s return** (`c534`): a null block stops (`handle_error`), else `w534` reaches `c574`. -/

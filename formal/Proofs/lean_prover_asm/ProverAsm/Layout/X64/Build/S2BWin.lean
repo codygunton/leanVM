@@ -375,7 +375,7 @@ theorem c907_stepR (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
       exact NewB.of_malloc (X907.blksPL hx) hnew
     · rw [show g2 22 = g 22 from hlow 22 (by decide), show g2 26 = g 26 from hlow 26 (by decide), h173]
       rcases hnew with h0 | ⟨-, hnl⟩
-      · exact .inl h0
+      · exact .inl h0.1
       · rcases hbuf with h0 | hf
         · exact .inr (.inl h0)
         · exact .inr (.inr fun he' => hnl (he' ▸ hf.1))
@@ -401,7 +401,7 @@ theorem c916_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (X919 σs m0 a) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ g 173 = 0)) st := by
-  obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
+  obtain ⟨⟨hB, -, -, h87⟩, -, _, -, -, hx0⟩ := id hA.p
   have hb : ∀ σ, X916 σs m0 a g σ st.data → BlksB σs m0 (c916.envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1.1
   have h165 : g 165 = addrOf ".LCPI325_1" := by
@@ -415,7 +415,8 @@ theorem c916_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
   · obtain ⟨hs, hC⟩ := Bool.and_eq_true _ _ |>.mp hs
     have h0 : g 173 = 0 := zeroC_true (cond_of hc hC)
-    exact (fail_leafB_raw hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr (.inr ⟨h, h0⟩)
+    exact (fail_leafB_raw hp hA (by rfl) hl hs hm hpc (hx0.2.1.cause hx0.2.2.1 h0)).mono
+      fun _ h => .inr (.inr ⟨h, h0⟩)
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hC⟩ := hf
     unfold edgeTo atI at hE
@@ -443,7 +444,7 @@ theorem c916_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPre
       have hblk : Blk σs m0 (gbOf g) (g 173, 3360) σ st1.data ∧
           ∀ y ∈ blksPairs a g, 0 < y.2 → y ≠ (g 173, 3360) := by
         rcases hx.2.1 with h0 | ⟨hb1, hn1⟩
-        · exact absurd h0 hne
+        · exact absurd h0.1 hne
         · exact ⟨hb1.keep hkb hb1.1.1.1, hn1⟩
       have hla : LiveApart σ st1.data.dmem := LiveApart.keep hx.2.2.1 hk1
       have hPL := X907.blksPL hx.1

@@ -371,6 +371,28 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat}
 
+/-- **The block that `malloc` returned**, `n ≥ 8` bytes from `p`: null, with the host's cause, or handed out along the
+fragment, aligned to 8, apart from the live blocks `Lt` and none of the live blocks `Lb`. -/
+theorem malloc_block {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec 64} {n : Nat} {Lt Lb : List (BitVec 64 × Nat)}
+    (hla0 : LiveApart σ0 m0.dmem) (hk : KeptOff σ0.own m0.dmem d1.dmem) (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a)
+    (hal : (p = 0 ∧ σ'.live = σ.live ∧ Host.refuses) ∨
+      (p ≠ 0 ∧ Handed Sr σ σ' (fun _ => False) d1 d2 p n ∧ MallocAligned n p ∧ σ'.live = (p, n) :: σ.live))
+    (hd : LiveDisjoint σ') (hn : 8 ≤ n) (hLt : ∀ r ∈ Lt, 0 < r.2 → r ∈ σ.live) (hLb : ∀ r ∈ Lb, 0 < r.2 → r ∈ σ.live) :
+    (p = 0 → Host.refuses) ∧ (p = 0 ∨ FreshK σ0 σ' m0 (p, n) d2 ∧ p.toNat % 8 = 0 ∧
+      (∀ r ∈ Lt, 0 < r.2 → Apart p n r.1 r.2) ∧ ∀ r ∈ Lb, 0 < r.2 → r ≠ (p, n)) := by
+  rcases hal with ⟨h0, -, hr⟩ | ⟨h0, hH, hali, hl⟩
+  · exact ⟨fun _ => hr, .inl h0⟩
+  · unfold LiveDisjoint at hd
+    rw [hl, List.pairwise_cons] at hd
+    have hnot : (p, n) ∉ σ.live := fun hin => by
+      have := hd.1 _ hin
+      unfold Apart at this
+      simp only at this
+      omega
+    exact ⟨fun h => absurd h h0, .inr ⟨freshK_of_fresh (b := (p, n)) hla0 hk hσ
+      ⟨hH, by rw [hl]; exact List.mem_cons_self, hnot⟩ (by show 0 < n; omega), hali 3 (by decide) hn,
+      fun r hr h => hd.1 r (hLt r hr h), fun r hr h he => hnot (he ▸ hLb r hr h)⟩⟩
+
 /-- **From `cP`, the window's `malloc` a parameter**: `malloc` runs from the call at 3496 to its return, with one more fact
 `X` of the two states, or stops (`Stp`). At `cM` the fact holds between the call `c`, which returns to `cM`, and the return. The size
 checks stop only for sizes that are not `Sized`. -/
@@ -501,28 +523,9 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
     · exact .inr ⟨(look 38 (by omega)).trans e, hr⟩
   · -- the block: null, or handed out with the window's bytes
     rw [e38]
-    refine ⟨fun h0 => ⟨trivial, by
-      rcases hal with ⟨-, -, hr⟩ | ⟨hn, -⟩
-      · exact hr
-      · exact absurd h0 hn⟩, ?_⟩
-    show reg st2.data .rax = 0#64 ∨ FreshK σ0 σ' m0 (reg st2.data .rax, 8 * winWords m0 b) st2.data ∧
-      (reg st2.data .rax).toNat % 8 = 0 ∧
-      (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → Apart (reg st2.data .rax) (8 * winWords m0 b) r.1 r.2) ∧
-      ∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ≠ (reg st2.data .rax, 8 * winWords m0 b)
-    rcases hal with ⟨hz, -⟩ | ⟨-, hH, hali, hl⟩
-    · exact .inl hz
-    · have hd := hpost.2.2.1.2.1
-      unfold LiveDisjoint at hd
-      rw [hl, List.pairwise_cons] at hd
-      -- the block was not live before `malloc`, the builder's and the table's buffers were
-      have hnot : (reg st2.data .rax, 8 * winWords m0 b) ∉ σ.live := fun hin => by
-        have := hd.1 _ hin
-        unfold Apart at this
-        simp only at this
-        omega
-      exact .inr ⟨freshK_of_fresh (b := (reg st2.data .rax, 8 * winWords m0 b)) hRt.2.2.1 hk1 hσ
-        ⟨hH, by rw [hl]; exact List.mem_cons_self, hnot⟩ (by omega), hali 3 (by decide) (show 8 ≤ _ by omega),
-        fun r hr hn => hd.1 r (hn1.2 r hr hn).1, fun r hr hn he => hnot (he ▸ (hb1.2.1 r hr hn).1)⟩
+    have hnew := malloc_block (Lb := builderBlocks lanes m0 np up ups) hRt.2.2.1 hk1 hσ hal.1 hpost.2.2.1.2.1
+      (show 8 ≤ 8 * winWords m0 b by omega) (fun r hr hn => (hn1.2 r hr hn).1) fun r hr hn => (hb1.2.1 r hr hn).1
+    exact ⟨fun h0 => ⟨trivial, hnew.1 h0⟩, hnew.2⟩
 
 /-- **From `cP`**: the size checks' stops, and `malloc` of the window's bytes to `cM` with `PM` (`Sr + 8 ≤ S`
 bytes of stack for `malloc`). -/
