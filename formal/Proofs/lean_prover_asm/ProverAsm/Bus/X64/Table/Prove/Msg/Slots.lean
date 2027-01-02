@@ -179,9 +179,10 @@ theorem slots_made (he : Entry c) (hp : Placed tableCode k) (hpm : PosixMemalign
   -- Back from the call.
   have back : ∀ (st2 : MachineState) (σ2 : RtState) (own2 : List (BitVec 64 × Nat)) (L : List (Nat × Nat)) (s : BitVec 64), KeptC c (depth c.m0) σ2 lines own2 st2.data → After c.m0 (ownWrites c) ⟨m, Host.addrOf (k + 1795)⟩ st1 "posix_memalign" L own st2 →
       (L = [] ∨ L = [(640, 648)]) → FW c st2.data 640 s.toNat → (∀ b ∈ own, b ∈ own2) → ((reg st2.data .rax).setWidth 32 = 0 → s ≠ 0 ∧ s.toNat % 128 = 0 ∧ (ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv).Perm own2) →
+      ((reg st2.data .rax).setWidth 32 ≠ 0 → Host.refuses) →
       Eventually (step1 Host.exe) (fun st ↦ At k 2163 (fun m ↦ ∃ σ'' s, Slots c r i g q rs v s σ'' lines P d sp bytes pv m ∧ ∃ perf eff, perf + eff = c.T ∧ reg m .rcx = BitVec.ofNat 64 c.T ∧ reg m .r13 = BitVec.ofNat 64 perf ∧ reg m .r15 = BitVec.ofNat 64 eff) st ∨
         TableRefused k ⟨m, Host.addrOf (k + 1795)⟩ st) st2 := by
-    intro st2 σ2 own2 L s k2 a2 hL x1 ho hv
+    intro st2 σ2 own2 L s k2 a2 hL x1 ho hv hn2
     have s2 : Stay c [(640, 648)] own st1.data st2.data := (Stay.after a2).more fun r hr ↦ by rcases hL with rfl | rfl <;> [cases hr; exact hr]
     have s12 := s1.trans s2 fun _ h ↦ h
     let vs2 : List (BitVec 64) := [0, reg st2.data .rax, s, BitVec.ofNat 64 perf, BitVec.ofNat 64 eff, BitVec.ofNat 64 (slotBytes * c.T), recOf P i]
@@ -193,7 +194,7 @@ theorem slots_made (he : Entry c) (hp : Placed tableCode k) (hpm : PosixMemalign
     · have e := hl3.2.1.1
       change (!CmpOp.eq.apply .W32 (BinOp.and.apply .W32 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0)) = true at e
       rw [zero32, Bool.not_eq_true', decide_eq_false_iff_not] at e
-      refine .done _ (.inr (refused_of (memalign_sites 1813 (by decide)) rfl (refused_raw hl3.2.2.1 ?_) (hl1.2.2.2 ▸ a2.answered (fun v ↦ v.setWidth 32 ≠ 0) e st3 r3)))
+      refine .done _ (.inr (refused_of (memalign_sites 1813 (by decide)) rfl (refused_raw hl3.2.2.1 ?_ (hn2 e)) (hl1.2.2.2 ▸ a2.answered (fun v ↦ v.setWidth 32 ≠ 0) e st3 r3)))
       rw [show reg st3.data .rdi = BitVec.ofNat 64 128 from tmpl_reg hl3 (show wSlotBack.S0.reg .rdi = some (.lit 128) by decide +kernel)]
       decide
     all_goals
@@ -217,10 +218,10 @@ theorem slots_made (he : Entry c) (hp : Placed tableCode k) (hpm : PosixMemalign
     exact .done _ (.inl ⟨hl3.2.2, σ2, s, ⟨hJ, ⟨w1248, (s2.trans s3' fun _ h ↦ h).word (os := [96]) (by decide) (by decide) w96, tmpl_word H hrs2 hl3 (o := 520) (v := .var 21) (by decide +kernel), (s2.trans s3' fun _ h ↦ h).word (os := [352]) (by decide) (by decide) w352⟩, hal, rg3 (v := .var 25) (by decide +kernel)⟩,
       perf, eff, hTT.symm, (rg3 (v := .bin .add .W64 (.var 23) (.var 22)) (by decide +kernel)).trans hsum', rg3 (v := .var 22) (by decide +kernel), rg3 (v := .var 23) (by decide +kernel)⟩)
   refine memalign_step (n := slotBytes * c.T) (o := 640) (k := 7) H hpm hSr k1 hl1.2.2.1 ((rg (q := .rdi) (v := .ptr 0 648) (by decide +kernel)).trans f640) (show 640 + 8 ≤ 3840 by decide)
-    (by rw [show reg st1.data .rsi = _ from rg (q := .rsi) (v := .lit 128) (by decide +kernel)]; rfl) (by decide) hdx (by unfold slotBytes; omega) r1 (fun st2 σ2 hx k2 a2 ↦ ?_) fun st2 σ2 s hx hal hw k2 a2 ↦ ?_
+    (by rw [show reg st1.data .rsi = _ from rg (q := .rsi) (v := .lit 128) (by decide +kernel)]; rfl) (by decide) hdx (by unfold slotBytes; omega) r1 (fun st2 σ2 hx hno k2 a2 ↦ ?_) fun st2 σ2 s hx hal hw k2 a2 ↦ ?_
   · have s2 : Stay c [] own st1.data st2.data := .after a2
-    exact back st2 σ2 _ _ 0 k2 a2 (.inl rfl) (s2.word (os := [640]) (by decide) (by decide) w640) (fun _ h ↦ h) fun e ↦ absurd e hx
-  · exact back st2 σ2 _ _ s k2 a2 (.inr rfl) hw (fun _ h ↦ List.mem_cons_of_mem _ h) fun _ ↦ ⟨(own_live k2 (.head _)).2.2.1, hal, ownE_two⟩
+    exact back st2 σ2 _ _ 0 k2 a2 (.inl rfl) (s2.word (os := [640]) (by decide) (by decide) w640) (fun _ h ↦ h) (fun e ↦ absurd e hx) fun _ ↦ hno
+  · exact back st2 σ2 _ _ s k2 a2 (.inr rfl) hw (fun _ h ↦ List.mem_cons_of_mem _ h) (fun _ ↦ ⟨(own_live k2 (.head _)).2.2.1, hal, ownE_two⟩) fun e ↦ absurd hx e
 
 /-- **What the loops over the slots keep**, `t` slots empty. -/
 abbrev Filling (c : TCall) (r i : Nat) (g q : BitVec 64) (rs : List (BitVec 64)) (v s : BitVec 64) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (P : Ptrs) (d : Driver) (sp : Sponge)

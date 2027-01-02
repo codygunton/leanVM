@@ -243,7 +243,7 @@ theorem lin_alloc {Sr : Nat} (he : Entry c) (hp : Placed tableCode k) (hpm : Pos
   -- Back from the call.
   have back : ∀ (st2 : MachineState) (σ2 : RtState) (own2 : List (BitVec 64 × Nat)) (v : BitVec 64), KeptC c (depth c.m0) σ2 lines own2 st2.data → reg st2.data .rbp = rspOf c.m0 - 8#64 → st2.pc = Host.addrOf (k + 1483) →
       FW c st2.data 704 v.toNat → FW c st2.data 320 n → FW c st2.data 160 (256 * n) → ((reg st2.data .rax).setWidth 32 = 0 → v ≠ 0) → Reaches ⟨m, Host.addrOf (k + 1444)⟩ st2 →
-      ((reg st2.data .rax).setWidth 32 ≠ 0 → ∀ st3, RefusedExit st3 → Reaches st2 st3 → TableRefused k ⟨m, Host.addrOf (k + 1444)⟩ st3) →
+      ((reg st2.data .rax).setWidth 32 ≠ 0 → Host.refuses ∧ ∀ st3, RefusedExit st3 → Reaches st2 st3 → TableRefused k ⟨m, Host.addrOf (k + 1444)⟩ st3) →
       ((reg st2.data .rax).setWidth 32 = 0 → ∀ st3, KeptC c (depth c.m0) σ2 lines own2 st3.data → Stay c [] own2 st2.data st3.data → st3.pc = Host.addrOf (k + 1501) → reg st3.data .rax = v → reg st3.data .rcx = BitVec.ofNat 64 n →
         reg st3.data .r9 = BitVec.ofNat 64 n → (∀ q ∈ [Reg64.rbx, .r12, .r13, .r14, .r15], reg st3.data q = reg st2.data q) → At k 1501 (fun m ↦ ∃ σ'' q, LinBuf c r i q σ'' lines P d sp bytes pv m) st3) →
       Eventually (step1 Host.exe) (fun st ↦ At k 1501 (fun m ↦ ∃ σ'' q, LinBuf c r i q σ'' lines P d sp bytes pv m) st ∨ TableRefused k ⟨m, Host.addrOf (k + 1444)⟩ st) st2 := by
@@ -256,7 +256,7 @@ theorem lin_alloc {Sr : Nat} (he : Entry c) (hp : Placed tableCode k) (hpm : Pos
     · have e := hl3.2.1.1
       change (!CmpOp.eq.apply .W32 (BinOp.and.apply .W32 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0)) = true at e
       rw [zero32, Bool.not_eq_true', decide_eq_false_iff_not] at e
-      refine .done _ (.inr (bad e st3 (refused_raw hl3.2.2.1 ?_) r3))
+      refine .done _ (.inr ((bad e).2 st3 (refused_raw hl3.2.2.1 ?_ (bad e).1) r3))
       rw [show reg st3.data .rdi = BitVec.ofNat 64 64 from tmpl_reg hl3 (show wLinBack.S0.reg .rdi = some (.lit 64) by decide +kernel)]
       decide
     · have e := hl3.2.1.2.1
@@ -279,10 +279,10 @@ theorem lin_alloc {Sr : Nat} (he : Entry c) (hp : Placed tableCode k) (hpm : Pos
       · exact tmpl_reg hl3 (v := .reg .r15) (by decide +kernel)
   have hbp1 : reg st1.data .rbp = rspOf c.m0 - 8#64 := s1.rbp.trans h0.body.rbp
   refine memalign_step (n := 256 * n) (o := 704) (k := 6) H hpm hSr k1 hl1.2.2.1 ((rg (q := .rdi) (v := .ptr 0 712) (by decide +kernel)).trans (frame_ptr (k := k) (st := ⟨m, Host.addrOf (k + 1444)⟩) H hrs 704)) (show 704 + 8 ≤ 3840 by decide)
-    (by rw [show reg st1.data .rsi = _ from rg (q := .rsi) (v := .lit 64) (by decide +kernel)]; rfl) (by decide) hdx (by omega) r1 (fun st2 σ2 hx k2 a2 ↦ ?_) fun st2 σ2 q hx hal hw k2 a2 ↦ ?_
+    (by rw [show reg st1.data .rsi = _ from rg (q := .rsi) (v := .lit 64) (by decide +kernel)]; rfl) (by decide) hdx (by omega) r1 (fun st2 σ2 hx hno k2 a2 ↦ ?_) fun st2 σ2 q hx hal hw k2 a2 ↦ ?_
   · have s2 : Stay c [] (P.blocks c.a.n ++ [] ++ pv.block 1) st1.data st2.data := .after a2
     exact back st2 σ2 _ 0 k2 (s2.rbp.trans hbp1) (a2.pc.trans hl1.2.2.2) (s2.word (os := [704]) (by decide) (by decide) w704) (s2.word (os := [320]) (by decide) (by decide) w320) (s2.word (os := [160]) (by decide) (by decide) w160)
-      (fun e ↦ absurd e hx) a2.reach (fun _ st3 hr hx3 ↦ refused_of memalign_site rfl hr (hl1.2.2.2 ▸ a2.answered (fun v ↦ v.setWidth 32 ≠ 0) hx st3 hx3)) fun e ↦ absurd e hx
+      (fun e ↦ absurd e hx) a2.reach (fun _ ↦ ⟨hno, fun st3 hr hx3 ↦ refused_of memalign_site rfl hr (hl1.2.2.2 ▸ a2.answered (fun v ↦ v.setWidth 32 ≠ 0) hx st3 hx3)⟩) fun e ↦ absurd e hx
   · have s2 : Stay c [(704, 712)] (P.blocks c.a.n ++ [] ++ pv.block 1) st1.data st2.data := .after a2
     have hq0 : q ≠ 0 := (own_live k2 (.head _)).2.2.1
     refine back st2 σ2 _ q k2 (s2.rbp.trans hbp1) (a2.pc.trans hl1.2.2.2) hw (s2.word (os := [320]) (by decide) (by decide) w320) (s2.word (os := [160]) (by decide) (by decide) w160) (fun _ ↦ hq0) a2.reach (fun e ↦ absurd hx e)

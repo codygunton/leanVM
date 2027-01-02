@@ -193,7 +193,7 @@ theorem PSt.toC (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h
     have hm0 : Match env (p.S []) st.data := Match.ret s.m hf
     have wf : env.WFRo := ⟨s.wf.noWrap, s.wf.mapped, s.wf.disjointOf⟩
     have hin := hr.inB h
-    refine walk_thenR (env := env) hlift hpl hw wf (allOf_of_forall fun lf hlf ↦ ?_) (fun r a n hb j hj ↦ (hin r a n hb j hj).1) (fun r a n hb hr j hj ↦ (hin r a n hb j hj).2 hr) s.pc hm0 (allOf_of_forall fun lf hlf st' ⟨hm, hcs, hpc⟩ ↦ ?_)
+    refine walk_thenR (env := env) (fun s P h ↦ .single (hlift s P h)) hpl hw wf (allOf_of_forall fun lf hlf ↦ ?_) (fun r a n hb j hj ↦ (hin r a n hb j hj).1) (fun r a n hb hr j hj ↦ (hin r a n hb j hj).2 hr) s.pc hm0 (allOf_of_forall fun lf hlf st' ⟨hm, hcs, hpc⟩ ↦ ?_)
     · have := hc lf hlf
       rw [Bool.and_eq_true] at this
       have h1 := this.1

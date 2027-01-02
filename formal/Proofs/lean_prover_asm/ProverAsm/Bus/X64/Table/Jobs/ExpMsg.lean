@@ -124,7 +124,7 @@ theorem PSt.toA (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h
             cases q.2[t]? <;> rfl
           · exact s.m.vregs r ls hl }
       have hin := hr.inB h
-      refine walk_thenR hlift hpl hw s.wf ⟨trivial, trivial⟩ (fun r a n hb j hj ↦ (hin r a n hb j hj).1) (fun r a n hb hr j hj ↦ (hin r a n hb j hj).2 hr) s.pc hm0 ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+      refine walk_thenR (fun s P h ↦ .single (hlift s P h)) hpl hw s.wf ⟨trivial, trivial⟩ (fun r a n hb j hj ↦ (hin r a n hb j hj).1) (fun r a n hb hr j hj ↦ (hin r a n hb j hj).2 hr) s.pc hm0 ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
       have D := leaf_did hr h s hm h2 h3 hl hW
       rw [show st'.pc = _ from hpc] at D
       refine cont st' D (fun q hq ↦ hm.regs _ _ (of_decide_eq_true (h4 q hq))) (fun q hq ↦ s.sym_eq hm (of_decide_eq_true (h5 q hq))) (fun r hr' t h8 h9 ↦ ?_) fun e he ↦ ?_

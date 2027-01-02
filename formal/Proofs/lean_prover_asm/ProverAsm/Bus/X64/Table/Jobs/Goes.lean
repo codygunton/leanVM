@@ -77,7 +77,7 @@ theorem PSt.toX (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (h
           cases q.2[t]? <;> rfl
         · exact s.m.vregs r ls hl }
     have hin := hr.inB h
-    refine walk_thenR hlift hpl hw s.wf (allOf_of_forall fun lf hlf ↦ ?_) (fun r a n hb j hj ↦ (hin r a n hb j hj).1) (fun r a n hb hr j hj ↦ (hin r a n hb j hj).2 hr) s.pc hm0
+    refine walk_thenR (fun s P h ↦ .single (hlift s P h)) hpl hw s.wf (allOf_of_forall fun lf hlf ↦ ?_) (fun r a n hb j hj ↦ (hin r a n hb j hj).1) (fun r a n hb hr j hj ↦ (hin r a n hb j hj).2 hr) s.pc hm0
       (allOf_of_forall fun lf hlf st' ⟨hm, hcs, hpc⟩ ↦ ?_)
     · have := hc lf hlf
       rw [Bool.and_eq_true] at this

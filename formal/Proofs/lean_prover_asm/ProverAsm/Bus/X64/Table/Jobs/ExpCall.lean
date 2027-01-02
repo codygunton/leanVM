@@ -145,7 +145,7 @@ theorem call_m (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (hp
         | 0, hb => cases hb; exact A.kept _ (stk_some hg (hin t ht))
       · match r, r', hb, hb' with
         | 0, 0, _, _ => exact absurd rfl hne
-    refine walk_thenR (Rd := x.Rd) (Wr := x.Wr) hlift hpl hw wf ⟨rfl, trivial⟩ (fun r a n hb t ht ↦ ?_) (fun r a n hb _ t ht ↦ ?_) A.pc hm ⟨fun st' ⟨hm', _, hpc⟩ ↦ ?_, trivial⟩
+    refine walk_thenR (Rd := x.Rd) (Wr := x.Wr) (fun s P h ↦ .single (hlift s P h)) hpl hw wf ⟨rfl, trivial⟩ (fun r a n hb t ht ↦ ?_) (fun r a n hb _ t ht ↦ ?_) A.pc hm ⟨fun st' ⟨hm', _, hpc⟩ ↦ ?_, trivial⟩
     · match r, hb with
       | 0, hb => cases hb; exact .inr (.inr (hin t ht))
     · match r, hb with

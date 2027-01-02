@@ -144,15 +144,16 @@ public theorem slots_made (he : Entry c) (hp : Placed tableCode k) (hpm : PosixM
   have back : ∀ (st2 : MachineState) (own' : List (BitVec 64 × Nat)) (σ2 : RtState) (q : BitVec 64) (L : List (Nat × Nat)), (L = [] ∨ L = [(640, 648)]) → (∀ b ∈ P.blocks c.a.n ++ pv.block 1, b ∈ own') →
       After c.m0 (ownWrites c) ⟨m, Host.addrOf (k + 4109)⟩ st1 "posix_memalign" L (P.blocks c.a.n ++ pv.block 1) st2 → KeptC c (depth c.m0) σ2 lines own' st2.data →
       FW c st2.data 640 q.toNat → ((reg st2.data .rax).setWidth 32 = 0 → q.toNat % 128 = 0 ∧ q ≠ 0 ∧ own' = slotsOf c q :: (P.blocks c.a.n ++ pv.block 1)) →
+      ((reg st2.data .rax).setWidth 32 ≠ 0 → Host.refuses) →
       Eventually (step1 Host.exe) (fun st ↦ At k 4160 (fun m ↦ ∃ σ'' q, Slotted c r i X v q σ'' lines P d rk sp bytes pv m ∧ reg m .rax = BitVec.ofNat 64 c.T) st ∨ TableRefused k ⟨m, Host.addrOf (k + 4109)⟩ st) st2 := by
-    intro st2 own' σ2 q L hL hown a2 k2 hw hok
+    intro st2 own' σ2 q L hL hown a2 k2 hw hok hno
     have s2 : Stay c L (P.blocks c.a.n ++ pv.block 1) st1.data st2.data := .after a2
     have s2' := s2.more (L' := [(640, 648)]) fun r hr ↦ by rcases hL with rfl | rfl; exacts [absurd hr List.not_mem_nil, hr]
     have s12 := s1.trans s2' fun _ h ↦ h
     let vs2 : List (BitVec 64) := [recOf P i, off P.tables (tableBytes * 6), reg st2.data .rax, q, BitVec.ofNat 64 (tasksN c r), BitVec.ofNat 64 (slotBytes * c.T), BitVec.ofNat 64 c.T]
     have hrs2 : slotBackT.regions (gh c vs2) = frameReg c.m0 :: [] := rfl
     have stop : ∀ st3 : MachineState, st3.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → reg st3.data .rdi = BitVec.ofNat 64 128 → Reaches st2 st3 → (reg st2.data .rax).setWidth 32 ≠ 0 → TableRefused k ⟨m, Host.addrOf (k + 4109)⟩ st3 :=
-      fun st3 h1 h2 h3 h4 ↦ refused_of (i := 4128) memalign_site rfl (refused_raw h1 (by rw [h2]; decide)) (hret ▸ a2.answered _ h4 _ h3)
+      fun st3 h1 h2 h3 h4 ↦ refused_of (i := 4128) memalign_site rfl (refused_raw h1 (by rw [h2]; decide) (hno h4)) (hret ▸ a2.answered _ h4 _ h3)
     refine table_walk H k2 (s12.rbp.trans h.at_.held.rounds.body.rbp) hp wSlotBack hrs2 trivial trivial (a2.pc.trans hret) rfl
       ⟨(a2.regs .r15 rfl).trans h15, (a2.regs .rbx rfl).trans hbx, rfl, (a2.regs .r13 rfl).trans h13, (a2.regs .r12 rfl).trans h12, trivial⟩
       ⟨frame_in H hrs2 (.of hw rfl), frame_in H hrs2 (.ofNat (s2'.word (os := [192]) (by decide) (by decide) w192)), trivial⟩ trivial trivial (fun _ h ↦ by cases h) (bs := []) rfl rfl ⟨rfl, rfl, trivial, trivial⟩ (Reaches.refl _)
@@ -181,8 +182,8 @@ public theorem slots_made (he : Entry c) (hp : Placed tableCode k) (hpm : PosixM
       have e : ((Sym.var 25).eval (slotBackT.envAt k (gh c vs2) st2.data)).toNat = c.T := ofNat_word (by omega)
       rwa [e] at w1120
   refine memalign_step (n := slotBytes * c.T) (o := 640) (k := 7) H hpm hSr k1 hpc hdi (by decide) (by rw [hsi]; rfl) (by decide) (by rw [hdx, ofNat_word hsN]) (by unfold slotBytes; omega) r1
-    (fun st2 σ2 hx k2 a2 ↦ back st2 _ σ2 0#64 _ (.inl rfl) (fun _ h ↦ h) a2 k2 ?_ fun h ↦ absurd h hx)
-    fun st2 σ2 q hx hal hw k2 a2 ↦ back st2 _ σ2 q _ (.inr rfl) (fun _ h ↦ .tail _ h) a2 k2 hw fun _ ↦ ⟨hal, (own_live k2 (.head _)).2.2.1, rfl⟩
+    (fun st2 σ2 hx hno k2 a2 ↦ back st2 _ σ2 0#64 _ (.inl rfl) (fun _ h ↦ h) a2 k2 ?_ (fun h ↦ absurd h hx) fun _ ↦ hno)
+    fun st2 σ2 q hx hal hw k2 a2 ↦ back st2 _ σ2 q _ (.inr rfl) (fun _ h ↦ .tail _ h) a2 k2 hw (fun _ ↦ ⟨hal, (own_live k2 (.head _)).2.2.1, rfl⟩) fun h ↦ absurd hx h
   exact (StayW.after a2).word (os := [640]) (by decide) (by decide) (tn (y := .lit 0) hl (by decide +kernel) rfl (by decide))
 
 end

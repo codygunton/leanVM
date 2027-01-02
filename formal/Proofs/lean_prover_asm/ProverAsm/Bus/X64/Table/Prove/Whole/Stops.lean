@@ -40,7 +40,7 @@ theorem table_stop (h0 : s0.pc = Kraken.label! tableProveLabel) (hr : Reaches s0
 theorem claims_sub (h : ClaimNull cs st) (hs : ∀ s ∈ cs, ∃ s' ∈ calls, s'.ret = s.ret ∧ s'.fails = s.fails ∧ ∀ st, s.exit st → s'.exit st) : ClaimNull calls st := by
   obtain ⟨s, hm, r, h1, h2, h3, h4⟩ := h
   obtain ⟨s', hm', e1, e2, e3⟩ := hs s hm
-  exact ⟨s', hm', r, h1.trans e1.symm, e2 ▸ h2, h3, e3 _ h4⟩
+  exact ⟨s', hm', r, h1.trans e1.symm, e2 ▸ h2, h3, e3 _ h4.1, h4.2⟩
 
 /-- An allocation that the code calls by its name. -/
 theorem site_mem {F : List Directive} {i : Nat} {l f : Label} {fails : BitVec 64 → Prop} (hm : ((callsIn F 0 F.length).contains (i, some l)) = true) (hl : allocOf.lookup l = some (f, fails)) :

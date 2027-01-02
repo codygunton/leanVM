@@ -115,8 +115,9 @@ theorem state_alloc (he : Entry c) (hp : Placed tableCode k) (hpm : PosixMemalig
   -- Back from the call.
   have back : ∀ (st2 : MachineState) (σ2 : RtState) (own2 : List (BitVec 64 × Nat)) (L : List (Nat × Nat)) (v : BitVec 64), KeptC c (depth c.m0) σ2 lines own2 st2.data → After c.m0 (ownWrites c) ⟨m, Host.addrOf (k + 1667)⟩ st1 "posix_memalign" L own st2 →
       (L = [] ∨ L = [(704, 712)]) → FW c st2.data 704 v.toNat → (∀ b ∈ own, b ∈ own2) → ((reg st2.data .rax).setWidth 32 = 0 → v ≠ 0 ∧ v.toNat % 64 = 0 ∧ (ownE c i g q rs [(v, 384 * sideOf c r i d)] P d pv).Perm own2) →
+      ((reg st2.data .rax).setWidth 32 ≠ 0 → Host.refuses) →
       Eventually (step1 Host.exe) (fun st ↦ At k 1709 (fun m ↦ ∃ σ'' v, StateBuf c r i g q rs v σ'' lines P d sp bytes pv m) st ∨ TableRefused k ⟨m, Host.addrOf (k + 1667)⟩ st) st2 := by
-    intro st2 σ2 own2 L v k2 a2 hL x1 ho hv
+    intro st2 σ2 own2 L v k2 a2 hL x1 ho hv hn2
     have s2 : Stay c [(704, 712)] own st1.data st2.data := (Stay.after a2).more fun r hr ↦ by rcases hL with rfl | rfl <;> [cases hr; exact hr]
     let vs2 : List (BitVec 64) := [0, reg st2.data .rax, v, BitVec.ofNat 64 (2 * sideOf c r i d), BitVec.ofNat 64 (blocksOf c r), BitVec.ofNat 64 (widthOf i d), off (recOf P i) 56]
     have hrs2 : stateBackT.regions (gh c vs2) = frameReg c.m0 :: [] := rfl
@@ -131,7 +132,7 @@ theorem state_alloc (he : Entry c) (hp : Placed tableCode k) (hpm : PosixMemalig
     · have e := hl3.2.1.1
       change (!CmpOp.eq.apply .W32 (BinOp.and.apply .W32 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0)) = true at e
       rw [zero32, Bool.not_eq_true', decide_eq_false_iff_not] at e
-      refine .done _ (.inr (refused_of (memalign_sites 1690 (by decide)) rfl (refused_raw hl3.2.2.1 ?_) (hl1.2.2.2 ▸ a2.answered (fun v ↦ v.setWidth 32 ≠ 0) e st3 r3)))
+      refine .done _ (.inr (refused_of (memalign_sites 1690 (by decide)) rfl (refused_raw hl3.2.2.1 ?_ (hn2 e)) (hl1.2.2.2 ▸ a2.answered (fun v ↦ v.setWidth 32 ≠ 0) e st3 r3)))
       rw [show reg st3.data .rdi = BitVec.ofNat 64 64 from tmpl_reg hl3 (show wStateBack.S0.reg .rdi = some (.lit 64) by decide +kernel)]
       decide
     all_goals
@@ -152,10 +153,10 @@ theorem state_alloc (he : Entry c) (hp : Placed tableCode k) (hpm : PosixMemalig
     exact .done _ (.inl ⟨hl3.2.2, σ2, v, ⟨hE, ha.half, hb0, hal, ws2.stay (os := bufOs) s3' (by decide) rfl⟩, ha, rg3 (v := .var 23) (by decide +kernel), rg3 (v := .var 24) (by decide +kernel), rg3 (v := .var 22) (by decide +kernel), rg3 (v := .var 21) (by decide +kernel),
       rg3 (v := .var 25) (by decide +kernel), (rg3 (v := .ptr 0 712) (by decide +kernel)).trans f2⟩)
   refine memalign_step (n := 384 * sideOf c r i d) (o := 704) (k := 6) H hpm hSr k1 hl1.2.2.1 ((rg (q := .rdi) (v := .ptr 0 712) (by decide +kernel)).trans f704) (show 704 + 8 ≤ 3840 by decide)
-    (by rw [show reg st1.data .rsi = _ from rg (q := .rsi) (v := .lit 64) (by decide +kernel)]; rfl) (by decide) hdx (by omega) r1 (fun st2 σ2 hx k2 a2 ↦ ?_) fun st2 σ2 v hx hal hw k2 a2 ↦ ?_
+    (by rw [show reg st1.data .rsi = _ from rg (q := .rsi) (v := .lit 64) (by decide +kernel)]; rfl) (by decide) hdx (by omega) r1 (fun st2 σ2 hx hno k2 a2 ↦ ?_) fun st2 σ2 v hx hal hw k2 a2 ↦ ?_
   · have s2 : Stay c [] own st1.data st2.data := .after a2
-    exact back st2 σ2 _ _ 0 k2 a2 (.inl rfl) (s2.word (os := [704]) (by decide) (by decide) h704) (fun _ h ↦ h) fun e ↦ absurd e hx
-  · exact back st2 σ2 _ _ v k2 a2 (.inr rfl) hw (fun _ h ↦ List.mem_cons_of_mem _ h) fun _ ↦ ⟨(own_live k2 (.head _)).2.2.1, hal, ownE_cons⟩
+    exact back st2 σ2 _ _ 0 k2 a2 (.inl rfl) (s2.word (os := [704]) (by decide) (by decide) h704) (fun _ h ↦ h) (fun e ↦ absurd e hx) fun _ ↦ hno
+  · exact back st2 σ2 _ _ v k2 a2 (.inr rfl) hw (fun _ h ↦ List.mem_cons_of_mem _ h) (fun _ ↦ ⟨(own_live k2 (.head _)).2.2.1, hal, ownE_cons⟩) fun e ↦ absurd hx e
 
 omit [Host] in
 theorem divs_at : (tableCode[1749]? = some (divDir .W64 .rdi) ∧ tableCode[1765]? = some (divDir .W64 .rdi)) ∧ tableCode[1754]? = some (divDir .W32 .rdi) ∧ tableCode[1770]? = some (divDir .W32 .rdi) := by decide +kernel

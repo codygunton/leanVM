@@ -230,7 +230,7 @@ theorem msg_step {half : Nat} {one : Bool} {X : State} {s : Summand} {eqr : List
   · have := hms σ' _ _ _ _ _ _ st1.data (hpre h1 h2)
     rw [show (⟨st1.data, Kraken.label! messageSmallLabel⟩ : MachineState) = st1 by cases st1; exact congrArg _ hpc.symm] at this
     exact this
-  · exact hst.2.elim (fun hx ↦ .of_alloc hx) fun hx ↦ .of_raw hx.1 hx.2
+  · exact hst.2.1.elim (fun hx ↦ .of_alloc hx hst.2.2) fun hx ↦ .of_raw hx.1 hx.2 hst.2.2
   obtain ⟨σ2, hrt, hgift, hlive, hval, hh, hdf⟩ := hpost
   rw [hdi] at hrt hval
   have n1 : (gf c.m0 704).toNat = (rspOf c.m0).toNat - depth c.m0 + 704 := H.gf_nat (by omega)

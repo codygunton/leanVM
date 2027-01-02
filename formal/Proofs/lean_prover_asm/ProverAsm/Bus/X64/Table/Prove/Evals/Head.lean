@@ -163,9 +163,9 @@ public theorem head [Host] {c : TCall} {k i Sr : Nat} {σ' : RtState} {lines : N
       (fun _ h ↦ by cases h) (bs := []) rfl rfl ⟨rfl, trivial⟩ r3 ⟨⟨0, [], depth c.m0 + 8, by decide +kernel, by omega, fun st4 hl4 r4 k4 s4 ↦ .done _ (.inr ?_)⟩, trivial⟩
     have hx : RefusedExit st4 := refused_raw hl4.2.2.1 (by
       rw [show reg st4.data .rdi = BitVec.ofNat 64 8 from tmpl_reg hl4 (show wNull.S0.reg .rdi = some (.lit 8) by decide +kernel)]
-      decide)
+      decide) (hown.resolve_right fun h ↦ h.1 hax).2.2
     exact evals_refused hx (hl1.2.2.2 ▸ a2.answered (· = 0) hax st4 r4)
-  obtain ⟨hax, rfl⟩ | ⟨hax, hal, rfl⟩ := hown
+  obtain ⟨hax, rfl, -⟩ | ⟨hax, hal, rfl⟩ := hown
   · have h := hl3.2.1.1
     change CmpOp.eq.apply .W64 (BinOp.and.apply .W64 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0) = false at h
     rw [zero64] at h

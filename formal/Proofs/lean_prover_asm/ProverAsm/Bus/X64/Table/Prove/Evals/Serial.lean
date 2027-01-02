@@ -298,7 +298,7 @@ theorem turn (he : Entry c) (hp : Placed tableCode k) (hmle : MleTaskSpec c.rt S
   rcases hst with ⟨hpc2, hsp2, σ2, hpost, hgift, hlive, hdf, hh, hval⟩ | hst
   swap
   · refine .done _ (stop _ (refused_sub mle_label q1 hl1.2.2.1 q2 ?_))
-    exact .of_raw hst.1 hst.2
+    exact .of_raw hst.1 hst.2.1 hst.2.2
   have hdi : reg st1.data .rdi = gf c.m0 1152 := (rg (v := .ptr 0 1160) (by decide +kernel)).trans (fp 1152)
   rw [hdi] at hpost hval
   obtain ⟨k2, i2, sv, f2, b2, o2⟩ := task_call H k1 i1 V.got (by omega) (show 1152 + 24 ≤ LocalArea.bytes by omega) hpost hgift hlive hdf hh hsp2
