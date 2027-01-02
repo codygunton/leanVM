@@ -1,9 +1,11 @@
-import ProverX64V3Clmul.KeccakGkr.WitLayer.Spec
-import ProverX64V3Clmul.KeccakGkr.Prove.Run
-import ProverX64V3Clmul.KeccakGkr.Prove.Shape
-import ProverX64V3Clmul.Hints.Words
-import ProverAsm.Model.KeccakGkr.Witness.Equiv
-import ProverAsm.Model.KeccakGkr.Open.Commit
+module
+
+public import ProverX64V3Clmul.KeccakGkr.WitLayer.Spec
+public import ProverX64V3Clmul.KeccakGkr.Prove.Run
+public import ProverX64V3Clmul.KeccakGkr.Prove.Shape
+public import ProverX64V3Clmul.Hints.Words
+public import ProverAsm.Model.KeccakGkr.Witness.Equiv
+public import ProverAsm.Model.KeccakGkr.Open.Commit
 import ProverAsm.Heavy
 
 /-!
@@ -23,6 +25,8 @@ namespace ProverX64V3Clmul.KeccakGkr.WitLayer
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement
 open ProverAsm.Model.KeccakGkr.Witness
 open ProverX64V3Clmul.KeccakGkr.WitnessLayer
+
+@[expose] public section
 
 section
 
@@ -177,6 +181,8 @@ theorem rebuilt_block {shape : Shape} (hv : shape.Valid) {instances : Nat} {comm
     · rw [layer_padding hp (by rw [hwritten]; omega), blocksOf, ite_eq_right (by rw [hw]; exact hgw), hP]
       show (p.words _).toBitVec = (p.words _).toBitVec
       rw [ho, hp2, Nat.mul_one, Nat.add_sub_cancel]
+
+end
 
 end
 
