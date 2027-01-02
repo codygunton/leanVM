@@ -31,10 +31,10 @@ open ProverAsm.Witness.WarmState (Seed piA)
 local notation "hpL" => (0x10300CF0 : Nat)
 
 /-- The run's input: the program of `Args.lean`, the rate `1`. -/
-def inputN (adv : LeanVM.Prover.Advice) (pi : LeanVM.Semantics.PublicInput) : ProverAsm.Statement.Input := ⟨progN, adv, pi, 1⟩
+def inputN (adv : LeanVM.Prover.Exec.Advice) (pi : LeanVM.Semantics.PublicInput) : ProverAsm.Statement.Input := ⟨progN, adv, pi, 1⟩
 
 /-- The transcript's seed of this input. -/
-noncomputable def seedN (x : ProverAsm.Statement.Input) : Seed := (LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.Extraction.bytecodeWords x.prog), LeanVM.Protocol.Verifier.publicInputDigest x.input)
+noncomputable def seedN (x : ProverAsm.Statement.Input) : Seed := (LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords x.prog), LeanVM.publicInputDigest x.input)
 
 section
 variable [Host] {G C : Label → Nat} {S B : Nat} {q : BitVec 64} {σ : RtState} {d : DataMem} {s : Seed}
@@ -48,6 +48,7 @@ theorem program_block : vecBlock (mS s d).dmem (proveBuildLoc.program (mS s d)) 
   rw [h8, h0]
   rfl
 
+set_option maxRecDepth 100000 in
 /-- **The build's start and the clauses beside it hold at this state**, for each input of the program. -/
 theorem entry_of_grown (H : Grown G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) (hS : S ≤ 0x40000) {x : ProverAsm.Statement.Input} (hx : x.prog = progN) (hr : x.rho = 1) (hs : s = seedN x) :
     Entry (wrt B) S σ tbP (C scratchDtpoffLabel) x piA imgN stepsN ((ins, 384) :: gPowBlocks (dE s d)) (onFoot argsS (mS s d)) (mS s d) ∧
@@ -78,7 +79,17 @@ theorem entry_of_grown (H : Grown G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) 
     absurd ((hr.1.2.1 h2).pool.2.1.2.symm.trans F.cold.once.2) (by decide)
   have obj : ∀ {q}, InRegions (callerObjs (mS s d)) q → (0x200000 ≤ q.toNat ∧ q.toNat < 0x220018) ∨ (0x10100760 ≤ q.toNat ∧ q.toNat < 0x10400000) := fun ⟨r, hr, hq⟩ ↦
     foot (List.mem_append_left _ (List.mem_append_left _ (callerObjs_sub r hr))) hq
-  refine ⟨?_, ?_, hT.1, hT.2⟩
+  have hpow : ProgramPowersAt σ (dE s d) := ⟨hT.1, by
+    have h := hT.1.2
+    unfold GPowTablesMem at h
+    refine ⟨fun i hi ↦ ?_, hT.2⟩
+    rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, ProverAsm.Runtime.add_ofNat_add]
+    exact h.1 (48 + i) (by omega)⟩
+  have iv : NativeRustcX64.BytesAt (dE s d) (pg + 184#64) (LeanVM.Protocol.KeccakHash.digestBytes s.1) := e_iv
+  have dig : NativeRustcX64.BytesAt (dE s d) piA (ProverAsm.Contract.Transcript.piBytes s.2) := e_pi
+  rw [show s.1 = LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords x.prog) by rw [hs, seedN]] at iv
+  rw [show s.2 = LeanVM.publicInputDigest x.input by rw [hs, seedN]] at dig
+  refine ⟨?_, ?_, hpow⟩
   · exact {
       rows := by
         rw [hx]
@@ -101,9 +112,7 @@ theorem entry_of_grown (H : Grown G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) 
       rate := by
         rw [hr]
         exact ⟨rfl, Nat.le_refl 1, by decide⟩
-      seed := by
-        subst hs
-        exact ⟨wordOf_ws (b := off rsp 472) e_fr1 59 piA.toNat (by decide +kernel) (by decide) (by decide +kernel) (by decide), e_iv, e_pi⟩
+      seed := ⟨wordOf_ws (b := off rsp 472) e_fr1 59 piA.toNat (by decide +kernel) (by decide) (by decide +kernel) (by decide), iv, dig⟩
       seedBounds := by
         show NoWrap (pg + 184#64) 32 ∧ NoWrap piA 48
         unfold NoWrap
@@ -115,7 +124,8 @@ theorem entry_of_grown (H : Grown G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) 
           omega
         · have := scrS hS hx
           omega
-        · have hx : InRange (BitVec.ofNat 64 0xFFFF8) 2896 q := hx
+        · have hx : InRange (rspOf (mS s d) - BitVec.ofNat 64 8) (2888 + 8) q := hx
+          rw [show rspOf (mS s d) - BitVec.ofNat 64 8 = BitVec.ofNat 64 0xFFFF8 by rw [rspS]; decide] at hx
           have := rgN hx (by decide)
           omega
         · have := ProverAsm.Witness.WarmState.img_at hF (hsub r (by
@@ -182,11 +192,21 @@ theorem entry_of_grown (H : Grown G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) 
           · have := rgN (A := 0x100000) (n := 2888) hx (by decide)
             omega
       dispatch := .inl ⟨2, scratchEmpty, by decide, topoE H hF, F.cold, fun q ⟨r, hr, hq⟩ ⟨r', hr', hx⟩ ↦ by
-        have h2 : (0xC0000 ≤ q.toNat ∧ q.toNat < 0x220018) ∨ (0x10100760 ≤ q.toNat ∧ q.toNat < 0x10400000) := by
+        have h2 : (0xC0000 ≤ q.toNat ∧ q.toNat < 0x220018) ∨ (0x10000020 ≤ q.toNat ∧ q.toNat < 0x10400000) := by
           rcases List.mem_cons.1 hr' with rfl | hr'
           · have := frame_at hS hx
             omega
-          · have := caller_at hr' hx
+          rcases List.mem_append.1 hr' with hr' | hr'
+          · rcases List.mem_append.1 hr' with hr' | hr'
+            · have := caller_at hr' hx
+              omega
+            · rcases List.mem_cons.1 hr' with rfl | hr'
+              · have := rgN (A := 0x10300B70) (n := 384) hx (by decide)
+                omega
+              · rw [blocksE H hF] at hr'
+                have := buf_at hr' hx
+                omega
+          · have := seedAt ⟨r', hr', hx⟩
             omega
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl
@@ -221,14 +241,14 @@ theorem entry_of_grown (H : Grown G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) 
           exact absurd h1 (by decide)
         · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 (lay_sub hx)
           have := blk_at hc
-          dsimp only at h1
+          simp only [toB] at h1
           rw [nat_ofNat (by omega)] at h1
           omega
       layout := fun b hb hx ↦ by
         obtain ⟨c, hc, rfl⟩ := List.mem_map.1 (lay_sub hb)
         have h1 := blk_at hc
         have h2 := runR_at _ (run0 hx)
-        dsimp only at h2
+        simp only [toB] at h2
         rw [nat_ofNat (by omega)] at h2
         omega
       threads := fun T p wp sc _ _ hr i h0 hi ↦ absurd (show 2 ≤ T by omega) (noPool hr) }
@@ -247,7 +267,7 @@ attribute [local instance high] host2
 attribute [local instance high] instLabelsOfHost
 
 /-- **The premises of the first part of `P05BuildNoPool` hold together**, for each input of the program, with two threads in `TOPOLOGY` and no pool. -/
-theorem no_pool_premises (adv : LeanVM.Prover.Advice) (pi : LeanVM.Semantics.PublicInput) : ∃ (rt : Runtime) (k Sbuild Sr Sd S2 Sm Si : Nat) (σ : RtState) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData),
+theorem no_pool_premises (adv : LeanVM.Prover.Exec.Advice) (pi : LeanVM.Semantics.PublicInput) : ∃ (rt : Runtime) (k Sbuild Sr Sd S2 Sm Si : Nat) (σ : RtState) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData),
     RunCode k ∧ ColdLibsDf rt Sbuild Sr Sd S2 Sm Si tbP offH ∧ rt.budget ≤ Si ∧ Entry rt Sbuild σ tbP offH (inputN adv pi) piA imgN stepsN hold a m ∧ ProgramPowersAt σ m.dmem ∧
       BuildRest Sbuild σ tbP offH a m ∧ PoolUninit m.dmem ∧ TopologyAt 2 m.dmem := by
   obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
