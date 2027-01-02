@@ -208,7 +208,7 @@ inductive CountEnd (e : BitVec 64) (r : Nat → MachineState) (i j : Nat) : Prop
 /-- **The ends of an execution `r` that are no return**, at its place `j`; `r` starts at the call. `e`: the address of `errno`. The head of this file says what a wrong prover could hide behind each.
 
 - `memory`: the execution asked for memory, got none, and is at a handler for it;
-- `taskMemory`: inside a dispatch to the thread pool (`drain`), the execution is at such a handler. **The request can be another thread's, and `r` is the states of one thread, so the text does not show it**;
+- `taskMemory`: inside a dispatch to the thread pool (`drain`), the execution is at such a handler. **The request can be another thread's, and `r` is the states of one thread, so the text does not show it**. That a request of a claim got no memory comes with the theorem on the threads;
 - `processors`: on the first use of the thread pool, in the code that counts the processors, which never returns (`CountEnd`);
 - `threads`: on the first use of the thread pool, in the code that makes the threads, which never returns: a request for memory of this execution got none, the C library had no memory to record a destructor and ended the process, or the system refused a thread, its attributes or its thread-local key, or has too many processors or thread ids (`PoolInitEnd`);
 - `refused`: std panicked in `hashmap_random_keys`, as a request for random bytes of this execution failed: `getrandom` with an error for which std has no other way, or there is no `getrandom` and `/dev/urandom` failed (`EntropyAt`);

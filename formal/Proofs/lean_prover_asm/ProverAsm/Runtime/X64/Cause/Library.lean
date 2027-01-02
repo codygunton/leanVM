@@ -76,8 +76,8 @@ def Failed [Kraken.Labels] (s t : MachineState) : Prop := Refused s t ∨ Record
 /-- **Between its places `i` and `j` the execution `r` asked for memory and got none.** -/
 def NoMemory [Kraken.Labels] (r : Nat → MachineState) (i j : Nat) : Prop := ∃ a b, i ≤ a ∧ a < b ∧ b ≤ j ∧ Refused (r a) (r b)
 
-/-- **The causes of a failure at the place `j`**, for a call that `r` entered at `i`: a request of `r` itself got no memory; or the library had none for a destructor's record; or `r` is at the stop of a dispatch to the pool, where the
-request can be another thread's. -/
+/-- **The causes of a failure at the place `j`**, for a call that `r` entered at `i`: a request of `r` itself got no memory; or the library answered with `abort` in a call that records a destructor; or a dispatch to the pool stopped.
+The case of a dispatch (`DispatchFailed`) says only that the process ended at a handler in this `drain`. That a request of a claim got no memory is not said: it comes with the theorem on the threads. -/
 def NoMemoryOr [Kraken.Labels] (r : Nat → MachineState) (i j : Nat) : Prop :=
   NoMemory r i j ∨ (∃ a, i ≤ a ∧ a < j ∧ RecordRefused (r a) (r (a + 1))) ∨ ∃ a, i ≤ a ∧ a < j ∧ DispatchFailed (r a) (r (a + 1))
 

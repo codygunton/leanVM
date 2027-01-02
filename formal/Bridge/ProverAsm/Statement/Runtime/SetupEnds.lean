@@ -6,8 +6,9 @@ public import Bridge.ProverX64V3Clmul.Code.Pool.ParallelPoolClosure02
 /-!
 # The ends of the thread pool's setup that are no return
 
-`PoolInitSpec` (`Setup.lean`) says that the setup returns with the pool ready, or comes to an end of `PoolInitEnd`. Each end has a name and, but for `start`, its cause. For a cause
-in the C library that is a call that a possible run from the setup's entry makes, with the value that it returned (`Answered`).
+`PoolInitSpec` (`Setup.lean`) says that the setup returns with the pool ready, or comes to an end of `PoolInitEnd`. Each end has a name. `thread`, `attr`, `ids` and `capacity` have their cause too. For a cause
+in the C library that is a call that a possible run from the setup's entry makes, with the value that it returned (`Answered`). `alloc` and `dtor` name `Host.refuses`, which is a cause only at a host whose `refuses`
+is a fact of the run. `start` has no cause.
 
 A place in the pinned code is a number of a directive: the closure of `pool()` that makes the threads is `Pool.ParallelPoolClosure02`, its first directive at `k`.
 -/
@@ -73,19 +74,20 @@ def Answered [Host] (s0 : MachineState) (l : Label) (e : Int64) (C : BitVec 32 �
 
 /-- **The ends of `POOL`'s setup that are no return**, for the setup entered at `s0`:
 
-- `alloc`: an allocation that the host refused;
+- `alloc`: the code is at a handler for a failed allocation. The end names `Host.refuses`; it does not show the request;
 - `thread`: no thread was made: `pthread_create` returned an error, or `pthread_attr_setstacksize` did so again for the rounded stack size;
 - `attr`: std's assertion on `pthread_attr_init`, on `pthread_attr_setstacksize` (an error other than `EINVAL`, 22) or on `pthread_attr_destroy` failed;
 - `ids`: std has no thread id left: its counter is `2 ^ 64 - 1`;
 - `start`: a new thread could not make or set its thread-local key, or the C library had no memory to record a destructor of that thread;
-- `dtor`: the C library had no memory to record a destructor of the calling thread, at a call of `__cxa_thread_atexit_impl` on the run;
+- `dtor`: at a call of `__cxa_thread_atexit_impl` on the run, for a destructor of the calling thread, the library answered with `abort` in this call (glibc does so when it gets no memory for the record);
 - `capacity`: `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 
 In `thread`, `attr` and `ids` the state is where the code has just seen it, and nothing is said of what follows. **Not proved, by reading**: after `thread` the closure prints a message and
 calls `std::process::abort` (`pool` in `crates/prover/parallel/src/lib.rs`), after `attr` and `ids` std panics, and after `start` std aborts. So the setup does not return to its caller after any of
 them. If another thread of the process holds `stderr`'s lock, the message waits for it.
 
-`start` is the only end without its cause: the calls of the new thread are no steps of the run from `s0`. The state is one that the contract of `pthread_create` allows as an end for the call at `c`. -/
+`alloc` and `dtor` name `Host.refuses`: it is a cause only at a host whose `refuses` is a fact of the run. `start` names no cause at all: the calls of the new thread are no steps of the run from `s0`. The state is one that the
+contract of `pthread_create` allows as an end for the call at `c`. -/
 inductive PoolInitEnd [Host] (s0 st : MachineState) : Prop
   | alloc (at_ : (st.pc = Kraken.label! handleAllocErrorLabel ∨ (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0)) ∧ Host.refuses)
   | thread {k : Nat} (code : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code k)

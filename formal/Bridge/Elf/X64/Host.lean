@@ -68,9 +68,9 @@ public structure HostLib (p : Program) (l : Kraken.Layout p) where
   /-- An answer keeps the thread's FS base. -/
   fs : ∀ s t, ans s t → t.data.fsBase = s.data.fsBase
 
-/-- **Each call of the library gives some answer**, if it does not return to an entry of the library. A call that never comes back has the state at its entry as its answer. This is a fact on the real library, which an
-end theorem asks for: a library that never answers meets each contract, also one that no call can meet. It is no field of `HostLib`, as no proof of the prover's code needs it, and the proof of a failure's cause uses a
-library that gives no answer where memory is full. -/
+/-- **Each call of the library gives some answer**, if it does not return to an entry of the library. A call that never comes back has the state at its entry as its answer. This is a fact on the real library.
+The end theorems do not take it as a premise. A library that never answers meets each contract, also one that no call can meet: so a theorem says nothing on a host whose library is mute on a call that the run reaches.
+It is no field of `HostLib`, as no proof of the prover's code needs it, and the proof of a failure's cause uses a library that gives no answer where memory is full. -/
 @[expose] public def HostLib.Live {p : Program} {l : Kraken.Layout p} (L : HostLib p l) : Prop :=
   ∀ s, L.entry s.pc → ¬ L.entry (NativeRustcX64.retOf s.data) → ∃ t, L.ans s t
 
@@ -92,7 +92,8 @@ public class Host where
     (layout.apply prog).sizeBefore j = (layout.apply prog).sizeBefore k
   /-- The C library beside the program. There is no default: who gives a host says what library it has. -/
   library : HostLib prog layout
-  /-- What a refused request for memory proves: the contracts of the allocator give it with a null answer. No default: a host whose library refuses for no stated cause says `True`, and then no theorem on it names a cause. -/
+  /-- What a refused request for memory proves: the contracts of the allocator give it with a null answer. It is a fact of the host, not of a run. `MallocSpec` also takes requests that no library can grant, so `refuses` is true on
+  each host that meets `MallocSpec` and whose library answers. An end that names `Host.refuses` has a cause only at a host whose `refuses` is a fact of the run (`Host.second`). No default: who gives a host says it. -/
   refuses : Prop
   /-- The base of FS, the thread pointer, in the thread that runs the program. No default: a host made from another one must say that it keeps it. -/
   tp : UInt64
