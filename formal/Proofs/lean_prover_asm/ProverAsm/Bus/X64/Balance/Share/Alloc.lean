@@ -233,7 +233,7 @@ theorem setup_step (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
   generalize hq : reg st2.data .rax = sb at hc2
   let vs2 : List (BitVec 64) := [0, 0, 0, z.1, 0, 0, 0, p, sixteen, κ, sb]
   have hrs2 : Share.atM.regions (ghosts c.m0 2456 vs2) = frameReg c.m0 2456 64 :: [] := rfl
-  obtain ⟨X2, hb2⟩ : ∃ X, Pre c F z Fs Cs pv s sp bytes σ2 lines X st2.data := hc2.elim (fun h ↦ ⟨_, h.2⟩) fun h ↦ ⟨_, h.2.2⟩
+  obtain ⟨X2, hb2⟩ : ∃ X, Pre c F z Fs Cs pv s sp bytes σ2 lines X st2.data := hc2.elim (fun h ↦ ⟨_, h.2.2⟩) fun h ↦ ⟨_, h.2.2⟩
   refine hb2.ctx.body.go (A := Share.atM) (vs := vs2) hE hS2 hp Share.wM hrs2 trivial .nil hpc2 ⟨hb2.ctx.body.call.rsp.trans (body_rsp 2456), rg (r := .rbx) (x := .var 21) rfl (by decide +kernel), hq, rg (r := .r15) (x := .var 27) rfl (by decide +kernel),
     rg (r := .r14) (x := .var 25) rfl (by decide +kernel), rg (r := .r13) (x := .var 26) rfl (by decide +kernel), trivial⟩ trivial trivial trivial trivial trivial ⟨trivial, trivial, trivial⟩ ⟨fun st3 hl3 hr3 ↦ ?_, fun st3 hl3 hr3 ↦ ?_, trivial⟩
   · have h0 : sb = 0 := by

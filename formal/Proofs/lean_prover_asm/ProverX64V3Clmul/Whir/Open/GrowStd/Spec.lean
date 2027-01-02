@@ -283,7 +283,7 @@ theorem fin_spec (hp : Placed code k) (hmal : MallocSpec rt S0) (hre : ReallocSp
     have := e4.swapped e3 e5
     rw [hW] at this
     exact ⟨hal, this, hby⟩
-  · refine (s95 hp hv h2).mono fun st3 ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ ↦ ⟨e1, e2, e4.2, .inl ⟨e6, e7, ?_⟩⟩
+  · refine (s95 hp hv h2).mono fun st3 ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ ↦ ⟨e1, e2, e4.2, .inl ⟨e6, e7, (e8.resolve_right fun h ↦ h.1 hq).2.1, ?_⟩⟩
     obtain ⟨-, -, rfl, hsm⟩ := e8.resolve_right fun h ↦ h.1 hq
     have := e4.unchanged hpre.live e3 e5 hsm
     rw [hW] at this

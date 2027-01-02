@@ -219,7 +219,7 @@ theorem call {N : Nat} {tb : BitVec 64} {Mid : List (BitVec 64 × Nat) → DataM
     (next : ∀ (st1 st2 : MachineState) (bs' : List (BitVec 64 × Nat)), Match (gE st.data [(frm m0 - 8#64, 10760), (gotAddr "calloc", 8)] [1] (Host.addrOf (k + j')).toBitVec) Sx st1.data → (gE st.data [(frm m0 - 8#64, 10760), (gotAddr "calloc", 8)] [1] (Host.addrOf (k + j')).toBitVec).WFRo →
       Bd S k R W m0 j' st2 → reg st2.data .rbx = reg st.data .rbx → reg st2.data .r13 = reg st.data .r13 → reg st2.data .r15 = reg st1.data .r15 →
       (∀ o, o + 8 ≤ 10752 → wordAt st2.data.dmem (frm m0 + BitVec.ofNat 64 o) = wordAt st1.data.dmem (frm m0 + BitVec.ofNat 64 o)) → Hs S R W m0 bs' st2.data.dmem →
-      (reg st2.data .rax = 0#64 ∧ bs' = bs ∨ reg st2.data .rax ≠ 0#64 ∧ bs' = (reg st2.data .rax, n) :: bs ∧ (reg st2.data .rax).toNat % 16 = 0 ∧
+      (reg st2.data .rax = 0#64 ∧ bs' = bs ∧ Host.refuses ∨ reg st2.data .rax ≠ 0#64 ∧ bs' = (reg st2.data .rax, n) :: bs ∧ (reg st2.data .rax).toNat % 16 = 0 ∧
         ∀ i < n, st2.data.dmem.get? (reg st2.data .rax + BitVec.ofNat 64 i) = some 0) → Mid bs' st2.data.dmem ∧ AllocGo rt S tb R W m0 Mid stop End N bs' st2) :
     AllocGo rt S tb R W m0 Mid stop End (N + 1) bs st := by
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := c.geo
@@ -275,7 +275,7 @@ theorem call {N : Nat} {tb : BitVec 64} {Mid : List (BitVec 64 × Nat) → DataM
           · cases h)⟩
       · exact hb1.each b hm
   · rcases hr with ⟨h0, h1, why⟩ | ⟨hN, hA, hZ, h1⟩
-    · exact .inl ⟨h0, h1⟩
+    · exact .inl ⟨h0, h1, why⟩
     · exact .inr ⟨hN.ne, h1, hA 4 (Nat.le_refl 4) h0, fun i hi ↦ by have := hZ i (by rw [List.length_replicate]; exact hi); rwa [List.getElem_replicate] at this⟩
 
 /-- **The slot's words** (`62 → 75`). -/

@@ -298,7 +298,7 @@ theorem grp_turn (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (
       (hi2.quiet q3) (sA2.quiet q3 (by decide)) (sB2.quiet q3 (by decide))
 
 /-- **The loop over the groups.** -/
-theorem grp_loop (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (hw : w = 1 + 2 * m) (oL : WObj x lo (192 * w)) (oH : WObj x hi (192 * w))
+theorem grp_loop (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (hp : Placed code k) (hw : w = 1 + 2 * m) (oL : WObj x lo (192 * w)) (oH : WObj x hi (192 * w))
     (ap : Apart lo (192 * w) hi (192 * w)) (aL : lo.toNat % 32 = 0) (aH : hi.toNat % 32 = 0) {R : MachineState → Prop} : ∀ q n st, n + q + 1 = m → GrpSt x k w m n one lo hi fa fb st →
     (∀ st', Did x (Host.addrOf (k + 578)) grpCh grpL (fun _ ↦ False) st st' → Hi st'.data grpV → SumF x st'.data locA (accU (endT one fa fb) m) →
       SumF x st'.data locB (accU (slopeT fa fb) m) → Eventually tr R st') → Eventually tr R st := by
