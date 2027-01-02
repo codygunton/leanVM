@@ -94,7 +94,7 @@ theorem window_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtStat
       B.free B.memset B.tls B.plt B.drain (by omega) (by omega)).mono fun cut hx ↦ by
         rcases hx with ⟨hpc, σw, hw⟩ | hx
         · exact .inl ⟨hpc, σw, window_of_state hw W.buildPre htb hoff hT F.rows.agrees.blocksSize⟩
-        · exact .inr (.inl hx.failure)
+        · exact .inr (.inl ⟨hx.failure.1, hx.2.2, hx.failure.2⟩)
   rcases F.dispatch with ⟨T, line, hT, ht, hc, ho⟩ | ⟨T, pool, wp, sc, htb, hoff, hT, hready, hplaces, hplaced, hs, hb⟩
   · have W := F.coldStart h8 hpow R.link ht hc ho n1 n2 n3 R.image
     by_cases h2 : 2 ≤ T
@@ -108,7 +108,7 @@ theorem window_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtStat
     rcases hx with hx | ⟨hpc, hw⟩
     · refine .inr ?_
       rcases hx with hx | hx
-      · exact .inl hx.failure
+      · exact .inl ⟨hx.failure.1, hx.2.2, hx.failure.2⟩
       · exact .inr ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, hx⟩
     · refine .inl ⟨hpc, ?_⟩
       rcases Cx.Window.back (rt := rt) (σ0 := σ) rfl rfl hw with ⟨σw, w⟩ | ⟨σw, rt₀, σ1, p, wp, sc, i, m1, w, hB, hr, htb,
