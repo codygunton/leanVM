@@ -55,7 +55,7 @@ def thr : Thread := ⟨rtN, tbP, C2 scratchDtpoffLabel, 0x20000⟩
 
 /-- **The library answers as its contracts say, and the runtime's code is there.** -/
 theorem library : @Library hostU thr :=
-  @Library.mk hostU thr (answersM _) (codeM (rt := rtN) (current2 _) (fun _ ↦ trivial) (ownFixed_unmapped (DrainWalk.ownFixed_witness _)) (Sl := 400) (lib := 0) (Sc := 400 + 416) (by decide) (by decide) (Nat.le_refl _) (by
+  @Library.mk hostU thr (answersM _) (codeM (rt := rtN) (current2 (400 + 1312)) (fun _ ↦ trivial) (ownFixed_unmapped (DrainWalk.ownFixed_witness (400 + 1312))) (Sl := 400) (lib := 0) (Sc := 400 + 416) (by decide) (by decide) (Nat.le_refl _) (by
     unfold ProverAsm.Runtime.Spawn.StackLeft ProverAsm.Runtime.Spawn.threadStack
     decide) _) (getenvM _ _)
 

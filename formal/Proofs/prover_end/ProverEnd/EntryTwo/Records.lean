@@ -73,8 +73,8 @@ theorem records_later : ∃ (_ : Host) (p : Thread) (K : BitVec 64 → Prop) (σ
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨ra, h1, h2⟩ := ret_free
   have hv := ((records_at mR ra).goes admitInput).1
-  exact ⟨host2, thr, KW, σW, mR, atCall vInput vAreas ra mR, args vInput vAreas, vAreas, library, warm.inv, between warm, proper_prove warm small_v hv fits_v h1 h2, records_at mR ra, none_empty,
-    two_kept warm warm_pool.1, fun hp ↦ warm_pool.2 ((pool_kept warm).1 hp), second_thread⟩
+  exact ⟨hostU, thr, KW, σW, mR, atCall vInput vAreas ra mR, args vInput vAreas, vAreas, library, inv_U warm.inv, between_U (between warm), prove_U (proper_prove warm small_v hv fits_v h1 h2) (by rw [ret_at small_v]; exact high h1), records_at mR ra, none_empty,
+    topo_U.2 (two_kept warm warm_pool.1), fun hp ↦ warm_pool.2 ((pool_kept warm).1 (pool_U.1 hp)), second_thread⟩
 
 /-- **The same at the first use of the pool.** -/
 theorem records_firstUse : ∃ (_ : Host) (p : Thread) (K : BitVec 64 → Prop) (σ : RtState) (m0 m : MachineData) (a : Args) (A : Areas),
@@ -82,8 +82,8 @@ theorem records_firstUse : ∃ (_ : Host) (p : Thread) (K : BitVec 64 → Prop) 
   let _ : Host := host2
   obtain ⟨ra, h1, h2⟩ := ret_free
   have hv := ((records_at mT ra).goes admitInput).1
-  exact ⟨host2, thr, thr.file, σN, mT, atCall vInput vAreas ra mT, args vInput vAreas, vAreas, library, detected.inv, between detected, proper_prove detected small_v hv fits_v h1 h2, records_at mT ra, none_empty,
-    two_kept detected two_detected, (pool_kept detected).2 no_pool⟩
+  exact ⟨hostU, thr, thr.file, σN, mT, atCall vInput vAreas ra mT, args vInput vAreas, vAreas, library, inv_U detected.inv, between_U (between detected), prove_U (proper_prove detected small_v hv fits_v h1 h2) (by rw [ret_at small_v]; exact high h1), records_at mT ra, none_empty,
+    topo_U.2 (two_kept detected two_detected), pool_U.2 ((pool_kept detected).2 no_pool)⟩
 
 /-! ## C11.02 -/
 
