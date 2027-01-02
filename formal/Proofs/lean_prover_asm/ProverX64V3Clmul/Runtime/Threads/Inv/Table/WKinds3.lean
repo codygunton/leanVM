@@ -359,7 +359,8 @@ theorem ev_exit (hp : Placed wCode k) (hnw : NoWrap L.p poolBytes) {P : Gen.Site
   replace hcnt : CntIn L 1 cntCap s := hcnt
   cases hpo
   obtain ⟨hl, hd⟩ := List.getElem?_eq_some_iff.1 h205
-  have hj : Host.prog[k + 205]? = some _ := hd ▸ List.isInfixAt_iff_getElem?.1 hp.1 205 hl
+  have hj : Host.prog[k + 205]? = some (.instr (.regular .W64 .W64 (.lock .inc exitAddr))) :=
+    hd ▸ List.isInfixAt_iff_getElem?.1 hp.1 205 hl
   have hdir : (arch lib Call Spawn).direct s := .inl (Pool.flushAt_lock hj hpc)
   have hnw8 : (L.p + 384#64).toNat + 8 ≤ 2 ^ 64 := by unfold NoWrap poolBytes at hnw; bv_omega
   have hwf := Pool.envA_wf (m := { s.data with dmem := m }) hmap hnw8
@@ -394,15 +395,21 @@ theorem ev_exit (hp : Placed wCode k) (hnw : NoWrap L.p poolBytes) {P : Gen.Site
       BitVec.ofNat 64 (wordOf m (L.p + 384#64) 8) :=
     DrainWalk.load_word (env := Pool.envA { s.data with dmem := m } (L.p + 384#64) 8) (r := 0) (o := 0)
       (by show WordAt m (L.p + 384#64 + BitVec.ofNat 64 0) 8 _; rw [BitVec.add_zero]; exact ⟨hmap, rfl⟩)
-  have hwl := LibcWitness.wordAt_of_write hs (r := 0) (b := L.p + 384#64) (sz := 8) rfl (o := 0) (n := 8)
-    (by decide) (v := .bin .add .W64 (.load 0 0 8) (.lit 1)) (fun i hi ↦ by rw [hmem]; simp [findWrite, hi])
-    (x := (wordOf m (L.p + 384#64) 8 + 1) % 2 ^ 64) (by
-      have hc0' : Env.load (Pool.envA { s.data with dmem := m } (L.p + 384#64) 8) 0 0 8 =
-          BitVec.ofNat 64 (wordOf m (L.p + 384#64) 8) := hc0
-      simp only [Sym.eval, add64, hc0', BitVec.toNat_add, BitVec.toNat_ofNat]
-      have := wordOf_lt_pow m (L.p + 384#64) 8
-      omega)
-  rw [BitVec.add_zero] at hwl
+  have hwlG : ∀ v : Sym, (aS 205 (Pool.tAt .r14 8 384)).mem = [⟨0, 0, 8, v⟩] → WordAt l.data.dmem (L.p + 384#64) 8
+      ((v.eval (Pool.envA { s.data with dmem := m } (L.p + 384#64) 8)).toNat) := fun v hv ↦ by
+    have := LibcWitness.wordAt_of_write hs (r := 0) (b := L.p + 384#64) (sz := 8) rfl (o := 0) (n := 8) (by decide)
+      (v := v) (fun i hi ↦ by rw [hv]; simp [findWrite, hi]) (x := (v.eval _).toNat)
+      (Nat.mod_eq_of_lt ((BitVec.isLt _).trans_eq (by norm_num)))
+    rwa [BitVec.add_zero] at this
+  have hwl := hwlG _ hmem
+  have hv : ((Sym.bin .add .W64 (.load 0 0 8) (.lit 1)).eval
+      (Pool.envA { s.data with dmem := m } (L.p + 384#64) 8)).toNat = (wordOf m (L.p + 384#64) 8 + 1) % 2 ^ 64 := by
+    have hc0' : Env.load (Pool.envA { s.data with dmem := m } (L.p + 384#64) 8) 0 0 8 =
+        BitVec.ofNat 64 (wordOf m (L.p + 384#64) 8) := hc0
+    have hlt := wordOf_lt_pow m (L.p + 384#64) 8
+    simp only [Sym.eval, add64, hc0', BitVec.toNat_add, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by omega : wordOf m (L.p + 384#64) 8 < 2 ^ 64)]
+  rw [hv] at hwl
   refine ⟨⟨by rw [hrem2, hk206, hrem1]; simp only [loopRem, hr .r12 (by simp [LK.regs])], by rw [hwk2, hwk1]⟩,
     .inr ⟨?_, hdir, fun x _ hx ↦ ?_, ?_⟩⟩
   · rw [hph2]; unfold loopPhT; simp only [hux, ↓reduceIte, hk206]
