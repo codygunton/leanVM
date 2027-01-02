@@ -1156,7 +1156,10 @@ before or after it (the new thread's descriptor, glibc's `struct pthread`) and t
 its regions, its TLS block, `errno` word, `rseq` area, stack and record, for the `i < L.T` whose block is the new
 thread's, `t.tb`; a failed spawn, `o = none`, has none), so no other thread's: a worker that runs keeps its stack while
 the next one is spawned; and no
-byte of data memory that the library does not own after it loses its mapping. The creator returns as from a library
+byte of data memory that the library does not own after it loses its mapping. It keeps the library in order
+(`Call.ok`), as every library call does (`LibCalls.ok_keep`). It does NOT say that the blocks the program holds stay
+live (as `FatalEnd`'s `LiveKept` does): what rests on them relies on NO SPAWN AFTER THE POOL'S SETUP (the pinned
+program's one `pthread_create` call site, asm 239167, is in POOL's setup). The creator returns as from a library
 call (`LibCallAt`'s `RetOf`: at its return address, RSP 8 higher, the callee-saved registers kept, the direction flag
 clear), with EAX (RAX's low 32 bits) `0` exactly when a thread was made (`o = some t`). The new thread `t` is running
 at the start routine (RDX) with its argument (RCX) in RDI, the direction flag clear and RSP `8` modulo `16` (the ABI
@@ -1179,10 +1182,11 @@ def SpawnOk (rt : Runtime) (L : PoolLayout) : Prop :=
         libWr rt (fun m q ↦ InRange (reg m .rdi) 8 q ∨ InRange (tb + L.errnoOff) 4 q) m q ∨
         Call.own g q ∨ Call.own g' q ∨ ∃ t, o = some t ∧ ∃ i < L.T, t.tb = (L.tb i) ∧ NewThr L i q) ∧
       SavedOff (Call.own g') m m' ∧ m'.df = false ∧ ((reg m' .rax).setWidth 32 = 0#32 ↔ o.isSome)) st.data st' ∧
-    ∀ t, o = some t → ∃ i < L.T, t.tb = (L.tb i) ∧ t.mode = .run ∧
+    (∀ t, o = some t → ∃ i < L.T, t.tb = (L.tb i) ∧ t.mode = .run ∧
       t.st.pc = Int64.ofBitVec (reg st.data .rdx) ∧ reg t.st.data .rdi = reg st.data .rcx ∧ t.st.data.df = false ∧
       (rspOf t.st.data).toNat % 16 = 8 ∧ InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data) ∧
-      InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
+      InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)) ∧
+    (Call.ok g → Call.ok g')
 
 omit [Host] in
 /-- **Every thread-local of the program is in each thread's block**: for every label of the program whose name ends

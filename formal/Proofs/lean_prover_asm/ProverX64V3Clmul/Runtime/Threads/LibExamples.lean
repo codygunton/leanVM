@@ -160,7 +160,7 @@ theorem newSpawn_ok {i : Nat} {sp : BitVec 64} (hi : i < L.T) (hal : sp.toNat % 
   have hsp : rspOf (newThr L i sp (Int64.ofBitVec (reg st.data .rdx)) st).st.data = sp := by
     exact get64_set64_self (st.data.regs.set64 .rdi (reg st.data .rcx)) .rsp sp
   refine ⟨⟨rfl, get64_set64_self (st.data.regs.set64 .rax 0#64) .rsp (rspOf st.data + 8#64), fun _ _ ↦ rfl,
-    ⟨fun r hr ↦ by cases r <;> first | rfl | (simp [calleeSaved] at hr), fun _ _ h ↦ h⟩, rfl, ?_⟩, ?_⟩
+    ⟨fun r hr ↦ by cases r <;> first | rfl | (simp [calleeSaved] at hr), fun _ _ h ↦ h⟩, rfl, ?_⟩, ?_, id⟩
   · rw [spawnRet_rax]
     simp
   · rintro t ⟨⟩
@@ -181,7 +181,7 @@ theorem unmapSpawn_fails (q0 tb : BitVec 64) (g : G) (st : MachineState) (hm : (
 `a`. -/
 theorem otherSpawn_fails {i : Nat} {sp : BitVec 64} {a : Int64} (tb : BitVec 64) (g : G) (st : MachineState)
     (ha : a ≠ Int64.ofBitVec (reg st.data .rdx)) : ¬ SpawnOk Call (otherSpawn L i sp a) rt L := fun h ↦ by
-  obtain ⟨_, _, _, _, hpc, _⟩ := (h tb g st g _ _ ⟨rfl, rfl, rfl⟩).2 _ rfl
+  obtain ⟨_, _, _, _, hpc, _⟩ := (h tb g st g _ _ ⟨rfl, rfl, rfl⟩).2.1 _ rfl
   exact ha hpc
 
 /-- **A `pthread_create` that returns `0` with no thread fails `SpawnOk`.** -/
