@@ -194,7 +194,8 @@ open ProverX64V3Clmul.DropGlue (vecFree vecVecFree vecVecReads VecOk) in
 /-- **The words of the frame that the code from the bus to the return still reads**, and that no other clause of a cut names, for the call entered at `mx`:
 
 - `spans`, `slices`, `aligned`: the tables' spans, the slices of the columns, whose array is aligned, and their number;
-- `owners`, `columns`, `layout`: the three owners' `Vec`s, the two `Vec`s of virtual columns and the `Layout`, each with the blocks that its drop frees. The `Layout` is the witness's;
+- `owners`, `columns`, `layout`: the three owners' `Vec`s, the two `Vec`s of virtual columns and the `Layout`, each with the blocks that its drop frees. The `Layout` is the one that `layout_of` makes for the witness (`layoutOf_live`): its
+  placements are the witness's, but it has none for a column on a slot of `q_keccak` (`stackedPlacements`);
 - `virtual`: a column that is not committed has a block of its own among `columns`;
 - `shape`: the three numbers that `Witness::from_committed` takes;
 - `input`: the limbs of the public input, `result`: the result's address;
@@ -208,12 +209,24 @@ structure LiveWords [Kraken.Labels] (own others : List (BitVec 64 × Nat)) (x : 
     ∀ r ∈ vecVecReads m.dmem (xf mx 1848) ++ vecVecReads m.dmem (xf mx 1872), ∃ c ∈ b.columns, Shim.Drop.Within r.1 r.2 c.1 c.2
   virtual : ∀ i < a.cols.length, W.layout.placements.getD i none = none → (∃ n, (a.colBufs.getD i 0#64, n) ∈ b.columns) ∧
     ∀ j < i, W.layout.placements.getD j none = none → a.colBufs.getD j 0#64 ≠ a.colBufs.getD i 0#64
-  layout : ProverAsm.Contract.Bus.Callees.LayoutIn m.dmem (xf mx 1896) b.layout b.L ∧ b.L.placements = W.layout.placements ∧ b.L.taus.toList = W.layout.tableLogHeights ∧ b.L.rows.toList = W.rows
+  layout : ProverAsm.Contract.Bus.Callees.LayoutIn m.dmem (xf mx 1896) b.layout b.L ∧ b.L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ b.L.taus.toList = W.layout.tableLogHeights ∧ b.L.rows.toList = W.rows
   shape : WordAt m.dmem (xf mx 2112) 8 (ProverAsm.Model.Orch.shape (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)).nLog ∧ WordAt m.dmem (xf mx 2120) 8 (ProverAsm.Model.Orch.shape (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)).depth ∧
     WordAt m.dmem (xf mx 2128) 8 (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)
   input : ∀ p ∈ [(912, 0), (1336, 1), (128, 3), (904, 4)], WordAt m.dmem (xf mx p.1) 8 ((ProverAsm.Statement.publicInputWords x.input).getD p.2 0)
   result : WordAt m.dmem (xf mx 1816) 8 (reg mx .rdi).toNat
   held : (∀ c ∈ b.all a.cols.length, c ∈ own) ∧ (b.all a.cols.length).Nodup ∧ others.Nodup ∧ ∀ c ∈ others, c ∉ b.all a.cols.length
+
+/-- **The model's `Layout` of a witness meets the clause `layout` of `LiveWords`**: `layout_of`, at the witness's sizes and rows. -/
+theorem layoutOf_live {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog} {W : Witness} (hW : witness? prog input t = some W) :
+    let L := ProverAsm.Model.Layout.layoutOf W.layout.logBytecode W.layout.logMemory (ProverAsm.Model.OrchA.rowsVec W.rows)
+    L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ L.taus.toList = W.layout.tableLogHeights ∧ L.rows.toList = W.rows := by
+  have h := ProverAsm.Model.OrchA.buildLayout_of_witness hW
+  obtain ⟨hlen, hm, -⟩ := ProverAsm.Model.Layout.buildLayout_some h
+  have hr := ProverAsm.Model.OrchA.toList_rowsVec hlen
+  rw [← hr] at h
+  obtain ⟨h1, -, -, -, h5, -⟩ := ProverAsm.Model.Layout.layoutOf_eq h
+  rw [hm]
+  exact ⟨h5, h1, hr⟩
 
 /-- **The blocks that the opening takes**, at the state `m`: the transcript's, the commitment's, and each held block at the stack `q` or at the out-of-domain point `zb`. -/
 def takenLater (own : List (BitVec 64 × Nat)) (h : ProverAsm.Statement.TranscriptTier.PsHeap) (bufs : DataBufs) (q zb : BitVec 64) (mx m : MachineData) : List (BitVec 64 × Nat) :=
@@ -313,6 +326,7 @@ theorem busStart_unique {x : ProverAsm.Statement.Input} {W W' : Witness} {z z' :
 
 #guard_axioms viewHandoff_of
 #guard_axioms busStart_unique
+#guard_axioms layoutOf_live
 #guard_axioms BusStart.honest
 #guard_axioms balance_stack
 #guard_axioms runJob_allocs
