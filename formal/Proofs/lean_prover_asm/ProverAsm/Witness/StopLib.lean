@@ -9,14 +9,6 @@ public import ProverAsm.Witness.ColdLib
 public import ProverAsm.Witness.Place.All
 import ProverAsm.Witness.PlaceOwners
 import ProverAsm.Heavy
-public meta import ProverAsm.Witness.Place.Rests
-public meta import ProverAsm.Witness.Place.All
-public meta import ProverAsm.Witness.PlaceOwners
-public meta import ProverAsm.Witness.ColdLib
-public meta import ProverAsm.Runtime.LibcWitness.Pinned.Kernel
-public meta import ProverAsm.Runtime.LibcWitness.Pinned.Write
-public meta import ProverAsm.Runtime.LibcWitness.Threads.Code
-public meta import ProverAsm.Witness.AbortChain
 
 /-!
 # The host of all pinned functions, with the smallest kernel (x86-64)
@@ -47,7 +39,7 @@ def panicL : Label := "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt"
 def panicCode : List Directive := [.label panicL, .nops 16]
 
 /-- std's `process::abort`, a label with no code, so that it has an address of its own. -/
-def processCode : List Directive := [.label "_RNvNtCs8ZKwes1zzDd_3std7process5abort", .nops 16, .label "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14abort_internal", .nops 16]
+def processCode : List Directive := [.label "_RNvNtCs8ZKwes1zzDd_3std7process5abort", .nops 16]
 
 /-- The kernel's functions, and those for the random keys. -/
 def kernelCode : Program := (zeroLabels.flatMap zeroCode) ++ (openAnyCode ++ (getrandomCode ++ (errnoCode ++ (Abort.backCode ++ (panicCode ++ processCode)))))
@@ -95,8 +87,6 @@ theorem libS_keys : Bits.scanOwn M [] ((progLabels libS).map fun l ↦ Nat.mod (
 theorem libS_rests : ∀ l ∈ progLabels libS, Nat.mod (ownOf l) M ∈ restLib ∨ Nat.mod (ownOf l) M ∈ newRests := by
   decide +kernel
 
-#eval (newRests.filter (fun r => r ∈ allRests), newRests.length, allRests.length)
-#eval ((progLabels libS).filter fun l ↦ (Nat.mod (ownOf l) M ∈ (newRests.filter (fun r => r ∈ allRests))))
 theorem new_code : ∀ r ∈ newRests, r ∉ allRests := by decide +kernel
 
 theorem new_data : ∀ r ∈ newRests, r ∉ callLabels.map fun l ↦ Nat.mod (ownOf l) M := by decide +kernel
