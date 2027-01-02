@@ -109,23 +109,23 @@ end
 
 public section
 
-sym_walk kslA := run Row.layerCode jumpTargets [517, 536] 471 slA
-sym_walk kslR := run Row.layerCode jumpTargets [567, 584, 590] 532 (vS [] [] [(.rsp, .ptr 0 16), (.r12, .lit 128)] [])
-sym_walk kslB := run Row.layerCode jumpTargets [567, 584, 590] 532 slB
-sym_walk kslC := run Row.layerCode jumpTargets [567, 584, 590] 567 slC
-sym_walk kslD := run Row.layerCode jumpTargets [584, 590] 584 slD
-sym_walk kslE := run Row.layerCode jumpTargets [] 590 slE
+sym_walk kslA := run Rows.layerCode jumpTargets [517, 536] 471 slA
+sym_walk kslR := run Rows.layerCode jumpTargets [567, 584, 590] 532 (vS [] [] [(.rsp, .ptr 0 16), (.r12, .lit 128)] [])
+sym_walk kslB := run Rows.layerCode jumpTargets [567, 584, 590] 532 slB
+sym_walk kslC := run Rows.layerCode jumpTargets [567, 584, 590] 567 slC
+sym_walk kslD := run Rows.layerCode jumpTargets [584, 590] 584 slD
+sym_walk kslE := run Rows.layerCode jumpTargets [] 590 slE
 
-theorem okslA : ∃ lv, run Row.layerCode jumpTargets [517, 536] 471 slA = some lv ∧ lv.all (fun lf ↦ deadLf slDead lf || [toSlA].any (·.ok lf)) = true := ⟨_, kslA, by heavy_decide⟩
-theorem okslR : ∃ lv, run Row.layerCode jumpTargets [567, 584, 590] 532 (vS [] [] [(.rsp, .ptr 0 16), (.r12, .lit 128)] []) = some lv ∧
+theorem okslA : ∃ lv, run Rows.layerCode jumpTargets [517, 536] 471 slA = some lv ∧ lv.all (fun lf ↦ deadLf slDead lf || [toSlA].any (·.ok lf)) = true := ⟨_, kslA, by heavy_decide⟩
+theorem okslR : ∃ lv, run Rows.layerCode jumpTargets [567, 584, 590] 532 (vS [] [] [(.rsp, .ptr 0 16), (.r12, .lit 128)] []) = some lv ∧
     lv.all (fun lf ↦ deadLf [(slR, false)] lf || [toSlR [(slR, true)], toSlR [(slR, false)]].any (·.ok lf)) = true := ⟨_, kslR, by heavy_decide⟩
-theorem okslB : ∃ lv, run Row.layerCode jumpTargets [567, 584, 590] 532 slB = some lv ∧
+theorem okslB : ∃ lv, run Rows.layerCode jumpTargets [567, 584, 590] 532 slB = some lv ∧
     lv.all (fun lf ↦ deadLf [(slZ, true)] lf || [toSlR [(slR, true)], toSlR [(slQ, true)], toSlB, toSlB'].any (·.ok lf)) = true := ⟨_, kslB, by heavy_decide⟩
-theorem okslC : ∃ lv, run Row.layerCode jumpTargets [567, 584, 590] 567 slC = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || toSlCs.any (·.ok lf)) = true := ⟨_, kslC, by heavy_decide⟩
-theorem okslD : ∃ lv, run Row.layerCode jumpTargets [584, 590] 584 slD = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSlD 584 true, toSlD 590 false].any (·.ok lf)) = true := ⟨_, kslD, by heavy_decide⟩
-theorem okslE : ∃ lv, run Row.layerCode jumpTargets [] 590 slE = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSlE].any (·.ok lf)) = true := ⟨_, kslE, by heavy_decide⟩
+theorem okslC : ∃ lv, run Rows.layerCode jumpTargets [567, 584, 590] 567 slC = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || toSlCs.any (·.ok lf)) = true := ⟨_, kslC, by heavy_decide⟩
+theorem okslD : ∃ lv, run Rows.layerCode jumpTargets [584, 590] 584 slD = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSlD 584 true, toSlD 590 false].any (·.ok lf)) = true := ⟨_, kslD, by heavy_decide⟩
+theorem okslE : ∃ lv, run Rows.layerCode jumpTargets [] 590 slE = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSlE].any (·.ok lf)) = true := ⟨_, kslE, by heavy_decide⟩
 
-theorem call531 : (531, some "posix_memalign@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem call531 : (531, some "posix_memalign@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 end
 

@@ -42,7 +42,7 @@ theorem x135_out : x135.exit = .ret (.load 0 48 8) ∧ x135.out.reg .rbx = some 
     x135.out.mem = [] := by
   decide +kernel
 
-variable [Host] {k : Nat}
+variable [Host] {C : Conf} {k : Nat}
 
 /-- **Closure1's return** (`b135`), from its entry `m0`: RBP the pushed RBP's address, the pushes
 (`Saves`) and the return address in place; to the return address, RSP `8` above the entry's, the
@@ -52,8 +52,8 @@ theorem epilogue_run (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 4
     (hrbp : reg st.data .rbp = rspOf m0 - 8#64) (hsv : Saves m0 st.data.dmem)
     (hmap : Mapped st.data.dmem (rspOf m0 - 48#64) 56)
     (hret : ∀ j < 8, st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
-      m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)) (hCp : ∀ p, InRange (rspOf m0 - 48#64) 56 p → C.Rd p ∧ C.Wr p) :
+    Eventually C.tr (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       st'.data.dmem = st.data.dmem ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m0 r) ∧ st'.data.df = st.data.df) st := by
   let env := frameEnv m0 st.data 48 []
@@ -63,8 +63,8 @@ theorem epilogue_run (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 4
     show reg st.data .rbp = stackBelow m0 48 + BitVec.ofInt 64 40
     rw [hrbp, show BitVec.ofInt 64 40 = 40#64 from rfl, stackBelow]
     bv_omega
-  refine exec_at (b135_in_code.trans hp.1 (by decide)) x135.run hwf
-    (fun _ h ↦ by rw [x135_out.1] at h; cases h) hpc hm fun st' hm' hp' ↦ .done _ ?_
+  refine exec_atCF (b135_in_code.trans hp.1 (by decide)) x135.run hwf
+    (fun _ h ↦ by rw [x135_out.1] at h; cases h) (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCp p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCp p h).2) (Nat.le_refl _) (by decide))⟩, trivial⟩) hpc hm fun st' hm' hp' ↦ .done _ ?_
   obtain ⟨hx, hrbx, hr12, hr13, hr14, hr15, hrbp', hrsp', hmem⟩ := x135_out
   rw [hx] at hp'
   have hload : ∀ (o : Nat) (a : BitVec 64) (r : Reg64), o ≤ 48 →

@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Field.Powers (gSpillLo gSpillHi)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 @[expose] public section
 

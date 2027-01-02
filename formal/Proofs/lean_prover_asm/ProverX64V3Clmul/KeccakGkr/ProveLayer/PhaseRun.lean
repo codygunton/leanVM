@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # The skip phase of `prove_layer`, on the inline path (x86-64)
 
 `skip_phase`: from the caller's state at `2425` (`SkipPhase`) to the first directive after the phase (`2952`,
-`.LBB228_353`), with the ternary points' sums at `Z` (`PhaseOut`); or a stop; or, with two threads, `drain`'s entry, where
+`.LBB228_353`), with the ternary points' sums at `Z` (`PhaseOut`); or a refused allocation, the phase's own or the claim's; or, with two threads, `drain`'s entry, where
 the pool's path starts.
 -/
 
@@ -94,29 +94,29 @@ end
 
 section
 variable [Host] {k kn kp : Nat} {c : DispCtx} {M : SkipModel} {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
-  {W R q G : BitVec 64} {lg gcap : Nat} {s : F192} {bin : ℕ → F192} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
+  {W R q G : BitVec 64} {lg gcap : Nat} {s : F192} {bin : ℕ → F192} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {Stp : MachineState → Prop}
 
-/-- **The skip phase on the inline path.** -/
+/-- **The skip phase on the inline path**, `Stp` the stops of the claim. -/
 theorem skip_phase (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) {Si Sp Sd Sw : Nat} (hSi : Si + 8 ≤ c.S)
     (hSd : Sd + drainFrame + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S) (hSp : Sp + 6760 ≤ c.S) (hwake : FutexWakeSpec Sw)
     (hpm : PosixMemalignSpec c.rt Sp) (hmal : MallocSpec c.rt Sp) (hca : CallocSpec c.rt Sp) (hfree : FreeSpec c.rt Sp)
     (hset : MemsetSpec c.rt Sp) (hmove : MemmoveSpec c.rt Sp) (hmc : MemcpySpec c.rt Sp) (hwf : WitFrame WitInv WitFp) {vt : BitVec 64}
-    (hrun : ∀ p, Closure1Run AtStop c.rt Si c.X.tbs c.X.off (skipE c p W R q G) M vt WitInv WitFp (fun _ ↦ False) fun _ _ ↦ True)
+    (hrun : ∀ p, Closure1Run Stp c.rt Si c.X.tbs c.X.off (skipE c p W R q G) M vt WitInv WitFp (fun _ ↦ False) fun _ _ ↦ True)
     {st : MachineState} (H : SkipPhase c M WitInv WitFp W R q G lg gcap s bin σ lines st.data)
     (hpc : st.pc = Host.addrOf (k + 2425)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (StageStop (layerStage k) st st' ∨ Stp st') ∨
       (st'.pc = Host.addrOf (k + 2952) ∧ ∃ Z σ', PhaseOut c M G gcap s bin σ lines st.data Z σ' st'.data) ∨
       ∃ p σ1 s1, AtStart k c (Plain c σ st.data) M WitInv WitFp W R q G σ lines st.data p σ1 s1 ∧
         AtDrain skipK k c M.tasks Sd s1.data st') st := by
   have S0 := H.start
   have TW := H.words
-  refine Eventually.bind (start_run hp (by omega : Sp + 8 ≤ c.S) hpm hwf S0 hpc) fun s1 h1 ↦ ?_
+  refine Eventually.bind (eventually_reaches (start_run hp (by omega : Sp + 8 ≤ c.S) hpm hwf S0 hpc)) fun s1 ⟨h1, z1⟩ ↦ ?_
   rcases h1 with h1 | ⟨p, σ1, S⟩
-  · exact .done _ (.inl h1)
-  refine Eventually.bind (skip_dispatch hp hSi hSd hSw hwake hwf S.head S0.tasks.1 S.site (hrun p)) fun s2 h2 ↦ ?_
+  · exact .done _ (.inl (.inl h1))
+  refine Eventually.bind (eventually_reaches (skip_dispatch hp hSi hSd hSw hwake hwf S.head S0.tasks.1 S.site (hrun p))) fun s2 ⟨h2, z2⟩ ↦ ?_
   rcases h2 with h2 | ⟨σ2, lines', D⟩ | h2
-  · exact .done _ (.inl h2)
+  · exact .done _ (.inl (.inr h2))
   swap
   · exact .done _ (.inr (.inr ⟨p, σ1, s1, S, h2⟩))
   obtain ⟨rfl, pl, tv, N⟩ := mid_of_done S0 S D
@@ -168,7 +168,7 @@ theorem skip_phase (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     (hw1 (by decide) (by decide) S.cap) (hw1 (by decide) (by decide) S.bytes) (hw1 (by decide) (by decide) S.ptr)
     (N.r12.trans S.r12) N.r13 TW2).mono fun s3 h3 ↦ ?_
   rcases h3 with h3 | ⟨pc3, Z, σ3, T⟩
-  · exact .inl h3
+  · exact .inl (.inl (layer_up h3 (z1.trans z2)))
   refine .inr (.inl ⟨pc3, Z, σ3, ?_⟩)
   -- the caller's bytes but the freed block
   have hY : ∀ x, OffG (Plain c σ st.data) G (24 * gcap) x → (s3.data.dmem.get? x).isSome ∧ ¬ σ3.own x := fun x hx ↦ (T.ls.keep x hx).2
@@ -195,7 +195,7 @@ theorem skip_phase (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
         refine T.live _ hl (fun h ↦ N.hp.offX _ h _ (inRange_self hpos) (S0.shX _ hs)) fun h ↦ ?_
         rw [h] at hs hpos
         exact (H.gOff _ (inRange_self hpos)).1 hs)
-      fun b hb ↦ (T.back b hb).imp_right fun h x hx hx' ↦ h x hx hx'.1
+      fun b hb ↦ (T.back b hb).imp_right fun h x hx hx' ↦ (h x hx).1 hx'.1
   have hkept : KeptOff (fun x ↦ σ.own x ∨ InRange G (24 * gcap) x) st.data.dmem s3.data.dmem := fun x hn hm ↦ by
     by_cases hs : skipK.Stk c x
     · exact (T.ls.stk x hs).1

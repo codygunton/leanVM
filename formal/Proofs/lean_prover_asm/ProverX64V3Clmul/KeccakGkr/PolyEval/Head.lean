@@ -10,7 +10,7 @@ import ProverAsm.Runtime.X64.CallRuleTac
 # `PolyEval::new` from `powers`' return to the chunks
 
 **`from_b1`**: from `b1`, `In` past `powers`, the machine stops at `handle_error` after a failed
-`malloc` (`AtAllocFailure`), or reaches the end `b19` with no table (`n_bytes = 0`, `Ed`), or
+`malloc` (`AllocAbort`), or reaches the end `b19` with no table (`n_bytes = 0`, `Ed`), or
 the first chunk at `b12` with the tables' buffer allocated (`AtC` at chunk `0`).
 
 - `b1`: the size check of `powers`' length `8 n`, which `n < 2^50` passes.
@@ -23,7 +23,6 @@ namespace ProverX64V3Clmul.KeccakGkr.PolyEval
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Field.Powers ProverAsm.FieldE ProverX64V3Clmul.KeccakGkr.PolyEvalNew
-open ProverAsm.Statement (AtAllocFailure)
 
 set_option Elab.async false
 
@@ -116,22 +115,22 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0
 /-- **`b3`**: `handle_error`, an allocation failure's entry. -/
 theorem stop_b3 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {st : MachineState}
     (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem st.data.dmem) (hrsp : rspOf st.data = spOf m0) (hg : GotBytes st.data.dmem)
-    (hpc : st.pc = Host.addrOf (k + b3Offset)) {R : MachineState → Prop}
-    (hstop : ∀ st, AtAllocFailure st → R st) : Eventually (step1 Host.exe) R st := by
+    (hpc : st.pc = Host.addrOf (k + b3Offset)) (hdi : reg st.data .rdi = 8#64) {R : MachineState → Prop}
+    (hstop : ∀ st, AllocAbort st → R st) : Eventually (step1 Host.exe) R st := by
   obtain ⟨d, pc⟩ := st
-  simp only at hk hrsp hg hpc
+  simp only at hk hrsp hg hpc hdi
   subst hpc
   have hk3 : b3.IsInfixAt Host.prog (k + b3Offset) := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine run_fS P hk hrsp hg hk3 p3.run (ret := (Host.addrOf (k + b3Offset + b3.length)).toBitVec)
-    (fun _ _ ↦ rfl) fun st' _ hpc' _ ↦ ?_
+    (fun _ _ ↦ rfl) fun st' hm hpc' _ ↦ ?_
   rw [p3_exit] at hpc'
-  exact .done _ (hstop _ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc'.1⟩)
+  exact .done _ (hstop _ (.of_raw hpc'.1 (ne_of_eq_of_ne ((hm.regs .rdi _ p3_rdi).trans hdi) (by decide : (8#64 : BitVec 64) ≠ 0))))
 
 /-- **`b22`**: a failed `malloc`, then `b3`. -/
 theorem stop_b22 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0)
     {st : MachineState} (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem st.data.dmem) (hrsp : rspOf st.data = spOf m0)
     (hg : GotBytes st.data.dmem) (hpc : st.pc = Host.addrOf (k + b22Offset)) {R : MachineState → Prop}
-    (hstop : ∀ st, AtAllocFailure st → R st) : Eventually (step1 Host.exe) R st := by
+    (hstop : ∀ st, AllocAbort st → R st) : Eventually (step1 Host.exe) R st := by
   obtain ⟨d, pc⟩ := st
   simp only at hk hrsp hg hpc
   subst hpc
@@ -142,7 +141,7 @@ theorem stop_b22 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0)
   rw [p22_exit] at hpc'
   have hd : st'.data.dmem = d.dmem := hm.dmem_eq hwf p22_mem
   refine stop_b3 hp P (by rw [hd]; exact hk) (rsp_fw8 hm p22_regs.1) (by rw [hd]; exact hg)
-    (by simp only [PcOk] at hpc'; rw [hpc', hp.label label_18_at, label_18_eq]) hstop
+    (by simp only [PcOk] at hpc'; rw [hpc', hp.label label_18_at, label_18_eq]) (hm.regs .rdi _ p22_regs.2) hstop
 
 /-- Frame bytes are not on a callee's stack below the frame. -/
 theorem not_scr_fw (P : PolyEvalPre rt S σ s m0) {c : MachineData} (hrc : rspOf c = stkBase m0)
@@ -182,7 +181,7 @@ theorem from_b6 (hp : Placed code k) (hmal : MallocSpec rt S)
     (hrsi : reg st.data .rsi = BitVec.ofNat 64 (6144 * nOf m0)) (h6144 : 6144 * nOf m0 < 2 ^ 64)
     (hr14 : reg st.data .r14 = reg m0 .rdx) (w16 : KeccakF.WordAt st.data.dmem (fw m0 16) pbuf)
     (w152 : KeccakF.WordAt st.data.dmem (fw m0 152) (reg m0 .rdi)) {R : MachineState → Prop}
-    (hstop : ∀ st, AtAllocFailure st → R st)
+    (hstop : ∀ st, AllocAbort st → R st)
     (hloop : ∀ st σc buf, st.pc = Host.addrOf (k + b12Offset) →
       AtC rt S σ s m0 pbuf σc buf 0 st.data → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
@@ -317,7 +316,7 @@ theorem from_b5 (hp : Placed code k) (hmal : MallocSpec rt S)
     (hL : LiveP σ m0 pbuf σ1) (hrbx : reg st.data .rbx = reg m0 .rdi)
     (hrsi : reg st.data .rsi = BitVec.ofNat 64 (6144 * nOf m0)) (h6144 : 6144 * nOf m0 < 2 ^ 64)
     (hr14 : reg st.data .r14 = reg m0 .rdx) (w16 : KeccakF.WordAt st.data.dmem (fw m0 16) pbuf)
-    {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
+    {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → R st)
     (hloop : ∀ st σc buf, st.pc = Host.addrOf (k + b12Offset) →
       AtC rt S σ s m0 pbuf σc buf 0 st.data → Eventually (step1 Host.exe) R st)
     (hend : ∀ st σc buf cap, st.pc = Host.addrOf (k + b19Offset) →
@@ -389,7 +388,7 @@ theorem from_b1 (hp : Placed code k) (hmal : MallocSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σ1 : RtState} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (I : In rt S σ s m0 pbuf σ1 st.data)
     (hL : LiveP σ m0 pbuf σ1) (hrbx : reg st.data .rbx = reg m0 .rdi)
-    {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
+    {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → R st)
     (hloop : ∀ st σc buf, st.pc = Host.addrOf (k + b12Offset) →
       AtC rt S σ s m0 pbuf σc buf 0 st.data → Eventually (step1 Host.exe) R st)
     (hend : ∀ st σc buf cap, st.pc = Host.addrOf (k + b19Offset) →

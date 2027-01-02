@@ -22,6 +22,10 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 
 @[expose] public section
 
+/-- **The bytes of a claim of worker `w`**: what the job reads, and the worker's slot. -/
+def SlotJ [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (WitFp Keep : BitVec 64 → Prop) (w : Nat) (p : BitVec 64) : Prop :=
+  SkipRd E M WitFp Keep p ∨ InRange (slotAddr E w) 32 p
+
 /-- **The worker `w`'s slot in place at `pl`** in `d`, the runtime at `σ`, from Closure1's entry
 `m` with `S` bytes of stack: the blocks not wrapping around, pairwise apart, the box `32`-aligned,
 each byte not the runtime's, off the entry's stack and the job's bytes, off the GOT slots and
@@ -34,8 +38,8 @@ structure SlotReady [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (
   apart : pl.blocks.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
   boxAl : pl.box.toNat % 32 = 0
   blk : ∀ b ∈ pl.blocks, ∀ p, InRange b.1 b.2 p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧
-    ¬ SkipJ E M WitFp Keep p ∧ GotApart p 1 ∧ (d.get? p).isSome
-  jOwn : ∀ p, SkipJ E M WitFp Keep p → ¬ σ.own p
+    ¬ SlotJ E M WitFp Keep w p ∧ GotApart p 1 ∧ (d.get? p).isSome
+  jOwn : ∀ p, SlotJ E M WitFp Keep w p → ¬ σ.own p
   s0 : WordAt d (slotAddr E w) 8 pl.box.toNat
   s16 : WordAt d (slotAddr E w + 16#64) 8 pl.buf.toNat
   s24 : WordAt d (slotAddr E w + 24#64) 8 65
@@ -150,13 +154,14 @@ theorem slotReady_full [Kraken.Labels] {σ0 σ : RtState} {m : MachineData} {S :
       exact (hbl _ (mem_blocks_box pl)).2.1 _ (by omega)
     exact wordAt_of_agree (fun i hi ↦ hk _ (hH _ (mem_blocks_box pl) _ (hR i hi)).1 (hM i hi)) fun i hi ↦
       hag _ (hH _ (mem_blocks_box pl) _ (hR i hi)).1 (hH _ (mem_blocks_box pl) _ (hR i hi)).2.2 (hM i hi)
+  have hSJ : ∀ p, SlotJ E M WitFp Keep w p → SkipJ E M WitFp Keep p := fun p h ↦ h.elim .inl (hsl p)
   refine ⟨fun b hb ↦ (hbl b hb).2.2.1, hap, hal, fun b hb p hp ↦ ?_,
-    fun p h ↦ hnown p (hJ p h).1 (hJm p h), ?_, hslW 16 (by decide), ?_,
+    fun p h ↦ hnown p (hJ p (hSJ p h)).1 (hJm p (hSJ p h)), ?_, hslW 16 (by decide), ?_,
     fun i hi ↦ (fun h ↦ hk _ (hJ _ h).1 (hJm _ h)) (hsl _ (inRange_ofNat hi (by decide))), fun c hc ↦ ?_⟩
   · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
     have hm := (hbl b hb).2.1 i hi
     obtain ⟨ho, hg, hs⟩ := hH b hb _ hp
-    exact ⟨hnown _ ho hm, hs, (hbl b hb).2.2.2 i hi, hg, hk _ ho hm⟩
+    exact ⟨hnown _ ho hm, hs, fun h ↦ (hbl b hb).2.2.2 i hi (hSJ _ h), hg, hk _ ho hm⟩
   · have := hslW 0 (by decide)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
   · have := hslW 24 (by decide)
@@ -169,10 +174,10 @@ theorem slotReady_full [Kraken.Labels] {σ0 σ : RtState} {m : MachineData} {S :
     rw [(hhdr c hc).2] at h2
     exact ⟨h1, h2⟩
 
-/-- **A new slot's blocks**: none wraps around; each byte was the runtime's or unmapped before, is
+/-- **The new blocks**: none wraps around; each byte was the runtime's or unmapped before, is
 not the runtime's after, and is data memory. -/
-theorem NewSlot.blocks [Kraken.Labels] {σ0 σ : RtState} {m0 : MachineData} {S : Nat} {W slot : BitVec 64}
-    {pl : Place} {d : DataMem} (hN : NewSlot σ0 σ m0 S W slot pl d) :
+theorem NewBlocks.blocks [Kraken.Labels] {σ0 σ : RtState} {m0 : MachineData} {S : Nat} {W : BitVec 64}
+    {pl : Place} {d : DataMem} (hN : NewBlocks σ0 σ m0 S W pl d) :
     ∀ b ∈ pl.blocks, NoWrap b.1 b.2 ∧ ∀ i < b.2,
       (σ0.own (b.1 + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
       ¬ σ.own (b.1 + BitVec.ofNat 64 i) ∧ (d.get? (b.1 + BitVec.ofNat 64 i)).isSome := by
@@ -196,8 +201,8 @@ theorem slotReady_new [Kraken.Labels] {σ1 σ2 : RtState} {m m0 : MachineData} {
     {E : SkipEnv} {M : SkipModel} {WitFp Keep : BitVec 64 → Prop} {w : Nat} {W : BitVec 64}
     {pl : Place} {d : DataMem} (hN : NewSlot σ1 σ2 m0 S0 W (slotAddr E w) pl d)
     (hfr : ∀ p, σ1.own p ∨ (m0.dmem.get? p).isNone →
-      ¬ scratchRet m S p ∧ ¬ SkipJ E M WitFp Keep p ∧ GotApart p 1)
-    (hJ : ∀ p, SkipJ E M WitFp Keep p → ¬ σ2.own p) (hslM : Mapped d (slotAddr E w) 32) :
+      ¬ scratchRet m S p ∧ ¬ SlotJ E M WitFp Keep w p ∧ GotApart p 1)
+    (hJ : ∀ p, SlotJ E M WitFp Keep w p → ¬ σ2.own p) (hslM : Mapped d (slotAddr E w) 32) :
     SlotReady σ2 m S E M WitFp Keep w pl d := by
   have hbl := hN.blocks
   have hhdr : ∀ c < 3, ∀ t < 3, WordAt d (hdrAddr pl.box c t) 8
@@ -220,20 +225,20 @@ theorem slotReady_new [Kraken.Labels] {σ1 σ2 : RtState} {m m0 : MachineData} {
     · exact ⟨hhdr 1 (by decide) 1 (by decide), hhdr 1 (by decide) 2 (by decide)⟩
     · exact ⟨hhdr 2 (by decide) 1 (by decide), hhdr 2 (by decide) 2 (by decide)⟩
 
-variable [Host] {k : Nat}
+variable [Host] {C : Conf} {k : Nat}
 
 /-- **The claim, from `b43` with the slot in place, to the return**: `claim_tail`, its inputs from
 the invariant at the entry `m`, the slot in place (`SlotReady`), and the caller's state `m0` below
 the entry's pushes. -/
 theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
-    (hms : MemsetSpec rt S') (hS : closure1Frame + S' ≤ S) {E : SkipEnv} {M : SkipModel}
+    (hms : MemsetC C rt S') (hS : closure1Frame + S' ≤ S) {E : SkipEnv} {M : SkipModel}
     {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
-    {Has : ℕ → ℕ → Prop} (hlay : LayerHas S' E.wit WitInv WitFp Has M.blocks)
+    {Has : ℕ → ℕ → Prop} (hlay : LayerHasW C S' E.wit WitInv WitFp Has M.blocks)
     (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, Has ((M.W.rounds M.step).getD s 0) g) (hwfr : WitFrame WitInv WitFp)
-    (hstg : StageSpec k) {m : MachineData} {c : Claim} (hst : StackOk m S)
+    (hstg : StageSpecW C k) {m : MachineData} {c : Claim} (hst : StackOk m S)
     (hal16 : (rspOf m).toNat % 16 = 8) (hcl : ClaimOf M.T M.tasks c)
-    (hI : SkipInv E M WitInv WitFp Keep m.dmem)
-    (hsJ : ∀ p, scratchRet m S p → ¬ SkipJ E M WitFp Keep p)
+    {d0 : DataMem} (hI : SkipInv E M WitInv WitFp Keep d0)
+    (hsJ : ∀ p, scratchRet m S p → ¬ SlotJ E M WitFp Keep c.worker p)
     {σ1 σ : RtState} {d1 : DataMem} (h0 : RtPre rt (S - 56) σ1 (belowPushes m d1))
     {W : BitVec 64 → Prop} {st : MachineState}
     (hf : Frame rt σ1 σ W (fun _ ↦ False) (belowPushes m d1) st.data)
@@ -245,13 +250,15 @@ theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
     (hstk : ∀ p, scratchRet m S p → ¬ σ.own p ∧ (st.data.dmem.get? p).isSome)
     (hret : ∀ i < 8, st.data.dmem.get? (rspOf m + BitVec.ofNat 64 i) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 i))
-    (hag : ∀ p, SkipRd E M WitFp Keep p → st.data.dmem.get? p = m.dmem.get? p) {pl : Place}
+    (hag : ∀ p, SkipRd E M WitFp Keep p → st.data.dmem.get? p = d0.get? p) {pl : Place}
     (hR : SlotReady σ m S E M WitFp Keep c.worker pl st.data.dmem)
     {mst : SkipBlock × (ℕ → ℕ → BitVec 64)}
     (hws : ∀ c < 3, ∀ j < 1600, WordAt st.data.dmem (pl.wb c + BitVec.ofNat 64 (8 * j)) 8
       ((mst.1.weights c).getD j 0).toNat)
-    (htot : ∀ i < 65, TotAt st.data.dmem pl.buf i (mst.2 i)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (htot : ∀ i < 65, TotAt st.data.dmem pl.buf i (mst.2 i))
+    (hCs : ∀ p, scratchRet m S p → C.Rd p ∧ C.Wr p) (hCb : ∀ b ∈ pl.blocks, ∀ p, InRange b.1 b.2 p → C.Rd p ∧ C.Wr p)
+    (hCJ : ∀ p, SlotJ E M WitFp Keep c.worker p → C.Rd p) (hCG : ∀ p, InRange (gotAddr "memset") 8 p → C.Rd p) :
+    Eventually C.tr (fun st' ↦
       st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m r) ∧ st'.data.df = false ∧
       Frame rt σ σ (fun p ↦ scratchRet (belowPushes m d1) (S - 56) p ∨ InRange pl.box 30016 p ∨
@@ -284,21 +291,21 @@ theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
   -- The invariant's facts.
   obtain ⟨hNenv, hNview, hNrun, hNinitS, hNfold, hNwp, hNnbp, hNlay, hNgv, hNtls, hNw, hNrnds,
     hNgp, hNslots, hNcell⟩ := hI.noWrap
-  have hJS : ∀ p, SkipJ E M WitFp Keep p → ¬ scratchRet m S p := fun p hJ hs ↦ hsJ p hs hJ
+  have hJS : ∀ p, SlotJ E M WitFp Keep c.worker p → ¬ scratchRet m S p := fun p hJ hs ↦ hsJ p hs hJ
   have hblk := hR.blk
   obtain ⟨hbW, hbb, hwb⟩ := Place.apart_of hR.apart
   have hbN : NoWrap pl.box 30112 := hR.noWrap _ (mem_blocks_box pl)
   have hbufN : NoWrap pl.buf 3640 := hR.noWrap _ (mem_blocks_buf pl)
-  have hbJ : ∀ p, InRange pl.box 30112 p → ¬ SkipJ E M WitFp Keep p := fun p h ↦
+  have hbJ : ∀ p, InRange pl.box 30112 p → ¬ SlotJ E M WitFp Keep c.worker p := fun p h ↦
     (hblk _ (mem_blocks_box pl) p h).2.2.1
-  have hbufJ : ∀ p, InRange pl.buf 3640 p → ¬ SkipJ E M WitFp Keep p := fun p h ↦
+  have hbufJ : ∀ p, InRange pl.buf 3640 p → ¬ SlotJ E M WitFp Keep c.worker p := fun p h ↦
     (hblk _ (mem_blocks_buf pl) p h).2.2.1
   have hbox30 : ∀ {p : BitVec 64}, InRange pl.box 30016 p → InRange pl.box 30112 p := fun h ↦ by
     unfold InRange at h ⊢; omega
   have hTask : ∀ p, TaskFp (taskAddrs E c.worker pl) (M.W.rounds M.step).length M.nGroups WitFp p →
       ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange pl.box 30016 p ∧ ¬ InRange pl.buf 3640 p := by
     intro p hp
-    have hJ : ∀ p, SkipJ E M WitFp Keep p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧
+    have hJ : ∀ p, SlotJ E M WitFp Keep c.worker p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧
         ¬ InRange pl.box 30016 p ∧ ¬ InRange pl.buf 3640 p := fun p hJ ↦
       ⟨hR.jOwn p hJ, hJS p hJ, fun h ↦ hbJ p (hbox30 h) hJ, fun h ↦ hbufJ p h hJ⟩
     have hRd : ∀ p, SkipRd E M WitFp Keep p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧
@@ -310,8 +317,7 @@ theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
     · exact hRd p (.nbP h)
     · exact hRd p (.layer h)
     · exact hRd p (.rounds h)
-    · refine hJ p (.inr ?_)
-      exact inRange_mono hNslots (o := 128 * c.worker) (l := 32) (by omega) (by decide) h
+    · exact hJ p (.inr h)
     · have hin : InRange pl.box 30112 p := inRange_mono hbN (o := 30016) (by decide) (by decide) h
       have hb := hblk _ (mem_blocks_box pl) p hin
       refine ⟨hb.1, hb.2.1, fun h' ↦ ?_, not_inRange_of_apart' hbN hbufN hbb hin⟩
@@ -365,7 +371,24 @@ theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by bv_omega)] at h
       have : (rspOf m - 48#64).toNat = (rspOf m).toNat - 48 := by bv_omega
       omega)
-    (fun i hi ↦ (hstk _ (hpush _ (inRange_add (by decide) hi))).2)).mono fun st' h ↦ ?_
+    (fun i hi ↦ (hstk _ (hpush _ (inRange_add (by decide) hi))).2) (fun p h ↦ hCs p (hsc0S h))
+    (fun p h ↦ hCb _ (mem_blocks_box pl) p h) (fun p h ↦ hCb _ (mem_blocks_buf pl) p h)
+    (fun p hp ↦ by
+      simp only [TaskFp, taskAddrs] at hp
+      rcases hp with h | h | h | h | h | h | h | ⟨c', hc', h⟩ | h | h | h | h
+      · exact hCJ p (.inl (.fold h))
+      · exact hCJ p (.inl (.writtenP h))
+      · exact hCJ p (.inl (.nbP h))
+      · exact hCJ p (.inl (.layer h))
+      · exact hCJ p (.inl (.rounds h))
+      · exact hCJ p (.inr h)
+      · have h' : InRange pl.box 30112 p := inRange_mono hbN (o := 30016) (by decide) (by decide) h
+        exact (hCb _ (mem_blocks_box pl) p h').1
+      · exact (hCb _ (mem_blocks_wb pl hc') p h).1
+      · exact hCJ p (.inl (.groupsV h))
+      · exact hCJ p (.inl (.groups h))
+      · exact hCJ p (.inl (.consts h))
+      · exact hCJ p (.inl (.wit h))) hCG fun p h ↦ hCs p (hpush p h)).monoR fun st' h ↦ ?_
   exact h
 
 end

@@ -121,7 +121,8 @@ theorem slices_use (hj : JobIn k x tbs ids job J e) :
   sub _ _ _ h := h
   slot w q hw h := (hj.slot w hw q h).1
   frame _ _ _ _ _ _ _ := trivial
-  blocks _ _ _ h := slot_blocks h
+  blocks _ _ _ h := slot_blocks fun q hq ↦ h q (.inl hq)
+  stay := Slots.stays fun _ _ _ ↦ slot_blocks
   keep w ks d d' h ha := by
     have hV : ∀ {o v : Nat}, o + 8 ≤ 24 → WordAt d (slotOf x.arr w + BitVec.ofNat 64 o) 8 v → WordAt d' (slotOf x.arr w + BitVec.ofNat 64 o) 8 v :=
       fun ho hw ↦ hw.of_agree fun i hi ↦ ha _ (.inl (by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact inRange_ofNat (by omega) (by decide)))

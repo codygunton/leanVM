@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Skip.Conf
 public import ProverX64V3Clmul.KeccakGkr.Skip.InitExec
 public import ProverX64V3Clmul.KeccakGkr.Skip.Slot
 public import ProverX64V3Clmul.KeccakGkr.Skip.Stop
@@ -34,7 +35,7 @@ theorem vv_eval [Kraken.Labels] (env : Env) {t : Nat} (ht : t < 16) :
 end
 
 public section
-variable [Host] {k : Nat}
+variable [Host] {Rd Wr : BitVec 64 → Prop} {k : Nat}
 
 omit [Host] in
 theorem mapped_win {d : DataMem} {a : BitVec 64} {n o l : Nat} (h : Mapped d a n) (hl : o + l ≤ n) :
@@ -121,8 +122,9 @@ theorem vec_iter {blk : List Directive} {kb : Nat} {ptr idx : Reg64} {S' : SStat
     (hsN : NoWrap (src + BitVec.ofNat 64 (384 * j)) 384)
     (hdM : Mapped st.data.dmem (dst + BitVec.ofNat 64 (128 * j)) 128)
     (hdN : NoWrap (dst + BitVec.ofNat 64 (128 * j)) 128)
-    (hap : Apart (src + BitVec.ofNat 64 (384 * j)) 384 (dst + BitVec.ofNat 64 (128 * j)) 128) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hap : Apart (src + BitVec.ofNat 64 (384 * j)) 384 (dst + BitVec.ofNat 64 (128 * j)) 128)
+    (hsR : ∀ p, InRange src 38016 p → Rd p) (hdR : ∀ p, InRange dst 12672 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       st'.pc = (if j + 1 < 99 then Host.addrOf kb else Host.addrOf (kb + blk.length)) ∧
       reg st'.data ptr = src + BitVec.ofNat 64 (384 * (j + 1)) ∧
       reg st'.data idx = BitVec.ofNat 64 (12 + 16 * (j + 1)) ∧
@@ -164,7 +166,8 @@ theorem vec_iter {blk : List Directive} {kb : Nat} {ptr idx : Reg64} {S' : SStat
       congr 2
       ring
   have hm : Match env (vecS ptr idx) st.data := hm0.withVReg .mm0 (vecOk_vreg .mm0)
-  refine exec_at_ro hk hx hwf (fun _ h ↦ by cases h) hpc hm fun st1 hm1 hpc1 ↦
+  refine exec_atA hk hx hwf (fun _ h ↦ by cases h) (envIn_regs ⟨⟨wr_sub hsR (by omega) (by decide), .inl (by simp [env])⟩,
+    ⟨wr_sub (fun p h ↦ (hdR p h).1) (by omega) (by decide), .inr (wr_sub (fun p h ↦ (hdR p h).2) (by omega) (by decide))⟩, trivial⟩) hpc hm fun st1 hm1 hpc1 ↦
     .done _ ⟨?_, ?_, ?_, fun r h1 h2 ↦ ?_, fun t ht ↦ ?_, fun a ha ↦ ?_, hm1.kept_ro hwf, hm1.df⟩
   · have hc : (BitVec.ofNat 64 16 + BitVec.ofNat 64 (12 + 16 * j) == BitVec.ofNat 64 1596) =
         decide (j = 98) := by
@@ -234,7 +237,8 @@ theorem vec_loop {blk : List Directive} {kb : Nat} {ptr idx : Reg64} {S' : SStat
     (hkeep : ∀ r ∈ allRegs, r ≠ ptr → r ≠ idx → S'.reg r = (vecS ptr idx).reg r)
     (hia : idx ≠ .rax) (hpa : ptr ≠ .rax)
     {src dst : BitVec 64} {d0 : DataMem} (hsN : NoWrap src 38016) (hdN : NoWrap dst 12672)
-    (hap : Apart src 38016 dst 12672) :
+    (hap : Apart src 38016 dst 12672)
+    (hsR : ∀ p, InRange src 38016 p → Rd p) (hdR : ∀ p, InRange dst 12672 p → Rd p ∧ Wr p) :
     ∀ n j, j + n + 1 = 99 → ∀ st : MachineState, st.pc = Host.addrOf kb →
       reg st.data ptr = src + BitVec.ofNat 64 (384 * j) →
       reg st.data idx = BitVec.ofNat 64 (12 + 16 * j) → reg st.data .rax = dst →
@@ -242,7 +246,7 @@ theorem vec_loop {blk : List Directive} {kb : Nat} {ptr idx : Reg64} {S' : SStat
       SameOutside d0 st.data.dmem (InRange dst (128 * j)) →
       (∀ e < 16 * j, WordAt st.data.dmem (dst + BitVec.ofNat 64 (8 * e)) 8
         (wordOf d0 (src + BitVec.ofNat 64 (24 * e)) 8)) →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (kb + blk.length) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (kb + blk.length) ∧
         reg st'.data ptr = src + BitVec.ofNat 64 38016 ∧ reg st'.data idx = BitVec.ofNat 64 1596 ∧
         (∀ r, r ≠ ptr → r ≠ idx → reg st'.data r = reg st.data r) ∧
         Kept st.data.dmem st'.data.dmem ∧ SameOutside d0 st'.data.dmem (InRange dst 12672) ∧
@@ -261,7 +265,7 @@ theorem vec_loop {blk : List Directive} {kb : Nat} {ptr idx : Reg64} {S' : SStat
     refine (vec_iter hk hx hlbl hmem hrp hri hkeep hj99 hpc hptr hidx hrax
       (mapped_win hsM (by omega)) (noWrap_win hsN (by omega) (by omega))
       (mapped_win hdM (by omega)) (noWrap_win hdN (by omega) (by omega))
-      (apart_win hap hsN hdN (by omega) (by omega) (by omega) (by omega))).bind
+      (apart_win hap hsN hdN (by omega) (by omega) (by omega) (by omega)) hsR hdR).bindR
       fun st1 ⟨hpc1, hptr1, hidx1, hreg1, hw1, hso1, hk1, hdf1⟩ ↦ ?_
     -- The bytes outside the iteration's window kept, the source among them.
     have hso' : SameOutside d0 st1.data.dmem (InRange dst (128 * (j + 1))) := by
@@ -302,7 +306,7 @@ theorem vec_loop {blk : List Directive} {kb : Nat} {ptr idx : Reg64} {S' : SStat
   · have hlt : j + 1 < 99 := by omega
     simp only [hlt, ↓reduceIte] at hpc1
     have hrax1 : reg st1.data .rax = dst := by rw [hreg1 .rax (Ne.symm hpa) (Ne.symm hia), hrax]
-    refine Eventually.mono (ih (j + 1) (by omega) st1 hpc1 hptr1 hidx1 hrax1
+    refine Eventually.monoR (ih (j + 1) (by omega) st1 hpc1 hptr1 hidx1 hrax1
       (fun x hx ↦ hk1 _ (hsM x hx)) (fun x hx ↦ hk1 _ (hdM x hx)) hso' hw') ?_
     rintro st2 ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
     exact ⟨h1, h2, h3, fun r ha hb ↦ (h4 r ha hb).trans (hreg1 r ha hb),
@@ -328,8 +332,9 @@ theorem sca_iter {blk : List Directive} {kb : Nat} {o : Nat} {S' : SState} {lbl 
     (hdM : Mapped st.data.dmem (dst + BitVec.ofNat 64 (8 * (1584 + 4 * j))) 32)
     (hdN : NoWrap (dst + BitVec.ofNat 64 (8 * (1584 + 4 * j))) 32)
     (hap : Apart (src + BitVec.ofNat 64 (24 * (1584 + 4 * j))) 80
-      (dst + BitVec.ofNat 64 (8 * (1584 + 4 * j))) 32) :
-    Eventually (step1 Host.exe) (fun st' ↦
+      (dst + BitVec.ofNat 64 (8 * (1584 + 4 * j))) 32)
+    (hsR : ∀ p, InRange src 38384 p → Rd p) (hdR : ∀ p, InRange dst 12800 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       st'.pc = (if j + 1 < 4 then Host.addrOf kb else Host.addrOf (kb + blk.length)) ∧
       reg st'.data .rdx = src + BitVec.ofNat 64 (24 * (1584 + 4 * (j + 1)) + o) ∧
       reg st'.data .rcx = BitVec.ofNat 64 (1587 + 4 * (j + 1)) ∧
@@ -372,7 +377,8 @@ theorem sca_iter {blk : List Directive} {kb : Nat} {o : Nat} {S' : SState} {lbl 
         ← BitVec.ofNat_add, ← BitVec.ofNat_mul]
       congr 2
       ring
-  refine exec_at_ro hk hx hwf (fun _ h ↦ by cases h) hpc hm fun st1 hm1 hpc1 ↦
+  refine exec_atA hk hx hwf (fun _ h ↦ by cases h) (envIn_regs ⟨⟨wr_sub hsR (by omega) (by decide), .inl (by simp [env])⟩,
+    ⟨wr_sub (fun p h ↦ (hdR p h).1) (by omega) (by decide), .inr (wr_sub (fun p h ↦ (hdR p h).2) (by omega) (by decide))⟩, trivial⟩) hpc hm fun st1 hm1 hpc1 ↦
     .done _ ⟨?_, ?_, ?_, fun r h1 h2 h3 ↦ ?_, fun t ht ↦ ?_, fun a ha ↦ ?_, hm1.kept_ro hwf, hm1.df⟩
   · have hc : (BitVec.ofNat 64 4 + BitVec.ofNat 64 (1587 + 4 * j) == BitVec.ofNat 64 1603) =
         decide (j = 3) := by
@@ -440,7 +446,8 @@ theorem sca_loop {blk : List Directive} {kb : Nat} {o : Nat} {S' : SState} {lbl 
     (hlbl : Kraken.Labels.label! lbl = Host.addrOf kb)
     (hmem : S'.mem = s16.out.mem) (hout : ScaOut o S')
     {src dst : BitVec 64} {d0 : DataMem} (hsN : NoWrap src 38384) (hdN : NoWrap dst 12800)
-    (hap : Apart src 38384 dst 12800) :
+    (hap : Apart src 38384 dst 12800)
+    (hsR : ∀ p, InRange src 38384 p → Rd p) (hdR : ∀ p, InRange dst 12800 p → Rd p ∧ Wr p) :
     ∀ n j, j + n + 1 = 4 → ∀ st : MachineState, st.pc = Host.addrOf kb →
       reg st.data .rdx = src + BitVec.ofNat 64 (24 * (1584 + 4 * j) + o) →
       reg st.data .rcx = BitVec.ofNat 64 (1587 + 4 * j) → reg st.data .rax = dst →
@@ -448,7 +455,7 @@ theorem sca_loop {blk : List Directive} {kb : Nat} {o : Nat} {S' : SState} {lbl 
       SameOutside d0 st.data.dmem (InRange dst (8 * (1584 + 4 * j))) →
       (∀ e < 1584 + 4 * j, WordAt st.data.dmem (dst + BitVec.ofNat 64 (8 * e)) 8
         (wordOf d0 (src + BitVec.ofNat 64 (24 * e)) 8)) →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (kb + blk.length) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (kb + blk.length) ∧
         (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
         Kept st.data.dmem st'.data.dmem ∧ SameOutside d0 st'.data.dmem (InRange dst 12800) ∧
         (∀ e < 1600, WordAt st'.data.dmem (dst + BitVec.ofNat 64 (8 * e)) 8
@@ -466,7 +473,7 @@ theorem sca_loop {blk : List Directive} {kb : Nat} {o : Nat} {S' : SState} {lbl 
     refine (sca_iter hk hx hlbl hmem hout hj4 hpc hrdx hrcx hrax
       (mapped_win hsM (by omega)) (noWrap_win hsN (by omega) (by omega))
       (mapped_win hdM (by omega)) (noWrap_win hdN (by omega) (by omega))
-      (apart_win hap hsN hdN (by omega) (by omega) (by omega) (by omega))).bind
+      (apart_win hap hsN hdN (by omega) (by omega) (by omega) (by omega)) hsR hdR).bindR
       fun st1 ⟨hpc1, hrdx1, hrcx1, hreg1, hw1, hso1, hk1, hdf1⟩ ↦ ?_
     have hso' : SameOutside d0 st1.data.dmem (InRange dst (8 * (1584 + 4 * (j + 1)))) := by
       intro a ha
@@ -505,7 +512,7 @@ theorem sca_loop {blk : List Directive} {kb : Nat} {o : Nat} {S' : SState} {lbl 
     simp only [hlt, ↓reduceIte] at hpc1
     have hrax1 : reg st1.data .rax = dst := by
       rw [hreg1 .rax (by decide) (by decide) (by decide), hrax]
-    refine Eventually.mono (ih (j + 1) (by omega) st1 hpc1 hrdx1 hrcx1 hrax1
+    refine Eventually.monoR (ih (j + 1) (by omega) st1 hpc1 hrdx1 hrcx1 hrax1
       (fun x hx ↦ hk1 _ (hsM x hx)) (fun x hx ↦ hk1 _ (hdM x hx)) hso' hw') ?_
     rintro st2 ⟨h1, h4, h5, h6, h7, h8⟩
     exact ⟨h1, fun r ha hb hc ↦ (h4 r ha hb hc).trans (hreg1 r ha hb hc),
@@ -541,8 +548,9 @@ theorem all_ne2 {a b r : Reg64} (h1 : r ≠ a) (h2 : r ≠ b) : [a, b].all (· !
 /-- **`handle_error`** (`b168`): from `b168`, the frame at RSP, the exit of a failed `Vec` allocation. -/
 theorem handle_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b168Offset)) (hrsp : rspOf st.data = F)
-    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) VecExit st := by
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) VecExit st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 33896)] (fun _ ↦ 0)
     (Host.addrOf (k + b168Offset + b168.length)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 by unfold NoWrap; omega⟩,
@@ -553,7 +561,8 @@ theorem handle_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineStat
     rw [show BitVec.ofInt 64 8 = 8#64 from BitVec.ofInt_natCast 64 8, BitVec.sub_add_cancel]
     exact hrsp
   obtain ⟨hx, -⟩ := p168_out
-  refine exec_at (b168_in_code.trans hp.1 (by decide)) p168.run hwf (fun _ _ ↦ rfl) hpc hm
+  refine exec_atAF (b168_in_code.trans hp.1 (by decide)) p168.run hwf (fun _ _ ↦ rfl)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hFr p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hFr p h).2) (Nat.le_refl _) (by decide))⟩, trivial⟩) hpc hm
     fun st2 hm2 hpc2 ↦ .done _ ⟨?_, ?_⟩
   · rw [hx] at hpc2
     exact hpc2.1
@@ -565,31 +574,32 @@ RSP, `handle_error`. -/
 theorem alloc_fail (hp : Placed code k) {F : BitVec 64} {st : MachineState} {c : Nat} (hc : c < 3)
     (hpc : st.pc = Host.addrOf (k + [b165Offset, b166Offset, b167Offset].getD c 0))
     (hrsp : rspOf st.data = F)
-    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) VecExit st := by
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) VecExit st := by
   have hgo : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + b168Offset) →
       st1.data.dmem = st.data.dmem → reg st1.data .rsp = reg st.data .rsp →
-      Eventually (step1 Host.exe) VecExit st1 := fun st1 hpc1 hd1 hr1 ↦
-    handle_error_call hp hpc1 (hr1.trans hrsp) (by rw [hd1]; exact hfrM) hfrN
+      Eventually (step1Acc Rd Wr Host.exe) VecExit st1 := fun st1 hpc1 hd1 hr1 ↦
+    handle_error_call hp hpc1 (hr1.trans hrsp) (by rw [hd1]; exact hfrM) hfrN hFr
   match c, hc with
   | 0, _ =>
     obtain ⟨hx0, hmem0, hk0⟩ := p165_out
-    exact exec_at (b165_in_code.trans hp.1 (by decide)) p165.run (noS_wf st.data)
-      (fun _ h ↦ by rw [hx0] at h; cases h) hpc (noS_match st.data) fun st1 hm1 hpc1 ↦ by
+    exact exec_atAF (b165_in_code.trans hp.1 (by decide)) p165.run (noS_wf st.data)
+      (fun _ h ↦ by rw [hx0] at h; cases h) (envIn_regs trivial) hpc (noS_match st.data) fun st1 hm1 hpc1 ↦ by
         rw [hx0] at hpc1
         exact hgo st1 (hpc1.trans (label_9_eq hp)) (hm1.dmem_eq (noS_wf _) hmem0)
           (noS_reg hm1 hk0 (r := .rsp) (by decide))
   | 1, _ =>
     obtain ⟨hx0, hmem0, hk0⟩ := p166_out
-    exact exec_at (b166_in_code.trans hp.1 (by decide)) p166.run (noS_wf st.data)
-      (fun _ h ↦ by rw [hx0] at h; cases h) hpc (noS_match st.data) fun st1 hm1 hpc1 ↦ by
+    exact exec_atAF (b166_in_code.trans hp.1 (by decide)) p166.run (noS_wf st.data)
+      (fun _ h ↦ by rw [hx0] at h; cases h) (envIn_regs trivial) hpc (noS_match st.data) fun st1 hm1 hpc1 ↦ by
         rw [hx0] at hpc1
         exact hgo st1 (hpc1.trans (label_9_eq hp)) (hm1.dmem_eq (noS_wf _) hmem0)
           (noS_reg hm1 hk0 (r := .rsp) (by decide))
   | 2, _ =>
     obtain ⟨hx0, hmem0, hk0⟩ := p167_out
-    exact exec_at (b167_in_code.trans hp.1 (by decide)) p167.run (noS_wf st.data)
-      (fun _ h ↦ by rw [hx0] at h; cases h) hpc (noS_match st.data) fun st1 hm1 hpc1 ↦ by
+    exact exec_atAF (b167_in_code.trans hp.1 (by decide)) p167.run (noS_wf st.data)
+      (fun _ h ↦ by rw [hx0] at h; cases h) (envIn_regs trivial) hpc (noS_match st.data) fun st1 hm1 hpc1 ↦ by
         rw [hx0] at hpc1
         exact hgo st1 (hpc1.trans (by rw [Nat.add_assoc, b167_next]))
           (hm1.dmem_eq (noS_wf _) hmem0) (noS_reg hm1 hk0 (r := .rsp) (by decide))
@@ -604,8 +614,10 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hrax : reg st.data .rax = buf) (hrbx : reg st.data .rbx = W)
     (hWM : Mapped st.data.dmem W 38400) (hWN : NoWrap W 38400)
-    (hbuf : buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) :
-    Eventually (step1 Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
+    (hbuf : buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p)
+    (hWR : ∀ p, InRange W 38400 p → Rd p) (hBR : buf ≠ 0 → ∀ p, InRange buf 12800 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
       st'.pc = Host.addrOf (k + b17Offset) ∧
       (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange buf 12800) ∧
@@ -613,8 +625,8 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
         (wordOf st.data.dmem (W + BitVec.ofNat 64 (24 * e)) 8)) ∧ st'.data.df = st.data.df)) st := by
   -- `b9`: a null block.
   obtain ⟨hx1, hmem1, hk1⟩ := i9_out
-  refine exec_at (b9_in_code.trans hp.1 (by decide)) i9.run (noS_wf st.data)
-    (fun _ h ↦ by rw [hx1] at h; cases h) hpc (noS_match st.data) fun st1 hm1 hpc1 ↦ ?_
+  refine exec_atAF (b9_in_code.trans hp.1 (by decide)) i9.run (noS_wf st.data)
+    (fun _ h ↦ by rw [hx1] at h; cases h) (envIn_regs trivial) hpc (noS_match st.data) fun st1 hm1 hpc1 ↦ ?_
   rw [hx1] at hpc1
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq (noS_wf _) hmem1
   have hreg1 : ∀ r, reg st1.data r = reg st.data r := fun r ↦ noS_reg hm1 hk1 rfl
@@ -631,9 +643,10 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
       rw [show (Env.ofMachine st.data []).regs .rax = buf from hrax, hc1]
       simp [hb0]
     exact (alloc_fail hp (c := 0) (by decide) hpc1 ((hreg1 .rsp).trans hrsp) (by rw [hd1]; exact hfrM)
-      hfrN).mono
+      hfrN hFr).monoR
       fun _ h ↦ .inl ⟨hb0, h⟩
   obtain ⟨hbM, hbN, hap⟩ := hbuf hb0
+  have hBR := hBR hb0
   have hpc1 : st1.pc = Host.addrOf (k + b10Offset) := by
     refine (pc_cond_false hpc1 ?_).trans (by rw [Nat.add_assoc, b9_next])
     simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64]
@@ -641,8 +654,8 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
     simpa using hb0
   -- `b10`: the block apart from the weights.
   obtain ⟨hx2, hmem2, hk2⟩ := i10_out
-  refine exec_at (b10_in_code.trans hp.1 (by decide)) i10.run (noS_wf st1.data)
-    (fun _ h ↦ by rw [hx2] at h; cases h) hpc1 (noS_match st1.data) fun st2 hm2 hpc2 ↦ ?_
+  refine exec_atAF (b10_in_code.trans hp.1 (by decide)) i10.run (noS_wf st1.data)
+    (fun _ h ↦ by rw [hx2] at h; cases h) (envIn_regs trivial) hpc1 (noS_match st1.data) fun st2 hm2 hpc2 ↦ ?_
   rw [hx2] at hpc2
   have hpc2 : st2.pc = Host.addrOf (k + b12Offset) := by
     rw [← label_12_eq hp]
@@ -671,8 +684,8 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
     (noS_reg hm2 hk2 (all_ne2 h1 h2)).trans (hreg1 r)
   -- `b12`: the vector iterations' registers.
   obtain ⟨hx3, hmem3, hrcx3, hrdx3, hk3⟩ := i12_out
-  refine exec_at (b12_in_code.trans hp.1 (by decide)) i12.run (noS_wf st2.data)
-    (fun _ h ↦ by rw [hx3] at h; cases h) hpc2 (noS_match st2.data) fun st3 hm3 hpc3 ↦ ?_
+  refine exec_atAF (b12_in_code.trans hp.1 (by decide)) i12.run (noS_wf st2.data)
+    (fun _ h ↦ by rw [hx3] at h; cases h) (envIn_regs trivial) hpc2 (noS_match st2.data) fun st3 hm3 hpc3 ↦ ?_
   rw [hx3] at hpc3
   have hd3 : st3.data.dmem = st.data.dmem := (hm3.dmem_eq (noS_wf _) hmem3).trans hd2
   have hreg3 : ∀ r, r ≠ .rcx → r ≠ .rdx → reg st3.data r = reg st.data r := fun r h1 h2 ↦
@@ -686,21 +699,22 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
   have hb13 : b13.IsInfixAt Host.prog (k + b13Offset) := b13_in_code.trans hp.1 (by decide)
   refine (vec_loop (d0 := st.data.dmem) hb13 (hx13 ▸ v13.run) (label_13_eq hp) rfl hp13 hi13 hk13
     (by decide) (by decide) (by unfold NoWrap at hWN ⊢; omega) (by unfold NoWrap at hbN ⊢; omega)
-    (by unfold Apart at hap ⊢; omega) 98 0 rfl st3
+    (by unfold Apart at hap ⊢; omega)
+    (fun p h ↦ hWR p (by unfold InRange at h ⊢; omega)) (fun p h ↦ hBR p (by unfold InRange at h ⊢; omega)) 98 0 rfl st3
     (hpc3.trans (by rw [Nat.add_assoc, b12_next])) hrdx3' hrcx3'
     ((hreg3 .rax (by decide) (by decide)).trans hrax) (by rw [hd3]; exact fun x hx ↦ hWM x (by omega))
     (by rw [hd3]; exact fun x hx ↦ hbM x (by omega))
-    (fun a ha ↦ by rw [hd3]) (fun e he ↦ absurd he (by omega))).bind
+    (fun a ha ↦ by rw [hd3]) (fun e he ↦ absurd he (by omega))).bindR
     fun st4 ⟨hpc4, hrdx4, hrcx4, hreg4, hk4, hso4, hw4, hdf4⟩ ↦ ?_
   -- `b14`, `b15`: the scalar iterations' registers.
   obtain ⟨hx5, hmem5, hrcx5, hk5⟩ := i14_out
-  refine exec_at (b14_in_code.trans hp.1 (by decide)) i14.run (noS_wf st4.data)
-    (fun _ h ↦ by rw [hx5] at h; cases h) (hpc4.trans (by rw [Nat.add_assoc, b13_next]))
+  refine exec_atAF (b14_in_code.trans hp.1 (by decide)) i14.run (noS_wf st4.data)
+    (fun _ h ↦ by rw [hx5] at h; cases h) (envIn_regs trivial) (hpc4.trans (by rw [Nat.add_assoc, b13_next]))
     (noS_match st4.data) fun st5 hm5 hpc5 ↦ ?_
   rw [hx5] at hpc5
   obtain ⟨hx6, hmem6, hrcx6, hrdx6, hk6⟩ := i15_out
-  refine exec_at (b15_in_code.trans hp.1 (by decide)) i15.run (noS_wf st5.data)
-    (fun _ h ↦ by rw [hx6] at h; cases h) (hpc5.trans (by rw [Nat.add_assoc, b14_next]))
+  refine exec_atAF (b15_in_code.trans hp.1 (by decide)) i15.run (noS_wf st5.data)
+    (fun _ h ↦ by rw [hx6] at h; cases h) (envIn_regs trivial) (hpc5.trans (by rw [Nat.add_assoc, b14_next]))
     (noS_match st5.data) fun st6 hm6 hpc6 ↦ ?_
   rw [hx6] at hpc6
   have hd6 : st6.data.dmem = st4.data.dmem :=
@@ -729,11 +743,12 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
   obtain ⟨hx16, hout16⟩ := s16_out
   refine (sca_loop (d0 := st.data.dmem) (b16_in_code.trans hp.1 (by decide)) (hx16 ▸ s16.run)
     (label_16_eq hp) rfl hout16 (by unfold NoWrap at hWN ⊢; omega) hbN
-    (by unfold Apart at hap ⊢; omega) 3 0 rfl st6
+    (by unfold Apart at hap ⊢; omega)
+    (fun p h ↦ hWR p (by unfold InRange at h ⊢; omega)) hBR 3 0 rfl st6
     (hpc6.trans (by rw [Nat.add_assoc, b15_next])) hrdx6 hrcx6 hrax6
     (by rw [hd6]; exact fun x hx ↦ hk4 _ (hd3 ▸ hWM x (by omega)))
     (by rw [hd6]; exact fun x hx ↦ hk4 _ (hd3 ▸ hbM x hx))
-    (by rw [hd6]; simpa using hso4) (by rw [hd6]; exact hw4)).mono
+    (by rw [hd6]; simpa using hso4) (by rw [hd6]; exact hw4)).monoR
     fun st7 ⟨hpc7, hreg7, hk7, hso7, hw7, hdf7⟩ ↦ .inr ⟨hb0, ?_, fun r h1 h2 h3 ↦ ?_, ?_, hso7, hw7, ?_⟩
   · rw [hpc7, Nat.add_assoc, b16_next]
   · rw [hreg7 r h1 h2 h3, hreg6 r h1 h2, hreg4 r (by rintro rfl; exact h2 rfl) (by rintro rfl; exact h1 rfl),

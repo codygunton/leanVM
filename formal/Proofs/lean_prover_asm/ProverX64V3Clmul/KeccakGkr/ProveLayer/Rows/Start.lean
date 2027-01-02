@@ -20,7 +20,8 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime hiding Disp eq_add_of_inRange line_pos
 open ProverAsm.Statement.TranscriptTier (InRegions Region VecHdr psSize)
 open ProverAsm.Contract.Prove.Cut (Saved)
-open ProverX64V3Clmul.KeccakGkr.ProveLayer.Row (rbpSlots layerCode)
+open ProverX64V3Clmul.KeccakGkr.Rows (layerCode)
+open ProverAsm.Contract.Bus.Rows (rbpSlots)
 open ProverAsm.Commit.X64.RunLayers (At2.learnAll learnOk)
 open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.Prove (scratchBlocks claimBlocks inRange_of_lt eq_add_of_inRange)

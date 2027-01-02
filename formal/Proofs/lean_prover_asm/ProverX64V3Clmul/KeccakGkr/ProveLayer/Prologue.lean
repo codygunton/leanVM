@@ -23,7 +23,8 @@ open ProverX64V3Clmul.Runtime (wroteAt wroteAt_get)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten)
-open Row (LayerArgs lf rbpSlots)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
+open ProverAsm.Contract.Bus.Rows (rbpSlots)
 
 set_option Elab.async false
 
@@ -103,7 +104,7 @@ theorem prologue (hp : Placed code k) (he : LEntry c) {st : MachineState} (h0 : 
   have hr1 : rspOf st1.data = c.l + BitVec.ofNat 64 74448 := by
     refine (hm1.regs .rsp _ h3).trans ?_
     show ((c.base + BitVec.ofInt 64 0) &&& BitVec.ofNat 64 18446744073709551584) - BitVec.ofNat 64 32 = _
-    unfold LCall.l Row.lf
+    unfold LCall.l Rows.lf
     rw [show BitVec.ofNat 64 18446744073709551584 = BitVec.ofInt 64 (-32) by decide, show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
     generalize (c.base &&& BitVec.ofInt 64 (-32)) = x
     bv_omega

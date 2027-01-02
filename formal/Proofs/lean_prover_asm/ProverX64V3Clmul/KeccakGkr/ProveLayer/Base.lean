@@ -36,6 +36,7 @@ structure LSt [Kraken.Labels] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (
   off : ∀ q, X q → ¬ skipK.Stk c q
   rsp : rspOf m = c.base + BitVec.ofNat 64 r
   df : m.df = false
+  rbp : reg m .rbp = reg m0 .rbp
   stk : ∀ q, skipK.Stk c q → (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ GotApart q 1
   rt : RtAt c.rt σ m.dmem
   keep : ∀ q, X q → m.dmem.get? q = m0.dmem.get? q ∧ (m.dmem.get? q).isSome ∧ ¬ σ.own q
@@ -67,7 +68,7 @@ theorem LSt.wordX (h : LSt c r X dr m0 σ m) {a : BitVec 64} {n v : Nat}
 /-- **Across writes** in the frame's ranges `dr'` and in bytes `D` off the caller's, the stack, the
 runtime's and the GOT slots. -/
 theorem LSt.writesD (h : LSt c r X dr m0 σ m) {r' : Nat} {dr' : List (Nat × Nat)} {D : BitVec 64 → Prop}
-    (hsub : ∀ ab ∈ dr, ab ∈ dr') (hr : rspOf m' = c.base + BitVec.ofNat 64 r') (hdf : m'.df = false)
+    (hsub : ∀ ab ∈ dr, ab ∈ dr') (hr : rspOf m' = c.base + BitVec.ofNat 64 r') (hdf : m'.df = false) (hbp : reg m' .rbp = reg m .rbp)
     (hk : Kept m.dmem m'.dmem) (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange c.base 74480 q ∨ D q))
     (hD : ∀ q, D q → ¬ X q ∧ ¬ skipK.Stk c q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ (m.dmem.get? q).isSome)
     (hf : ∀ j < 74480, OffR dr' j →
@@ -75,7 +76,7 @@ theorem LSt.writesD (h : LSt c r X dr m0 σ m) {r' : Nat} {dr' : List (Nat × Na
     LSt c r' X dr' m0 σ m' := by
   have hst : ∀ q, InRange c.base 74480 q → skipK.Stk c q := fun q hq ↦ h.fr.frame_stk hq
   obtain ⟨hinv, hla, hgs⟩ := h.rt
-  refine ⟨h.fr, h.off, hr, hdf, fun q hq ↦ ⟨hk q (h.stk q hq).1, (h.stk q hq).2⟩,
+  refine ⟨h.fr, h.off, hr, hdf, hbp.trans h.rbp, fun q hq ↦ ⟨hk q (h.stk q hq).1, (h.stk q hq).2⟩,
     ⟨c.rt.inv_frame σ _ _ hinv fun q hq ↦ hs q fun h' ↦ h'.elim (fun h' ↦ (h.stk q (hst q h')).2.1 hq)
       fun h' ↦ (hD q h').2.2.1 hq,
       LiveApart.of_kept hla hk, GotSlots.of_sameOutside hgs hs fun l hl i hi h' ↦ h'.elim
@@ -89,21 +90,22 @@ theorem LSt.writesD (h : LSt c r X dr m0 σ m) {r' : Nat} {dr' : List (Nat × Na
 
 /-- `LSt.writesD` with the frame's writes only. -/
 theorem LSt.writes (h : LSt c r X dr m0 σ m) {r' : Nat} {dr' : List (Nat × Nat)}
-    (hsub : ∀ ab ∈ dr, ab ∈ dr') (hr : rspOf m' = c.base + BitVec.ofNat 64 r') (hdf : m'.df = false)
+    (hsub : ∀ ab ∈ dr, ab ∈ dr') (hr : rspOf m' = c.base + BitVec.ofNat 64 r') (hdf : m'.df = false) (hbp : reg m' .rbp = reg m .rbp)
     (hk : Kept m.dmem m'.dmem) (hs : SameOutside m.dmem m'.dmem (InRange c.base 74480))
     (hf : ∀ j < 74480, OffR dr' j →
       m'.dmem.get? (c.base + BitVec.ofNat 64 j) = m.dmem.get? (c.base + BitVec.ofNat 64 j)) :
     LSt c r' X dr' m0 σ m' :=
-  h.writesD (D := fun _ ↦ False) hsub hr hdf hk (fun q hq ↦ hs q fun h' ↦ hq (.inl h')) (fun _ h ↦ h.elim) hf
+  h.writesD (D := fun _ ↦ False) hsub hr hdf hbp hk (fun q hq ↦ hs q fun h' ↦ hq (.inl h')) (fun _ h ↦ h.elim) hf
 
 /-- **Across a walk that writes only the frame**, in the ranges `dr'`. -/
 theorem LSt.walk (h : LSt c r X dr m0 σ m) {env : Env} {S : SState} (hm : Match env S m')
     (hwf : env.WFRo) (h0 : env.mem0 = m.dmem) (hd : env.df = m.df)
     (hb : env.regions[0]? = some (c.base, 74480)) (hwi : writesIn [0] S = true) {ws dr' : List (Nat × Nat)}
     (hko : keepsBy 0 74480 ws S.mem = true) (hsub : ∀ ab ∈ dr, ab ∈ dr') (hws : ∀ ab ∈ ws, ab ∈ dr')
-    {r' : Nat} (hsp : S.reg .rsp = some (.ptr 0 (r' : Int))) : LSt c r' X dr' m0 σ m' := by
+    {r' : Nat} (hsp : S.reg .rsp = some (.ptr 0 (r' : Int)))
+    (hrb : S.reg .rbp = some (.reg .rbp)) (hrg : env.regs .rbp = reg m .rbp := by rfl) : LSt c r' X dr' m0 σ m' := by
   refine h.writes hsub ((hm.regs .rsp _ hsp).trans ?_) (hm.df.trans (hd.trans h.df))
-    (h0 ▸ hm.kept_ro hwf) (fun q hq ↦ ?_) fun j hj ho ↦ ?_
+    ((hm.regs .rbp _ hrb).trans hrg) (h0 ▸ hm.kept_ro hwf) (fun q hq ↦ ?_) fun j hj ho ↦ ?_
   · show env.base 0 + BitVec.ofInt 64 (r' : Int) = _
     rw [Env.base_eq hb, BitVec.ofInt_natCast]
   · rw [get?_of_unwritten hm hwf hwi fun r hr b sz hb' hin ↦ ?_, h0]
@@ -123,7 +125,7 @@ theorem LSt.rtPre (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S) :
 /-- **The state after what may run on the stack below the frame** (`Z`: any byte of the stack but the frame's from `16` on), from its effect: it writes `Z`, the frame's ranges
 `dr` and bytes `D` off the caller's and the stack, and it may take the bytes `G`, off both too. -/
 theorem LSt.callZ (h : LSt c r X dr m0 σ m) {Z W G D : BitVec 64 → Prop} (hF : Skip.Frame c.rt σ σ' W G m m') (hr : rspOf m' = c.base + 16#64)
-    (hdf : m'.df = false) (hZ : ∀ q, Z q → skipK.Stk c q ∧ ∀ j < 74480, 16 ≤ j → q ≠ c.base + BitVec.ofNat 64 j)
+    (hdf : m'.df = false) (hbp : reg m' .rbp = reg m .rbp) (hZ : ∀ q, Z q → skipK.Stk c q ∧ ∀ j < 74480, 16 ≤ j → q ≠ c.base + BitVec.ofNat 64 j)
     (hW : ∀ q, W q → Z q ∨ (∃ ab ∈ dr, ∃ j < 74480, ab.1 ≤ j ∧ j < ab.2 ∧
       q = c.base + BitVec.ofNat 64 j) ∨ D q)
     (hD : ∀ q, D q → ¬ X q ∧ ¬ skipK.Stk c q) (hG : ∀ q, G q → ¬ X q ∧ ¬ skipK.Stk c q) :
@@ -133,7 +135,7 @@ theorem LSt.callZ (h : LSt c r X dr m0 σ m) {Z W G D : BitVec 64 → Prop} (hF 
     · exact h2 h'
     · exact not_isNone_of_isSome h1 h'
     · exact h3 h'
-  refine ⟨h.fr, h.off, hr, hdf, fun q hq ↦ ?_, ⟨hF.2.1, hF.2.2.1, hF.2.2.2.2.2.1⟩, fun q hq ↦ ?_, h.low,
+  refine ⟨h.fr, h.off, hr, hdf, hbp.trans h.rbp, fun q hq ↦ ?_, ⟨hF.2.1, hF.2.2.1, hF.2.2.2.2.2.1⟩, fun q hq ↦ ?_, h.low,
     fun j hj ho ↦ ?_, h.hole.trans hF.hole⟩
   · obtain ⟨h1, h2, h3⟩ := h.stk q hq
     have hg : ¬ G q := fun h' ↦ (hG q h').2 hq
@@ -171,13 +173,13 @@ theorem LSt.callZ (h : LSt c r X dr m0 σ m) {Z W G D : BitVec 64 → Prop} (hF 
 `dr` and bytes `D` off the caller's and the stack, and it may take the bytes `G`, off both too. -/
 theorem LSt.call (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S)
     {W G D : BitVec 64 → Prop} (hF : Skip.Frame c.rt σ σ' W G m m') (hr : rspOf m' = rspOf m + 8#64)
-    (hdf : m'.df = false)
+    (hdf : m'.df = false) (hbp : reg m' .rbp = reg m .rbp)
     (hW : ∀ q, W q → scratch m Si q ∨ (∃ ab ∈ dr, ∃ j < 74480, ab.1 ≤ j ∧ j < ab.2 ∧
       q = c.base + BitVec.ofNat 64 j) ∨ D q)
     (hD : ∀ q, D q → ¬ X q ∧ ¬ skipK.Stk c q) (hG : ∀ q, G q → ¬ X q ∧ ¬ skipK.Stk c q) :
     LSt c 16 X dr m0 σ' m' := by
   have h16 : rspOf m' = c.base + 16#64 := by rw [hr, h.rsp, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
-  refine h.callZ hF h16 hdf (fun q hq ↦ ⟨scratchRet_stk h.fr h.rsp hSi (scratchRet_of_scratch hq), fun j hj h1 e ↦ ?_⟩) hW hD hG
+  refine h.callZ hF h16 hdf hbp (fun q hq ↦ ⟨scratchRet_stk h.fr h.rsp hSi (scratchRet_of_scratch hq), fun j hj h1 e ↦ ?_⟩) hW hD hG
   subst e
   have hbj := h.fr.base_add (o := j) hj
   rcases callee_low h.fr h.rsp hSi hq with h' | h'
@@ -230,13 +232,13 @@ theorem LSt.frameAt (h : LSt c r X dr m0 σ m) {o : Nat} (ho : o < 74480) :
 
 /-- The state with its own memory as the start. -/
 theorem LSt.rebase (h : LSt c r X dr m0 σ m) : LSt c r X [(0, 16)] m σ m :=
-  ⟨h.fr, h.off, h.rsp, h.df, h.stk, h.rt, fun q hq ↦ ⟨rfl, (h.keep q hq).2⟩, List.mem_singleton.mpr rfl,
+  ⟨h.fr, h.off, h.rsp, h.df, rfl, h.stk, h.rt, fun q hq ↦ ⟨rfl, (h.keep q hq).2⟩, List.mem_singleton.mpr rfl,
     fun _ _ _ ↦ rfl, HoleKept.refl m⟩
 
 /-- Two stretches in turn. -/
 theorem LSt.trans {r' : Nat} {dr' : List (Nat × Nat)} (h : LSt c r X dr m0 σ m) (h' : LSt c r' X dr' m σ' m') :
     LSt c r' X (dr ++ dr') m0 σ' m' :=
-  ⟨h'.fr, h'.off, h'.rsp, h'.df, h'.stk, h'.rt, fun q hq ↦
+  ⟨h'.fr, h'.off, h'.rsp, h'.df, h'.rbp.trans h.rbp, h'.stk, h'.rt, fun q hq ↦
     ⟨(h'.keep q hq).1.trans (h.keep q hq).1, (h'.keep q hq).2⟩, List.mem_append_left _ h.low,
     fun j hj ho ↦ (h'.frame j hj fun ab hab ↦ ho ab (List.mem_append_right _ hab)).trans
       (h.frame j hj fun ab hab ↦ ho ab (List.mem_append_left _ hab)), h.hole.trans h'.hole⟩

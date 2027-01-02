@@ -73,12 +73,12 @@ end
 
 public section
 
-sym_walk kcf0 := run Row.layerCode jumpTargets [983] 970 cf0
-sym_walk kcf1 := run Row.layerCode jumpTargets [996] 983 cf1
-sym_walk kcf2 := run Row.layerCode jumpTargets [1019] 996 cf2
-sym_walk kcf3 := run Row.layerCode jumpTargets [1030] 1019 cf3
-sym_walk kcf4 := run Row.layerCode jumpTargets [1061] 1030 cf4
-sym_walk kcf5 := run Row.layerCode jumpTargets [1030, 1087] 1061 cf5
+sym_walk kcf0 := run Rows.layerCode jumpTargets [983] 970 cf0
+sym_walk kcf1 := run Rows.layerCode jumpTargets [996] 983 cf1
+sym_walk kcf2 := run Rows.layerCode jumpTargets [1019] 996 cf2
+sym_walk kcf3 := run Rows.layerCode jumpTargets [1030] 1019 cf3
+sym_walk kcf4 := run Rows.layerCode jumpTargets [1061] 1030 cf4
+sym_walk kcf5 := run Rows.layerCode jumpTargets [1030, 1087] 1061 cf5
 
 /-- The terms of the words at `996`, `1019`, `1061`. -/
 def T996 : Tab := tabOf [] cf1o kcf1.S0
@@ -107,18 +107,18 @@ def T1061 : Tab := tabOf [] cf4o kcf4.S0
   conds := [(.not (.cmp .eq .W64 (.bin .add .W64 (.lit 24) (.reg .rdi)) (.lit 784)), b)]
   more := pm (fxS 109) T1061 [] [] [2] [.mm3] [.rsi]
 
-theorem okcf0 : ∃ lv, run Row.layerCode jumpTargets [983] 970 cf0 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf0].any (·.ok lf)) = true := ⟨_, kcf0, by heavy_decide⟩
-theorem okcf1 : ∃ lv, run Row.layerCode jumpTargets [996] 983 cf1 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf1].any (·.ok lf)) = true := ⟨_, kcf1, by heavy_decide⟩
-theorem okcf2 : ∃ lv, run Row.layerCode jumpTargets [1019] 996 cf2 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf2].any (·.ok lf)) = true := ⟨_, kcf2, by heavy_decide⟩
-theorem okcf3 : ∃ lv, run Row.layerCode jumpTargets [1030] 1019 cf3 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf3].any (·.ok lf)) = true := ⟨_, kcf3, by heavy_decide⟩
-theorem okcf4 : ∃ lv, run Row.layerCode jumpTargets [1061] 1030 cf4 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf4].any (·.ok lf)) = true := ⟨_, kcf4, by heavy_decide⟩
-theorem okcf5 : ∃ lv, run Row.layerCode jumpTargets [1030, 1087] 1061 cf5 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf5 1030 true, toCf5 1087 false].any (·.ok lf)) = true := ⟨_, kcf5, by heavy_decide⟩
+theorem okcf0 : ∃ lv, run Rows.layerCode jumpTargets [983] 970 cf0 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf0].any (·.ok lf)) = true := ⟨_, kcf0, by heavy_decide⟩
+theorem okcf1 : ∃ lv, run Rows.layerCode jumpTargets [996] 983 cf1 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf1].any (·.ok lf)) = true := ⟨_, kcf1, by heavy_decide⟩
+theorem okcf2 : ∃ lv, run Rows.layerCode jumpTargets [1019] 996 cf2 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf2].any (·.ok lf)) = true := ⟨_, kcf2, by heavy_decide⟩
+theorem okcf3 : ∃ lv, run Rows.layerCode jumpTargets [1030] 1019 cf3 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf3].any (·.ok lf)) = true := ⟨_, kcf3, by heavy_decide⟩
+theorem okcf4 : ∃ lv, run Rows.layerCode jumpTargets [1061] 1030 cf4 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf4].any (·.ok lf)) = true := ⟨_, kcf4, by heavy_decide⟩
+theorem okcf5 : ∃ lv, run Rows.layerCode jumpTargets [1030, 1087] 1061 cf5 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf5 1030 true, toCf5 1087 false].any (·.ok lf)) = true := ⟨_, kcf5, by heavy_decide⟩
 
-theorem okcf6 : (List.range 47).all (fun c ↦ match run Row.layerCode jumpTargets [983, 1093] 1087 (cf6 c) with
+theorem okcf6 : (List.range 47).all (fun c ↦ match run Rows.layerCode jumpTargets [983, 1093] 1087 (cf6 c) with
     | some lv => lv.all fun lf ↦ deadLf [] lf || [toCf6 c].any (·.ok lf)
     | none => false) = true := by decide +kernel
 
-theorem okcf6' {c : Nat} (hc : c < 47) : ∃ lv, run Row.layerCode jumpTargets [983, 1093] 1087 (cf6 c) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf6 c].any (·.ok lf)) = true := by
+theorem okcf6' {c : Nat} (hc : c < 47) : ∃ lv, run Rows.layerCode jumpTargets [983, 1093] 1087 (cf6 c) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCf6 c].any (·.ok lf)) = true := by
   have h := List.all_eq_true.mp okcf6 c (List.mem_range.mpr hc)
   split at h
   · next lv e => exact ⟨lv, e, h⟩

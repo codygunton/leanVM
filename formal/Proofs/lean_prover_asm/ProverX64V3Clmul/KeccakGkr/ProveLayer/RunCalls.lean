@@ -55,7 +55,7 @@ theorem LRun.callPre (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr 
 /-- **After a call that leaves the transcript alone**: it writes its stack, the frame's ranges `dr` and the bytes `D`, takes the bytes `G`, both of them the run's; each live block is live or taken, and a new one has
 its bytes from the runtime's memory, from unmapped memory, or from what was taken. The run holds the blocks `bl'`. -/
 theorem LRun.after (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si)
-    {W G D : BitVec 64 → Prop} {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 W G d d') (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false)
+    {W G D : BitVec 64 → Prop} {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 W G d d') (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) (hbp' : reg d' .rbp = reg d .rbp)
     (hlow : (0, 16) ∈ dr) (hW : ∀ q, W q → scratch d Si q ∨ InDr c dr q ∨ D q) (hD : ∀ q, D q → Ours c bl q) (hG : ∀ q, G q → InRegions bl q)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G p))
     (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → Born σc d.dmem p ∨ G p)
@@ -92,7 +92,7 @@ theorem LRun.after (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : 
   refine ⟨h.call he hF.base hF.hole (fun q hq ↦ (hWo q hq).imp_right fun h' ↦ h'.imp_right .inr) (fun q hq ↦ .inl (hG q hq)) hlive hnew
     (psAt_keep h.ps hF.2.2.2.1 (fun q hq ↦ ⟨fun h1 ↦ hps q hq (.inl h1), fun h1 ↦ hps q hq (.inr h1)⟩) hpsLive) (fun _ hq ↦ .inl hq)
     (fun b hb ↦ ⟨(hbl b hb).1, (hF.2.2.1.2.2 b (hbl b hb).1).2.2.2.2.1, (hbl b hb).2, fun q hq hp ↦ ?_⟩) hap,
-    ((L.sub (X' := KeepBut c σc d.dmem G D) fun q hq ↦ hq.1).more hlow).call hSi' hF hr' hdf' hW
+    ((L.sub (X' := KeepBut c σc d.dmem G D) fun q hq ↦ hq.1).more hlow).call hSi' hF hr' hdf' hbp' hW
       (fun q hq ↦ ⟨fun hk ↦ hk.2.2 hq, fun hs ↦ (hDS q hq).1 (he.stk_ret hs)⟩) fun q hq ↦ ⟨fun hk ↦ hk.2.1 hq, fun hs ↦ (hblS q (hG q hq)).1 (he.stk_ret hs)⟩⟩
   rcases (hbl b hb).2 with h' | h'
   · exact (h.blOff b h' q hq).2.2 hp
@@ -107,17 +107,17 @@ theorem LRun.after (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : 
 
 /-- **After an allocation** that writes its stack and the frame's ranges `dr`. -/
 theorem LRun.alloc (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si)
-    {W : BitVec 64 → Prop} {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 W (fun _ ↦ False) d d') (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false)
+    {W : BitVec 64 → Prop} {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 W (fun _ ↦ False) d d') (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) (hbp' : reg d' .rbp = reg d .rbp)
     (hlow : (0, 16) ∈ dr) (hW : ∀ q, W q → scratch d Si q ∨ InDr c dr q) :
     LSt c.dc 16 (Keep c σc d.dmem) dr d σ2 d' ∧ (σ2.live = σc.live → LRun c lines bl sp' pf' pv σ2 d') ∧
       ∀ p n, p ≠ 0 → Handed Si σc σ2 (fun _ ↦ False) d d' p n → σ2.live = (p, n) :: σc.live → Got c lines bl sp' pf' pv σc d.dmem p n σ2 d' := by
-  have key := fun {bl'} (hnew) (hl : ∀ b ∈ σc.live, b ∈ σ2.live) (hbl) (hap) ↦ h.after (bl' := bl') (D := fun _ ↦ False) he hr hdf hSi hF hr' hdf' hlow (fun q hq ↦ (hW q hq).imp_right .inl)
+  have key := fun {bl'} (hnew) (hl : ∀ b ∈ σc.live, b ∈ σ2.live) (hbl) (hap) ↦ h.after (bl' := bl') (D := fun _ ↦ False) he hr hdf hSi hF hr' hdf' hbp' hlow (fun q hq ↦ (hW q hq).imp_right .inl)
     (fun _ hq ↦ hq.elim) (fun _ hq ↦ hq.elim) (fun b hb ↦ .inl (hl b hb)) hnew hbl hap
   have sub : ∀ {σ' m'}, LSt c.dc 16 (KeepBut c σc d.dmem (fun _ ↦ False) fun _ ↦ False) dr d σ' m' → LSt c.dc 16 (Keep c σc d.dmem) dr d σ' m' :=
     fun L ↦ L.sub fun q hq ↦ ⟨hq, id, id⟩
   obtain ⟨-, -, hSi'⟩ := h.callPre he hr hdf hSi
   refine ⟨?_, fun hl ↦ ?_, fun p n hp hH hl ↦ ?_⟩
-  · refine (((h.lst he (r := 8) hr hdf).more hlow).call (D := fun _ ↦ False) hSi' hF hr' hdf' (fun q hq ↦ (hW q hq).imp_right .inl)
+  · refine (((h.lst he (r := 8) hr hdf).more hlow).call (D := fun _ ↦ False) hSi' hF hr' hdf' hbp' (fun q hq ↦ (hW q hq).imp_right .inl)
       (fun _ hq ↦ hq.elim) fun _ hq ↦ hq.elim)
   · exact (key (fun b hb ↦ .inl (hl ▸ hb)) (fun b hb ↦ hl ▸ hb) (fun b hb ↦ ⟨hl ▸ (h.blocks b hb).1, .inl hb⟩) h.blApart).1
   · have hborn : ∀ q, InRange p n q → Born σc d.dmem q := fun q hq ↦ by
@@ -155,10 +155,10 @@ theorem LRun.dst_ok (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr :
 
 /-- After a copy or a fill of the `n` bytes at `p`. -/
 theorem LRun.filled (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) {dr : List (Nat × Nat)} {p : BitVec 64} {n : Nat}
-    (hp : ∀ q, InRange p n q → Dst c bl dr q) (hlow : (0, 16) ∈ dr) (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false)
+    (hp : ∀ q, InRange p n q → Dst c bl dr q) (hlow : (0, 16) ∈ dr) (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) (hbp' : reg d' .rbp = reg d .rbp)
     (hF : Skip.Frame c.rt σc σc (fun q ↦ scratch d Si q ∨ InRange p n q) (fun _ ↦ False) d d') :
     LRun c lines bl sp' pf' pv σc d' ∧ LSt c.dc 16 (KeepBut c σc d.dmem (fun _ ↦ False) (InRange p n)) dr d σc d' := by
-  have L := h.after (bl' := bl) (D := fun q ↦ InRange p n q ∧ Ours c bl q) (dr := dr) he hr hdf hSi hF hr' hdf' hlow (fun q hq ↦ hq.imp_right fun hq ↦ (hp q hq).imp
+  have L := h.after (bl' := bl) (D := fun q ↦ InRange p n q ∧ Ours c bl q) (dr := dr) he hr hdf hSi hF hr' hdf' hbp' hlow (fun q hq ↦ hq.imp_right fun hq ↦ (hp q hq).imp
     (fun ⟨ab, hab, j, hj, _, h1, h2, e⟩ ↦ ⟨ab, hab, j, hj, h1, h2, e⟩) fun h' ↦ ⟨hq, h'⟩) (fun _ hq ↦ hq.2) (fun _ hq ↦ hq.elim) (fun _ hb ↦ .inl hb) (fun _ hb ↦ .inl hb)
     (fun b hb ↦ ⟨(h.blocks b hb).1, .inl hb⟩) h.blApart
   exact ⟨L.1, L.2.sub fun q hq ↦ ⟨hq.1, id, fun h' ↦ hq.2.2 h'.1⟩⟩
@@ -169,17 +169,28 @@ public section
 
 variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState} {Si : Nat} {R : MachineState → Prop}
 
+/-- **A call of `malloc`** of `n` bytes, with the block's alignment. -/
+theorem LRun.mallocA (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
+    (hpc : st.pc = Kraken.label! "malloc") {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
+    (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data →
+      (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ MallocAligned n (reg st'.data .rax)) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨hpre, hcr, -⟩ := h.callPre he hr hdf hSi
+  have hrun := hmal σc st.data ⟨hpre, by omega, hcr⟩
+  rw [← hpc] at hrun
+  refine Eventually.bind hrun fun st' ⟨h1, h2, ⟨σ', hpost, ha, hh⟩, h4⟩ ↦ ?_
+  have h3 := Skip.saved_own hpost
+  obtain ⟨a1, a2, a3⟩ := h.alloc he hr hdf hSi (Skip.Frame.of_post hpost hh) h2 h4 (h3.1 .rbp rfl) (List.mem_singleton_self _) fun q hq ↦ .inl hq
+  rw [hn] at ha
+  exact cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (ha.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun h ↦ ⟨a3 _ _ h.1 h.2.1 h.2.2.2, h.2.2.1⟩)
+
 /-- **A call of `malloc`** of `n` bytes. -/
 theorem LRun.malloc (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "malloc") {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data →
       (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
-  obtain ⟨hpre, hcr, -⟩ := h.callPre he hr hdf hSi
-  refine Skip.malloc_call hmal hpc hpre (by omega) hcr fun st' σ' h1 h2 h3 h4 hF hres ↦ ?_
-  obtain ⟨a1, a2, a3⟩ := h.alloc he hr hdf hSi hF h2 h4 (List.mem_singleton_self _) fun q hq ↦ .inl hq
-  rw [hn] at hres
-  exact cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (hres.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun h ↦ a3 _ _ h.1 h.2.1 h.2.2)
+    Eventually (step1 Host.exe) R st :=
+  h.mallocA hmal hSi he hr hdf hpc hn hpos fun st' σ' h1 h2 h3 h4 ↦ cont st' σ' h1 h2 h3 (h4.imp_right And.left)
 
 /-- **A call of `calloc`** of `n` bytes: the new block's are zero. -/
 theorem LRun.calloc (hca : CallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
@@ -190,7 +201,7 @@ theorem LRun.calloc (hca : CallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c)
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hpre, hcr, -⟩ := h.callPre he hr hdf hSi
   refine Skip.calloc_call hca hpc hpre (by omega) hcr fun st' σ' h1 h2 h3 h4 hF hres ↦ ?_
-  obtain ⟨a1, a2, a3⟩ := h.alloc he hr hdf hSi hF h2 h4 (List.mem_singleton_self _) fun q hq ↦ .inl hq
+  obtain ⟨a1, a2, a3⟩ := h.alloc he hr hdf hSi hF h2 h4 (h3.1 .rbp rfl) (List.mem_singleton_self _) fun q hq ↦ .inl hq
   rw [hn] at hres
   exact cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (hres.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun h ↦ ⟨a3 _ _ h.1 h.2.1 h.2.2.2, h.2.2.1⟩)
 
@@ -221,7 +232,7 @@ theorem LRun.memalign (hpm : PosixMemalignSpec c.rt Si) (hSi : Fits c Si) (he : 
     (by rw [hdi]; exact L.gotFrame (by omega)) (by omega) fun st' σ' h1 h2 h3 h4 hF hres ↦ ?_
   rw [hdi] at hF hres
   rw [hn] at hres
-  obtain ⟨a1, a2, a3⟩ := h.alloc (dr := [(0, 16), (o, o + 8)]) he hr hdf hSi hF h2 h4 (List.mem_cons_self ..) fun q hq ↦ hq.imp_right fun hq ↦ by
+  obtain ⟨a1, a2, a3⟩ := h.alloc (dr := [(0, 16), (o, o + 8)]) he hr hdf hSi hF h2 h4 (h3.1 .rbp rfl) (List.mem_cons_self ..) fun q hq ↦ hq.imp_right fun hq ↦ by
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
     exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, Prove.add_add_ofNat _ _ _⟩
   refine cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (hres.symm.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun ⟨h0, q, hw, hH, hq, hl⟩ ↦ ⟨h0, q, hw, hq, a3 _ _ ?_ hH hl⟩)
@@ -245,7 +256,7 @@ theorem LRun.free (hfree : FreeSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (
     · exact .inl (by rw [hl]; exact (List.mem_erase_of_ne hxb).mpr hx)
   have hbl : ∀ x ∈ bl', x ∈ σ'.live ∧ (x ∈ bl ∨ ∀ p, InRange x.1 x.2 p → Born σc st.data.dmem p ∨ InRange b.1 b.2 p) := fun x hx ↦
     ⟨by rw [hl]; exact (List.mem_erase_of_ne (a := x) (b := b) fun e ↦ hnb (by rw [← e]; exact hx)).mpr (h.blocks x (hsub.subset hx)).1, .inl (hsub.subset hx)⟩
-  obtain ⟨a1, a2⟩ := h.after (D := fun _ ↦ False) (bl' := bl') he hr hdf hSi (Skip.Frame.of_base hF hhk) h2 h4 (List.mem_singleton_self _) (fun q hq ↦ .inl hq) (fun _ hq ↦ hq.elim)
+  obtain ⟨a1, a2⟩ := h.after (D := fun _ ↦ False) (bl' := bl') he hr hdf hSi (Skip.Frame.of_base hF hhk) h2 h4 (h3 .rbp rfl) (List.mem_singleton_self _) (fun q hq ↦ .inl hq) (fun _ hq ↦ hq.elim)
     (fun q hq ↦ ⟨b, hb, hq⟩) hlv (fun x hx ↦ .inl (List.mem_of_mem_erase (by rw [← show σ'.live = σc.live.erase b from hl]; exact hx))) hbl (h.blApart.sublist hsub)
   exact cont st' σ' h1 h3 a1 a2
 
@@ -267,7 +278,7 @@ theorem LRun.memset (hms : MemsetSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c)
   · exact fun i hi ↦ (ok i hi).2.1
   · exact fun i hi ho ↦ (ok i hi).1 (.inl ho)
   · exact fun l hl i hi hin ↦ (h.dst_ok he hr hdf hSi (hp _ hin)).2.2 l hl i hi rfl
-  · obtain ⟨a1, a2⟩ := h.filled he hr hdf hSi hp hlow h2 h4 hF
+  · obtain ⟨a1, a2⟩ := h.filled he hr hdf hSi hp hlow h2 h4 (h3 .rbp rfl) hF
     exact cont st' h1 h3 a1 a2 hb
 
 /-- **A call of `memcpy`** of `n` bytes from `s` to `p`. -/
@@ -292,7 +303,7 @@ theorem LRun.memcpy (hmc : MemcpySpec c.rt Si) (hSi : Fits c Si) (he : LEntry c)
   · exact fun i hi ↦ (ok i hi).2.1
   · exact fun i hi ho ↦ (ok i hi).1 (.inl ho)
   · exact fun l hl i hi hin ↦ (h.dst_ok he hr hdf hSi (hp _ hin)).2.2 l hl i hi rfl
-  · obtain ⟨a1, a2⟩ := h.filled he hr hdf hSi hp hlow h2 h4 hF
+  · obtain ⟨a1, a2⟩ := h.filled he hr hdf hSi hp hlow h2 h4 (h3 .rbp rfl) hF
     exact cont st' h1 h3 a1 a2 hb
 
 end
