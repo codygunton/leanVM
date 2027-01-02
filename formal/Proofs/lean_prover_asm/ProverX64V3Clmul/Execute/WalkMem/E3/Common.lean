@@ -131,7 +131,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.slot_kept (h : On c s L m) {e
 /-! ## A leaf's writes -/
 
 /-- The bytes a leaf may have written: the ranges `lim` of the walk's regions. -/
-def LeafW [Host] (c : Ctx) (m : MachineData) (ex : List Region) (ro : List Nat)
+def LeafW (c : Ctx) (m : MachineData) (ex : List Region) (ro : List Nat)
     (ret : BitVec 64) (lim : List (Nat × Nat × Nat)) (p : BitVec 64) : Prop :=
   ∃ q ∈ lim, ∃ b sz, (c.env m ex ro ret).regions[q.1]? = some (b, sz) ∧
     b.toNat + q.2.1 ≤ p.toNat ∧ p.toNat < b.toNat + q.2.2
@@ -676,7 +676,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : O
 
 /-- **A later machine matches `handlerS`** (`On.handler_match`): from the loop at `m`, at `m'`
 with RSP `R` and the fixed locals kept. -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.handler_match_at [Host] (h : On c s L m)
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.handler_match_at (h : On c s L m)
     {m' : MachineData} (hrsp : rspOf m' = c.R) (hsl : KeepsSlots c m m') {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     {regs : List (Reg64 × Sym)} {ws : List Write} {al : List (Sym × Nat × Int)}
     {labs : List (Label × Nat)} {bd : List (Sym × Nat)}

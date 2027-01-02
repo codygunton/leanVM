@@ -383,11 +383,11 @@ theorem post_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS 
   have hp0 := hW.ps0
   have hnl := hW.cwn.1
   refine At2.walk hp hA (cuts := cutsW) (jt := jtW) wPost ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_,
+  refine ⟨fun st1 ⟨hm, hc1, hpc⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_,
     trivial⟩
   · exact .done _ (.inl (.of_raw hpc.1 (by
       rw [show reg st1.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
-      decide)))
+      decide) (hcase.resolve_right fun h => h.1 ((zero_test (.var 24) hc1.1).mp rfl)).2.2))
   · have h0 : g 21 = 0 := (zero_test (.var 21) hc1.1).mp rfl
     have := congrArg BitVec.toNat (h21.symm.trans h0)
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), show (0 : BitVec 64).toNat = 0 from rfl] at this

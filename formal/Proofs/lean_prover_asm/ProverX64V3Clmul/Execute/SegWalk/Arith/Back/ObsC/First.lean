@@ -31,26 +31,26 @@ open ProverAsm.Model.Execute (maxCells)
 @[expose] public section
 
 /-- At `C0` (4576): `GhC`, `MulMid` at the entry's machine. -/
-def QC0 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QC0 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhC r g ∧ MulMid r.c r.aa r.ab r.ac r.s d
 
 /-- At `P1` (4590): `c` in the first own range, its page in range, region 2 the page table's
 slot; the first own range's bounds in ghosts 40, 41. -/
-def QP1 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QP1 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhC r g ∧ MulMid r.c r.aa r.ab r.ac r.s d ∧ r.s.own r.ac = true ∧ r.ac / 65536 < r.c.n ∧
     g 60 = r.c.pgt + BitVec.ofNat 64 (8 * (r.ac / 65536)) ∧
     g 40 = BitVec.ofNat 64 r.s.seg.own.1.1 ∧ g 41 = BitVec.ofNat 64 r.s.seg.own.1.2
 
 /-- At `P2` (5243): `c` in the second own range, not the first, its page in range, region 2 the
 page table's slot, BL zero (own). -/
-def QP2 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QP2 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhC r g ∧ MulMid r.c r.aa r.ab r.ac r.s d ∧ r.s.own r.ac = true ∧
     inRange r.s.seg.own.1 r.ac = false ∧ r.ac / 65536 < r.c.n ∧
     g 60 = r.c.pgt + BitVec.ofNat 64 (8 * (r.ac / 65536)) ∧ g 70 = r.c.pgt ∧
     low .W8 (g 65) = 0#8
 
 /-- At `KO` (4932), after `over(c)`: `ObsAB.QO` at `c`, `ac` in ghost 58, `c` not own, BL one. -/
-def QKO [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QKO [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   QO r r.s r.ac g d ∧ g 58 = BitVec.ofNat 64 r.ac ∧ r.s.own r.ac = false ∧ low .W8 (g 65) = 1#8
 
 end

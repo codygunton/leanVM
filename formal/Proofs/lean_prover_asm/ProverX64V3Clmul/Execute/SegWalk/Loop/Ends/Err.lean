@@ -116,7 +116,7 @@ public section
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {me : MachineData} {E : RunCfg}
 
 /-- `free`'s address. -/
-abbrev freeAddr [Host] : BitVec 64 := (Kraken.label! "free").toBitVec
+abbrev freeAddr : BitVec 64 := (Kraken.label! "free").toBitVec
 
 /-- **Group `g` of the frees**, from its head to the next, its blocks given back, R15 `free`'s
 address throughout. -/

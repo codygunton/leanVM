@@ -25,11 +25,11 @@ open ProverAsm.Model.Execute (Cell CellState)
 @[expose] public section
 
 /-- At `E2` (6287): `a` outside the first own range. -/
-def QE2 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QE2 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac r.s d ∧ inRange r.s.seg.own.1 r.aa = false
 
 /-- At `PA2` (6971): `a` own (second range), its page in range, region 2 its slot, BL `0`. -/
-def QPA2 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QPA2 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac r.s d ∧ r.s.own r.aa = true ∧ r.aa / 65536 < r.c.n ∧
     g 60 = r.c.pgt + BitVec.ofNat 64 (8 * (r.aa / 65536)) ∧ low .W8 (g 65) = 0#8
 
@@ -41,7 +41,7 @@ def QC [Host] (r : PC) (s0 : SegMem GPow) (x : Nat) (g : Nat → BitVec 64)
     low .W8 (g 65) = (if !(s0.own x) then 1#8 else 0#8) ∧ CellIn r s0 x d (g 63)
 
 /-- After `over(aa)` (`OA`, 6299): `QO`, BL `1`, `a` not own. -/
-def QOA [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QOA [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   QO r r.s r.aa g d ∧ low .W8 (g 65) = 1#8 ∧ r.s.own r.aa = false
 
 end

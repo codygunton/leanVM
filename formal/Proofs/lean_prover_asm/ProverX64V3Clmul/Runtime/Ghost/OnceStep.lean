@@ -114,7 +114,7 @@ inductive OnceStep [Host] (O : OnceCell) (F : List (BitVec 64 × Nat)) (rt : Run
           (WordAt dv O.a 4 0 → ∀ hs d', Came O S tb R W m (fun _ ↦ False) g.data.dmem d' hs → mid ⟨{ g'.data with dmem := d' }, g'.pc⟩))
   | call (closed : ¬ WordAt g.data.dmem O.a 4 0) {S' : Nat} {f : Int64} (entry : GEntry O rt S S' R W m f g)
       (begin : ∀ g1, GBegun O S' f g g1 →
-        Eventually (ClaimStep rt S tb (fun q ↦ R q ∨ O.V q) (fun q ↦ W q ∨ O.V q) (fun q ↦ InRange O.a 4 q ∨ O.Z q) F m) (fun g2 ↦ (AtAllocFailure g2 ∧ AbortStop g2 ∧ mid g2) ∨
+        Eventually (ClaimStep rt S tb (fun q ↦ R q ∨ O.V q) (fun q ↦ W q ∨ O.V q) (fun q ↦ InRange O.a 4 q ∨ O.Z q) F m) (fun g2 ↦ (AtAllocFailure g2 ∧ (AbortStop g2 ∧ Host.refuses) ∧ mid g2) ∨
           ∃ hs, GRet O F S tb R W m g g1 g2 hs ∧ ∀ g3, GPub O S' g g2 g3 hs → mid g3) g1)
       (done : ∀ hs g3, GDone O S S' tb R W m g g3 hs → mid g3)
 
@@ -582,7 +582,7 @@ theorem once_go (hO : O.Ok S R W m) (hst : ∀ st, AtAllocFailure st → AbortSt
           rcases hq with ⟨⟨l, hl, he⟩, ha, -⟩ | ⟨hs', hr, hpub⟩
           · refine ⟨0, ?_⟩
             rw [OnceGo]
-            exact .done _ (.inl (hst _ ⟨l, hl, os2.sim.pc.trans he⟩ (ha.of_eq os2.sim.pc (by rw [os2.sim.data]))))
+            exact .done _ (.inl (hst _ ⟨l, hl, os2.sim.pc.trans he⟩ ⟨ha.1.of_eq os2.sim.pc (by rw [os2.sim.data]), ha.2⟩))
           · obtain ⟨K3, hK3⟩ := all MachineState state_bdd (fun a ↦ OncePub O S (RdF R F) W m bs2 hs' ⟨S', st.data, x.1.data⟩ st2 a)
               (fun a ↦ (bs2.filter fun b ↦ decide (b ∉ hs'), .seen hs', a)) fun a ha ↦ by
                 obtain ⟨d3, gp, os3⟩ := hs.pub hO entry hb os2 hr ha

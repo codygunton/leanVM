@@ -35,7 +35,7 @@ structure Inv (y : Layout) (d : DataMem) : Prop where
   sep : ∀ q, InRange y.buf (24 * y.N) q → ¬ RdG y q
 
 /-- The four instances of `fold_group`, placed in the host. -/
-def FoldsPlaced [Host] : Prop := ∀ N ∈ FoldGroup.chunkCounts, ∃ k, PlacedN N k
+def FoldsPlaced : Prop := ∀ N ∈ FoldGroup.chunkCounts, ∃ k, PlacedN N k
 
 /-- The trampoline's stack: its frame, `fold_group`'s largest and the runtime's. -/
 def stackRoom (L : Lay) (budget S : Nat) : Prop := fsz L + (FoldGroup.frame 64 + budget) ≤ S
@@ -47,7 +47,8 @@ public section
 variable [Host]
 
 /-- Every step of the code within `Rd` and `Wr` is one of a claim's segment. -/
-theorem liftIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) : Lift (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+theorem liftIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) : Lift (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr :=
+  fun _ P h ↦ .step _ P (.inl (step1Acc_iff.mp h)) fun _ h ↦ .done _ h
 
 /-- `memset` in a claim's segment. -/
 theorem memsetIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) {S : Nat} (hS : rt.budget ≤ S) : MemsetR (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr S := by
