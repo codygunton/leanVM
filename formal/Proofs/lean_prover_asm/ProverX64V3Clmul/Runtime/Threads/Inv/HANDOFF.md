@@ -369,7 +369,7 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## Measured
 
-`Inv/`: 11,535 lines (after the guarded read-only bytes).
+`Inv/`: 11,552 lines (after the guarded read-only bytes and `smv_x64`).
 
 `Inv/`: 11,359 lines (after the read-only class).
 
