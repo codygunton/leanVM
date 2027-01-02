@@ -416,7 +416,7 @@ theorem enter (h : SkPre rt S σ logN m) (hS : 64 ≤ S) :
 
 omit [Host] in
 /-- The values, as the contract has them. -/
-theorem ks_of {n : Nat} {p : BitVec 64} {d : MachineData} (h : Has (n + 1) sk p d) (hw : NoWrap p (8 * (n + 1))) (hm : Mapped d.dmem p (8 * (n + 1))) (hn : n < 64) :
+theorem ks_of {n : Nat} {p : BitVec 64} {d : MachineData} (h : Has (n + 1) sk p d) (hw : NoWrap p (8 * (n + 1))) (hm : Mapped d.dmem p (8 * (n + 1))) :
     KsAt d.dmem p (ProverAsm.Model.Whir.Induce.evalSkAtVks n).toList := by
   have hu := Has.usizes h hm hw
   have key := ProverAsm.Commit.X64.Keep.ksAt_ofFn (R := n + 1) (c := 1) (d := d.dmem) (a := p) (f := fun r _ ↦ ProverAsm.Model.Whir.Induce.vanAt r (ProverAsm.Model.Whir.Induce.basisK r))
@@ -477,7 +477,7 @@ theorem sk_spec (hp : Placed code k) {Sm Ss Sf : Nat} (hmal : MallocSpec rt Sm) 
       have := hU' h.w0 (show n + 1 < 2 ^ 64 by omega)
       rwa [BitVec.add_zero] at this
     refine ⟨σ', sp, h1, h2', h3', h4' _ hmem, ⟨⟨n + 1, w0, hU' h.w1 sp.isLt, by rw [hl]; exact hU' h.w2 (show n + 1 < 2 ^ 64 by omega), by rw [hl], by omega, hsz.2.2.1, h.al8⟩, ?_⟩, w0, h.hp.2⟩
-    exact ks_of h.has (h.hp.noWrap hmem) (fun i hi ↦ (h.hp.byte hmem (inRange_lt hi)).1) (by omega)
+    exact ks_of h.has (h.hp.noWrap hmem) (fun i hi ↦ (h.hp.byte hmem (inRange_lt hi)).1)
   · exact .inr (lib (i := 12) (by decide +kernel) h)
   · exact .inr (lib (i := 28) (by decide +kernel) h)
 
