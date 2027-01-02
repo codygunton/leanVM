@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The last eight challenges, `g`. -/
 abbrev gsC (sponge : Sponge) : List E := (ch16 sponge).drop 8

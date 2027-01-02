@@ -132,7 +132,7 @@ theorem leaves_go (hp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.BuildLeavesCl
     refine (hs.rd q (.inr (.inl hq))).trans ((q5 q hq).trans ?_)
     obtain ⟨t, h1, h2, hw⟩ := hq
     exact foldl_in hlf _ g m.dmem ⟨t, mem_claim.mpr ⟨h1, h2⟩, hw⟩
-  · have := FailAt.lift (calls := leafCalls kf) fillSite_mem hs hfail fun _ _ h ↦ h
+  · have := FailAt.lift (calls := leafCalls kf) fillSite_mem hs hfail (fun _ _ h ↦ h) fun _ h ↦ h.elim (·.2.2) (·.2)
     rw [eR] at this
     exact this.monoR fun _ h ↦ .inl h
 

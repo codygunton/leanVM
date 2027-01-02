@@ -28,9 +28,10 @@ omit [Host] in
 /-- What a segment's fixups read (`SegFixupsReads`): the outputs and the bytes `sb`. -/
 def FixSegs (sb : BitVec 64 → Prop) (q : BitVec 64) : Prop := InRange F.base (584 * F.L) q ∨ sb q
 
+omit [Host] in
 /-- What the fixups read besides the environment's words: the outputs, the bytes `sb` (the fixups' buffers, the overlays' tables, the rows'
 chunk entries), the trampoline's jump table. -/
-def FixReads (sb : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+def FixReads [Kraken.Labels] (sb : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   InRange F.base (584 * F.L) q ∨ sb q ∨ InRange (addrOf fixupsJT) 24 q
 
 omit [Host] in

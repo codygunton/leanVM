@@ -28,10 +28,10 @@ theorem eventually_ghost {exe : Executable} {Rd₀ Wr₀ Rd Wr : BitVec 64 → P
 variable [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData}
 
 /-- **The stop after a failed call**, in the machine: from a state that the ghost run's state at the failed call's return stands for, the code alone runs to the
-call's exit, within the claim's bytes. `hx`: the exit reads the program counter and the registers. -/
+call's exit, within the claim's bytes. `hx`: the exit reads the program counter and the registers; `hE`: it has the cause. -/
 theorem FailAt.lift {calls : List LibSite} {s : LibSite} (hs : s ∈ calls) {g st : MachineState} {bs : List (BitVec 64 × Nat)}
     (hsim : Sim S tb R W (fun _ ↦ False) m g st (bs ++ [])) (h : FailAt (claimCfg rt S tb R W m) s g)
-    (hx : ∀ (st : MachineState) (d : DataMem), s.exit ⟨{ st.data with dmem := d }, st.pc⟩ → s.exit st) :
+    (hx : ∀ (st : MachineState) (d : DataMem), s.exit ⟨{ st.data with dmem := d }, st.pc⟩ → s.exit st) (hE : ∀ st, s.exit st → Host.refuses) :
     Eventually (RunStepIn Host.exe rt.loose (AllocRd S (fun q ↦ R q ∨ InWords [] q) W m bs) (AllocWr S W m bs)) (ClaimNull calls) st := by
   obtain ⟨gd, gpc⟩ := g
   obtain ⟨sd, spc⟩ := st
@@ -42,7 +42,8 @@ theorem FailAt.lift {calls : List LibSite} {s : LibSite} (hs : s ∈ calls) {g s
   generalize sd.dmem = d at hd
   subst hd
   have hrun := eventually_ghost h.run d hsim.pair
-  have := ClaimNull.of_run (st := ⟨{ gd with dmem := d }, spc⟩) hs h.pc h.fails (hrun.monoR fun st ⟨_, _, h⟩ ↦ hx st _ h)
+  have := (eventually_reachesAcc (hrun.monoR fun st ⟨_, _, h⟩ ↦ hx st _ h)).monoR fun st' ⟨he, hr⟩ ↦
+    (⟨s, hs, ⟨{ gd with dmem := d }, spc⟩, h.pc, h.fails, hr, he, hE st' he⟩ : ClaimNull calls st')
   exact Eventually.of_imp (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) this
 
 /-- **The end of a walk goes on** to a stop or to another end. -/
