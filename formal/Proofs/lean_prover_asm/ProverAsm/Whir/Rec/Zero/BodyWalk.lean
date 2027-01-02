@@ -13,6 +13,7 @@ import ProverAsm.Heavy
 - `Bd`: what the cut keeps, said of the state with `IN_TASK` cleared. `bd_of`, `Bd.out`: in and out.
 - `BdStay`: what a step leaves as it was: the frame outside the ranges `L`, the blocks `bs`, the `ProverState`.
 - `bd_leaf`, `bd_walk`: a walk of the body, which may write its frame, `IN_TASK` and the blocks `wr`.
+- `ck_walk`: the same with `IN_TASK` clear.
 - `Bd.frame`, `Bd.seen`: regions of a template.
 -/
 
@@ -218,9 +219,33 @@ theorem bd_walk {code : List Directive} (hpl : Placed code k) (h : Bd rt S σ T 
     (allOf_of_forall fun lf hlf st' hl hr' ↦ mem_of_allOf cont hlf st' hl hr' fun lim hsp ho hwn hlim ↦ ?_)
   exact bd_leaf H hS hAr h hF (tmpl_wf H hAr hS hfm hrs hr hp) (by rw [hrs]; rfl) hl hwr hsp ho hwn hlim
 
+/-- **A walk of the body with `IN_TASK` clear**: as `bd_walk`, for a walk that does not write `IN_TASK`. `K` gives a leaf's facts from the ranges that it writes. -/
+theorem ck_walk {code : List Directive} (hpl : Placed code k) (h : CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ' lines own st.data) (hF : 48 ≤ F) (wr : List (BitVec 64 × Nat)) (hwr : ∀ b ∈ wr, b ∈ own)
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hv : ∀ p ∈ A.vregs, VecOk (A.envAt k g st.data) p.2 (st.data.zmms.get512 p.1)) (hbd : ∀ p ∈ A.bounds, (p.1.eval (A.envAt k g st.data)).toNat < p.2)
+    (hrs : A.regions g = frameReg m0 F 8 :: rs) (hr : ∀ r ∈ rs, Seen S m0 8 st.data.dmem r) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hpc : st.pc = Host.addrOf (k + A.i))
+    (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
+    (hwords : ∀ w ∈ A.words, WordAt st.data.dmem ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k g st.data)).toNat)
+    (hlab : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
+    (hal : ∀ p ∈ A.aliases, p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) (hs : Reaches s0 st) {R : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Reaches s0 st' →
+      (∀ {o f' : Nat} (lim : List (Nat × Nat × Nat)), lf.S.reg .rsp = some (.ptr 0 (o : Int)) → o + f' = F + 8 → writesWithin lf.S lim = true →
+        (∀ p ∈ lim, (p.1 = 0 ∧ p.2.2 + 40 ≤ F) ∨ (p.1 ≠ 0 ∧ ∀ b n, (A.regions g)[p.1]? = some (b, n) → p.2.2 ≤ n ∧ ∃ b' ∈ wr, ∀ q, InRange b n q → InRange b'.1 b'.2 q)) →
+        CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ' lines own st'.data ∧ BdStay m0 F ps (frOf lim) (own.filter (· ∉ wr)) st.data.dmem st'.data.dmem ∧
+          ∀ q, ¬ scratchRet m0 S q → (∀ p ∈ lim, p.1 ≠ 0 → ∀ b n, (A.regions g)[p.1]? = some (b, n) → ¬ InRange b n q) → st'.data.dmem.get? q = st.data.dmem.get? q) →
+      Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st := by
+  refine bd_walk H hS hAr hpl (bd_of H hS hF h) hF wr hwr hw hv hbd hrs hr hp hpc hregs hwords hlab hal hret hs (allOf_of_forall fun lf hlf st' hl hr' K ↦ mem_of_allOf cont hlf st' hl hr' fun lim hsp ho hwn hlim ↦ ?_)
+  obtain ⟨b1, b2, b3⟩ := K lim hsp ho hwn fun p hp ↦ (hlim p hp).imp_right fun ⟨h1, h2⟩ ↦ ⟨h1, fun b n hb ↦ ⟨(h2 b n hb).1, .inr (h2 b n hb).2⟩⟩
+  refine ⟨b1.out H hS hF ((b3 _ H.taskOff.1 fun p hp hp0 b n hb hq ↦ ?_).trans (task_zero h.inTask)), b2, b3⟩
+  rcases hlim p hp with ⟨h1, -⟩ | ⟨-, h2⟩
+  · exact hp0 h1
+  · obtain ⟨-, b', hb', h3⟩ := h2 b n hb
+    exact h.own_task H (hwr b' hb') (h3 _ hq)
+
 end
 
 #guard_axioms bd_walk
+#guard_axioms ck_walk
 
 end
 
