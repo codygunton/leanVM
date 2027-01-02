@@ -1571,8 +1571,26 @@ Every Threads module of `/tmp/tp41-mods` (`tp39-mods` with `Pool.Phase0`) built;
 - **`Pool/Phase0.lean`**: thread 0's phase `Phase0 s (n 0) e₀ b` (`site_feet`'s `Q`; `site0_q`'s `hQj`, `hQ0` by
   `Phase0.th`, `phase0_zero`); `phase0_q` (`site_feet`'s `hQ`), `phase0_in` (`h0Q`), `phase0_out` (out of the phase
   and of `drain`, before `b`, thread 0 is before `s`: `hmem0`, `h0o` asked of the opening's tail and before only).
-- **Stopped by Cody's order**: examples first (`drafts/live/EXAMPLES-TWO-THREADS.tsv`): `WindowThm`'s premises at both
-  instances, `site_feet`'s, `DrainEnds`' together at `T = 2`; no proof of `WindowThm` goes on before.
+- **The window's horizon** (`dc57b98cd0`; `drafts/live/WINDOW-HORIZONS.md`, the list): `WinHz` (up to thread 0's
+  first `out`, before any stop since `w`); `WinSetup … Hz`'s moment fields guarded by `Hz m`, `refused` is
+  `RefusedIn … Hz`; the start facts of the window's moments moved from `WinStart` to `WinRely … St w Hz`
+  (`StartInH`): a window's end can not give facts of the next window's moments. `Pool/HorizonTests.lean`: two
+  concrete runs (a store after `out`, a worker at a stop) where the old premise fails and the limited one holds.
+- **`siteLg` and `hlive` bounded** (`eef9e77e0d`): `drain`'s bounded theorems and the site forms ask the library's
+  states up to their horizon (`run_upto_le`, `step_upto_le`); `site_feet`'s `hlive` is split, the dispatch's bytes
+  live up to `b` only (false past `out`: a later job frees them), the pool's over the run (`hlivP`).
+- **Example (c)** (`e633e2089e`, `b4a2e85c76`): `Threads/DrainEndsEx.lean` (`threadsAt_noSpawn`, `exL`, `exS`,
+  `drainEnds_premises_of`) and `ProverAsm/P03/DrainEndsEx.lean` (`drainEnds_premises_recorded`, closed at the
+  recorded host, in `ProverAsmP03`'s globs; build `+ProverAsm.P03.DrainEndsEx` after
+  `scripts/p03record/build.sh --generate-only`). `Spawn` never answers until the `Spawn` slot change (agreed,
+  after the start line's landing: `Spawn` returns `Option (Nat × Thr)`, `SpawnOk` `j < T ∧ t.tb = (L.tls j).1`,
+  with the scan gate and `SETUP-OWED.md` conditions; the diff to Main first).
+- **Left, in order**: the internal limits (about 150 sites: `∀ m, Mapped …`, `hok`, `WordsOff`/`WorkerHyp.lw`,
+  `xown`, `RefusedOff`, `ParkFeet`'s `hok`/`hlibA`/`hcown`, `hlivP`: each bounded by its lemma's horizon, so the
+  limited `WinSetup` can feed `site_feet`); after the start line's landing: merge (drop `Run.after` from
+  `Carry.lean`, import `Start.After`; replace `startOff_of_safe`/`startIn_of_safe`'s temporary `hstop` by the
+  `NoStopBefore` bound; `LibOffProg` → `LibOffInstr` in Pool's users), then the `Spawn` slot change; then the
+  window theorem's proof. Tell `WindowExample` of every `WindowThm`/`WinSetup`/`WinStart` name change.
 
 ## Step 2, forty-first part (worker `ThreadPool40`, branch `a-threads3`; the workers' part of `WinStart` at `out`)
 
