@@ -91,7 +91,7 @@ theorem recDrainSpecTo {Stp : MachineState → Prop} (hp : Placed code k)
   intro _ c hcl σ lines m hm
   obtain ⟨hcp, -, hrta, hts, hoffr⟩ := hm
   let P : Prm := ⟨T, data, v, rc, mc, pv, ev, cell, base, pp, ep, p, eq⟩
-  have hpre : Pre rt S P c σ m :=
+  have hpre : Pre S P c σ m :=
     ⟨hcp.1, hcp.2.1, hcp.2.2.1, hcp.2.2.2.1, hcp.2.2.2.2.2.1, hcp.2.2.2.2.2.2.1, inv_of hcp.2.2.2.2.2.2.2.1 _,
       ProverAsm.Runtime.CallRule.of hcp.2.2.2.2.1 hcp.2.2.2.2.2.2.2.2.2, fun q hq => (hoffr q hq).1, hcl.1, hcl.2.1, hcl.2.2,
       fun q hq => (hoffr q (hq.imp_left fun h => .inr (.inr (.inr (.inl h))))).2.1⟩
@@ -99,7 +99,7 @@ theorem recDrainSpecTo {Stp : MachineState → Prop} (hp : Placed code k)
   have hl : Kraken.label! recDrainLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   show Eventually (step1 Host.exe) _ ({ data := m, pc := Kraken.label! recDrainLabel } : MachineState)
   rw [hl, Nat.add_zero]
-  refine Eventually.bind (entry_step hp runs_step1 hpre hS) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (entry_step (rt := rt) hp runs_step1 hpre hS) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (pre_step hp hplt htls hcell hSr hpre hrta hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (post_step hp runs_step1 hpre hS hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (loops_end hp runs_step1 hpre hS hA) fun st ⟨g, hA⟩ => ?_

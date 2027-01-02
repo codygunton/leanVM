@@ -184,21 +184,21 @@ def eQ0 (s p : Nat) : List Ed :=
     .to (L p) A (cR s p) [] [(odd, false), (.not lt10, false), (is2, false)] [(22, 0, 16)] sw]
 
 /-- To the first step of a word down, from the place `q`: the free place is the second word, or not. -/
-def toIns (s p : Nat) (A : Cut2) (C : Bool → Cut2) (q w u : Sym) (cs : List (SBool × Bool)) (lim : List (Nat × Nat × Nat)) (x : SState → Bool) : Ed :=
+def toIns (p : Nat) (A : Cut2) (C : Bool → Cut2) (q w u : Sym) (cs : List (SBool × Bool)) (lim : List (Nat × Nat × Nat)) (x : SState → Bool) : Ed :=
   Ed.and (.to (L p) A (C true) [(61, q), (63, w), (64, u), (57, v 52)] cs lim x) (.to (L p) A (C false) [(61, q), (63, w), (64, u), (57, addS q (.lit (2 ^ 64 - 16)))] cs lim x)
 def eQ1 (s p : Nat) : List Ed :=
-  [.to (L p) (cQ1 s p) (cQ3 s p) [(57, v 59)] [(.not lt10, true)], toIns s p (cQ1 s p) (fun z ↦ cQ2 z s p) (v 59) ld8 ld0 [(.not lt10, false)] [] fun _ ↦ true]
+  [.to (L p) (cQ1 s p) (cQ3 s p) [(57, v 59)] [(.not lt10, true)], toIns p (cQ1 s p) (fun z ↦ cQ2 z s p) (v 59) ld8 ld0 [(.not lt10, false)] [] fun _ ↦ true]
 def backS : Sym := addS (v 61) (.lit (2 ^ 64 - 8))
 def atTop : SBool := eqS backS (v 52)
 /-- The steps of a word down, to the cut `B` after it. -/
 def dIns (z : Bool) : List (SBool × Bool) := [(atTop, !z)]
 def eIns (z : Bool) (s p : Nat) (C : Bool → Cut2) (B : Cut2) (σ : List (Nat × Sym)) : List Ed :=
   if z then [.to (L p) (C true) B σ [(atTop, true)] [(22, 0, 16)] (stores 22 0 2 fun j ↦ if j = 0 then v 63 else v 64)]
-  else [toIns s p (C false) C backS (v 63) ld0 [(atTop, false), (ltS (v 63) ld0, true)] [(22, 16, 24)] (stores 22 2 1 fun _ ↦ v 64),
+  else [toIns p (C false) C backS (v 63) ld0 [(atTop, false), (ltS (v 63) ld0, true)] [(22, 16, 24)] (stores 22 2 1 fun _ ↦ v 64),
     .to (L p) (C false) B σ [(atTop, false), (ltS (v 63) ld0, false)] [(22, 8, 24)] (stores 22 1 2 fun j ↦ if j = 0 then v 63 else v 64)]
 def eQ2 (z : Bool) (s p : Nat) : List Ed := eIns z s p (fun z ↦ cQ2 z s p) (cQ3 s p) [(57, v 59)]
 def eQ3 (s p : Nat) : List Ed :=
-  [.to (L p) (cQ3 s p) (cQ5 s p) [] [(.not lt10, true)], toIns s p (cQ3 s p) (fun z ↦ cQ4 z s p) (pl (v 59) 8) ld8 ld0 [(.not lt10, false)] [] fun _ ↦ true]
+  [.to (L p) (cQ3 s p) (cQ5 s p) [] [(.not lt10, true)], toIns p (cQ3 s p) (fun z ↦ cQ4 z s p) (pl (v 59) 8) ld8 ld0 [(.not lt10, false)] [] fun _ ↦ true]
 def eQ4 (z : Bool) (s p : Nat) : List Ed := eIns z s p (fun z ↦ cQ4 z s p) (cQ5 s p) []
 def lastQ : SBool := eqS (pl (v 59) 16) (v 66)
 def eQ5 (s p : Nat) : List Ed :=
@@ -296,7 +296,7 @@ def σM : List (Nat × Sym) := [(60, .lit 0), (61, .lit 0), (57, v 56), (59, v 5
 /-! ## The loops of a block -/
 
 /-- The bounds checks of the product's loop. -/
-def dM (b : Bool) (s : Nat) : List (SBool × Bool) :=
+def dM (s : Nat) : List (SBool × Bool) :=
   let c := v 60; let h := 3 * 2 ^ s / 4
   [(eqS (.lit (h + 1)) c, true), (eqS (.lit h) c, true)]
 def moreM (s : Nat) : SBool := .not (eqS (.lit (3 * 2 ^ s / 4)) (lp (v 60) 1))
@@ -469,7 +469,7 @@ theorem kL1 : ∀ b : Bool, ∀ s < 10, Chk (cL1 (.lit (s + 1)) s (pd b)) ([]) (
 theorem kB : ∀ b z : Bool, ∀ s < 10, Chk (cB z s (pd b)) (if z then [] else dB s) (eB z s (pd b)) := by decide +kernel
 theorem kI : ∀ b z : Bool, ∀ s < 10, Chk (cI z s (pd b)) (dI z s) (eI z s (pd b)) := by decide +kernel
 theorem kW : ∀ b z : Bool, ∀ s < 10, Chk (cW z s (pd b)) ([]) (eW z s (pd b)) := by decide +kernel
-theorem kM : ∀ b z : Bool, ∀ s < 10, 0 < s → Chk (cM z s (pd b)) (dM z s) (eM z s (pd b)) := by decide +kernel
+theorem kM : ∀ b z : Bool, ∀ s < 10, 0 < s → Chk (cM z s (pd b)) (dM s) (eM z s (pd b)) := by decide +kernel
 theorem kX : ∀ b z : Bool, ∀ s < 10, Chk (cX z s (pd b)) ([]) (eX z s (pd b)) := by decide +kernel
 theorem kO : ∀ b z : Bool, ∀ s < 10, 5 ≤ s → Chk (cO z s (pd b)) ([]) (eO z s (pd b)) := by decide +kernel
 theorem kV : ∀ b z : Bool, ∀ s < 10, 5 ≤ s → Chk (cV z s (pd b)) ([]) (eV z s (pd b)) := by decide +kernel

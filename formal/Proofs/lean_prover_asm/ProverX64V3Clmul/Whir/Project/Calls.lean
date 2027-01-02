@@ -256,7 +256,7 @@ theorem Eff.alloc (hx : Ok x) (hp : Hp x new st.data) (hr : rspOf st.data = rspO
 theorem Hp.cons (hp : Hp x new d) {p : BitVec 64} {n : Nat} (h : NewBlock x.c.S x.c.R x.c.W x.c.mc (new ++ x.old) d.dmem p n) : Hp x ((p, n) :: new) d := by
   refine { hp with blk := fun c hc ↦ ?_, sep := List.pairwise_cons.mpr ⟨fun c hc q hq hq' ↦ h.off q hq (.inr (.inr (.inr (.inr ⟨c, List.mem_append_left _ hc, hq'⟩)))), hp.sep⟩ }
   rcases List.mem_cons.mp hc with rfl | hc
-  · exact ⟨h.pos, h.size, h.ne, h.top, h.mapped, fun q hq hq' ↦ h.off q hq
+  · exact ⟨h.pos, h.size.trans (by decide), h.ne, h.top, h.mapped, fun q hq hq' ↦ h.off q hq
       (hq'.imp_right (Or.imp_right (Or.imp_right (Or.imp_right fun ⟨b, hb, h⟩ ↦ ⟨b, List.mem_append_right _ hb, h⟩))))⟩
   · exact hp.blk c hc
 

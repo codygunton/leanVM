@@ -127,6 +127,50 @@ theorem TlsGetAddrSpec.plt {Sr : Nat} {tb : BitVec 64} (htls : TlsGetAddrSpec rt
   (hplt m hm.2).bind fun _ e ↦ e ▸ htls σ m hm.1
 
 open ProverAsm.Whir.X64.FoldRows (shl64 mul64 add64 and15_toNat) in
+/-- **After the call the code's addresses are the regions'**: `WORKER_ID` is at RAX plus `@DTPOFF`, and the slot that the code computes is the worker's. -/
+theorem post_al (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {g' : Nat → BitVec 64} {d : MachineData} {tb : BitVec 64} (e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 112)
+    (e5 : g' 5 = P.data) (e18 : g' 18 = tabA) (hb' : Bases P c g') (hkr2 : KeptR σ0 S m0 P c d.dmem) (e27 : g' 27 = tb) (hcell : P.cell = tb + dtpA) :
+    ∀ q ∈ post.aliases, q.1.eval (post.envAt k g' d) = (post.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  have hbase : ∀ {i : Nat} {b : BitVec 64} {n : Nat}, i < 10 → (regs0 m0 P c)[i]? = some (b, n) → (post.envAt k g' d).base i = b := fun {i b n} hi h =>
+    Env.base_eq (n := n) (show (post.regions g')[i]? = _ by rw [regions_eq (by decide +kernel) e17 e5 e18 hb' hi, h])
+  obtain ⟨-, -, hv0, hv8, -⟩ := hpre.inv
+  obtain ⟨hnwB, -⟩ := inv_slots hpre.inv
+  have hwk := hpre.wk
+  intro q hq
+  simp only [post, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with hq | rfl | rfl
+  · exact alEnv_ok hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 q hq
+  · show BinOp.apply .add .W64 (g' 27) dtpA = _ + BitVec.ofInt 64 0
+    rw [add64, e27, hbase (i := 8) (by decide) rfl, ← hcell]; simp
+  · show BinOp.apply .add .W64 ((post.envAt k g' d).load 3 0 8)
+        (BinOp.apply .shl .W64 (BinOp.apply .mul .W64 ((post.envAt k g' d).load 8 0 8)
+          ((post.envAt k g' d).load 3 8 8)) (BitVec.ofNat 64 7)) = _ + BitVec.ofInt 64 0
+    rw [region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 3) (off := 0) (by decide)
+        (by decide) rfl (by decide) (by simpa using hv0),
+      region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 8) (off := 0) (by decide)
+        (by decide) rfl (by decide) (by simpa using hpre.num),
+      region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 3) (off := 8) (by decide)
+        (by decide) rfl (by decide) hv8,
+      hbase (i := 9) (by decide) rfl, add64, mul64, shl64 _ (by decide)]
+    unfold NoWrap slotBytes at hnwB
+    unfold Prm.slot slotAddr slotBytes
+    apply BitVec.eq_of_toNat_eq
+    have hw : c.worker < 2 ^ 57 := by omega
+    simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+    omega
+
+open ProverAsm.Whir.X64.FoldRows (and15_toNat) in
+/-- The table's alignment, as `post` says it. -/
+theorem post_bd (hpre : Pre S P c σ0 m0) {g' : Nat → BitVec 64} {d : MachineData} (e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 112)
+    (e5 : g' 5 = P.data) (e18 : g' 18 = tabA) (hb' : Bases P c g') : ∀ q ∈ post.bounds, (q.1.eval (post.envAt k g' d)).toNat < q.2 := by
+  intro q hq
+  simp only [post, List.mem_singleton] at hq
+  subst hq
+  show (BinOp.apply .and .W64 ((post.envAt k g' d).base 2 + BitVec.ofInt 64 0) (BitVec.ofNat 64 15)).toNat < 1
+  rw [and15_toNat, Env.base_eq (n := 16) (show (post.regions g')[2]? = some (tabA, 16) by rw [regions_eq (m0 := m0) (by decide +kernel) e17 e5 e18 hb' (by decide)]; rfl),
+    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, (inv_tab hpre.inv).2.1]
+  decide
+
 /-- **`__tls_get_addr`**: `WORKER_ID` at its result plus `@DTPOFF`, the worker's slot. -/
 theorem pre_step (hp : Placed code k)
     (hplt : PltJmp "__tls_get_addr") {tb : BitVec 64}
@@ -248,36 +292,8 @@ theorem pre_step (hp : Placed code k)
       · exact (hmine i hi).2.1 h
       · exact (hmine i hi).2.2 (callee_out hpre hSr hrsp h).2.2.1
       · exact h
-  · -- the aliases
-    simp only [post, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with hq | rfl | rfl
-    · exact alEnv_ok hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 q hq
-    · show BinOp.apply .add .W64 (g' 27) dtpA = _ + BitVec.ofInt 64 0
-      rw [add64, e27, hbase (i := 8) (by decide) rfl, ← hcell]; simp
-    · show BinOp.apply .add .W64 ((post.envAt k g' st2.data).load 3 0 8)
-          (BinOp.apply .shl .W64 (BinOp.apply .mul .W64 ((post.envAt k g' st2.data).load 8 0 8)
-            ((post.envAt k g' st2.data).load 3 8 8)) (BitVec.ofNat 64 7)) = _ + BitVec.ofInt 64 0
-      rw [region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 3) (off := 0) (by decide)
-          (by decide) rfl (by decide) (by simpa using hv0),
-        region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 8) (off := 0) (by decide)
-          (by decide) rfl (by decide) (by simpa using hpre.num),
-        region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 3) (off := 8) (by decide)
-          (by decide) rfl (by decide) hv8,
-        hbase (i := 9) (by decide) rfl, add64, mul64, shl64 _ (by decide)]
-      unfold NoWrap slotBytes at hnwB
-      unfold Prm.slot slotAddr slotBytes
-      apply BitVec.eq_of_toNat_eq
-      have hw : c.worker < 2 ^ 57 := by omega
-      simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-      omega
-  · -- the table's alignment
-    simp only [post, List.mem_singleton] at hq
-    subst hq
-    show (BinOp.apply .and .W64 ((post.envAt k g' st2.data).base 2 + BitVec.ofInt 64 0)
-      (BitVec.ofNat 64 15)).toNat < 1
-    rw [and15_toNat, hbase (i := 2) (by decide) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl,
-      BitVec.add_zero, (inv_tab hpre.inv).2.1]
-    decide
+  · exact post_al hpre hS e17 e5 e18 hb' hkr2 e27 hcell q hq
+  · exact post_bd hpre e17 e5 e18 hb' q hq
   · refine ⟨hdf2, ⟨σ1, fun _ => ⟨⟨hpost.inv, ⟨hpost.apart, (hrt1 h0).1.call hpost⟩, fun a h => ?_⟩,
       (hrt1 h0).2.trans hh⟩, hlive⟩, hb'⟩
     rcases hpost.owns a h with h | h | h
