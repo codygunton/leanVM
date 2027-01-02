@@ -96,8 +96,34 @@ def zeroSums : ℕ → F192Unreduced := fun _ ↦ ⟨0, 0, 0⟩
 
 /-! ## The read-only constants -/
 
-/-- The label `.LCPI231_<n>`, `n ≤ 25`. -/
-def lcpi (n : Nat) : Label := ".LCPI231_" ++ toString n
+/-- The label `.LCPI231_<n>`, `n ≤ 25`: written out, so that the kernel can compare it. -/
+def lcpi : Nat → Label
+  | 0 => ".LCPI231_0"
+  | 1 => ".LCPI231_1"
+  | 2 => ".LCPI231_2"
+  | 3 => ".LCPI231_3"
+  | 4 => ".LCPI231_4"
+  | 5 => ".LCPI231_5"
+  | 6 => ".LCPI231_6"
+  | 7 => ".LCPI231_7"
+  | 8 => ".LCPI231_8"
+  | 9 => ".LCPI231_9"
+  | 10 => ".LCPI231_10"
+  | 11 => ".LCPI231_11"
+  | 12 => ".LCPI231_12"
+  | 13 => ".LCPI231_13"
+  | 14 => ".LCPI231_14"
+  | 15 => ".LCPI231_15"
+  | 16 => ".LCPI231_16"
+  | 17 => ".LCPI231_17"
+  | 18 => ".LCPI231_18"
+  | 19 => ".LCPI231_19"
+  | 20 => ".LCPI231_20"
+  | 21 => ".LCPI231_21"
+  | 22 => ".LCPI231_22"
+  | 23 => ".LCPI231_23"
+  | 24 => ".LCPI231_24"
+  | _ => ".LCPI231_25"
 
 /-- The bytes of `.LCPI231_<n>`, as the pinned assembly writes them. -/
 def lcpiBytes : Nat → List UInt8
@@ -128,15 +154,17 @@ def lcpiBytes : Nat → List UInt8
   | 24 => [0, 1, 8, 9, 0, 1, 8, 9, 2, 3, 10, 11, 2, 3, 10, 11, 20, 21, 28, 29, 20, 21, 28, 29, 22, 23, 30, 31, 22, 23, 30, 31]
   | _ => [15]
 
-/-- The constants' numbers. -/
-def lcpiNs : List Nat := List.range 26
+/-- The numbers of the constants that the code names: all but `1` and `20`. -/
+def lcpiNs : List Nat := (List.range 26).filter fun n ↦ n ≠ 1 && n ≠ 20
 
-/-- **The constants in `d`**: each `.LCPI231_<n>` holds its bytes, aligned to its size when that is
-`8`, `16` or `32` (`.p2align`), not wrapping around. -/
+/-- The constants whose alignment the code needs: those of `16` and `32` bytes but `.LCPI231_0`. -/
+def lcpiAl (n : Nat) : Bool := n ≠ 0 && decide ((lcpiBytes n).length ∈ [16, 32])
+
+/-- **The constants in `d`**: each `.LCPI231_<n>` that the code names holds its bytes, aligned to its size where the code needs it, not wrapping around. -/
 def PartConstsAt [Kraken.Labels] (d : DataMem) : Prop :=
   ∀ n ∈ lcpiNs, BytesAt d (addrOf (lcpi n)) (lcpiBytes n) ∧
     NoWrap (addrOf (lcpi n)) (lcpiBytes n).length ∧
-    ((lcpiBytes n).length ∈ [8, 16, 32] → (addrOf (lcpi n)).toNat % (lcpiBytes n).length = 0)
+    (lcpiAl n = true → (addrOf (lcpi n)).toNat % (lcpiBytes n).length = 0)
 
 /-- The constants' bytes. -/
 def PartConstFp [Kraken.Labels] (p : BitVec 64) : Prop :=
@@ -188,10 +216,10 @@ def UnredAt (d : DataMem) (a : BitVec 64) (u : F192Unreduced) : Prop :=
     ((([u.d0, u.d1, u.d2].getD (k / 2) 0) >>> (64 * (k % 2))).toNat % 2 ^ 64)
 
 /-- **A full slot holds the sums `v`**: its vectors' capacities and lengths (`1`, `1`, `1536`), and the `1536` sums in the third block. The other two blocks are no state:
-each task writes all of them before it reads them. -/
+each task writes all of them before it reads them. The payloads' block is `16`-aligned, as the code's aligned stores ask. -/
 def SlotHolds (E : PartEnv) (i : Nat) (v : ℕ → F192Unreduced) (d : DataMem) : Prop :=
   (∀ j < 9, j % 3 ≠ 1 → WordAt d (slotAddr E i + BitVec.ofNat 64 (8 * j)) 8 (if j < 6 then 1 else 1536)) ∧
-    ∀ n < 1536, UnredAt d ((slotPlace d E i).sums + BitVec.ofNat 64 (48 * n)) (v n)
+    (∀ n < 1536, UnredAt d ((slotPlace d E i).sums + BitVec.ofNat 64 (48 * n)) (v n)) ∧ (slotPlace d E i).pl.toNat % 16 = 0
 
 /-- **The workers' slots** (`WSlot`): three blocks each, and the sums. -/
 def partSlot (E : PartEnv) (M : PartModel) : WSlot (ℕ → F192Unreduced) where
@@ -263,6 +291,8 @@ structure PartIn [Kraken.Labels] (rt : Runtime) (S S' : Nat) (E : PartEnv) (M : 
   mapped : ∀ p, PartRd E M p → (d.get? p).isSome
   slotsMapped : Mapped d E.slots (128 * M.T)
   slotsApart : ∀ p, InRange E.slots (128 * M.T) p → ¬ PartRd E M p
+  /-- A claim writes its slot's line and then calls `memset` and `memcpy` through the GOT. -/
+  slotsGot : ∀ p, InRange E.slots (128 * M.T) p → ¬ HeapGot p
   empty : ∀ i < M.T, wordOf d (slotAddr E i) 8 = emptyWord
 
 /-! ## The contract -/
@@ -288,11 +318,11 @@ def PartPlace [Kraken.Labels] (E : PartEnv) (M : PartModel) (D : Disp) : Prop :=
 
 /-- **What the job leaves** in the memory `d` when the site's wait is over, for the dispatch `D`: there are claims `cs` that tile the tasks, so that worker `w`'s slot is
 empty if it ran none of them, and else holds the sums of the tasks of its own, in their order. The full slots' blocks are live blocks in memory that the runtime could hand
-out at the dispatch's start. -/
+out at the dispatch's start; no two slots share one, and none is a worker's scratch line. -/
 def PartLeft [Kraken.Labels] (E : PartEnv) (M : PartModel) (D : Disp) (d : DataMem) : Prop :=
   ∃ cs γ, Tiles D.T 0 M.tasks cs ∧
     (∀ w < D.T, (partSlot E M).After w (cs.filter (·.worker == w)) d ∧ ∀ b ∈ (partSlot E M).slots.H w d, b ∈ γ.rt.live ∧
-      ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧
+      (∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧ (∀ w' < D.T, w' ≠ w → b ∉ (partSlot E M).slots.H w' d) ∧ ∀ w' < D.T, b ∉ lineTok (D.lines w')) ∧
     LocalReal D False ((partSlot E M).Wr fun _ _ ↦ False) (fun _ _ _ ↦ True) γ d
 
 end
@@ -351,9 +381,10 @@ theorem PartIn.ok (h : PartIn rt S S' E M d) :
     rw [slotPlace_eq hd]
   holds w v d1 d2 hv hd := by
     have hp := slotPlace_eq fun q hq ↦ hd q (.inl hq)
-    refine ⟨fun j hj hj' ↦ (hv.1 j hj hj').of_agree fun i hi ↦ hd _ (.inl (by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact line_at (by omega))), fun n hn k hk ↦ ?_⟩
+    refine ⟨fun j hj hj' ↦ (hv.1 j hj hj').of_agree fun i hi ↦ hd _ (.inl (by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact line_at (by omega))), fun n hn k hk ↦ ?_,
+      by rw [hp]; exact hv.2.2⟩
     rw [hp]
-    refine (hv.2 n hn k hk).of_agree fun i hi ↦ hd _ (.inr ⟨((slotPlace d1 E w).sums, sumsBytes), by simp [partSlot, Place.blocks], ?_⟩)
+    refine (hv.2.1 n hn k hk).of_agree fun i hi ↦ hd _ (.inr ⟨((slotPlace d1 E w).sums, sumsBytes), by simp [partSlot, Place.blocks], ?_⟩)
     show InRange _ _ _
     unfold InRange
     rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
@@ -374,8 +405,8 @@ theorem part_dispatch (hruns : PartRuns) (hp : Placed code k) (hpL : Placed Witn
     (hhu : HoleUnmapped m.dmem) (hnw : ∀ w < M.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       PartLeft E M (dispOf rt S M.T tbs off (partJob E M vt (Host.addrOf (k + 0))) cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) st.data.dmem) o := by
-  refine (h.ok.dispatch hd hA (hruns hp hpL hst h) (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, cs, γ, h4, _, h6, h7⟩ ↦
-    ⟨h1, h2, h3, cs, γ, h4, h6, h7⟩
+  refine (ClaimRunSlots.dispatch hd hA (hruns hp hpL hst h) h.ok.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦
+    ⟨h1, h2, h3, h4.outS.imp fun _ h ↦ ⟨γ, h⟩⟩
   obtain ⟨P1, P2⟩ := hJ stk mem
   refine ⟨fun q hq ↦ (P1 q hq).1, fun q hq ↦ (P1 q hq).2, fun _ q _ hq ↦ .inl (.inl hq), fun c q hc hq ↦ ?_⟩
   have := h.line_slots hc.2.2 (hq.resolve_right id)
