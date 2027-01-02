@@ -65,7 +65,6 @@ theorem input_stack {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Inp
   out := I.out
   buf := I.buf
   outWrap := I.outWrap
-  empty := I.empty
   got := I.got
   live := I.live
 
@@ -112,7 +111,7 @@ theorem later_ret {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input
   have ro : ∀ {q}, CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 (InMem R b.m0.dmem) b.buf b.cap b.m0 q → ¬ ProverAsm.Statement.Commit.X64.InRegions execOnly.readOnly q := fun hq ⟨r, hr, hx⟩ ↦ ((hO.held r hr).2 _ hx).2.2 hq
   have kept : ∀ {q}, KeptByte b.σ₀ tb M t q ∨ ProverAsm.Statement.Commit.X64.InRegions execOnly.readOnly q → ¬ scratchRet b.m0 (ProverX64V3Clmul.Shim.frameSize + b.S) q := fun hq hx ↦
     hq.elim (kept_off hI (.inr (.inr (.inr hx)))) (ro (.inr (.inr (.inr hx))))
-  have C : CallerInput b' x R := ⟨J.input, J.output, J.align, J.df, hr'.1, hr'.2.2.2.1, hr'.2.2.2.2.2, J.areas, J.out, J.buf, J.outWrap, J.empty, J.got, J.live⟩
+  have C : CallerInput b' x R := ⟨J.input, J.output, J.align, J.df, hr'.1, hr'.2.2.2.1, hr'.2.2.2.2.2, J.areas, J.out, J.buf, J.outWrap, J.got, J.live⟩
   have ck : CallerKeeps b.rt b.σ₀ tb M t b.m0 b'.σ₀ b'.m0 := ⟨⟨⟨rfl, rfl⟩, hr'.2.2.1, fun q hq ↦ same q (kept hq), fun q hq ↦ (K.kept hr.2.2.1 hq).2, fun _ h _ ↦ h, fun _ h ↦ .inl h⟩, J.hole, hr'.2.1, hr'.2.2.1, hr'.2.2.2.2.1⟩
   refine ⟨retOf_word (wordAt_of_digits (BitVec.isLt _) fun i hi ↦ ?_), J, (K.keep hr.2.2.1 hr.2.2.2.2.1 ck).imp fun _ h ↦ h.1, K.laterCalls hI hO hr.2.2.1 hr.2.2.2.2.1 b' x R rfl
     ck hk C
@@ -246,7 +245,6 @@ theorem detected_call : ∃ b R M t, TwoCall b R M t ∧ PoolUninit b.m0.dmem �
     out := fun q hq ↦ ⟨(w6.apart.2.1 q hq).1, (w6.apart.2.1 q hq).2, (w6.own q (.inr (.inl hq))).1⟩
     buf := fun q hq ↦ ⟨w6.apart.2.2 q hq, (w6.own q (.inr (.inr (.inl hq)))).1⟩
     outWrap := w6.wrap
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := fun q hq ↦ got (hq.elim .inl fun hq ↦ hq.elim (fun hq ↦ .inr (.inl hq)) fun hq ↦ .inr (.inr (.inl hq)))
     live := fun _ h ↦ nomatch h }
   obtain ⟨t'', hI, hO, -⟩ := K.laterCalls (b := bF k0 B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) hI0 hO0 hr2.2.1 hr2.2.2 { b with m0 := detect m } wInput argR (congrArg wrt hB.symm)
@@ -444,7 +442,7 @@ theorem next_call_two : ∃ (b : ProverX64V3Clmul.Shim.Ctx) (R M : BitVec 64 →
   have hr := J.rt
   have mem : ∀ {q}, CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q → CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 (InMem R b.m0.dmem) b.buf b.cap b.m0 q := fun hq ↦ hq.imp_left fun hq ↦ ⟨hq, h.mapped _ hq⟩
   refine ⟨b, R, M, ⟨h.legal, h.objects, h.state, ⟨hr.2.1, hr.2.2.1, hr.2.2.2.2.1⟩, .refl, h.code,
-    ⟨J.input, J.output, J.align, J.df, hr.1, hr.2.2.2.1, hr.2.2.2.2.2, J.areas, J.out, J.buf, J.outWrap, J.empty, J.got, J.live⟩, fun t' K q hq ↦ ?_⟩, h1, h2, h3⟩
+    ⟨J.input, J.output, J.align, J.df, hr.1, hr.2.2.2.1, hr.2.2.2.2.2, J.areas, J.out, J.buf, J.outWrap, J.got, J.live⟩, fun t' K q hq ↦ ?_⟩, h1, h2, h3⟩
   obtain rfl := table_none K.table (id h.state.table).2.2.2.2
   exact ⟨kept_off h.legal (mem hq), fun ⟨r, hr', hx⟩ ↦ ((h.objects.held r hr').2 q hx).2.2 (mem hq)⟩
 

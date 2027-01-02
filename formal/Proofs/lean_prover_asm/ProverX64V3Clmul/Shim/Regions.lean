@@ -96,9 +96,9 @@ theorem held_obj (he : EntryBase c x R) {o : BitVec 64 × Nat} (ho : o ∈ c.obj
     (hmap : Mapped c.m0.dmem o.1 o.2) {i : Nat} (hi : i < o.2) : c.Held (o.1 + BitVec.ofNat 64 i) := by
   refine ⟨hmap i hi, he.notOwn o (List.mem_of_mem_tail ho) i hi, fun hB ↦ ?_⟩
   have hap : Apart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) o.1 o.2 := by
-    have hp := he.apart
+    have hp := List.pairwise_filter.mp he.apart
     simp only [Ctx.objs, List.tail_cons] at ho hp
-    exact (List.pairwise_cons.mp hp).1 o ho
+    exact (List.pairwise_cons.mp hp).1 o ho (decide_eq_true (Nat.succ_pos _)) (decide_eq_true (by omega))
   have hnw := he.noWrap o (List.mem_of_mem_tail ho)
   have := he.rsp
   have hs := stack_toNat he

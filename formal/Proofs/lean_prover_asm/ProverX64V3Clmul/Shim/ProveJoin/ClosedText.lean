@@ -32,8 +32,7 @@ structure ProvePlacement : Prop extends Placement p where
 
 - `valid`, `hints`, `input`: a valid input in memory; no instruction's hints look at more than `2 ^ 30 - 8` cells;
 - `rate`: the rate is a 32-bit number. Another than 1 to 4 is refused with status 16;
-- `output`, `wrap`: the output's struct, which names a buffer of `cap` bytes;
-- `empty`: an empty buffer's address is in none of the call's objects and not kept by the prover. The null address is such, as nothing is there;
+- `output`, `wrap`: the output's struct, which names a buffer of `cap` bytes. With the capacity `0` its address is any, as the code touches no byte there;
 - `align`, `flag`: the x86-64 calling convention;
 - `outside`, `handlers`: the return address is not in the prover's own code, nor is it the entry of one of the functions of Rust and C that end the process;
 - `stack`, `room`: `n` bytes of stack: 128 KiB more than twice what the C library's functions take. A worker's stack has 68736 bytes more than these take, for the largest task, of the bus's leaves;
@@ -46,7 +45,6 @@ structure ProperProve (K : BitVec 64 → Prop) (σ : RtState) (a : Args) (m : Ma
   input : InputAt a.R m.dmem (reg m .rdi) a.x
   output : OutputAt m.dmem (reg m .rsi) a.buf a.cap 1
   wrap : NoWrap (reg m .rsi) 32
-  empty : a.cap = 0 → ¬ CallByte a.n 1 a.R a.buf a.cap m a.buf ∧ ¬ K a.buf
   align : (rspOf m).toNat % 16 = 8
   flag : m.df = false
   outside : ∀ f ∈ X64.proverFunctions ++ X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, retOf m ≠ Host.addrOf (k + i)

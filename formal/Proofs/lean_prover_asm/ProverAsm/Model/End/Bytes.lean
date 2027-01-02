@@ -53,6 +53,20 @@ def transcriptBytes {β : Type} (prog : LeanIsaProgram) (input : PublicInput) (S
     fun s ↦ runScript (m := Id) keccakF1600
       (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input)) S s)
 
+/-- The verifier's program starts with a read: the memory's announced size. -/
+theorem verifyExecution_read (value : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
+    (publicInput : Digest256) : ∃ k, verifyExecution value bytecode publicInput = .read k := ⟨_, rfl⟩
+
+/-- **A transcript is not empty**: it has the first announced size, whatever the script sends. -/
+theorem transcriptBytes_pos {β : Type} {prog : LeanIsaProgram} {input : PublicInput} {S : Script β} {bytes : Proof}
+    (h : transcriptBytes prog input S = some bytes) : 0 < bytes.length := by
+  obtain ⟨k, hk⟩ := verifyExecution_read computedBytecodeValue (bytecodeWords prog) (publicInputDigest input)
+  unfold transcriptBytes at h
+  rw [hk] at h
+  obtain ⟨b, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  rw [List.length_append]
+  exact Nat.lt_of_lt_of_le (show 0 < 24 by decide) (Nat.le_add_right 24 _)
+
 variable {T : Types}
 
 /-- `prove_execution` fails only on unconstrained reads, or on a stack past `2^maxLogStack` words. -/
@@ -160,6 +174,19 @@ def proveBytes (C : Callees T) (prog : LeanIsaProgram) (input : PublicInput) (pr
     match transcriptBytes prog input S with
     | some bytes => .ok bytes
     | none => .error .grindFailed
+
+/-- **`cpu::prove` returns no empty proof.** -/
+theorem proveBytes_pos {C : Callees T} {prog : LeanIsaProgram} {input : PublicInput} {program : T.Program}
+    {hints : T.Hints} {ρ : Nat} {bytes : Proof} (h : proveBytes C prog input program hints ρ = .ok bytes) :
+    0 < bytes.length := by
+  unfold proveBytes at h
+  split at h
+  · cases h
+  · split at h
+    · rename_i hb
+      cases h
+      exact transcriptBytes_pos hb
+    · cases h
 
 /-- **`cpu::prove`'s bytes are the statement's proof**, where the model's transcript `S` is the
 statement's prover's (`modelProve_eq_specProve_all`'s conclusion over Keccak-f[1600] in `Id`):

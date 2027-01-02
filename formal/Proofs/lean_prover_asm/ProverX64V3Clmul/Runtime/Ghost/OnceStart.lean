@@ -52,7 +52,7 @@ private theorem other_cell (O : OnceCell) (d : DataMem) :
 theorem once_start (rt : Runtime) (hO : O.Ok S R W m) {st : MachineState} (hb : ∀ q, GBase S R W O.B m q → (st.data.dmem.get? q).isSome) (hh : ∀ q, GBase S R W O.B m q → ¬ InHole q)
     (hgot : ∀ l ∈ runtimeSyms, WordAt st.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)
     (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) (hgA : ∀ q, AnyGot q → ¬ O.A q)
-    (hF : ∀ b ∈ F, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+    (hF : ∀ b ∈ F, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
     (hFp : F.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hFo : ∀ q, InWords F q → ¬ InHole q ∧ ¬ GBase S R W O.B m q) (hFg : ∀ b ∈ F, GotApart b.1 b.2) :
     ∃ (g : DataMem) (σ : RtState), OSim O F S tb R W m .closed ⟨{ st.data with dmem := g }, st.pc⟩ st [] ∧ RtAt (ghostRt rt S tb R W O.B m) σ g ∧
       σ.live = F ∧ WordAt g O.a 4 3 ∧ (∀ q, O.A q → (g.get? q).isSome) ∧ ∀ q, AllocRd S R W m [] q ∨ AnyGot q ∨ InWords F q → g.get? q = st.data.dmem.get? q := by
@@ -65,7 +65,7 @@ theorem once_start (rt : Runtime) (hO : O.Ok S R W m) {st : MachineState} (hb : 
     · rw [h2 q h]; exact hb q hq
   have e2 : ∀ l ∈ runtimeSyms, WordAt d1 (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8 := fun l hl ↦
     ⟨LocalJob.wordAt_congr (hgot l hl).1 fun i hi ↦ h2 _ (hgA _ ⟨l, hl, inRange_at _ hi⟩), (hgot l hl).2⟩
-  have e3 : ∀ b ∈ F, Mapped d1 b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 := fun b hb' ↦
+  have e3 : ∀ b ∈ F, Mapped d1 b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 := fun b hb' ↦
     ⟨fun i hi ↦ by rw [h2 _ (offF _ ⟨b, hb', inRange_at _ hi⟩)]; exact (hF b hb').1 i hi, (hF b hb').2⟩
   obtain ⟨g, σ, hs, hrt, hl, hg⟩ := ghost_start (rt := rt) (tb := tb) (st := ⟨{ sd with dmem := d1 }, sp⟩) e1 hh e2 hgp e3 hFp hFo hFg
   have g1 : ∀ q, GBase S R W O.B m q ∨ InWords F q → g.get? q = d1.get? q := hg
