@@ -329,8 +329,8 @@ theorem reAt (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st) {regs :
 /-- **A walk from a cut, each leaf by its check.** -/
 theorem walkAt {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) {code : List Directive}
     (hp : Placed code k) (h : Ok L.F x) (hC : ConOk x L G) (hsA : Shape L rxA ownA A) (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st)
-    (hx : ∀ p ∈ rxA, Reg x.Fix (g p.1) p.2) (hw : OwnOk x ownA g) {cuts : List Nat} {ok : Leaf → Bool}
-    (hrun : leafAt (run code (jumpTable code) cuts A.i A.S) ok = true)
+    (hx : ∀ p ∈ rxA, Reg x.Fix (g p.1) p.2) (hw : OwnOk x ownA g) {jt : List (Nat × Nat)} {cuts : List Nat} {ok : Leaf → Bool}
+    (hrun : leafAt (run code jt cuts A.i A.S) ok = true)
     (hret : ∀ lf, ok lf = true → lf.stop.RetOk (A.envAt k g st.data) k) {R : MachineState → Prop}
     (cont : ∀ lf st', ok lf = true → Match (A.envAt k g st.data) lf.S st'.data → CondsOk (A.envAt k g st.data) lf.conds →
       lf.stop.Ok (A.envAt k g st.data) k st' → Eventually tr R st') : Eventually tr R st := by

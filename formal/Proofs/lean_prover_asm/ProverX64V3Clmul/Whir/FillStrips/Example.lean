@@ -226,7 +226,7 @@ theorem ex_inv : FillInv exAt exD exM.dmem := by
 /-- **The precondition holds in a state.** -/
 theorem fillStrips_example (vt : BitVec 64) (entry : Int64) : ClaimOf 1 exD.wins ⟨0, 1, 0⟩ ∧
     ClaimPre 65536 ⟨exAt.env, vt, exD.wins, entry⟩ 0x11000
-      (fun d ↦ FillInv exAt exD d ∧ ∀ l ∈ ["malloc", "free", "memcpy"], WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
+      (fun d ↦ FillInv exAt exD d ∧ GotApart exAt.stage (24 * 2 ^ exD.dim))
       (fun q ↦ fillBytes exAt exD q ∨ HeapGot q) (fun _ _ ↦ True) ⟨0, 1, 0⟩ exM := by
   have hJ : ∀ p, fillBytes exAt exD p ∨ HeapGot p → p.toNat < 0x46000 := fun p hJ ↦ by
     rcases hJ with (hJ | hJ) | hJ
@@ -243,11 +243,10 @@ theorem fillStrips_example (vt : BitVec 64) (entry : Int64) : ClaimOf 1 exD.wins
     have hN : NoWrap (rspOf exM - BitVec.ofNat 64 65536) (65536 + 8) := by unfold NoWrap; omega
     have h2 := (NativeRustcX64.Sym.inRange_iff hN).mp hp
     omega
-  · intro l hl
-    have hi := (by decide +kernel : ∀ l ∈ ["malloc", "free", "memcpy"], ∃ i < 13, gotAddr l = BitVec.ofNat 64 (0x2000 + 8 * i) ∧ (Kraken.label! l).toBitVec.toNat = 0x1800) l hl
-    obtain ⟨i, hi, e1, e2⟩ := hi
-    rw [e1, e2]
-    exact wordAt8 (w := 0x1800) (ex_holds (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))))
+  · intro l hl i hi hq
+    have h1 := ex_stage _ hq
+    have h2 := (by decide +kernel : ∀ l ∈ runtimeSyms, ∀ i < 8, (gotAddr l + BitVec.ofNat 64 i).toNat < 0x40000) l hl i hi
+    omega
 
 #guard_axioms fillStrips_example
 

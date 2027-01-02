@@ -152,8 +152,8 @@ variable [Host] {x : Fx} {L : Lay} {G : Nat → BitVec 64} {code : List Directiv
 
 /-- **A walk from a cut, by its edges.** No path's condition in `dead` holds. -/
 theorem Ctx.go (c : Ctx x L G code k tr) (hsA : Shape L rxA ownA A) (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st)
-    (hx : ∀ p ∈ rxA, Reg x.Fix (g p.1) p.2) (hw : OwnOk x ownA g) {cuts : List Nat} {dead : List (SBool × Bool)} {es : List Ed}
-    (hrun : leafAt (run code (jumpTable code) cuts A.i A.S) (okL dead es) = true) (hd : ∀ q ∈ dead, q.1.eval (A.envAt k g st.data) = !q.2)
+    (hx : ∀ p ∈ rxA, Reg x.Fix (g p.1) p.2) (hw : OwnOk x ownA g) {jt : List (Nat × Nat)} {cuts : List Nat} {dead : List (SBool × Bool)} {es : List Ed}
+    (hrun : leafAt (run code jt cuts A.i A.S) (okL dead es) = true) (hd : ∀ q ∈ dead, q.1.eval (A.envAt k g st.data) = !q.2)
     {R : MachineState → Prop}
     (hr : ∀ e ∈ es, e.stp.RetOk (A.envAt k g st.data) k)
     (he : ∀ e ∈ es, (∀ q ∈ e.cs, q.1.eval (A.envAt k g st.data) = q.2) → ∀ S st', Match (A.envAt k g st.data) S st'.data → e.chk S = true →
