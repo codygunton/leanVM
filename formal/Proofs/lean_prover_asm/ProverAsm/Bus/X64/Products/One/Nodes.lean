@@ -45,7 +45,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The ranges of the frame that the step writes before its last directives. -/
-def stepL : List (Nat × Nat) := [(40, 64), (96, 104), (128, 136), (160, 168), (224, 232), (304, 312), (336, 344), (352, 368), (384, 400), (464, 472), (512, 520), (576, 592), (672, 696), (1440, 1448), (2816, 2840), (2944, 3016)]
+def stepL : List (Nat × Nat) := [(40, 64), (96, 104), (128, 136), (160, 168), (224, 232), (304, 312), (336, 344), (352, 368), (384, 400), (464, 472), (496, 504), (512, 520), (576, 592), (672, 696), (1440, 1448), (2816, 2840), (2944, 3016)]
 
 /-- **A tree's two nodes** `l` and `r` at `p` and `q`, which are 24 bytes each, and none of them the `ProverState`'s. -/
 structure Pair (S : Nat) (m0 : MachineData) (p q : BitVec 64) (l r : E) (d : DataMem) : Prop where
