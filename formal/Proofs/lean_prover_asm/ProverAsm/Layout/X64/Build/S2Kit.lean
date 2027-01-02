@@ -19,7 +19,7 @@ all cuts have the start's ghosts, `g_powers`' words and `Past` (`PA`).
 8-aligned; pairwise apart.
 - `walkP`: the facts across a walk that writes the frame, `IN_TASK` and such blocks.
 - `edgeP`: an edge between two cuts.
-- `callEffP`, `allocP`, `freeP`: a call into the runtime, an allocator's call, `free` of such a block.
+- `callEffP`, `allocPR`, `freeP`: a call into the runtime, an allocator's call, `free` of such a block.
 -/
 
 namespace ProverAsm.Layout.X64.Build
