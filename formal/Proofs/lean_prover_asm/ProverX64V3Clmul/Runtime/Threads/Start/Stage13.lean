@@ -105,7 +105,7 @@ theorem StartLibs.free_alloc {rt : Runtime} {off : BitVec 64} {B : G → BitVec 
 or the start runs at `M`. Its rely switches there: stage `15`'s is `boxRel box R`, stage `16`'s `R`. -/
 theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : TextOk lib) (hR : RegTail)
+    (hlib : TextOk lib) (hR : RegTail lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}

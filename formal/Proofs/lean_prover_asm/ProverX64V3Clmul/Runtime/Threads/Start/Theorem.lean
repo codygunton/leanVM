@@ -126,7 +126,7 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
     (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
     (hko : Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (hkc : Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code kc)
-    (hkrT : ∃ i, Host.prog[kr + ProverX64V3Clmul.Runtime.Register.code.length]? = some (.instr i))
+    (hkrT : ¬ lib (Host.addrOf (kr + ProverX64V3Clmul.Runtime.Register.code.length)))
     -- `StartSafe`'s premises, its `LibModel` at `B` and `K`
     (hTh : ThreadsAt lib Call Spawn L S0) (hC : LibContracts rt Call lib L.errnoOff B K)
     (hO : OwnApart Call (ThreadsOwn L))
@@ -157,7 +157,7 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
     { hC with ok := fun g h ↦ hok g h.1, spawnLib := hspL, spawnMem := hspM, spawnOff := hspO }
   have hsys := hL.sys
   have hlib : TextOk lib := hC.text
-  have hR : RegTail := regTail_of hkr hkrT
+  have hR : RegTail lib := regTail_of hkr hkrT
   have hstko : ∀ g q, StkOf L i q → ¬ Call.own g q := stk_not_own hO hi
   have hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q := fun g q hq ↦
     hO g q ⟨i, hi, .inr (.inr hq)⟩
@@ -242,7 +242,7 @@ theorem startSafe_of {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState Data
     (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
     (hko : Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (hkc : Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code kc)
-    (hkrT : ∃ i, Host.prog[kr + ProverX64V3Clmul.Runtime.Register.code.length]? = some (.instr i))
+    (hkrT : ¬ lib (Host.addrOf (kr + ProverX64V3Clmul.Runtime.Register.code.length)))
     (hrun : ∃ (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop), LibContracts rt Call lib L.errnoOff B K ∧
       ∀ (r : Run (arch lib Call Spawn)), r.s 0 = S0 → ∀ (i M : Nat) (t0 : Thr MachineState)
         (sp box tp dp p wp np : BitVec 64) (x0 num nl c : Nat), (r.s 0).thr i = some t0 →
