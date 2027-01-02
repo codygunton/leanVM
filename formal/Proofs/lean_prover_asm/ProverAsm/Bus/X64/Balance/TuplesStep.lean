@@ -400,12 +400,13 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
-/-- **Into the loop**: after `malloc`, a null block a stop, else the loop's head before the first tuple (the
-bytecode's length is sixteen columns, so the loop is entered). -/
+/-- **Into the loop**: after `malloc`, a null block the exit of the refused allocation, else the loop's head before the
+first tuple (the bytecode's length is sixteen columns, so the loop is entered). -/
 theorem step46 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c61
+    Eventually (step1 Host.exe) (fun st' => (NativeRustcX64.reg st.data .rax = 0 ∧ VecExit st') ∨
+      ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c61
       (P61 rt σ0 m0 a (2 ^ a.L.logBytecode) 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hargs, h35, -, σ1, hrt, hpk, halt⟩ := hA.p
   have h27 : (g 27).toNat = 2 ^ a.L.logBytecode * 16 := by
@@ -428,7 +429,8 @@ theorem step46 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
   have g46 : ∀ j ∈ [26, 27, 33], gOf σ46 (c46.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; rcases hj with rfl | rfl | rfl <;> rfl)
   refine At2.walk hp hA (cuts := cutsA) (jt := jumpTargets) w46 ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm w46_rsp (by decide) hpc).mono fun _ h => .inl h,
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => (refused_leaf hp hA rfl hm w46_rsp (.inl rfl) hpc).mono fun _ h =>
+      .inl ⟨(hA.m.regs .rax _ rfl).trans (zero_cond' hc.1), h⟩,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => absurd (hcond hc.1) Bool.false_ne_true, trivial⟩
   have h33 : g 33 ≠ 0 := nz_cond hc.2.1
   obtain ⟨-, hlive, hnb, h16⟩ := halt.resolve_left fun h => h33 h.1
@@ -472,11 +474,13 @@ theorem loop61 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
     · exact ih _ (by omega) (kk + 1) g1 st1 rfl hA1
     · exact .done _ h1
 
-/-- **The bytecode's tuples**: from `c46`, at `c75` with the sixteen tuples in the block, or a stop. -/
+/-- **The bytecode's tuples**: from `c46`, at `c75` with the sixteen tuples in the block, or the exit of the refused
+allocation. -/
 theorem tuples_step (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c75
+    Eventually (step1 Host.exe) (fun st' => (NativeRustcX64.reg st.data .rax = 0 ∧ VecExit st') ∨
+      ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c75
       (P75 rt σ0 m0 a (2 ^ a.L.logBytecode)) g' st' (rtRel σ0.own)) st :=
   Eventually.bind (step46 hp h hS hA) fun _ h1 => h1.elim (fun h1 => .done _ (.inl h1)) fun ⟨_, hA1⟩ =>
     (loop61 hp h hS (Nat.two_pow_pos _) _ 0 _ _ rfl hA1).mono fun _ h2 => .inr h2

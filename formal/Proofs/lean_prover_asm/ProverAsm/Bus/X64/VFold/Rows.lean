@@ -15,7 +15,7 @@ wrote the rows' limbs at 1664 (`rowsW`).
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -72,13 +72,14 @@ theorem rowsW_get {r o : Nat} {Sy : SState} (h : rowsW r o Sy = true) {q t : Nat
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- **The rows' group copied** to the local area's `od` from a cut `A` whose walk wrote the rows'
 limbs at 1664 (`rowsW`, region `rr` from `o`, row `e`'s limb `c` limb `c` of `src e`; the copy's
 words the ghosts from `b`): at the loop's cut `B` with `P'`, given `Ph`, the ghosts below `b` as `σ`
 gives them and the staged group, the rows' `loadRuns`. -/
 theorem rows_copy (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat}
-    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {A B : Cut2}
+    (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hAc : A.rs.take 10 = baseRs) (hAb : A.born = [8, 9])
     (hAl : A.S.labels.lookup ".LCPI400_1" = some 6) (hA14 : A.rs[14]? = some (29, 40)) {g : Nat → BitVec 64}
     {st st' : MachineState} {Sy : SState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) A P g st)
@@ -98,7 +99,7 @@ theorem rows_copy (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ G d, Ph S inputs dst i m0 G d → (∀ j < b, G j = (sv σ j).eval (A.envAt k g st.data)) →
       groupOf (stG G b) = Vertical.loadRuns src → P' G d) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ G, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B
+    Eventually C.tr (fun st2 => ∃ G, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B
       (fun G d => P' G d ∧ X G d) G st2) st' := by
   obtain ⟨-, h31, h21, h17, h5, h30, -, hk, -⟩ := stage_ctx hpre hS hAc hAl hA14 hA hP
   let env := A.envAt k g st.data
@@ -119,7 +120,7 @@ theorem rows_copy (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤
     have h := hok
     simp only [callOk2, Bool.and_eq_true] at h
     exact h.1.1.1.1.2
-  refine Eventually.mono (copy_call hpre hS hcpy hSm (A := A) (B := B) (P' := fun G d => P' G d ∧ X G d)
+  refine Eventually.monoR (copy_call hpre hS hcpy hSm (A := A) (B := B) (P' := fun G d => P' G d ∧ X G d)
     hAc hAb hA hP.toBase hm hpc (o := od) (n := 1536) (N := 1536) hod' le_rfl
     (by rw [show reg st'.data .rdi = _ from hm.regs .rdi _ hrdi]
         show env.base 8 + BitVec.ofInt 64 (od : Int) = _

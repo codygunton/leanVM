@@ -13,7 +13,7 @@ the iterator at the base: no front, the position the base, the next run the firs
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Coarsen (eq64 and64 add64 shl4)
 open ProverX64V3Clmul.Bus.FoldScalarClosure2 (code)
@@ -27,12 +27,13 @@ theorem h7_kinds : kindsOk h7 ks1 10 = true := by decide +kernel
 section
 variable [Host] {k S n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-- **The search done**: the return with no output, or the first slot's head. -/
 theorem j5_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH j5 (fun g d => Bs S n m0 g d ∧ Q5 identity base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => Ret S n identity values r base m0 st' ∨ ∃ g',
+    Eventually C.tr (fun st' => Ret S n identity values r base m0 st' ∨ ∃ g',
       At2 k m0 440 (Out S n m0) NoH h7 (fun g d => Bs S n m0 g d ∧ Q7 n identity values r base m0 g d) g' st')
       st := by
   obtain ⟨hB, ⟨h112, h113⟩, h29⟩ := hA.p
@@ -40,7 +41,7 @@ theorem j5_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
   have h2 : (g 2).toNat = 4 * n := by rw [show (2 : Nat) = Reg64.rcx.idx from rfl, hf.regs]; exact hI.cnt
   have h3 : g 3 = reg m0 .rdx := hf.regs .rdx
   have h4 := g4_base hI hf
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wJ5 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wJ5 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no output: the return
     have hc1 := hc.1

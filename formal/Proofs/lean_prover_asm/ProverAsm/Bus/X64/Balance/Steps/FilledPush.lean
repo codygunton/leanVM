@@ -24,32 +24,6 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (load_usize)
 
 @[expose] public section
 
-/-! ## The model -/
-
-/-- **Window `j`'s delta**: `group[j]`'s delta onto `group[j + 1]`. -/
-abbrev deltaOf (bs : List LeafBlock) (j : Nat) : LeafBlock := (bs.getD j default).delta (bs.getD (j + 1) default)
-
-/-- **`filled`'s block of window `j`**: the delta, when it has fewer terms than `group[j + 1]`, else `group[j + 1]`. -/
-def nextOf (bs : List LeafBlock) (j : Nat) : LeafBlock :=
-  if (deltaOf bs j).terms.size < (bs.getD (j + 1) default).terms.size then deltaOf bs j else bs.getD (j + 1) default
-
-/-- `filled`'s block `j + 1` is window `j`'s. -/
-theorem filledOf_getElem? {bs : List LeafBlock} {j : Nat} (hj : j + 1 < bs.length) :
-    (filledOf bs)[j + 1]? = some (nextOf bs j) := by
-  obtain ⟨b, bs', rfl⟩ : ∃ b bs', bs = b :: bs' := ⟨bs.head (by rintro rfl; simp at hj), bs.tail, by simp⟩
-  have hj' : j < bs'.length := by simpa using hj
-  have hz : j < ((b :: bs').zip bs').length := by simp; omega
-  have hb : j < (b :: bs').length := by simp; omega
-  simp only [filledOf, List.getElem?_cons_succ, List.getElem?_map, List.getElem?_eq_getElem hz, List.getElem_zip,
-    Option.map_some, nextOf, deltaOf, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hb,
-    List.getElem?_eq_getElem hj', Option.getD_some]
-
-/-- `filled` past window `j`: the blocks before and window `j`'s. -/
-theorem filledOf_take_succ {bs : List LeafBlock} {j : Nat} (hj : j + 1 < bs.length) :
-    (filledOf bs).take (j + 2) = (filledOf bs).take (j + 1) ++ [nextOf bs j] := by
-  rw [List.take_add_one, filledOf_getElem? hj]
-  rfl
-
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {k : Nat}
 

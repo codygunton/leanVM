@@ -279,6 +279,8 @@ are as the opening will take them.
 - `vtablesOff`: `pool.image` (the linked file). `proveImageAll.reads` must name these vtables whole, 48 bytes each, as `commitVtableReads` does for the commitment's; `slots` has only the `call` words of
   `balanceVtables` and `gkrVtables`. The precondition's clauses on whole vtables (`BalancePre`, `VtablesOff`) need the same;
 - `bytecode`: the program's `Vec` in `bl`, whose buffer the slice is;
+- `bytecodeRo`: that buffer is a live block, and the statics that the call and the threads only read are in the linked file;
+- `rcOff`: the linked file has the `tls_index` in its GOT and the round constants in its read-only data;
 - `hole`: `AtProveExecution.pool` (`WarmBaseAt.hole`) and `kept.hole`.
 
 The ends are the cut, a return with an error of the input before the build, a refused allocation, an end for the count of threads, and, only where the process has no pool yet, an end of the pool's setup. The call is made once, so the run comes to

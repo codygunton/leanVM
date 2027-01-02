@@ -61,7 +61,7 @@ theorem powers_kept {tb cell : BitVec 64} {off : Nat} {σs σ : RtState} {ms : M
     (GPowTablesAt σ d ∧ ProverAsm.Runtime.WordAt d (addrOf gPowTablesLabel + 48#64) 4 0) ∧ gPowBlocks d = gPowBlocks w ∧
       (∀ i < 56, d.get? (Statement.Commit.off (addrOf gPowTablesLabel) i) = w.get? (Statement.Commit.off (addrOf gPowTablesLabel) i)) ∧
       ∀ b ∈ gPowBlocks w, ∀ i < b.2, d.get? (Statement.Commit.off b.1 i) = w.get? (Statement.Commit.off b.1 i) := by
-  obtain ⟨h1, -⟩ := h.2 h0.2
+  obtain ⟨h1, -⟩ := h.2.1 h0.2
   have hs : ∀ i < 56, d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) = w.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi ↦
     (h1 _ (.inl (inRange_offset hi))).2
   refine ⟨⟨(ready_facts h.1).1, h0.of_agree fun i hi ↦ ?_⟩, gPowBlocks_same hs, hs, fun b hb i hi ↦ (h1 _ (.inr ⟨b, hb, inRange_offset hi⟩)).2⟩

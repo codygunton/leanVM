@@ -34,7 +34,7 @@ def c46 : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rax, .var 33), (.rbx, .bin .shr .W64 (.var 27) (.lit 4)), (.r12, .var 35),
     (.r13, .var 36), (.r14, .var 27), (.r15, .var 2), (.rbp, .var 8)]
   words := baseW ++ entryW
-  dirty := dirtyF
+  dirty := dirtyE
   labels := labsF
   ro := roF
   ret := 76

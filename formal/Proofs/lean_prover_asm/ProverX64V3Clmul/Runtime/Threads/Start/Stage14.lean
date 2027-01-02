@@ -26,7 +26,8 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 /-- **A call of `__tls_get_addr` through its stub at `thread_start`'s frame, up to `M`** (`plt_stub` by `frun_upto`):
 at `j`, from the state `s1` at a position at `m1`, the stub placed at `ks`: the start runs at `M`, or at `m2` it
 stands at `__tls_get_addr`'s entry (`CallEnd`), the count its `v` references plus the others', `DTORS` still set if it
-was. -/
+was; thread `i` stood at states of `Inv` off the library's places from `m1` up to `m2`, and its steps kept `DTORS`'
+bytes (`DKept`). -/
 theorem tplt_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : TextOk lib)
@@ -53,24 +54,26 @@ theorem tplt_upto (hsys : lib (Kraken.label! "syscall"))
         SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s2 m2 ∧
         WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (v + o m2) ∧
         (¬ WordAt ((r.s m1).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
-          ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) := by
+          ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
+        (∀ j, m1 ≤ j → j < m2 → StandsAt r i (fun s ↦ Inv s ∧ ¬ lib s.pc) j) ∧ DKept r i m1 m2 := by
   obtain ⟨hfr, -, hnwf⟩ := tFrame hstack
   have hls : "__tls_get_addr" ∈ startRtSyms := by simp [startRtSyms]
   have hgK : ∀ q, InRange (gotAddr "__tls_get_addr") 8 q → KO L i box tp dp p wp np nl num q := fun q hq ↦
     ko_img (.inr (.inl ⟨_, hls, hq⟩))
-  exact frun_upto hsys hsp hy hap hfr hG hcnt hown
+  exact frun_upto_st hsys hsp hy hap hfr hG.prog hcnt hown
     (plt_stub (W := fun _ ↦ False) (Ok₀ := TsBox) hlib hy hstub hpl hw hj hcl hT.pc hT.rsp hnwf
       (fun q hq ↦ hstk q (hfr q hq)) hT.mapped (hrt _ hls) (fun q hq hf ↦ hap q (hgK q hq).2 (hfr q hf))
       (fun q hq ↦ (hgK q hq).1)
       (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (.inl (hstk q (hfr q hin))) hF) (· hin))
       (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (ThreadStart.tsOk hpl)
-      (fun _ h ↦ .inr (.inl h.code)) hI.code
+      (fun _ h ↦ .inr (.inl h.code)) (fun s h ↦ ⟨hI.code s h, h.not_lib hlib⟩)
       (fun st h ↦ ⟨by rw [h.1]; exact stub_place hstub, hI.stub ks st hstub h.1 (by
-        rw [h.2.2.1, hT.rsp]; unfold InRange; bv_omega)⟩))
+        rw [h.2.2.1, hT.rsp]; unfold InRange; bv_omega), by rw [h.1]; exact not_lib_stub hlib hstub⟩))
     hp1 hm1M hc1
 
-/-- **Stage `2` advances**: the TLS call at 14 (`tplt_upto`, then `lcall_upto` with `tls_at` and `tls_atom`) to its
-return at 15 (stage `3`, RAX the thread's block), or the start runs at `M`. -/
+/-- **Stage `2` advances**: the TLS call at 14 (`tplt_upto`, then `lcall_upto_w` with `tls_at` and `tls_atom`) to its
+return at 15 (stage `3`, RAX the thread's block), or the start runs at `M`; the call keeps the library's state
+(`call_keeps`, by `TlsCalls`), so `StageLib`. -/
 theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : TextOk lib)
@@ -87,11 +90,12 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
     (hEo : ∀ g q, InRange ((L.tb i) + L.errnoOff) 4 q → ¬ Call.own g q)
-    {ks : Nat} (hstub : Placed tlsStubCode ks) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
-      M 2 := by
+    {ks : Nat} (hstub : Placed tlsStubCode ks) (hIB : ∀ s, Inv s → BoxLive sp s)
+    (hdo : DtorsOthers r i F K n M) (hbo : BoxOthers r i F sp box B n M) :
+    AdvanceL r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      K B M 2 := by
   subst htbL
-  intro s m hmM hp hs
+  intro s m hmM hp hs hL0
   cases hs with
   | @at14 _ _ k hpl common pc rsp rbp rbx r15 rdi df boxW tls record count =>
   obtain ⟨hfr, hmf, -⟩ := tFrame common.stack
@@ -105,8 +109,10 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
   -- the call instruction and the stub, to `__tls_get_addr`'s entry
   rcases tplt_upto hsys hsp hlib hy hFW hstk hap hG hI hcnt hown hstub hpl tsTls14 callLeaf_sites.1 (by decide) hT
       common.stack common.rtGot hp hmM count with
-    hrun | ⟨m2, s2, hm2, hm2M, hce, hp2, hc2, -⟩
+    hrun | ⟨m2, s2, hm2, hm2M, hce, hp2, hc2, -, hst2, hd2⟩
   · exact .inl hrun
+  have hL2 := StageLib.span (j' := 2) (fun s h ↦ hIB s h.1) hdo hbo (Nat.le_refl _) hp.1.1.1 hm2 hm2M
+    hp2.1.1.2.1 (ownOn_pure hsys hsp hst2 hd2) hst2 hL0
   -- the library's step
   have hlf : Kraken.label! "__tls_get_addr" ≠ Kraken.label! glibcAlloc.free := fun e ↦
     hL.startApart.2 (Kraken.label! glibcAlloc.free) (by simp [startHeapAddrs]) (by rw [← e]; simp)
@@ -115,11 +121,10 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
     (∀ q, StkOf L i q → (s.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
     reg m' .rax = (L.tb i) + BitVec.ofNat 64 (wordOf s.data.dmem (reg s.data .rdi + 8#64) 8)
   have hy' := hy.mono_lg (Lg' := fun g ↦ Lg g ∧ True) fun _ h ↦ h.1
-  rcases lcall_upto (Kx := fun _ ↦ True) (Wn := Wn) (Qp := Qp) hsys hsp hy hstk hap hwa hG hI hcnt hnr hown
-      hL.tlsLib hlf (tFrame common.stack).1 (tFrame common.stack).2.2 (Nat.le_refl _) (by decide) (e := 72)
-      (by decide) (by decide) hT.rsp (by rw [hT.rsp]; bv_omega) common.stack df common.dtors hce hp2 hm2M hc2
-      (fun _ _ _ ↦ trivial) (fun _ h ↦ .inr h)
-      (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩) (fun hsite ↦ by
+  have hcall : ∀ (hsite : SiteOk L i rt (sp - 80#64) 88 8 s),
+      Lift.StepA lib Call Spawn (L.tb i) (callF F L i rt s.data Wn) (callW L i box)
+        (StartRd L i box tp dp p wp np nl num) R (fun g ↦ Lg g ∧ True) s2
+        (LibBack k 14 rt.budget s.data (StkOf L i) Wn Qp) := fun hsite ↦ by
         have hnot : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange (sp - 80#64) 88 q := fun q hq hf ↦
           hap q hq.2 (hfr q hf)
         refine ⟨DrainWalk.stepAt_mono (fun st'' ⟨h1, h2, h3, h4, h5, h6, h7, d, hd, hrax⟩ ↦
@@ -140,9 +145,24 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
                 have hq' : InRange (reg s.data .rdi) 16 q := by rw [rdi]; exact hq
                 exact (hy.keep _ _ hd _ (hidxR _ hq').1).trans (hce.2.2.2.2.2.1 _ (hnot _ (hidxR _ hq'))))),
           tls_atom hL.tls hy' hsite hce (hce.1 ▸ hL.tlsLib) (fun q hq ↦ (hidxR q hq).1) (fun _ h ↦ .inr (.inr h))
-            (fun _ h ↦ .inl h)⟩) with
-    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hoff3, -, hmap3, hc3, -, hD3⟩
+            (fun _ h ↦ .inl h)⟩
+  rcases lcall_upto_w (Kx := fun _ ↦ True) (Wn := Wn) (Qp := Qp) (Lw := fun _ ↦ True) hsys hsp hy hstk hap hwa hG hI
+      hcnt hnr hown hL.tlsLib hlf (tFrame common.stack).1 (tFrame common.stack).2.2 (Nat.le_refl _) (by decide)
+      (e := 72) (by decide) (by decide) hT.rsp (by rw [hT.rsp]; bv_omega) common.stack df common.dtors hce hp2 hm2M
+      hc2 (fun _ _ _ ↦ trivial) (fun _ h ↦ .inr h) (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩)
+      (fun hs ↦ ⟨stepAt_true (hcall hs).1, (hcall hs).2⟩) (fun _ _ _ _ ↦ trivial) with
+    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hoff3, -, hmap3, hc3, -, hD3, hst3, hd3, hno3, -, hlp3⟩
   · exact .inl hrun
+  -- the call kept the library's state
+  have hsite : SiteOk L i rt (sp - 80#64) 88 8 s :=
+    siteOk_of hstk common.stack (tFrame common.stack).1 (tFrame common.stack).2.2 (Nat.le_refl _) (by decide)
+      hT.rsp (e := 72) (by rw [hT.rsp]; bv_omega) (by decide) (by decide) df
+  obtain ⟨l, hkept, -, -⟩ := hlp3 (fun g g' _ ↦ LiveKept B K (fun _ ↦ False) g g') fun g d hg _ hd ↦
+    call_keeps ((hL.tls (L.tb i) g (view s2 d) hce.1).2.2)
+      ((((hcall hsite).1.resolve_left fun h ↦ h.1 (hce.1 ▸ hL.tlsLib)).2.2 g d hg hd).2.2.2.2.2.2
+        (fun _ _ ↦ True) fun _ _ _ _ _ ↦ trivial)
+  have hL3 := StageLib.span (j' := 3) hIB hdo hbo (by decide) hp2.1.1.1 (by omega) (by omega) hp3.1.1.2.1
+    (ownOn_call (D := fun _ ↦ False) hm3 hno3 hd3 hkept fun _ h ↦ h.elim) (fun k h1 h2 ↦ hst3 k h1 (by omega)) hL2
   -- back at 15, on the view: the facts carried off the `errno` word
   have hX := factsOff_errno hwa
   have hXt := (errno_pairs hwa).1
@@ -157,7 +177,7 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
   exact .inr (.inr ⟨3, _, m3 + 1, by decide, by omega, by omega, hp3,
     StartAt.at15 hpl (common_trX hX hoff3 common htm hmap3 hc3.1 hD3) hback.pc (hback.rsp.trans rsp)
       ((hsv .rbp rfl).trans rbp) ((hsv .rbx rfl).trans rbx) ((hsv .r15 rfl).trans r15) hrax hback.post.2.1
-      (box_trX hX hoff3 (errno_box hwa) boxW) (fresh_trX hoff3 htls hXt tls) (record_trX hX hoff3 record) hc3⟩)
+      (box_trX hX hoff3 (errno_box hwa) boxW) (fresh_trX hoff3 htls hXt tls) (record_trX hX hoff3 record) hc3, hL3⟩)
 
 end
 

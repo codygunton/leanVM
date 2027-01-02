@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.Median3K.Spec
+public import ProverAsm.Bus.X64.Sort.Stop
 public import Bridge.ProverX64V3Clmul.Code.Std.UsizeUsizeLt2
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
@@ -108,13 +109,13 @@ def C : Code shape where
   wK3 := ⟨_, wK3, okK3, wwK3, covK3⟩
   wMd := ⟨_, wMd, by decide +kernel⟩
 
-/-- **`median3_rec<(usize, usize)>` meets its contract**, with `1408` bytes of stack. -/
-theorem median3_spec [Host] {rt : Runtime} {S k : Nat} (hp : Placed code k) (hS : 1408 ≤ S) :
-    Median3Spec median3UULabel rt S PairAt 16 :=
-  Median3K.median3_spec C pairAt_local pairAt_mapped hp (hp.label (j := 0) rfl) hS
+/-- **`median3_rec<(usize, usize)>` meets its contract without a stop**, with `1408` bytes of stack. -/
+theorem median3_nostop [Host] {rt : Runtime} {S k : Nat} (hp : Placed code k) (hS : 1408 ≤ S) :
+    Median3S NoStop median3UULabel rt S PairAt 16 :=
+  fun σ xs v => .of_spec (Median3K.median3_spec_nostop C pairAt_local pairAt_mapped hp (hp.label (j := 0) rfl) hS σ xs v)
 
 end
 
-#guard_axioms median3_spec
+#guard_axioms median3_nostop
 
 end ProverAsm.Bus.X64.Sort.Median3K.UU

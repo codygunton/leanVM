@@ -14,7 +14,7 @@ stage left to write (`128 - w`), and the cut's rank, so that each step decreases
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr
@@ -35,6 +35,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The fold's states, each with its measure below `n`. -/
 def FoldAt (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
@@ -61,24 +62,24 @@ def FoldAt (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) 
 /-- **The fold's steps**, by the measure. -/
 theorem fold_loop (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) : ∀ n g st, FoldAt pairs rows identity values r identityPairs eq dst index S k m0 n g st →
-      Eventually (step1 Host.exe) (FoldDone pairs rows identity values r identityPairs eq dst index S k m0) st
+      Eventually C.tr (FoldDone pairs rows identity values r identityPairs eq dst index S k m0) st
   | 0, _, _, H => by
     rcases H with ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨_, -, h⟩ | ⟨-, h⟩ <;> exact absurd h (Nat.not_lt_zero _)
   | n + 1, g, st, H => by
     have ih := fold_loop hp hpre hS n
     rcases H with ⟨hA, hμ⟩ | ⟨hA, hμ⟩ | ⟨hA, hμ⟩ | ⟨hA, hμ⟩ | ⟨e, hA, hμ⟩ | ⟨hA, hμ⟩
     · -- the head
-      refine (h_step hp hpre hS hA).bind fun st' ⟨g', e40, hx⟩ => ih g' st' ?_
+      refine (h_step hp hpre hS hA).bindR fun st' ⟨g', e40, hx⟩ => ih g' st' ?_
       have ew : wr index g' = wr index g := by rw [wr, wr, e40]
       rcases hx with hx | hx
       · exact .inr (.inl ⟨hx, by rw [ew]; unfold μ at hμ ⊢; omega⟩)
       · exact .inr (.inr (.inl ⟨hx, by rw [ew]; unfold μ at hμ ⊢; omega⟩))
     · -- the run read
-      refine (rr_step hp hpre hS hA).bind fun st' ⟨g', e40, hx⟩ => ih g' st' ?_
+      refine (rr_step hp hpre hS hA).bindR fun st' ⟨g', e40, hx⟩ => ih g' st' ?_
       have ew : wr index g' = wr index g := by rw [wr, wr, e40]
       exact .inr (.inr (.inl ⟨hx, by rw [ew]; unfold μ at hμ ⊢; omega⟩))
     · -- a segment
-      refine (sg_step hp hpre hS hA).bind fun st' ⟨g', hx⟩ => ?_
+      refine (sg_step hp hpre hS hA).bindR fun st' ⟨g', hx⟩ => ?_
       rcases hx with ⟨hrow, hx⟩ | hx
       · refine ih g' st' (.inr (.inr (.inr (.inl ⟨hx, ?_⟩))))
         rw [hrow]; simp only [μ, wr] at hμ ⊢; omega
@@ -87,7 +88,7 @@ theorem fold_loop (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     · -- a gap's row
       obtain ⟨-, tq, -, ⟨-, h40, h40r, hr51, h51, -⟩, -⟩ := hA.p
       have h33 := g33_le tq
-      refine (fo_body hp hpre hS hA).bind fun s1 ⟨g1, hrow1, h1⟩ => (c323_step hp hpre hS h1).bind fun st' ⟨g', hx⟩ => ?_
+      refine (fo_body hp hpre hS hA).bindR fun s1 ⟨g1, hrow1, h1⟩ => (c323_step hp hpre hS h1).bindR fun st' ⟨g', hx⟩ => ?_
       rcases hx with ⟨hrow, hx⟩ | ⟨h40', hx⟩
       · refine ih g' st' (.inr (.inr (.inr (.inl ⟨hx, ?_⟩))))
         rw [hrow, hrow1]; simp only [μ, rowOf] at hμ h40r hr51 ⊢; omega
@@ -96,12 +97,12 @@ theorem fold_loop (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     · -- an identity element
       obtain ⟨-, tq, -, -, -, h51, -, -, -, he2, -⟩ := hA.p
       have h33 := g33_le tq
-      refine (on_step hp hpre hS hA).bind fun st' ⟨g', hx⟩ => ih g' st' ?_
+      refine (on_step hp hpre hS hA).bindR fun st' ⟨g', hx⟩ => ih g' st' ?_
       rcases hx with hx | ⟨hw, hx⟩
       · exact .inr (.inr (.inr (.inr (.inl ⟨_, hx, by unfold μ at hμ ⊢; omega⟩))))
       · exact .inr (.inr (.inr (.inr (.inr ⟨hx, by unfold μ wr; rw [hw]; unfold μ at hμ; omega⟩))))
     · -- a segment done
-      refine (nx_step hp hpre hS hA).bind fun st' ⟨g', e40, hx⟩ => ?_
+      refine (nx_step hp hpre hS hA).bindR fun st' ⟨g', e40, hx⟩ => ?_
       rcases hx with hx | hx
       · exact .done _ ⟨g', hx⟩
       · have ew : wr index g' = wr index g := by rw [wr, wr, e40]
@@ -114,8 +115,8 @@ theorem fold_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
         TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g st) :
-    Eventually (step1 Host.exe) (FoldDone pairs rows identity values r identityPairs eq dst index S k m0) st :=
-  (e1_step hp hpre hS hA).bind fun st' ⟨g', hx⟩ => hx.elim (fun hx => .done _ ⟨g', hx⟩)
+    Eventually C.tr (FoldDone pairs rows identity values r identityPairs eq dst index S k m0) st :=
+  (e1_step hp hpre hS hA).bindR fun st' ⟨g', hx⟩ => hx.elim (fun hx => .done _ ⟨g', hx⟩)
     fun hx => fold_loop hp hpre hS _ g' st' (.inl ⟨hx, Nat.lt_succ_self _⟩)
 
 end

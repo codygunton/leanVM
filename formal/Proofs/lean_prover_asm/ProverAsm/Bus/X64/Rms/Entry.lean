@@ -16,7 +16,7 @@ the nibbles), from `Fixed` and the label region; `base_wf` their well-formedness
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (lab load_word gOf_lookup gOf_keep)
@@ -47,6 +47,7 @@ end
 public section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-! ## The base regions -/
 
@@ -227,9 +228,9 @@ theorem edge_low {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState} {
 
 /-- **From the entry to the window width's and the full pairs' words.** -/
 theorem entry_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, AtR k S m0 s11 (Q11 m0) g st) ⟨m0, Host.addrOf k⟩ := by
+    Eventually C.tr (fun st => ∃ g, AtR k S m0 s11 (Q11 m0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hI hS
-  refine At2.walk hp hA (cuts := [s11.i]) (jt := jt) wE ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [s11.i]) (jt := jt) wE ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hok := eE_11
   have b2 : (entry.envAt k (g0 m0) m0).base 2 = reg m0 .rsi := Env.base_eq (n := 40) (by rw [entry_regions]; rfl)

@@ -22,7 +22,7 @@ set_option maxRecDepth 4000
 theorem lim_own : ∀ v < 8, (BusTables.limOk 24 (eBlk1 v) = true ∧ ((eBlk1 v).all fun e ↦ e.words.all fun w ↦ !Nat.beq w.r 0 || Nat.ble 8 w.off) = true) ∧
     ∀ s < 3, 0 < s → BusTables.limOk 24 (eBlk s v) = true ∧ ((eBlk s v).all fun e ↦ e.words.all fun w ↦ !Nat.beq w.r 0 || Nat.ble 8 w.off) = true := by decide +kernel
 
-theorem okBlk {s v : Nat} (hs : s = 1 ∨ s = 2) (hv : v < 8) : ∃ cs, walkOk cs (cBlk s v) (eBlk s v) jt = true := by
+theorem okBlk {s v : Nat} (hs : s = 1 ∨ s = 2) (hv : v < 8) : ∃ cs, walkOkJ jt cs (cBlk s v) (eBlk s v) = true := by
   rcases hs with rfl | rfl
   · exact ⟨_, okBlkB v hv⟩
   · exact ⟨_, okBlkC v hv⟩

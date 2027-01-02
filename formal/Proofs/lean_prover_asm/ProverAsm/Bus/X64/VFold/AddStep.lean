@@ -15,7 +15,7 @@ block's frame's conditions on `Qk`.
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -30,6 +30,7 @@ public section
 section
 variable [Host] {rt : Runtime} {S k : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- **`Qk` survives a step of the block.** -/
 theorem qk_keep (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {n : Nat} :
@@ -98,7 +99,7 @@ theorem add_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
       (PBk (Qk S inputs r eq dst i m0 n (VY inputs r dst i)) Add.BlkG
         (arith 15 (vFold inputs r (task inputs i).1 n) (eq.lo8 (n % 2 ^ shOf eq)))
         Add.F0 (msgN (vpreM inputs r eq i n).sums)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) ms
+    Eventually C.tr (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) ms
       (fun g d => Pms S inputs dst i m0 g d ∧ Ams inputs r eq dst i g d) g' st' ∧ (g' 31).toNat = n) st := by
   have ht := (task_facts hpre).2.2.2.2.2.2.1
   let Gf := vFold inputs r (task inputs i).1 n
@@ -107,8 +108,9 @@ theorem add_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
     groupOf (stG g 200) = Gf ∧ (g 31).toNat = n ∧ (g 33).toNat = (vpreM inputs r eq i n).block ∧
       (∀ j (h : j < 12), g (148 + j) = lwk (j % 3) ((vpreM inputs r eq i n).total ⟨j / 3, by omega⟩)) ∧
       VY inputs r dst i g d
-  refine Eventually.bind (Add.block_run hp (qk_keep hpre hS) (qk_loads hpre hS) g st hA)
-    fun st1 ⟨g1, _, h1⟩ => Eventually.mono (c32_ms hp hpre hS (Q' := Q')
+  have hW : BlkW C Add.k0.toCut m0 48 (Qk S inputs r eq dst i m0 n (VY inputs r dst i)) := ⟨fun _ _ hf hq => wr_at hpre.1.2.1 hS hf hq.1.toBase⟩
+  refine Eventually.bindR (Add.block_run hp (qk_keep hpre hS) (qk_loads hpre hS) g st hA)
+    fun st1 ⟨g1, _, h1⟩ => Eventually.monoR (c32_ms hp hpre hS (Q' := Q')
       (fun _ _ h => ⟨h.1, h.2.2.2.2.2.2.2.1.2⟩) ?_ (qk_loads hpre hS) h1) ?_
   · rintro g g' d d' hl ht' hgr hso hdf ⟨hP, hf, h31, -, h33, htot, hgrp, hy, -, -⟩
     have hl' : ∀ j < 100, j ≠ 50 → g' j = g j := hl

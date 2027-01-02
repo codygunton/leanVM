@@ -145,7 +145,7 @@ end
 public section
 
 /-- What `start`'s refusal writes: nothing but the status. -/
-private theorem refused_written {x : Input} {outp buf : BitVec 64} {cap : Nat} {m : MachineData} (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (cap ≠ 0 ∧ buf.toNat = 0))
+theorem refused_written {x : Input} {outp buf : BitVec 64} {cap : Nat} {m : MachineData} (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (cap ≠ 0 ∧ buf.toNat = 0))
     (h : ProverAsm.Model.End.EntryPost (noRun (Block := Unit)) x outp buf cap m) (h4 : status m = 4) : OutputWritten m.dmem outp 0 0 := by
   obtain ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, pf, -, he, hmf, hI, hH, hA, hNB, hNL, hS, hE, hV, hw⟩ := h
   dsimp only at hw
@@ -231,7 +231,7 @@ theorem prove_errors {r : Nat → MachineState} {Sw S Sc kp ke : Nat} {V : Seen}
     cases ends with
     | layoutStop _ _ _ stop _ _ =>
       obtain ⟨_, _, _, stop⟩ := stop
-      exact ⟨_, .inr (.inl (.memory stop.2.1))⟩
+      exact ⟨_, .inr (.inl (.memory stop.1.2.1))⟩
     | publishedStop _ _ stop _ _ => exact ⟨_, .inr (.inl (listed stop))⟩
     | stopped _ _ stop _ _ _ => exact ⟨_, .inr (.inl (listed stop))⟩
     | faultStop _ _ _ stop _ _ => exact ⟨_, .inr (.inl (listed stop))⟩
