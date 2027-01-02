@@ -55,7 +55,7 @@ def s0 : Cut2 := tm 3313 [] 0 [] [fw 144 (va 0), fw 16 (va 1)] [] 3358
 def s1 : Cut2 := tm 3358 [] 0 [] []
 def s2 : Cut2 := tm 3334 [32] 1 [(.rdi, .ptr 1 0), (.rsi, .ptr 1 16), (.rax, va 0), (.rcx, va 1)] [⟨1, 0, 8, va 2⟩, ⟨1, 16, 8, va 3⟩, ⟨1, 24, 8, va 4⟩]
 def s3 : Cut2 := tm 3341 [32] 1 [(.r9, .lit 16), (.rsi, va 0), (.rdi, va 1), (.rdx, va 2), (.rcx, va 3), (.rax, va 4)] [fw 16 (.ptr 1 0), ⟨1, 0, 8, va 5⟩, ⟨1, 8, 8, va 6⟩]
-def s4 : Cut2 := tm 3341 [48] 1 [(.r9, va 0), (.rsi, va 1)] [fw 16 (va 2), ⟨1, 0, 8, va 3⟩, ⟨1, 16, 8, va 4⟩, ⟨1, 24, 8, va 5⟩] [] 0 [] [] [(.bin .add .W64 (va 2) (va 0), 1, 32)]
+def s4 : Cut2 := tm 3341 [48] 1 [(.r9, va 0), (.rsi, va 1)] [fw 16 (va 2), ⟨1, 0, 8, va 3⟩, ⟨1, 16, 8, va 4⟩, ⟨1, 24, 8, va 5⟩, ⟨1, 8, 8, va 6⟩] [] 0 [] [] [(.bin .add .W64 (va 2) (va 0), 1, 32)]
 def s5 : Cut2 := tm 3352 [16] 1 [(.r8, va 0), (.rsi, va 1), (.rdi, va 2), (.rdx, va 3), (.rcx, va 4), (.rax, va 5)] [fw 16 (va 6)] [] 0 [] [] [(.bin .add .W64 (va 6) (va 0), 1, 0)]
 
 /-- A template with the GOT slot of `free` alone. -/
