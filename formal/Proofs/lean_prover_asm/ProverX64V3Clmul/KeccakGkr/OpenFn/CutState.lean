@@ -243,6 +243,7 @@ structure SlotCut [Kraken.Labels] (c : OCall) (r : Nat) (lines : Nat → BitVec 
   slCap : FW c m 112 P.slices.2
   point : FW c m 88 P.point.2 ∧ FW c m 96 P.point.1.toNat ∧ FW c m 104 r
   pointCap : r ≤ P.point.2 ∧ P.point.2 < 2 ^ 59
+  caps : 64 * 2 ^ (6 - r) ≤ P.slices.2 ∧ 64 * 2 ^ (6 - r) ≤ P.weights.2
   slices : EsAt m.dmem P.slices.1 (x.slotSlices (2 ^ (6 - r)))
   weights : EsAt m.dmem P.weights.1 (x.slotWeights (2 ^ (6 - r)))
   pointAt : EsAt m.dmem P.point.1 x.rs
@@ -264,6 +265,8 @@ structure SlotsCut [Kraken.Labels] (c : OCall) (lines : Nat → BitVec 64 × Nat
   stepPt : StepPt c P.ptP x.steps.rs m
   slCap : FW c m 112 P.slices.2
   pointCap : 6 ≤ P.point.2 ∧ P.point.2 < 2 ^ 59
+  slAl : P.slices.1.toNat % 8 = 0
+  slLen : 64 ≤ P.slices.2
   slices : EsAt m.dmem P.slices.1 x.slices
   pointAt : EsAt m.dmem P.point.1 x.rs
   drive : drive (c.input.openSlots 6) c.sp c.pf = some (x, sp, pf)
