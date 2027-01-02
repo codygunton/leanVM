@@ -235,6 +235,19 @@ structure Owed (CA : CtxT) (DS : (Prop → MachineState → Prop) → MachineSta
     ∀ i t, (r.s n).thr i = some t → EndStop lib t.st ∨ PanicStop lib t.st →
       DS stop ⟨{ t.st.data with dmem := (r.s n).view (arch lib Call Spawn) i, fsBase := o.data.fsBase }, t.st.pc⟩
 
+/-! ### The two forms for the stops (G3), for Cody's package -/
+
+/-- **(b2): LateStartFails stays an assumption.** No thread stands, up to `n`, where a worker's start was refused or
+the C library ended the process. -/
+def NoLateFail (r : Run (arch lib Call Spawn)) (n : Nat) : Prop :=
+  ∀ j ≤ n, ∀ i t, (r.s j).thr i = some t → ¬ ProverAsm.Runtime.Spawn.StartRefused t.st ∧ ¬ FatalStop lib t.st
+
+/-- **(b2): `RealSeam` under LateStartFails**: each answer is one of the window's, from a run in which no worker's
+start was refused and the C library did not end the process. `Owed.stop` is then asked only at the other stops. -/
+def RealSeamB2 (Real : SeamSite (G := G) → Prop) (Ans : MachineState → MachineState → Prop) : Prop :=
+  ∀ o t, Ans o t → WinAns lib Call Spawn Real o t ∧
+    ∀ w r k n, PassesAt lib Call Spawn Real w r o k n → NoLateFail lib Call Spawn r n
+
 variable {lib Call Spawn}
 
 /-- **An answer of the window meets the primed contract's end**, given the gaps. -/
@@ -251,6 +264,18 @@ theorem winAns_end {rt : Runtime} {Real : SeamSite (G := G) → Prop} {CA : CtxT
   · exact .inl (hO.stop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC hp i t' ht' hs)
 
 end
+
+/-- **(b1): the answer's end gains the process's end by a refused start or the C library**: `Spawn.StartRefused`
+(a worker's thread-local key refused, or the process at `abort`, `LibAbort`). -/
+def DrainStopB1 [Host] (stop : Prop → MachineState → Prop) (t : MachineState) : Prop :=
+  DrainStop stop t ∨ ProverAsm.Runtime.Spawn.StartRefused t
+
+/-- **(b1): the primed contract with that end.** -/
+def DrainSpecMachineB1 [Host] (Ans : MachineState → MachineState → Prop) (rt : Runtime) (S : Nat) (cell : BitVec 64)
+    (off : Nat) : Prop :=
+  ∀ T job c σ tbs lines Post slot out priv I stop wp o m J μ,
+    ContractAt rt S cell off T job c σ tbs lines Post slot out priv I stop wp o m J μ →
+    ∀ t, Ans o t → DrainStopB1 stop t ∨ t.pc = out ∧ I t ∧ ∃ γ, Post γ t.data.dmem
 
 /-! ## The bridge -/
 

@@ -448,6 +448,12 @@ x86 side:
      (`CntFact` at 51), RBX/RBP the GOT's `syscall`/`__errno_location` (48, 49 precede 51: in the start's walk),
      the 72-byte frame (`LoopTh`: `[rsp+8] = i`, `[rsp+56] = 3 i`), and 4f's list (`id::ID ≠ 0`, `CURRENT > 2`,
      `RqSt`); each from `StartEnd.ready`'s state facts (`Start/Theorem`'s end) or owed to `ThreadStart`.
+   - **(b) owes these outputs by name (the reader's ruling: C12.09 closes only as a corollary of the invariant).** The
+     non-interference premises of `startSafe_of` (`Start/Theorem.lean` 174-175 and 275-276): `DtorsOthers`,
+     `KeysHeld`, `BoxOthers`, `StartNoRead`. The start's rely premises: `KeepOn`, `CountOn`, `BoxOn`, `BoxNotLib`.
+     (b) is accepted when the corollary `c1209_of_inv` (the invariant gives `StartSafe`'s premises) is proved. Its
+     example must be a run in which the worker goes through its whole start to the ready end (`two_start`), not a run
+     in which it never steps.
    - (c) ~80: the state invariant as the corollary (`reachPre_run`, then `InvR r k`), replacing `inv_reachPre`'s use in
      `win_safe`; `inv_upto`/`win_invL` read `InvR`.
    - (d) ~60: `inv_start` at `S0` with `St` (a worker at `S0` in its start: `SitePrem.starts`' `StartAt0`).
