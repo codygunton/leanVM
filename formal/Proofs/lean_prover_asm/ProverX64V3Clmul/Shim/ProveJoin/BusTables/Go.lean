@@ -30,10 +30,6 @@ abbrev extra (m0 : MachineData) (vs : List (BitVec 64)) (rs : List (Nat × Nat))
 /-- The leaves write the frame, and the first `n` bytes of region 1. -/
 def limOk (n : Nat) (es : List Exp) : Bool := es.all fun e ↦ e.lim.all fun p ↦ (Nat.beq p.1 0 && Nat.ble p.2.2 frameSize) || (Nat.beq p.1 1 && Nat.blt 0 n && Nat.ble p.2.2 n)
 
-/-- A template with the facts `bd` besides the alignment of the frame. -/
-abbrev tmB (bd : List (Sym × Nat)) (i ret : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat)) (ro : List Nat) (labels : List (Label × Nat)) (vregs : List (RegMm × List Sym)) (al : List Nat) (aliases : List (Sym × Nat × Int)) : Cut2 :=
-  { tm i ret regs words rs ro labels vregs al aliases with bounds := bd ++ al.map fun o ↦ alignFactAt 0 (o + 8) 16 }
-
 /-- **What a leaf of a walk gives**, for its `Exp`: `d` is the memory before the walk, `rs` the regions after the frame. -/
 structure Got [Host] (S : Nat) (m0 : MachineData) (rs : List (BitVec 64 × Nat)) (E : Env) (k : Nat) (e : Exp) (d : DataMem) (s0 st' : MachineState) : Prop where
   pc : e.stop.Ok E k st'

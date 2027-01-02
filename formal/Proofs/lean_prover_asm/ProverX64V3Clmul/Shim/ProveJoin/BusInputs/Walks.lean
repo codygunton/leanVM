@@ -59,6 +59,9 @@ theorem okOwn3' : walkOk [4534] cOwn3' eOwn3' jt = true := by decide +kernel
 theorem okSrcF : walkOk [] cSrcF eSrcF jt = true := by decide +kernel
 theorem okSpA : walkOk [] cSpA eSpA jt = true := by decide +kernel
 theorem okSpN : walkOk [4572] cSpN eSpN jt = true := by decide +kernel
+theorem okSpan1 : walkOk [4574] (cSpan 4572 ".LCPI325_5" 6 15 21 15) (eSpan 4574 0 6 15 21 15 [] []) jt = true := by decide +kernel
+theorem okSpan2 : walkOk [4576] (cSpan 4574 ".LCPI325_6" 36 8 44 15) (eSpan 4576 32 36 8 44 15 [] []) jt = true := by decide +kernel
+theorem okSpan3 : walkOk [4579] (cSpan 4576 ".LCPI325_7" 59 14 73 137) (eSpan 4579 64 59 14 73 137 [fw 96 (.ptr 1 0)] [(96, 104)]) jt = true := by decide +kernel
 theorem okSpans : walkOk [] cSpans eSpans jt = true := by decide +kernel
 theorem okSlN : walkOk [4625] cSlN eSlN jt = true := by decide +kernel
 theorem okOutA : walkOk [4678] cOutA eOutA jt = true := by decide +kernel

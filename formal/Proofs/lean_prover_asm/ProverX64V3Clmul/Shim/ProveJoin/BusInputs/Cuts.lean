@@ -134,12 +134,10 @@ abbrev cSrcF : Cut2 := tm 4547 4566 [(.rax, .var 18), (.r12, L 49), (.r15, L 49)
   [(gotLabel "free", 1)]
 abbrev cSpA : Cut2 := tm 4566 4570 [] [got 1 "malloc"] [(40, 8)] [1] [(gotLabel "malloc", 1)]
 abbrev cSpN : Cut2 := tm 4570 7878 [(.rax, .var 18)] []
-/-- The constants of the spans. -/
-abbrev spanW : List Write := [⟨2, 0, 8, L 6⟩, ⟨2, 8, 8, L 15⟩, ⟨2, 16, 8, L 21⟩, ⟨2, 24, 8, L 15⟩, ⟨3, 0, 8, L 36⟩, ⟨3, 8, 8, L 8⟩, ⟨3, 16, 8, L 44⟩, ⟨3, 24, 8, L 15⟩, ⟨4, 0, 8, L 59⟩, ⟨4, 8, 8, L 14⟩, ⟨4, 16, 8, L 73⟩, ⟨4, 24, 8, L 137⟩]
-abbrev spanL : List (Label × Nat) := [(".LCPI325_5", 2), (".LCPI325_6", 3), (".LCPI325_7", 4)]
-/-- The spans, the owners' three `Vec`s at their place, and the array of slices: region 5 is the array of placements, with the entry of `q_keccak`. -/
-abbrev cSpans : Cut2 := { tm 4572 4599 [(.rax, .ptr 1 0)] (fws 1344 20 9 ++ spanW ++ [fw 1984 (L 210), fw 1976 (.ptr 5 0), ⟨5, 120, 1, L 1⟩, ⟨5, 136, 8, .var 30⟩, fw 2048 (.var 31), got 6 "malloc"])
-  [(40, 96), (41, 32), (42, 32), (43, 32), (44, 5040), (45, 8)] [2, 3, 4, 5, 6] (spanL ++ [(gotLabel "malloc", 6)]) with bounds := [alignFactAt 2 0 32, alignFactAt 3 0 32, alignFactAt 4 0 32] }
+/-- The spans are made in three pieces, each with one constant as region 2. -/
+abbrev cSpan (i : Nat) (l : Label) (a b x y : Nat) : Cut2 := tmB [alignFactAt 2 0 32] i 0 [(.rax, .ptr 1 0)] [⟨2, 0, 8, L a⟩, ⟨2, 8, 8, L b⟩, ⟨2, 16, 8, L x⟩, ⟨2, 24, 8, L y⟩] [(40, 96), (41, 32)] [2] [(l, 2)] [] [] []
+/-- The owners' three `Vec`s at their place, and the array of slices: region 1 is the array of placements, with the entry of `q_keccak`. -/
+abbrev cSpans : Cut2 := tm 4579 4599 [] (fws 1344 20 9 ++ [fw 1984 (L 210), fw 1976 (.ptr 1 0), ⟨1, 120, 1, L 1⟩, ⟨1, 136, 8, .var 30⟩, fw 2048 (.var 31), got 2 "malloc"]) [(40, 5040), (41, 8)] [1, 2] [(gotLabel "malloc", 2)]
 abbrev cSlN : Cut2 := tm 4599 7890 [(.rax, .var 18), (.rbx, L 3360), (.r12, .var 31), (.r14, .var 19), (.r15, .var 30)] [fw 1832 (.var 20), fw 1840 (.var 21)]
 
 /-- **Column `i`**: region 1 is its slice, region 2 its placement, with the tag `p`. R9, R11 are the stack and its length, R12 the KECCAK table's log height, RBX its height, R15 the place of `q_keccak`. -/
@@ -275,8 +273,10 @@ abbrev eSrcF : List Exp := [into "free" 4566 [] [(.rdi, .var 19)] [fw 1344 (L 59
 
 abbrev eSpA : List Exp := [into "malloc" 4570 [] [(.rdi, L 96)] [] []]
 abbrev eSpN : List Exp := [into handleL 7878 [(isZ (.var 18), true)] [(.rdi, L 8)] [] [], here 4572 [(isZ (.var 18), false)] [(.rax, .var 18)] [] []]
-abbrev eSpans : List Exp := [intoW "malloc" 4599 [(.rbx, L 3360), (.rdi, L 3360), (.r12, .var 31), (.r14, .ptr 5 0), (.r15, .var 30)] ([fw 96 (.ptr 1 0), fw 144 (L 210)] ++ fws 1264 20 9 ++
-  [⟨1, 0, 8, L 6⟩, ⟨1, 8, 8, L 15⟩, ⟨1, 16, 8, L 21⟩, ⟨1, 24, 8, L 15⟩, ⟨1, 32, 8, L 36⟩, ⟨1, 40, 8, L 8⟩, ⟨1, 48, 8, L 44⟩, ⟨1, 56, 8, L 15⟩, ⟨1, 64, 8, L 59⟩, ⟨1, 72, 8, L 14⟩, ⟨1, 80, 8, L 73⟩, ⟨1, 88, 8, L 137⟩]) [(96, 104), (144, 152), (1264, 1336)] [(1, 0, 96)]]
+/-- Four words of the spans at `o`. -/
+abbrev spanW (o a b x y : Nat) : List Write := [⟨1, o, 8, L a⟩, ⟨1, o + 8, 8, L b⟩, ⟨1, o + 16, 8, L x⟩, ⟨1, o + 24, 8, L y⟩]
+abbrev eSpan (i o a b x y : Nat) (ws : List Write) (fl : List (Nat × Nat)) : List Exp := [here i [] [(.rax, .ptr 1 0)] (ws ++ spanW o a b x y) fl [] [(1, o, o + 32)]]
+abbrev eSpans : List Exp := [into "malloc" 4599 [] [(.rbx, L 3360), (.rdi, L 3360), (.r12, .var 31), (.r14, .ptr 1 0), (.r15, .var 30)] (fw 144 (L 210) :: fws 1264 20 9) [(144, 152), (1264, 1336)]]
 abbrev low6 : Sym := .bin .and .W32 (.var 31) (L 63)
 abbrev eSlN : List Exp := [into handleL 7890 [(isZ (.var 18), true)] [(.rdi, L 8)] [] [],
   here 4625 [(isZ (.var 18), false)] [(.rbx, .bin .shl .W64 (L 1) low6), (.rbp, L 0), (.r8, L 1), (.r9, .var 20), (.r10, ad (.var 18) (L 8)), (.r11, .var 21), (.r12, low6), (.r14, ad (L 16) (.var 19)), (.r15, .var 30)] [fw 120 (.var 18)] [(120, 128)]]
