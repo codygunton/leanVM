@@ -47,6 +47,14 @@ def copyT : Cut2 where
   labels := [(gotLabel "memcpy", 1)]
   ro := [1]
 
+/-- **The point's buffer was refused.** -/
+def nullT : Cut2 where
+  i := 5835
+  ret := 5839
+  rs := [(17, 3848)]
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 18)]
+  words := []
+
 /-- **The claim's record is written**, from 5410. Region 1 is record `i` of the claims' buffer. Ghosts: 20 the buffer, 21 the index, 22 the tables' address, 23 the number of rounds, 24 the point's buffer,
 25 the height, 26 and 27 the capacity and the address of the values, 28 their number. -/
 def recT : Cut2 where
@@ -54,10 +62,11 @@ def recT : Cut2 where
   rs := [(17, 3848), (19, 48)]
   regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r13, .var 21), (.r15, .var 22), (.rbx, .var 23), (.r14, .var 24)]
   words := [fw 224 (.var 20), fw 576 (.var 25), fw 160 (.var 26), fw 96 (.var 27), fw 256 (.var 28), fw 352 (.lit 6)]
-  aliases := [(.bin .add .W64 (.var 20) (.bin .shl .W64 (.bin .add .W64 (.bin .mul .W64 (.var 21) (.lit 2)) (.var 21)) (.lit 4)), 1, 0)]
+  aliases := [(.bin .add .W64 (.var 20) (.bin .shl .W64 (.bin .add .W64 (.var 21) (.bin .mul .W64 (.var 21) (.lit 2))) (.lit 4)), 1, 0)]
 
 sym_walk wSent := run code jumpTargets [5410] sentT.i sentT.S
-sym_walk wCopy := run code jumpTargets [5410] copyT.i copyT.S
+sym_walk wCopy := run code jumpTargets [5410, 5835] copyT.i copyT.S
+sym_walk wNull := run code jumpTargets [5410] nullT.i nullT.S
 sym_walk wRec := run code jumpTargets [5090, 5523] recT.i recT.S
 
 end
