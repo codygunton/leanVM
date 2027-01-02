@@ -417,6 +417,22 @@ worker writes them. -/
 def IdleRo (L : PoolLayout) (q : BitVec 64) : Prop :=
   InRange L.p 8 q ∨ InRange (L.p + BitVec.ofNat 64 poolEntry) 8 q ∨ ThreadRo q
 
+variable (lib Call Spawn) in
+/-- **The idle facts `Id` of thread 0's view, kept by every move** (owed, one step): at `S0`; before `out`, from a
+state of the invariant; after it, from `AftSt`, by a flush or another thread's step, and by thread 0's step when it
+keeps its view of `IdleW L` but for the library's bytes (`QuietAt`'s first half, which `Disc` gives): the workers,
+idle or parked, keep their own `SCRATCH`, records, numbers and parker words, and a spawn sets them. -/
+structure IdleInst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (S0 : Sys MachineState DataMem Ent G)
+    (Prog : Nat → BitVec 64 → MachineState → MachineState → DataMem → (BitVec 64 → Prop) → Prop → Prop)
+    (PostC : Nat → DataMem → Prop) (Lg : G → Prop) (Id : DataMem → Prop) : Prop where
+  idle0 : Id (S0.view A 0)
+  pre : ∀ S S' i, Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC Call.own S → Lg S.lib →
+    (Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) →
+    Id (S.view A 0) → Id (S'.view A 0)
+  aft : ∀ S S' i, AftSt Call L C P S → (Flush A i S S' ∨ Step A i S S') →
+    (i = 0 → Step A i S S' → Keeps (fun q ↦ IdleW L q ∧ ¬ Call.own S'.lib q) (S.view A 0) (S'.view A 0)) →
+    Id (S.view A 0) → Id (S'.view A 0)
+
 section
 variable {S0 : Sys MachineState DataMem Ent G} {out : Int64} {I : MachineState → Prop}
   {Post : DataMem → Prop} {As : List Int64}
@@ -591,6 +607,49 @@ theorem after_libOff {n k : Nat} (hn : NotOut lib Call Spawn r out 0 n)
   obtain ⟨p, hp, hf⟩ := pool_ph hSk.pool (by omega) (thr_bnd hX hTA h0 ht).1 ht
   exact hW.freeOff _ _ _ _ (ok_along hSO r (by rw [h0]; exact (hW.lgIdle _ hW.lg0).1) k) hSk.idle hp hf hnl
 
+omit hTA hSO in
+/-- **The idle facts before `out`** (`WinConcl.idle`): at each moment before thread 0's first arrival at `out`, by
+`IdleInst.pre` along the invariant's states. -/
+theorem win_idle {Id : DataMem → Prop} (hId : IdleInst lib Call Spawn L C P S0 Prog PostC Lg Id) :
+    ∀ k, NotOut lib Call Spawn r out 0 k → Id ((r.s k).view A 0) := by
+  intro k hn
+  induction k with
+  | zero => rw [h0]; exact hId.idle0
+  | succ k ih =>
+    have hn' : NotOut lib Call Spawn r out 0 k := fun m h1 h2 ↦ hn m h1 (by omega)
+    have hiv := win_invL hX hW h0 hn k (by omega)
+    rcases r.next k with hs | hf | ⟨-, -, he⟩
+    · refine hId.pre _ _ _ hiv.1 hiv.2 (.inr ⟨hs, fun t ht ho ↦ ?_⟩) (ih hn')
+      by_cases hw0 : r.who k = 0
+      · rw [hw0] at ht; exact hn k (Nat.zero_le _) (by omega) t ht (hX.out _ ho)
+      · exact Gen.inv_no_out hW.claims hiv.1 hw0 ht ho
+    · exact hId.pre _ _ _ hiv.1 hiv.2 (.inl hf) (ih hn')
+    · rw [he]; exact ih hn'
+
+/-- **The idle facts after `out`**, while thread 0 keeps `Disc`: by `IdleInst.aft` along `AftSt`, thread 0's steps
+keeping its view of `IdleW L` (`Disc`'s `Quiet`). -/
+theorem win_idleAft {Id : DataMem → Prop} (hId : IdleInst lib Call Spawn L C P S0 Prog PostC Lg Id) {n k : Nat}
+    (hn : NotOut lib Call Spawn r out 0 n) (hat : ∃ t, (r.s n).thr 0 = some t ∧ t.st.pc = out)
+    (hnk : n ≤ k) (hD : Disc lib Call Spawn r L n k) : Id ((r.s k).view A 0) := by
+  obtain ⟨hS, hinj, hT0⟩ := aft_start hX hW hTA h0 hn hat
+  suffices h : ∀ m, n ≤ m → m ≤ k → Id ((r.s m).view A 0) from h k hnk le_rfl
+  intro m hnm hmk
+  induction m with
+  | zero => obtain rfl : n = 0 := by omega
+            exact win_idle hX hW h0 hId 0 hn
+  | succ m ih =>
+    by_cases he : n = m + 1
+    · subst he; exact win_idle hX hW h0 hId _ hn
+    have hSm := aft_run hX hW hTA hSO h0 hD hinj hT0 hS m (by omega) (by omega)
+    have hq : r.who m = 0 → Step A (r.who m) (r.s m) (r.s (m + 1)) →
+        Keeps (fun q ↦ IdleW L q ∧ ¬ Call.own (r.s (m + 1)).lib q) ((r.s m).view A 0) ((r.s (m + 1)).view A 0) :=
+      fun hw hs ↦ (hD.1 m (by omega) (by omega) ⟨hw, hw ▸ hs⟩).1
+    have ih' := ih (by omega) (by omega)
+    rcases r.next m with hs | hf | ⟨-, -, he⟩
+    · exact hId.aft _ _ _ hSm (.inr hs) hq ih'
+    · exact hId.aft _ _ _ hSm (.inl hf) hq ih'
+    · rw [he]; exact ih'
+
 /-- **WINDOW's `after`** (`WinConcl.after`): from thread 0's first arrival at `out`, while it keeps `Disc`, the
 other threads' moves are atomic and off the library, each worker steps as a free worker does, they keep off thread
 0's bytes, and the pool stays legal. -/
@@ -662,13 +721,17 @@ theorem win_keepRo : ∀ n, NotOut lib Call Spawn r out 0 n → (∃ t, (r.s n).
 with the x86 instance's facts (`X64Inst`, `WinInst`), `DrainEnds`' `ThreadsAt` and `SpawnOk`, every run from `S0`
 meets `WinConcl`. -/
 theorem window_of {d : SiteData (G := G)} {H : List (BitVec 64 × Nat)} (hd : d.cls = C) (hs : d.site = P)
-    (hT : 0 < P.T) : WinConcl lib Call Spawn rt L S0 out I Post H As d r := by
+    (hT : 0 < P.T) (hId : IdleInst lib Call Spawn L C P S0 Prog PostC Lg (IdleAt L d.σ d.tbs d.off d.lines)) :
+    WinConcl lib Call Spawn rt L S0 out I Post H As d r := by
   subst hd hs
   exact { safe := fun _ hS _ _ ht hr hb ↦ win_safe hX hW hS ht hr hb
           upto := fun i j hn _ ↦ win_upto hX hW h0 i j hn
           atOut := fun _ _ hn _ ht hpc ↦ win_atOut hX hW h0 hn ht hpc
           avoid := fun _ _ hn ht ↦ win_avoid hX hW h0 hn ht
-          after := win_after hX hW hTA hSO h0 H
+          idle := win_idle hX hW h0 hId
+          after := fun n hn hat k hnk hD ho hns ↦
+            let h := win_after hX hW hTA hSO h0 H n hn hat k hnk hD ho hns
+            ⟨h.1, h.2.1, h.2.2.1, h.2.2.2, win_idleAft hX hW hTA hSO h0 hId hn hat hnk hD⟩
           live := fun hf ↦ win_live hX hW h0 hT hf }
 
 end

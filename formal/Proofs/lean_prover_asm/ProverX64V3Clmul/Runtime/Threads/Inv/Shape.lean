@@ -139,13 +139,16 @@ def Disc (r : Run (arch lib Call Spawn)) (L : PoolLayout) (n k : Nat) : Prop :=
   for every thread;
 - `atOut`, `avoid`: at the first arrival at `out` before a stop, thread 0 is in `I`, the wait over, `Post` of its
   view; up to then thread 0 is at no place of `A`;
+- `idle`: at each moment before thread 0's first arrival at `out`, the claims' start among them, the idle facts
+  (`IdleAt`) of thread 0's view, which the dispatch's claims are given;
 - `after`: from the first arrival `n` at `out` on, at each `k` up to the next opening and before the first stop,
   WHILE thread 0 kept `Disc` from `n` to `k`: for every OTHER thread the move at `k` is atomic and off the library,
   and a worker running with an empty buffer (idle, parking or still starting) steps or stands at a stop (`Ends`'
   safety for the others; BETWEEN speaks of thread 0 alone); the others keep off thread 0's bytes (`KeepMine`); the
   pool is in its legal state (`Gen.PoolOk` of the site's `cls` and `site`: each worker free, its buffer on its own
   bytes and off the tracked ones, the entry word closed), which `Gen.legal_next` hands to the next site's
-  `SitePrem.legal0`. Thread 0's own facts after `out` are `Disc`'s; that the library owns none of thread 0's held
+  `SitePrem.legal0`, with the idle facts (`IdleAt`), which it hands on with it. Thread 0's own facts after `out` are
+  `Disc`'s; that the library owns none of thread 0's held
   bytes (what `BetweenStep` asks) is not here: it rests on thread 0's own library calls after `out`, BETWEEN's
   ground, and RUN discharges it from the stretch's `RunsMine` (its `heldStep`). The hand-over is at the next site's
   `o₂`, the state BEFORE its opening's first plain stores (counter, `exited`, then the entry word): `Disc` forbids
@@ -168,13 +171,16 @@ structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
       (∃ j < entryClosed, Waited L.p j ((r.s n).view (arch lib Call Spawn) 0)) ∧
       Post ((r.s n).view (arch lib Call Spawn) 0)
   avoid : ∀ k t, NotOut lib Call Spawn r out 0 k → (r.s k).thr 0 = some t → t.st.pc ∉ A
+  idle : ∀ k, NotOut lib Call Spawn r out 0 k →
+    IdleAt L d.σ d.tbs d.off d.lines ((r.s k).view (arch lib Call Spawn) 0)
   after : ∀ n, NotOut lib Call Spawn r out 0 n → (∃ t, (r.s n).thr 0 = some t ∧ t.st.pc = out) →
     ∀ k, n ≤ k → Disc lib Call Spawn r L n k → (∀ j, n ≤ j → j ≤ k → ¬ Opens L (r.s j)) →
     NoStopTo lib Call Spawn r (k + 1) →
     (∀ i, i ≠ 0 → AtomicAt lib Call Spawn r i k ∧ LibOffAt lib Call Spawn r i k) ∧
       (∀ i t, 1 ≤ i → i < L.T → (r.s k).thr i = some t → t.mode = .run → (r.s k).buf i = [] →
         (∃ S', Step (arch lib Call Spawn) i (r.s k) S') ∨ EndStop lib t.st ∨ PanicStop lib t.st) ∧
-      KeepMine lib Call Spawn L H r n k ∧ Gen.PoolOk x64Rd d.cls d.site (r.s k)
+      KeepMine lib Call Spawn L H r n k ∧ Gen.PoolOk x64Rd d.cls d.site (r.s k) ∧
+      IdleAt L d.σ d.tbs d.off d.lines ((r.s k).view (arch lib Call Spawn) 0)
   live : r.Fair → ∃ n, (∃ t, (r.s n).thr 0 = some t ∧ t.st.pc = out) ∨
     ∃ i t, (r.s n).thr i = some t ∧ EndStop lib t.st
 
@@ -217,6 +223,7 @@ meets once, whatever the run; its state facts at a real opening are handed on by
 legal state, `Gen.PoolOk`, through `Gen.legal_next`) and the stretch (`At`). -/
 def SiteIn (rt : Runtime) (L : PoolLayout) (Sites : SiteData (G := G) → Prop) : Prop :=
   ∀ d, Sites d → ∃ out I Post H A, ∀ S0, Gen.PoolOk x64Rd d.cls d.site S0 →
+    IdleAt L d.σ d.tbs d.off d.lines (S0.view (arch lib Call Spawn) 0) →
     (∃ t, S0.thr 0 = some t ∧ At (Keeps (Mine L H)) t (S0.view (arch lib Call Spawn) 0) d.o₂) →
     SitePrem lib Call Spawn rt L S0 out I Post H A d
 
