@@ -173,21 +173,15 @@ roots = []
 globs = ["NativeProver.+"]
 
 # The proofs over the ingested programs (`Bridge/NativeRustcProver{Arm,X64}/Transcript/Code/`), in `Transcript/Proof/`.
-# The kernel decides their walks in the normal build too: the transcript's theorems have Lean's three axioms in each build
-# (`run/prover-check.sh`, `run/axioms.sh`).
 [[lean_lib]]
 name = "NativeRustcProverArm"
 roots = []
 globs = ["NativeRustcProverArm.Transcript.Proof.+"]
-[lean_lib.leanOptions]
-weak.proverAsm.kernelChecks = true
 
 [[lean_lib]]
 name = "NativeRustcProverX64"
 roots = []
 globs = ["NativeRustcProverX64.Transcript.Proof.+"]
-[lean_lib.leanOptions]
-weak.proverAsm.kernelChecks = true
 
 # Printers of the ingested entry points, which `ingest/faithful.sh` assembles and compares with rustc's.
 [[lean_exe]]
