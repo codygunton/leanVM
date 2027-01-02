@@ -30,7 +30,7 @@ variable [Host]
 /-- **No run from `J` surely comes to `Q`**, in the host's thread (`hb`). -/
 theorem never {J Q : MachineState → Prop} (hJ : ∀ s, J s → ∀ P, Host.step s P → ∃ s', J s' ∧ P s') (hQ : ∀ s, J s → ¬ Q s) {s : MachineState} (hb : s.data.fsBase = Host.tp) (hs : J s) :
     ¬ Eventually (step1 Host.exe) Q s := fun h ↦ by
-  have h := h.atBase hb
+  replace h := h.atBase hb
   clear hb
   induction h with
   | done s h => exact hQ s hs h.1

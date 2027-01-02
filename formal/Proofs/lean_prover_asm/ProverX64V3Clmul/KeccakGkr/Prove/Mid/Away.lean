@@ -42,7 +42,7 @@ variable [Host]
 
 /-- The bytes a cut of `prove` holds dirty: the frame's `2008` bytes from its base, the
 transcript's `288`. -/
-def FrameW [Host] (c : Call) (p : BitVec 64) : Prop :=
+def FrameW (c : Call) (p : BitVec 64) : Prop :=
   InRange c.base 2008 p ∨ InRange (reg c.m0 .rdx) psSize p
 
 /-- **Away from the cuts**: the machine was at the cut `A` at `st0`; since then memory changed only

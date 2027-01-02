@@ -45,7 +45,7 @@ theorem stageOf_abort {F : List Directive} {lo hi : Nat} (h : StageStop (Cut.sta
   | lib mem at_ ans =>
     obtain ⟨c, -, hc⟩ := List.mem_filterMap.mp mem
     obtain ⟨f, -, rfl⟩ := Option.map_eq_some_iff.mp hc
-    exact at_.elim (fun h ↦ .of_raw h.1 h.2) .of_alloc
+    exact at_.elim (fun h ↦ .of_raw h.1 h.2.1 h.2.2) fun h ↦ .of_alloc h.1 h.2
   | sub mem call entry ends =>
     obtain ⟨l, -, rfl⟩ := List.mem_map.mp mem
     exact ends.2

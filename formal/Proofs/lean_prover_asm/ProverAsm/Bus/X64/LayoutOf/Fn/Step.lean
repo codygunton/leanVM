@@ -571,7 +571,7 @@ theorem AtO.allocTo (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineSt
       ∀ d' : DataMem, (∀ a, InRegions (bl' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) a →
         ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) →
         P' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) d' := fun hs hal d' hd' ↦ by
-    refine hP d2 d' (by rw [hgj]; exact hN) (by rw [hgj]; exact hal.2) (H.box d' fun a ha hn ↦ ?_)
+    refine hP d2 d' (by rw [hgj]; exact hN) (by rw [hgj]; exact hal) (H.box d' fun a ha hn ↦ ?_)
     refine (hd' a ?_ hn).trans (hs a ha fun ⟨_, h, _⟩ ↦ nomatch h)
     rw [hbl]
     exact inRegions_append.mpr (.inr ha)

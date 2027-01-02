@@ -107,7 +107,7 @@ theorem _root_.ProverAsm.Runtime.Topo.PerfCores.Ent.keys_state (he : Ent rt S σ
   · exact hw h
 
 /-- **A walk that writes its frame and `KEYS`** leaves the function's blocks as they are. -/
-theorem _root_.ProverAsm.Runtime.Topo.PerfCores.CrLeaf.keepsK [Host] {k n : Nat} {Rs : List Blk} {ret : BitVec 64}
+theorem _root_.ProverAsm.Runtime.Topo.PerfCores.CrLeaf.keepsK {k n : Nat} {Rs : List Blk} {ret : BitVec 64}
     {lf : Leaf} {st : MachineState} {d : Nat}
     (h : CrLeaf rt S σ0 tb R m0 σ L ex' (cenv m0 [(hashKeysCell tb, n)] Rs m ret) k lf st) (hn : n ≤ keysBytes)
     (he : Ent rt S σ0 tb m0) (hC : Cr rt S σ0 tb R m0 d σ L ex m) : Same L m st.data := fun b hb q hq ↦ by
@@ -146,7 +146,7 @@ theorem same_trans {m2 : MachineData} (h : Same L m m1) (h' : Same L m1 m2) : Sa
   (h' b hb q hq).trans (h b hb q hq)
 
 /-- A walk that writes its frame only. -/
-theorem _root_.ProverAsm.Runtime.Topo.PerfCores.CrLeaf.same [Host] {k d : Nat} {Rs : List Blk} {ret : BitVec 64}
+theorem _root_.ProverAsm.Runtime.Topo.PerfCores.CrLeaf.same {k d : Nat} {Rs : List Blk} {ret : BitVec 64}
     {lf : Leaf} {st : MachineState} (h : CrLeaf rt S σ0 tb R m0 σ L ex' (cenv m0 [] Rs m ret) k lf st)
     (he : Ent rt S σ0 tb m0) (hC : Cr rt S σ0 tb R m0 d σ L ex m) : Same L m st.data := fun b hb q hq ↦ by
   obtain ⟨i, hi, rfl⟩ := inRange_off hq

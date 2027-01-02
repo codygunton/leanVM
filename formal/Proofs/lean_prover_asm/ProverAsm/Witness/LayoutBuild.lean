@@ -1324,9 +1324,9 @@ theorem stack_fits : ProverAsm.Statement.Keccak.linearStack + 1400 + 8 ≤ stack
 
 /-- `block_lanes_into`'s entry state: depth `12`, the result at `resBL`, the slot `None` at `slotBL`. -/
 def sBL : MachineData :=
-  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspBL, rdi := UInt64.ofBitVec resBL, rsi := 12,
+  { regs := { rsp := UInt64.ofBitVec rspBL, rdi := UInt64.ofBitVec resBL, rsi := 12,
               rdx := UInt64.ofBitVec slotBL },
-    dmem := dmB }
+    dmem := dmB, fsBase := 0 }
 
 /-- **`block_lanes_into`'s preconditions hold**: depth `12`, the slot `None`, no stack. -/
 theorem blockLanesInto_pre : BlockLanesIntoPre rt 0 σB 12 sBL := by

@@ -68,7 +68,7 @@ structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (
   nx : (reg m .r14).toNat % 2 ^ 8 = 0 → (reg m .rbx).toNat = q ∧ (reg m .r15).toNat = q
 
 /-- **The line without its end**: `c` bytes at `p`. -/
-structure Cut [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Cut [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (B cnt cap : BitVec 64) (n p q c : Nat) (m : MachineData) : Prop where
   mid : Mid rt S σ0 tb R m0 B cnt cap n p q m
   r13 : reg m .r13 = B + BitVec.ofNat 64 p
