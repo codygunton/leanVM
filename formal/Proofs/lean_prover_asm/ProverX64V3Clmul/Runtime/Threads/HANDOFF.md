@@ -2521,7 +2521,12 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     fact to carry is "the index reaches an instruction through labels only" (per code, by `decide`; check first that the
     start's codes hold no other zero- or positive-size directive such as an alignment, else restrict `Ok₀`). Pattern
     for the size: `Cfg.placed_infix hp hj`, `Kraken.Layout.size`, `Host.layout.instrSize_pos` (`Start/Count.lean`'s
-    `not_lib_at`, `Start/LazyCas.lean`). Pool's users switch after the merge (ThreadPool41). Pool's `startIn_of_safe`
+    `not_lib_at`, `Start/LazyCas.lean`). Done in b6d4d3d10d: `LibOffInstr` (WalkLib) and `Start.libOffInstr_of`
+    (from `TextOk`); the users still take `LibOffProg`. A cheaper switch than re-proving `ProgPc`: any instruction
+    `.instr i` at host index `k'` is placed code by itself (`Placed [.instr i] k'`: `labelFirst` is `True` off labels),
+    so a state whose step decodes an instruction at its pc is off `lib` by `LibOffInstr` directly; check whether the
+    kits' `hprog` can be replaced by that at the step (`step1Acc`'s decoded directive). Pool's users switch after the
+    merge (ThreadPool41). Pool's `startIn_of_safe`
     still takes an unbounded `hstop` (its `StartIn` quantifies every `m`). (1) the split: the start's own
     steps keep DTORS' key and the box block live (`LiveKept` of each call), proved in stages 0-17 (the invariant
     threaded through `Advance`), so `DtorsLive`/`BoxBlock` speak only of the others' moves; then example (a)
