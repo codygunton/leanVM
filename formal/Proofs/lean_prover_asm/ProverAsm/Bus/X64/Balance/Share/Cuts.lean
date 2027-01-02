@@ -125,6 +125,9 @@ def atZ : Cut2 := tmpl 5448 slotR [⟨1, 0, 8, .var 28⟩] [(18, 8)] [] [] [slot
 def atQ : Cut2 := tmpl 5448 slotR [⟨1, 0, 8, .lit 5⟩, ⟨1, 8, 8, .var 31⟩, ⟨2, 0, 8, .var 32⟩, ⟨2, 8, 8, .var 33⟩, fw 600 (.var 34), fw 1096 (.var 35)] [(18, 16), (19, 16)]
   [(addS (.var 34) (.bin .shl .W64 (.var 31) (.lit 4)), 2, 0)] [] [] [] [1, 2] 5464
 
+/-- **After the call for a slot** (5464). -/
+def atR : Cut2 := tmpl 5464 [(.rbx, .var 21), (.r15, .var 27), (.r13, .var 26), (.r12, .var 29), (.r14, .var 28), (.rbp, .var 30)] []
+
 /-- **The slot's value is stored** (5469): region 1 the slot. -/
 def atV : Cut2 := tmpl 5469 [(.rbx, .var 21), (.r15, .var 27), (.r13, .var 26), (.r12, .var 29), (.r14, .var 28), (.rbp, .ptr 1 0)] [fw 272 (.var 31), fw 280 (.var 32), fw 288 (.var 33)] [(18, 24)] [] [] [slotAt 272] [] [] 5482
 

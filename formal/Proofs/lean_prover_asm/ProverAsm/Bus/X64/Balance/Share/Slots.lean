@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.Balance.Share.MleCall
 import all ProverAsm.Bus.X64.Balance.Share.Walks
 import ProverAsm.Model.Bus.Balance.ShareEquiv
 import ProverAsm.Bus.X64.Kit
+import ProverAsm.Runtime.X64.RustAlloc
 import ProverAsm.Heavy
 
 /-!
@@ -49,6 +50,7 @@ theorem slot_zero (hE : AtEntry c) (hj : j < 3) : (theSlots c s).toList[j]'(by r
   obtain rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 := by omega
   all_goals simp [theBlock, Model.Bus.Balance.bytecodeBlock, Model.Bus.Balance.Block.full]
 
+omit [Kraken.Labels] in
 /-- Coordinate `j` of the bytecode's block is its column `j`. -/
 theorem coord_col (h3 : 3 ≤ j) (hj : j < 16) : ∃ h : j < (theBlock c).coords.length, (theBlock c).coords[j] = .publicCol j := by
   have hl : (theBlock c).coords.length = 16 := by simp [theBlock, Model.Bus.Balance.bytecodeBlock, Model.Bus.Balance.Block.full, busBits]
@@ -101,6 +103,7 @@ theorem zero_bytes {d : DataMem} {a : BitVec 64} (hnw : NoWrap a 24) (h : ∀ m 
   rw [e]
   exact h m hm
 
+omit [Kraken.Labels] in
 /-- Words of a scalar in the frame. -/
 theorem words_of_bytes {d : DataMem} {a : BitVec 64} {x : E} (hnw : NoWrap a 24) (h : BytesAt d a x.toBytes) {m : Nat} (hm : m < 3) : WordAt d (a + BitVec.ofNat 64 (8 * m)) 8 (lwk m x).toNat := by
   have h1 : EsAt d a (#[x] : Array E).toList := ⟨hnw, by rw [ProverAsm.Bus.X64.LayoutTables.flatMap_one]; exact h⟩
@@ -151,6 +154,7 @@ theorem value_step (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
   let jb : BitVec 64 := BitVec.ofNat 64 j
   let sixteen : BitVec 64 := BitVec.ofNat 64 16
   let rb : BitVec 64 := off sb (24 * j)
+  have cnat : cb.toNat = p.toNat + 32 * j := cnat
   have lt16 : ∀ b, CmpOp.apply .ult .W64 jb sixteen = b → b = true := fun b hb ↦ by
     rw [cmp_ult64 hb]
     exact decide_eq_true (show jb.toNat < sixteen.toNat by rw [show jb.toNat = j from jn]; exact hj)
@@ -194,7 +198,7 @@ theorem value_step (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
       exact absurd (of_decide_eq_true h5) v5
   · -- A column of the bytecode.
     have h3 : 3 ≤ j := by omega
-    obtain ⟨-, hco⟩ := coord_col (c := c) h3 hj
+    obtain ⟨_, hco⟩ := coord_col (c := c) h3 hj
     have hin := (hP.inp j hjl).2 j hco
     have hnw : NoWrap cb 16 := by
       unfold NoWrap
@@ -206,8 +210,9 @@ theorem value_step (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
     rw [hco] at hcw
     simp only [ProverAsm.Contract.Bus.Balance.CoordAt] at hcw
     have w1 := wordAt_of_usizeAt hcw.1
-    have w2 := wordAt_of_usizeAt hcw.2
-    rw [← jn] at w2
+    have w2 : WordAt st.data.dmem (cb + BitVec.ofNat 64 8) 8 jb.toNat := by
+      rw [show jb.toNat = j from jn]
+      exact wordAt_of_usizeAt hcw.2
     -- The column's entry.
     have hpub : (F.pub, 256) ∈ psBlocks c pv ++ (rest0 c F z Fs Cs s ++ [(sb, 384)]) := by
       simp only [rest0, Fix.blocks, Fix.blocks0, List.mem_append, List.mem_cons]
@@ -220,7 +225,7 @@ theorem value_step (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
     let pe : BitVec 64 := off F.pub (16 * j)
     let cl : BitVec 64 := BitVec.ofNat 64 (2 ^ c.a.L.logBytecode)
     have hs1 : Seen c.S c.m0 64 st.data.dmem (cb, 16) := inputSeen hE hb (by decide) hnw hin
-    have hs2 : Seen c.S c.m0 64 st.data.dmem (pe, 16) := (own_seen hE.home hE.args hb.call hpub le_rfl (by decide)).part (o := 16 * j) (k := 16) (by show _ ≤ 256; omega) (by decide)
+    have hs2 : Seen c.S c.m0 64 st.data.dmem (pe, 16) := (own_seen hE.home hE.args hb.call hpub le_rfl (show 0 < 256 by decide)).part (o := 16 * j) (k := 16) (by show _ ≤ 256; omega) (by decide)
     have hpnw : NoWrap F.pub 256 := (own_live hb.call hpub).2.1
     let vs : List (BitVec 64) := [cb, pe, 0, z.1, 0, 0, 0, 0, sixteen, κ, 0, jb, rb, jb, colPtr c j, cl, F.pub, sixteen]
     have hrs : Share.atQ.regions (ghosts c.m0 2456 vs) = frameReg c.m0 2456 64 :: [(cb, 16), (pe, 16)] := rfl
@@ -237,11 +242,19 @@ theorem value_step (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
       fun b hb ↦ ⟨hb, List.not_mem_nil⟩
     have rdi : reg st1.data .rdi = bf c.m0 272 := (tmpl_reg (st := st) hl (v := .ptr 0 280) (by decide +kernel)).trans (frame_slot (F := 2456) (n := 64) 272)
     refine (h.pre.mle (L := frOf [(0, 0, 8)]) hB hS hbud ho hE g1 g2 g3 (by decide) hj hk1 hk2 hl.2.2.1 hl.2.2.2 rdi (tmpl_reg (st := st) hl (v := .var 32) (by decide +kernel)) ((congrArg BitVec.toNat (tmpl_reg (st := st) hl (v := .var 33) (by decide +kernel))).trans hcl)
-      (tmpl_reg (st := st) hl (v := .var 21) (by decide +kernel)) ((congrArg BitVec.toNat (tmpl_reg (st := st) hl (v := .var 27) (by decide +kernel))).trans (BackWalks.ofNat_lt (by have := hE.kappa_lt; omega))) (hr.trans hrl)).mono fun st2 h2 ↦ h2.imp_left
-      fun ⟨e1, e2, _, e4, e5, σ2, l2, e6⟩ ↦ ?_
+      (tmpl_reg (st := st) hl (v := .var 21) (by decide +kernel)) ((congrArg BitVec.toNat (tmpl_reg (st := st) hl (v := .var 27) (by decide +kernel))).trans (BackWalks.ofNat_lt (by have := hE.kappa_lt; omega))) (hr.trans hrl)).bind fun st2 h2 ↦ h2.elim (fun ⟨e1, e2, _, e4, e5, σ2, l2, e6⟩ ↦ ?_) fun h2 ↦ .done _ (.inr h2)
     have rg : ∀ {r : Reg64} {x : Sym}, calleeSaved r = true → Share.wQ.S2.reg r = some x → reg st2.data r = x.eval (Share.atQ.envAt k (ghosts c.m0 2456 vs) st.data) := fun h1 h2 ↦ (e4 _ h1).trans (tmpl_reg (st := st) hl h2)
-    exact ⟨e1, σ2, l2, ⟨e6, rg (r := .rbx) (x := .var 21) rfl (by decide +kernel), rg (r := .r15) (x := .var 27) rfl (by decide +kernel), rg (r := .r13) (x := .var 26) rfl (by decide +kernel), rg (r := .r12) (x := .var 29) rfl (by decide +kernel), rg (r := .r14) (x := .ptr 1 8) rfl (by decide +kernel),
-      rg (r := .rbp) (x := .var 30) rfl (by decide +kernel), e2.fw h.buf (by decide) (by omega), hsl e2.own h.slots⟩, by rw [slot_col hE h3 hj]; exact e5⟩
+    let vs2 : List (BitVec 64) := [0, 0, 0, z.1, 0, 0, 0, 0, sixteen, κ, off p (32 * j) + BitVec.ofNat 64 8, jb, rb]
+    have hrs2 : Share.atR.regions (ghosts c.m0 2456 vs2) = frameReg c.m0 2456 64 :: [] := rfl
+    refine e6.ctx.body.go (A := Share.atR) (vs := vs2) hE hS2 hp Share.wR hrs2 trivial .nil e1 ⟨e6.ctx.body.call.rsp.trans (body_rsp 2456), rg (r := .rbx) (x := .var 21) rfl (by decide +kernel), rg (r := .r15) (x := .var 27) rfl (by decide +kernel),
+      rg (r := .r13) (x := .var 26) rfl (by decide +kernel), rg (r := .r12) (x := .var 29) rfl (by decide +kernel), rg (r := .r14) (x := .ptr 1 8) rfl (by decide +kernel), rg (r := .rbp) (x := .var 30) rfl (by decide +kernel), trivial⟩
+      trivial trivial trivial trivial trivial ⟨trivial, trivial⟩ ⟨fun st3 hl3 _ ↦ ?_, trivial⟩
+    obtain ⟨q1, q2⟩ := e6.walk (wb := []) (bs := [(sb, 384)]) (lim := []) hE hS2 hrs2 trivial .nil hl3 (by decide +kernel) (by decide +kernel) (fun p hp ↦ by cases hp) (fun b hb ↦ by cases hb) (fun b hb ↦ ⟨hb, List.not_mem_nil⟩) (by decide)
+    refine .done _ (.inl ⟨hl3.2.2, σ2, l2, ⟨q1, tmpl_reg (st := st2) hl3 (v := .var 21) (by decide +kernel), tmpl_reg (st := st2) hl3 (v := .var 27) (by decide +kernel), tmpl_reg (st := st2) hl3 (v := .var 26) (by decide +kernel),
+      tmpl_reg (st := st2) hl3 (v := .var 29) (by decide +kernel), tmpl_reg (st := st2) hl3 (v := .var 28) (by decide +kernel), tmpl_reg (st := st2) hl3 (v := .var 30) (by decide +kernel), q2.fw (e2.fw h.buf (by decide) (by omega)) (by decide) (by omega),
+      hsl q2.own (hsl e2.own h.slots)⟩, ?_⟩)
+    rw [slot_col hE h3 hj]
+    exact (q2.eqs (o := 272) (n := 24) (by decide) (by decide)).bytes (by rw [NativeProver.Transcript.length_toBytes]) e5
 
 #guard_axioms value_step
 
@@ -260,7 +273,7 @@ theorem store_leaf {st' : MachineState} {lf : Leaf} {o δ' : Nat} {x : E} (hE : 
   have hso : (sb, 384) ∈ psBlocks c pv ++ (rest0 c F z Fs Cs s ++ [(sb, 384)]) := List.mem_append_right _ (List.mem_append_right _ hX)
   have hnw : NoWrap sb 384 := (own_live hb.call hso).2.1
   have hnw' : sb.toNat + 384 ≤ 2 ^ 64 := hnw
-  have hsn : Seen c.S c.m0 64 st.data.dmem (off sb (24 * j), 24) := (own_seen hE.home hE.args hb.call hso le_rfl (by decide)).part (o := 24 * j) (k := 24) (by show _ ≤ 384; omega) (by decide)
+  have hsn : Seen c.S c.m0 64 st.data.dmem (off sb (24 * j), 24) := (own_seen hE.home hE.args hb.call hso le_rfl (show 0 < 384 by decide)).part (o := 24 * j) (k := 24) (by show _ ≤ 384; omega) (by decide)
   have hrs : Share.atV.regions (ghosts c.m0 2456 (valVs c z sb p j x)) = frameReg c.m0 2456 64 :: [(off sb (24 * j), 24)] := rfl
   have hpart : ∀ q, InRange (off sb (24 * j)) 24 q → InRange sb 384 q := fun q hq ↦ part_in hnw (o := 24 * j) (w := 24) (by omega) hq
   obtain ⟨g1, g2, g3⟩ := h.pre.ctx.leaf (wb := [(sb, 384)]) (bs := []) hE hS hrs ⟨hsn, trivial⟩ (List.pairwise_singleton _ _) hl hsp ho hw (fun p hp ↦ by
@@ -285,7 +298,7 @@ theorem store_leaf {st' : MachineState} {lf : Leaf} {o δ' : Nat} {x : E} (hE : 
   have hsb : (off sb (24 * j)).toNat = sb.toNat + 24 * j := toNat_add_ofNat _ _ (by omega)
   have old : EsAt st'.data.dmem sb ((theSlots c s).toList.take j) := by
     refine ⟨h.slots.1, fun i hi ↦ Eq.trans ?_ (h.slots.2 i hi)⟩
-    have hi' : i < 24 * j := by rwa [ProverAsm.Bus.X64.BalanceCallees.FoldHalves.esBytes_length, hn] at hi
+    have hi' : i < 24 * j := by rwa [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hn] at hi
     have e : (sb + BitVec.ofNat 64 i).toNat = sb.toNat + i := toNat_add_ofNat _ _ (by omega)
     have hin : InRange sb 384 (sb + BitVec.ofNat 64 i) := inRange_lt' (by omega)
     refine same _ (fun hx ↦ hb.call.own_stk hE.home hso hin hx) fun p hp h0 b n hbn ↦ ?_
@@ -311,7 +324,7 @@ theorem store_leaf {st' : MachineState} {lf : Leaf} {o δ' : Nat} {x : E} (hE : 
     exact new
 
 /-- **Slot `j` is stored** (directives 5469 to 5478), and it is not the last. -/
-theorem store_step (hS : busStack S0 ≤ c.S) (hE : AtEntry c) (hp : Placed balanceCode k) (h : AtSlot c F z Fs Cs pv s sp bytes σ' lines sb p j st.data) (hj : j < 16) {x : E} (hx : (theSlots c s).toList[j]'(by rw [slots_len]; exact hj) = x)
+theorem slot_step (hS : busStack S0 ≤ c.S) (hE : AtEntry c) (hp : Placed balanceCode k) (h : AtSlot c F z Fs Cs pv s sp bytes σ' lines sb p j st.data) (hj : j < 16) {x : E} (hx : (theSlots c s).toList[j]'(by rw [slots_len]; exact hj) = x)
     (hv : BytesAt st.data.dmem (bf c.m0 272) x.toBytes) (hpc : st.pc = Host.addrOf (k + 5469)) {R : MachineState → Prop} (next : j + 1 < 16 → ∀ st', st'.pc = Host.addrOf (k + 5448) → AtSlot c F z Fs Cs pv s sp bytes σ' lines sb p (j + 1) st'.data → Reaches st st' →
       Eventually (step1 Host.exe) R st')
     (last : j + 1 = 16 → ∀ st', st'.pc = Kraken.label! rustAllocLabel → retOf st'.data = Host.addrOf (k + 5482) → (reg st'.data .rdi).toNat = 384 → (reg st'.data .rsi).toNat = 8 →
@@ -321,7 +334,7 @@ theorem store_step (hS : busStack S0 ≤ c.S) (hE : AtEntry c) (hp : Placed bala
   have hS2 : 2464 ≤ c.S := by omega
   have hb := h.pre.ctx.body
   have hso : (sb, 384) ∈ psBlocks c pv ++ (rest0 c F z Fs Cs s ++ [(sb, 384)]) := List.mem_append_right _ (List.mem_append_right _ (List.mem_singleton_self _))
-  have hsn : Seen c.S c.m0 64 st.data.dmem (off sb (24 * j), 24) := (own_seen hE.home hE.args hb.call hso le_rfl (by decide)).part (o := 24 * j) (k := 24) (by show _ ≤ 384; omega) (by decide)
+  have hsn : Seen c.S c.m0 64 st.data.dmem (off sb (24 * j), 24) := (own_seen hE.home hE.args hb.call hso le_rfl (show 0 < 384 by decide)).part (o := 24 * j) (k := 24) (by show _ ≤ 384; omega) (by decide)
   have hrs : Share.atV.regions (ghosts c.m0 2456 (valVs c z sb p j x)) = frameReg c.m0 2456 64 :: [(off sb (24 * j), 24)] := rfl
   have fv : ∀ m < 3, FW c st.data (272 + 8 * m) (lwk m x).toNat := fun m hm ↦ by
     have := words_of_bytes (bf_nw hE hS2) hv hm
@@ -363,7 +376,32 @@ theorem last_alloc (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
     (g1 : Body c σ' lines (psBlocks c pv ++ (rest0 c F z Fs Cs s ++ [(sb, 384)])) 8 st.data) (g2 : Sent c pv sp bytes σ' st.data) (g3 : Stay c (frOf [(0, 0, 8), (1, 0, 24)]) (psBlocks c pv ++ rest0 c F z Fs Cs s) m st.data) (g4 : EsAt st.data.dmem sb (theSlots c s).toList)
     (hpc : st.pc = Kraken.label! rustAllocLabel) (hret : retOf st.data = Host.addrOf (k + 5482)) (rdi : (reg st.data .rdi).toNat = 384) (rsi : (reg st.data .rsi).toNat = 8) (hr : Reaches s0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 5482) ∧ ∃ σ'' lines'' wb, AtCopy c F z Fs Cs pv s sp bytes σ'' lines'' sb wb st'.data) ∨ BalanceRefused k s0 st') st := by
-  sorry
+  have hS1 : S0 + 73728 ≤ c.S := hS
+  have hS2 : 2464 ≤ c.S := by omega
+  obtain ⟨ka, hka⟩ : ∃ ka, Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka := hB.list (_, _) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 4) rfl, List.mem_of_getElem? (i := 42) rfl⟩)
+  obtain ⟨-, -, -, -, -, -, hmal, -, -, hpma, -⟩ := hB.contracts.1
+  have hra := ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec hka (hmal.up (Nat.le_add_right S0 16)) hpma le_rfl
+  obtain ⟨a1, a2⟩ := g1.allocPre (Sr := S0 + 16) (by omega) hE
+  have hrun := hra σ' st.data ⟨a1, by rw [rdi]; decide, ⟨3, rsi⟩, a2⟩
+  simp only [rdi, rsi] at hrun
+  rw [show (⟨st.data, Kraken.label! rustAllocLabel⟩ : MachineState) = st by rw [← hpc]] at hrun
+  refine (eventually_reaches (h.pre.alloc (Sr := S0 + 16) (L := frOf [(0, 0, 8), (1, 0, 24)]) (Y := []) (k := k) (i := 5482) (fun b hb ↦ by cases hb) (by omega) hE g1 g2 (by simpa only [List.append_nil] using g3) (by decide) (by decide) hret hrun)).bind fun st2 ⟨⟨hpc2, hsp2, s1, s2, reg2, σ2, hc2⟩, hr2⟩ ↦ ?_
+  rcases hc2 with ⟨h0, hb2⟩ | ⟨h0, -, hb2⟩
+  swap
+  · exact .done _ (.inl ⟨hpc2, σ2, lines, reg st2.data .rax, hb2, rfl, h0, s1.fw h.buf (by decide) (by omega), (Eqs.ofOwn s2.own (.inr ⟨_, List.mem_singleton_self _, rfl, by rw [slots_len]⟩)).es g4⟩)
+  have msym : "memcpy" ∈ runtimeSyms := by decide +kernel
+  obtain ⟨hg, hgw⟩ := got_region hE hb2.ctx.body msym
+  let vs : List (BitVec 64) := [gotAddr "memcpy", reg st2.data .rax, F.w]
+  have hrs : Share.atA.regions (ghosts c.m0 2456 vs) = frameReg c.m0 2456 64 :: [(gotAddr "memcpy", 8)] := rfl
+  refine hb2.ctx.body.go (A := Share.atA) (vs := vs) hE hS2 hp Share.wA hrs hg (List.pairwise_singleton _ _) hpc2 ⟨hb2.ctx.body.call.rsp.trans (body_rsp 2456), rfl, trivial⟩ ⟨⟨rfl, hgw⟩, ⟨rfl, fwin hb2.ctx.wPtr rfl⟩, trivial⟩ trivial ⟨rfl, trivial⟩ trivial trivial
+    ⟨trivial, rfl, trivial⟩ ⟨fun st3 hl3 hr3 ↦ ?_, fun st3 hl3 hr3 ↦ ?_, trivial⟩
+  · obtain ⟨q1, -⟩ := hb2.walk (wb := []) (bs := []) (lim := []) hE hS2 hrs hg (List.pairwise_singleton _ _) hl3 (by decide +kernel) (by decide +kernel) (fun p hp ↦ by cases hp) (fun b hb ↦ by cases hb) (fun b hb ↦ by cases hb) (by decide)
+    refine (eventually_reaches (null_exit hE hS2 hp q1 (.inr hl3.2.2))).mono fun st4 ⟨h4, hr4⟩ ↦ .inr ?_
+    exact null_stop hB rust_site rfl hr hpc hret hr2 hpc2 hsp2 h0 (hr3.trans hr4) h4
+  · have := hl3.2.1.1
+    simp only [SBool.eval, Sym.eval] at this
+    rw [and_self64] at this
+    exact absurd (congrArg BitVec.toNat h0) (of_decide_eq_false (BackWalks.eq_zero this).symm)
 
 /-- **The slots from `j` on, and the weights' allocation** (directives 5448 to 5481). -/
 theorem slots_loop (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0 ≤ c.S) (hbud : c.rt.budget = S0) (ho : c.sc.off = offS) (hE : AtEntry c) (hp : Placed balanceCode k) (hP : BlockPlace c p) (hk1 : c.a.L.logBytecode ≤ s.point.length)
@@ -373,19 +411,14 @@ theorem slots_loop (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
   have hS2 : 2464 ≤ c.S := by omega
   intro d
   induction d with
-  | zero | succ d ih =>
+  | zero => ?_
+  | succ d ih => ?_
+  all_goals
     intro j hj σ' lines st h hpc hr
     refine (eventually_reaches (value_step hB hS hbud ho hE hp hP hk1 hk2 h (by omega) hpc hr)).bind fun st1 ⟨h1, hr1⟩ ↦ h1.elim (fun ⟨pc1, σ1, l1, a1, v1⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
-    refine store_step hS hE hp a1 (by omega) rfl v1 pc1 (fun hlt st2 pc2 a2 hr2 ↦ ?_) fun he st2 pc2 ret2 rdi rsi b2 s2 t2 e2 hr2 ↦ ?_
-    first
-    | exact absurd hlt (by omega)
-    | exact ih (j + 1) (by omega) a2 pc2 ((hr.trans hr1).trans hr2)
-    first
-    | exact absurd he (by omega)
-    | skip
-    try
-      have hr2' : Reaches s0 st2 := (hr.trans hr1).trans hr2
-      exact last_alloc hB hS hE hp a1 b2 s2 t2 e2 pc2 ret2 rdi rsi hr2'
+    refine slot_step hS hE hp a1 (by omega) rfl v1 pc1 (fun hlt st2 pc2 a2 hr2 ↦ ?_) fun _ st2 pc2 ret2 rdi rsi b2 s2 t2 e2 hr2 ↦ last_alloc hB hS hE hp a1 b2 s2 t2 e2 pc2 ret2 rdi rsi ((hr.trans hr1).trans hr2)
+  · exact absurd hlt (by omega)
+  · exact ih (j + 1) (by omega) a2 pc2 ((hr.trans hr1).trans hr2)
 
 #guard_axioms slots_loop
 

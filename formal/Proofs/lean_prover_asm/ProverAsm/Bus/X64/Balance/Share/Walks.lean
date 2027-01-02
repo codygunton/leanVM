@@ -47,6 +47,7 @@ sym_walk wK := run code jt cuts atK.i atK.S
 sym_walk wM := run code jt cuts atM.i atM.S
 sym_walk wZ := run code jt cuts atZ.i atZ.S
 sym_walk wQ := run code jt cuts atQ.i atQ.S
+sym_walk wR := run code jt cuts atR.i atR.S
 sym_walk wV := run code jt cuts atV.i atV.S
 sym_walk wA := run code jt cuts atA.i atA.S
 sym_walk wT0 := run code jt cuts atT0.i atT0.S
