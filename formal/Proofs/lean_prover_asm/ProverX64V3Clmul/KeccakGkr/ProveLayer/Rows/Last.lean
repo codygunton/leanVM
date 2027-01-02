@@ -133,8 +133,11 @@ theorem last_run (R : RowCall rt S0 Sw tb cell off k S a d m0) (ho8 : (reg m0 .r
 
 end
 
+/-- **The claim on the last row** (8263 to the return), or a refused allocation. -/
+theorem last_stretch [Host] {rt : Runtime} {S0 Sw : Nat} {tb cell : BitVec 64} {off : Nat} : LastStretch rt S0 Sw tb cell off := fun R H h8 hpc ↦ last_run R R.entry.out H h8 hpc
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows.Finish
 
-#guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows.Finish.last_run
+#guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows.Finish.last_stretch

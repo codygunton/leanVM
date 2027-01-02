@@ -109,7 +109,8 @@ Each premise and who gives it:
 - `proof`: the proof so far is short, by which no buffer of it has too large a size. The bound on the whole proof;
 - `ground`: no challenge of a grind waits, as the layer sends first. Each stage before it ends so, and a layer does;
 - `ready`, `inTask`, `thread`: the pool is set up, with one thread too, and `IN_TASK` is the thread's. Prove's entry;
-- `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked. Prove's entry. -/
+- `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked. Prove's entry;
+- `out`: the result's address is a multiple of 8, as the contract's claim has a list of elements at the result's byte 72. The caller's result is a place of `Witness::prove`'s frame, whose address is one by the calling rule. -/
 structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : LayerArgs) (d : Nat) (m : MachineData) : Prop where
   pre : ProveLayerPre rt S a.σ a.X a.lines a.Rd a.witness a.claim a.pb a.wb a.table a.pads a.sponge a.proof a.openings a.heap m
   image : LayerImage a.σ a.X a.lines S a.pb a.wb a.table a.pads a.heap m
@@ -129,6 +130,7 @@ structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 
   thread : a.X.tbs 0 = tb ∧ a.X.cell = cell ∧ a.X.off = off
   dtpoff : ScratchDtpoff off
   atexit : CxaThreadAtexitLinked
+  out : (reg m .rdi).toNat % 8 = 0
 
 /-- **The entry has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, its arguments' regions, the transcript and its blocks. The precondition says it through `Disp.Shared`. -/
 theorem LayerEntry.sharedApart [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {a : LayerArgs} {d : Nat} {m : MachineData} (H : LayerEntry rt S tb cell off a d m) :

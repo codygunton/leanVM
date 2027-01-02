@@ -250,7 +250,7 @@ theorem layer_entry_at (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x1
   have hd : ∀ q : BitVec 64, q.toNat < 0x5000000 → d.get? q = (dT G C esM).get? q := fun q hq ↦ s.same' q (fun ho ↦ by have := own_at ho; omega) fun ha ↦ by unfold Area at ha; omega
   refine ⟨σ, d, ⟨pre, Good.imageOff hF g hst hc, (loaded hF).link, fun l hl ↦ ?_, threads_off hF hT, ⟨rfl, hn⟩, ⟨inputs, rfl, by show ProverAsm.Model.KeccakGkr.Witness.WrittenBy (packLog inputs.size) _ _; rw [hpk]; exact hcol⟩, ?_, hw,
     ⟨fun p hp ↦ g.some' p (by have := rdn p hp; omega), by show NoWrap xA 88; unfold NoWrap; decide, fun i hi ↦ .inl (ProverAsm.Runtime.inRange_add hi)⟩, by show (List.replicate 24 (0 : UInt8)).length < _; rw [List.length_replicate]; decide, rfl, ?_,
-    g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, (loaded hF).loader.scratch, hF.cxa⟩, g, fun k hk ↦ put_word (f := fun _ ↦ 0) W (by simp [words]) hk (by decide) rfl, hd⟩
+    g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, (loaded hF).loader.scratch, hF.cxa, (by decide : oA.toNat % 8 = 0)⟩, g, fun k hk ↦ put_word (f := fun _ ↦ 0) W (by simp [words]) hk (by decide) rfl, hd⟩
   · have hw := (index_at hF data_mle hl).2.2
     have e := part_at hF (tls_label hl) (o := 8) (n := 8) (by decide)
     refine hw.of_agree fun i hi ↦ hd _ ?_

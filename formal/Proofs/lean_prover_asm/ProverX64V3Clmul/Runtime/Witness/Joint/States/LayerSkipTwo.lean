@@ -65,7 +65,8 @@ theorem row_addOwn [Kraken.Labels] {rt : Runtime} {S off n : Nat} {tb cell : Bit
     inTask := h.inTask
     thread := h.thread
     dtpoff := h.dtpoff
-    atexit := h.atexit }
+    atexit := h.atexit
+    out := h.out }
   · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := t8 p hp
     refine ⟨a1, a2, a3, a4, off' ?_ a5, a6⟩
     obtain ⟨r, hr, hq⟩ := hp
