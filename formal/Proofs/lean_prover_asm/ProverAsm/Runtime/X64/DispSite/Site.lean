@@ -180,7 +180,7 @@ structure WaitEnd [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp
   view : SameOutside d m.dmem fun q ↦ InRange (F - 8#64) 8 q ∨ InRange pool 8 q ∨ InRange
       (pool + BitVec.ofNat 64 256) 8 q ∨ PrivW C F q
   /-- The registers that the window stores. -/
-  wins : ∀ p ∈ C.wrs, WordAt m.dmem (F + BitVec.ofNat 64 p.1) 8 (reg s p.2).toNat
+  wins : ∀ p ∈ C.wrs, WordAt m.dmem (F + BitVec.ofNat 64 p.1) 8 (C.winV pool s p.2).toNat
   jview : ∀ q, J q → m.dmem.get? q = s.dmem.get? q
   pc : st.pc = Host.addrOf (k + (C.ret + C.out))
   rsp : rspOf st.data = F
@@ -694,13 +694,20 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
         st) o := by
   have A := at_call hC P O hJ.toJobSt
   have hDA := A.dispatchAt hC hp P O hbud hst
-  have hwin : ∀ p ∈ C.wrs, WordAt (callView C k pool wp F T Sd σ.thr o.data).dmem (F + BitVec.ofNat 64 p.1) 8 (reg s p.2).toNat := fun p hp ↦ by
+  have hwin : ∀ p ∈ C.wrs, WordAt (callView C k pool wp F T Sd σ.thr o.data).dmem (F + BitVec.ofNat 64 p.1) 8 (C.winV pool s p.2).toNat := fun p hp ↦ by
     have hfw := hC.fin
     unfold SiteC.finOk at hfw
     have ho : p.1 ∈ C.cert.wr := by rw [hC.cert.1]; exact List.mem_map_of_mem hp
-    have hv := beq_iff_eq.1 (List.all_eq_true.1 (Bool.and_eq_true_iff.1 hfw).2 p hp)
+    have hv := beq_iff_eq.1 (List.all_eq_true.1 (Bool.and_eq_true_iff.1 (Bool.and_eq_true_iff.1 hfw).2).2 p hp)
     have hb := ((Open.view_ok A.ctx hC.fixed (ret := Host.addrOf (k + C.ret)) (d := o.data)).wr p.1 ho _ hv).2
-    rw [Open.eval_seen (K := openCtx C pool wp F T Sd σ.thr o.data) rfl, regVar_eval, O.pub.wrs p hp] at hb
+    have hr : (C.winSym p.2).eval ((openCtx C pool wp F T Sd σ.thr o.data).E 0 1#64) = reg o.data p.2 := by
+      unfold SiteC.winSym
+      split
+      · rename_i e
+        rw [e]
+        exact O.pub.pR.symm
+      · exact regVar_eval p.2
+    rw [Open.eval_seen (K := openCtx C pool wp F T Sd σ.thr o.data) (by unfold SiteC.winSym; split <;> rfl), hr, O.pub.wrs p hp] at hb
     exact hb.wordAt (BitVec.isLt _)
   generalize callView C k pool wp F T Sd σ.thr o.data = m at A hDA hwin
   obtain ⟨hpRm, hkpm, hvim, -⟩ := A.keeps hC
