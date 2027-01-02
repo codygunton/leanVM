@@ -40,6 +40,43 @@ theorem loaded_exitHost (hA : Clear callBodies A) {Z : BitVec 64 → Prop} {σ0 
     (c5.imp fun _ ↦ op 4 rfl))
   all_goals rwa [mask_inst]
 
+/-- Two records of names over the same labels are one if their shared memory, their writes and their frees are. -/
+private theorem vocab_heq {L L' : Kraken.Labels} (e : L = L') {V : @ExecVocab L} {V' : @ExecVocab L'} (h1 : @Shared.At L V.Sh = @Shared.At L' V'.Sh) (h2 : @ExecVocab.writes L V = @ExecVocab.writes L' V') (h3 : @ExecVocab.frees L V = @ExecVocab.frees L' V') :
+    HEq V V' := by
+  subst e
+  obtain ⟨⟨_, _, _⟩, _, _, _, _, _, _⟩ := V
+  obtain ⟨⟨_, _, _⟩, _, _, _, _, _, _⟩ := V'
+  cases h1
+  cases h2
+  cases h3
+  rfl
+
+/-- **The names of `execute_with`'s contract speak of labels and of memory only.** -/
+private theorem readyVocab_exitHost (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) : HEq (@readyVocab (exitHost A) tb cell off σs ms) (readyVocab tb cell off σs ms) := by
+  have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost H := mask_inst
+  refine vocab_heq e ?_ ?_ ?_ <;> dsimp only [readyVocab, readyShared, tableShared, Shared.and] <;> rw [e]
+
+private theorem publishVocab_exitHost (tb : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (w : DataMem) : HEq (@publishVocab (exitHost A) tb off σs ms w) (publishVocab tb off σs ms w) := by
+  have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost H := mask_inst
+  refine vocab_heq e ?_ ?_ ?_ <;> dsimp only [publishVocab, ExecVocab.whole, ExecVocab.tabled, readyVocab, readyShared, tableShared, Shared.and] <;> rw [e]
+
+/-- A statement over the labels and such names. -/
+private theorem vocab_iff {L L' : Kraken.Labels} (e : L = L') {V : @ExecVocab L} {V' : @ExecVocab L'} (h : HEq V V') (P : ∀ L : Kraken.Labels, @ExecVocab L → Prop) : P L V ↔ P L' V' := by
+  subst e
+  cases h
+  exact Iff.rfl
+
+/-- The premises of `cpu::prove`'s run up to `execute_with` speak of labels and of memory only. -/
+private theorem publishStart_exitHost {rt : Runtime} {tb : BitVec 64} {off S : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData}
+    (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) : @PublishStart _ (exitHost A) rt tb off S x program bl ρ σ0 H0 m0 := by
+  have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost H := mask_inst
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h
+  refine @PublishStart.mk _ (exitHost A) _ _ _ _ _ _ _ _ _ _ _ ?_ h2 ?_ ?_ ?_ ?_ ?_ ?_ ?_ h10 h11 h12 ?_ h14
+  rotate_left
+  · have h := (vocab_iff e (readyVocab_exitHost (A := A) tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0) fun L V ↦ @SharedAt L V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0).2 h3
+    rwa [show @addrOf (@instLabelsOfHost (exitHost A)) workerIdDtpoffLabel = addrOf workerIdDtpoffLabel by rw [e]]
+  all_goals rwa [e]
+
 variable {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {rt : Runtime} {S0 T Sw Sc S : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {tb : BitVec 64} {off : Nat}
   {σ : RtState} {H0 : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
 
@@ -64,11 +101,12 @@ theorem executor_first {Et Ep : MachineState → Prop} {s0 : MachineState} (hN :
   obtain ⟨_, p3⟩ := op 3 rfl
   intro σ' H' program' bl' m' hm'
   have h := Execute.ExecOnce.executor_any_pages (H := exitHost A) (Et := Et) (Ep := Ep) hpg hf p0 p1 p2 p3 (op 4 rfl) (op 5 rfl) c1 c2 c3
-    (S0 := S0) (σ := σ) (H0 := H0) (bl := bl) (m := m) (tb := tb) (off := off) (rt := rt) (x := x) (program := program) (by rw [e]; exact hs) (loaded_exitHost hA hld) hst hv (by rw [e]; exact L) hdk hg
-    h1 h2 h3 h4 s0 (by rw [e]; exact hN) hser hC σ' H' program' bl' m' (by rw [e]; exact hm')
+    (S0 := S0) (σ := σ) (H0 := H0) (bl := bl) (m := m) (tb := tb) (off := off) (rt := rt) (x := x) (program := program) (publishStart_exitHost hs) (loaded_exitHost hA hld) hst hv (by rw [e]; exact L) hdk hg
+    h1 h2 h3 h4 s0 (by rw [e]; exact hN) hser hC σ' H' program' bl' m'
+    ⟨by rw [e]; exact hm'.1, (vocab_iff e (publishVocab_exitHost (A := A) tb off σ m m.dmem) fun L V ↦ @SharedAt L V T σ' H' [(reg m' .rdi, 296), (reg m' .rsi, 216), (reg m' .r8, 48), (reg m' .r9, 24)] m').2 hm'.2.1, hm'.2.2.1, hm'.2.2.2.1, by rw [e]; exact hm'.2.2.2.2.1, hm'.2.2.2.2.2⟩
   have h' := run_of_exitHost hE h
-  rw [e] at h'
-  exact h'
+  refine eventually_weaken _ _ _ _ (fun st ↦ Or.imp_left fun h ↦ ⟨h.1, h.2.1, ?_⟩) h'
+  exact (vocab_iff e (publishVocab_exitHost (A := A) tb off σ m m.dmem) fun L V ↦ @ExecuteWithSharedPost L _ _ V _ _ _ _ _ _ _ _ _ _).1 h.2.2
 
 end
 
