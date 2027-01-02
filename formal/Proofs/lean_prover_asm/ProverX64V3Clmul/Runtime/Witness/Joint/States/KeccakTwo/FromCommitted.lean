@@ -100,7 +100,7 @@ theorem from_committed_at (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data e
     · exact .inr (.inr (.inl (.inr h)))
     · exact .inr (.inl (List.mem_singleton.mp h))
     · exact .inr (.inr (.inr h))
-  refine ⟨rfl, by show (BitVec.ofNat 64 0x22000008).toNat % 16 = 8; decide, rtPre_unmapped (rt := wrt B) (hs.rtPre hF hD rfl) (none_hole hD), ready_two hF hT hD, rfl, rfl, validV, rfl, by show 1 ≤ 2 ^ 9; decide, by show (0x8000#64).toNat = colV.size; rw [colV_size]; decide, ⟨by rw [Array.length_toList, colV_size]; unfold NoWrap; decide, hc⟩,
+  refine ⟨rfl, by show (BitVec.ofNat 64 0x22000008).toNat % 16 = 8; decide, rtPre_unmapped (rt := wrt B) (hs.rtPre hF hD rfl) (none_hole hD), ready_two hF hT hD, rfl, rfl, validV, rfl, by show 1 ≤ 2 ^ 9; decide, by show (0x8000#64).toNat = colV.size; rw [colV_size]; decide, ⟨by rw [Array.length_toList, colV_size]; show (BitVec.ofNat 64 0x20040000).toNat + 8 * 2 ^ 15 ≤ 2 ^ 64; decide, hc⟩,
     by rw [colV_size]; show 25 * 2 ^ 9 ≤ 2 ^ 15; decide, by decide, dT_mapped (A := 0x220001F0) hD (by decide), hs.tables hF hD rfl fc_tables, fun a h ↦ ?_, fun v hv ↦ vtables_at hF hD fc_slots hv, rc_at hF hD, hx.1.1, hx.1.2, hx.2,
     regions_hole (ha.regions hF hT hts hs) (fun r h ↦ ?_), args_scratch hT hts hL, args_panic hF hT hD rfl hL hts hs, rodata_hole (args_rodata hF hD rfl (ts := tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++
       [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) (fun t h ↦ ?_) (fun r h ↦ ?_)) (none_hole hD), shared_hole hF hT hD rfl (args_shared hF hT hD rfl hL hts hs), fun p hp ↦ hs.scratch hF hT hp, hole_unmapped hD⟩

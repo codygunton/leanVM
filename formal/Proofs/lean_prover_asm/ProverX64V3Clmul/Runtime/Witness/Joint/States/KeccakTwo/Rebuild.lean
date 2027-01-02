@@ -63,45 +63,63 @@ section
 variable [Kraken.Labels] [LibcWitness.Two.End] {G C : Label → Nat} {ra : BitVec 64}
 
 /-- **The registers and the memory before the call**: RSP is the caller's. The word below it, where the call writes the return address, has this address already, as a call before would leave it. -/
-def mCall (G C : Label → Nat) (ra : BitVec 64) : MachineData := { mFc (entR ra) G C with regs := (mFc (entR ra) G C).regs.set64 .rsp 0x22000010#64 }
+def mCall (G C : Label → Nat) (ra : BitVec 64) : MachineData where
+  regs := { rsp := 0x22000010, rdi := 0x220001F0, rsi := 9, rdx := 12, rcx := 1, r8 := 0x20040000, r9 := 0x8000 }
+  dmem := dT G C (entR ra)
 
 theorem col_ret : HoldsAt (dT G C (entR ra)) (BitVec.ofNat 64 0x20040000) (colV.toList.flatMap K.toBytes) :=
   dT_holds (data_ret ra) (BitVec.ofNat 64 0x20040000, 262144, colV.toList.flatMap K.toBytes) (List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))
 
 /-- The call's write changes no byte. -/
 theorem put_ret : put (dT G C (entR ra)) (BitVec.ofNat 64 0x22000008) ra = dT G C (entR ra) := by
+  have h : HoldsAt (dT G C (entR ra)) (BitVec.ofNat 64 0x22000008) ((List.range 8).map fun i ↦ UInt8.ofNat (ra.toNat / 256 ^ i)) := dT_holds (data_ret ra) (retEnt ra) (List.mem_append_right _ (.head _))
   refine ProverAsm.Commit.X64.Keep.dmem_ext fun q ↦ ?_
   by_cases hq : InRange (BitVec.ofNat 64 0x22000008) 8 q
   · obtain ⟨i, hi, rfl⟩ : ∃ i < 8, q = BitVec.ofNat 64 0x22000008 + BitVec.ofNat 64 i := ⟨(q - BitVec.ofNat 64 0x22000008).toNat, hq, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
-    rw [(put_word _ _ ra).byte hi, dT_holds (data_ret ra) (retEnt ra) (List.mem_append_right _ (.head _)) i (by simpa [retEnt] using hi)]
-    simp [retEnt]
-  · exact ProverAsm.Runtime.LibcWitness.get?_storeInt_out _ (by decide) hq
+    rw [(put_word _ _ ra).byte hi, h i (by simpa using hi)]
+    simp
+  · exact ProverAsm.Runtime.LibcWitness.get?_storeInt_out _ (by decide) (Nat.le_of_not_lt hq)
 
 /-- The state at the callee's entry is the one after the push. -/
 theorem after_call : ({ mCall G C ra with regs := (mCall G C ra).regs.set64 .rsp (rspOf (mCall G C ra) - 8#64), dmem := put (mCall G C ra).dmem (rspOf (mCall G C ra) - 8#64) ra } : MachineData) = mFc (entR ra) G C := by
-  have h : put (mCall G C ra).dmem (rspOf (mCall G C ra) - 8#64) ra = dT G C (entR ra) := put_ret
-  rw [h]
+  have e : rspOf (mCall G C ra) - 8#64 = BitVec.ofNat 64 0x22000008 := by
+    show (0x22000010 : BitVec 64) - 8#64 = _
+    decide
+  have er : (mCall G C ra).regs.set64 .rsp (BitVec.ofNat 64 0x22000008) = (mFc (entR ra) G C).regs := rfl
+  have hp : put (mCall G C ra).dmem (BitVec.ofNat 64 0x22000008) ra = (mFc (entR ra) G C).dmem := put_ret
+  rw [e, er, hp]
   rfl
 
 theorem ret_entry : retOf (mFc (entR ra) G C) = Int64.ofBitVec ra := by
-  refine retOf_word ?_
-  show WordAt (dT G C (entR ra)) (BitVec.ofNat 64 0x22000008) 8 ra.toNat
-  rw [← put_ret]
-  exact put_word _ _ ra
+  have h := put_word (dT G C (entR ra)) (BitVec.ofNat 64 0x22000008) ra
+  rw [put_ret] at h
+  exact retOf_word (m := mFc (entR ra) G C) h
 
 end
 
 /-- The directive 6326 is the direct call. -/
 theorem call_code : execCode[fromCommittedCall]? = some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label ProverX64V3Clmul.Shim.ProveJoin.Rows.fromCommittedLabel) .after_current_instruction))))) := by decide +kernel
 
-/-- **The step of the call.** -/
-theorem call_entry [Host] [LibcWitness.Two.End] {G C : Label → Nat} {cd : Nat} (hp : Placed execCode cd) :
-    step1 Host.exe ⟨mCall G C (Host.addrOf (cd + (fromCommittedCall + 1))).toBitVec, Host.addrOf (cd + fromCommittedCall)⟩
-      (· = ⟨mFc (entR (Host.addrOf (cd + (fromCommittedCall + 1))).toBitVec) G C, Kraken.label! ProverX64V3Clmul.Shim.ProveJoin.Rows.fromCommittedLabel⟩) := by
-  have h : step1In Host.exe (fun _ ↦ True) (fun _ ↦ True) _ _ := LibcWitness.call_step (s := mCall G C (Host.addrOf (cd + (fromCommittedCall + 1))).toBitVec) (hp.1.getElem?_of call_code rfl)
-    (dT_mapped (A := 0x22000008) (data_ret _) (by decide)) (by show (BitVec.ofNat 64 0x22000008).toNat + 8 ≤ 2 ^ 64; decide) (fun _ _ ↦ trivial)
-    (congrArg (fun m ↦ (⟨m, Kraken.label! ProverX64V3Clmul.Shim.ProveJoin.Rows.fromCommittedLabel⟩ : MachineState)) after_call)
-  exact step1_mono (step1In_fr h) fun _ h ↦ h.1
+/-- **The step of a direct call**, as one state. -/
+theorem call_state [Host] {k : Nat} {l : Label} {m : MachineData} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label l) .after_current_instruction)))))) (hm : Mapped m.dmem (rspOf m - 8#64) 8)
+    (hw : NoWrap (rspOf m - 8#64) 8) : step1 Host.exe ⟨m, Host.addrOf k⟩
+      (· = ⟨{ m with regs := m.regs.set64 .rsp (rspOf m - 8#64), dmem := put m.dmem (rspOf m - 8#64) (Host.addrOf (k + 1)).toBitVec }, Kraken.label! l⟩) :=
+  NativeRustcX64.Sym.step1_mono (step1In_fr (LibcWitness.call_step (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hd hm hw (fun _ _ ↦ trivial) rfl)) fun _ h ↦ h.1.symm
+
+/-- **The step of the call**, at any directive `i` that calls `from_committed`. -/
+theorem call_entry [Host] [LibcWitness.Two.End] {G C : Label → Nat} {cd i : Nat} (hp : Placed execCode cd)
+    (hi : execCode[i]? = some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label ProverX64V3Clmul.Shim.ProveJoin.Rows.fromCommittedLabel) .after_current_instruction)))))) :
+    step1 Host.exe ⟨mCall G C (Host.addrOf (cd + i + 1)).toBitVec, Host.addrOf (cd + i)⟩
+      (· = ⟨mFc (entR (Host.addrOf (cd + i + 1)).toBitVec) G C, Kraken.label! ProverX64V3Clmul.Shim.ProveJoin.Rows.fromCommittedLabel⟩) := by
+  have e : rspOf (mCall G C (Host.addrOf (cd + i + 1)).toBitVec) - 8#64 = BitVec.ofNat 64 0x22000008 := by
+    show (0x22000010 : BitVec 64) - 8#64 = _
+    decide
+  have hm : Mapped (mCall G C (Host.addrOf (cd + i + 1)).toBitVec).dmem (BitVec.ofNat 64 0x22000008) 8 := dT_mapped (A := 0x22000008) (data_ret _) (by decide)
+  have h := call_state (m := mCall G C (Host.addrOf (cd + i + 1)).toBitVec) (hp.1.getElem?_of hi rfl) (e ▸ hm) (by rw [e]; unfold NoWrap; decide)
+  rw [after_call] at h
+  exact h
+
+attribute [local irreducible] fromCommittedCall
 
 /-! ## The row -/
 
@@ -125,7 +143,7 @@ structure RebuildCall [Host] {T : ProverAsm.Model.Orch.Types} (cd k kT kL kB kBL
   at_ : cpu.pc = Host.addrOf (cd + fromCommittedCall)
   step : step1 Host.exe cpu (· = st)
   entry : st.pc = Host.addrOf k
-  ret : retOf st.data = Host.addrOf (cd + (fromCommittedCall + 1))
+  ret : retOf st.data = Host.addrOf (cd + fromCommittedCall + 1)
   pushed : rspOf st.data + 8#64 = rspOf cpu.data
   result : reg st.data .rdi = rspOf cpu.data + 480#64
   window : (l.window qkeccak).1 + 2 ^ (l.window qkeccak).2 ≤ stack.size
@@ -147,7 +165,7 @@ theorem rebuild_met {T : ProverAsm.Model.Orch.Types} : ∃ (cd k kT kL kB kBL kL
   obtain ⟨kBL, hBL⟩ := gkr_placed hb.list 1 rfl
   obtain ⟨kLin, hLin⟩ := placed_at hb.list 5 (b := 3) rfl rfl
   have hl : Kraken.label! fromCommittedLabel = Host.addrOf k := hk.label (j := 0) rfl
-  have hp := from_committed_at (B := States.libBudget) (S := 0x40000) hostFacts2 ColdFill.threads2 (data_ret (Host.addrOf (cd + (fromCommittedCall + 1))).toBitVec) col_ret (by decide)
+  have hp := from_committed_at (B := States.libBudget) (S := 0x40000) hostFacts2 ColdFill.threads2 (data_ret (Host.addrOf (cd + fromCommittedCall + 1)).toBitVec) col_ret (by decide)
   have hc : colV.extract 0 (0 + 2 ^ 15) = colV := by
     rw [Nat.zero_add, ← colV_size, Array.extract_size]
   refine ⟨cd, k, kT, kL, kB, kBL, kLin, holeLib, 0x40000, 68548, WarmProve.cellW, tbP, startOf cellsAt scratchDtpoffLabel, sK, LibcWitness.Two.pE, LibcWitness.Two.wE, WarmProve.scW (startOf cellsAt),
@@ -164,7 +182,7 @@ theorem rebuild_met {T : ProverAsm.Model.Orch.Types} : ∃ (cd k kT kL kB kBL kL
       room := ⟨by decide, by decide, by decide⟩
       thread := ⟨WarmProve.tb_eq.symm, rfl⟩
       at_ := rfl
-      step := call_entry (G := slotOf) (C := startOf cellsAt) hcd
+      step := call_entry (G := slotOf) (C := startOf cellsAt) hcd call_code
       entry := hl
       ret := ret_entry.trans (Int64.ofBitVec_toBitVec _)
       pushed := by show (0x22000008 : BitVec 64) + 8#64 = 0x22000010; decide
@@ -185,20 +203,20 @@ theorem rebuild_met {T : ProverAsm.Model.Orch.Types} : ∃ (cd k kT kL kB kBL kL
 /-- **The run from the call**: to the caller's next directive, with the callee's postcondition and the caller's RSP, or to a stop. -/
 theorem RebuildCall.runs [Host] {T : ProverAsm.Model.Orch.Types} {cd k kT kL kB kBL kLin : Nat} {rt : Runtime} {S B : Nat} {cell tb : BitVec 64} {off : Nat} {σ : RtState} {threads : Nat} {pool wp : BitVec 64} {sc : Scratches}
     {l : ProverAsm.Model.Orch.Layout T} {steps : Nat} {stackAddr : BitVec 64} {stack : Array K} {cpu st : MachineState} (h : RebuildCall cd k kT kL kB kBL kLin rt S B cell tb off σ threads pool wp sc l steps stackAddr stack cpu st) :
-    Eventually (step1 Host.exe) (fun e ↦ (e.pc = Host.addrOf (cd + (fromCommittedCall + 1)) ∧ rspOf e.data = rspOf cpu.data ∧
+    Eventually (step1 Host.exe) (fun e ↦ (e.pc = Host.addrOf (cd + fromCommittedCall + 1) ∧ rspOf e.data = rspOf cpu.data ∧
       FromCommittedPost rt S σ threads pool wp cell sc (toGkrShape (ProverAsm.Model.Orch.shape steps)) steps (stack.extract (l.window qkeccak).1 ((l.window qkeccak).1 + 2 ^ (l.window qkeccak).2)) st.data e.data) ∨ AtStop e) cpu := by
   obtain ⟨m, a⟩ := st
   obtain rfl : a = Host.addrOf k := h.entry
-  have H := ProverAsm.Witness.X64.FromCommitted.fromCommitted_spec_placed h.code h.label h.tasks h.lanes h.block h.blockLanes h.linear h.library.1 h.room.1 h.room.2.1 h.room.2.2 h.library.2.2 σ threads pool wp sc _ _ _ h.thread.1 h.thread.2
+  have H : FromCommittedSpec rt S cell tb off := ProverAsm.Witness.X64.FromCommitted.fromCommitted_spec_placed h.code h.label h.tasks h.lanes h.block h.blockLanes h.linear h.library.1 h.room.1 h.room.2.1 h.room.2.2 h.library.2.2
   refine .step _ _ h.step fun s hs ↦ ?_
   subst hs
   rw [← h.label]
-  refine (H m h.pre).mono fun e he ↦ he.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1.trans h.ret, h2.trans h.pushed, h3⟩) id
+  refine (H σ threads pool wp sc _ steps _ h.thread.1 h.thread.2 m h.pre).mono fun e he ↦ he.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1.trans h.ret, h2.trans h.pushed, h3⟩) id
 
 /-- **`rebuild_met`'s call runs** to the caller's next directive, or to a stop. -/
 theorem rebuild_runs {T : ProverAsm.Model.Orch.Types} : ∃ (cd k kT kL kB kBL kLin : Nat) (rt : Runtime) (S B : Nat) (cell tb : BitVec 64) (off : Nat) (σ : RtState) (pool wp : BitVec 64) (sc : Scratches) (l : ProverAsm.Model.Orch.Layout T)
     (stackAddr : BitVec 64) (stack : Array K) (cpu st : MachineState), RebuildCall cd k kT kL kB kBL kLin rt S B cell tb off σ 2 pool wp sc l 1 stackAddr stack cpu st ∧
-      Eventually (step1 Host.exe) (fun e ↦ (e.pc = Host.addrOf (cd + (fromCommittedCall + 1)) ∧ rspOf e.data = rspOf cpu.data ∧
+      Eventually (step1 Host.exe) (fun e ↦ (e.pc = Host.addrOf (cd + fromCommittedCall + 1) ∧ rspOf e.data = rspOf cpu.data ∧
         FromCommittedPost rt S σ 2 pool wp cell sc (toGkrShape (ProverAsm.Model.Orch.shape 1)) 1 (stack.extract (l.window qkeccak).1 ((l.window qkeccak).1 + 2 ^ (l.window qkeccak).2)) st.data e.data) ∨ AtStop e) cpu := by
   obtain ⟨cd, k, kT, kL, kB, kBL, kLin, rt, S, B, cell, tb, off, σ, pool, wp, sc, l, stackAddr, stack, cpu, st, h, -⟩ := rebuild_met (T := T)
   exact ⟨cd, k, kT, kL, kB, kBL, kLin, rt, S, B, cell, tb, off, σ, pool, wp, sc, l, stackAddr, stack, cpu, st, h, h.runs⟩
