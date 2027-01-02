@@ -40,7 +40,7 @@ theorem addRx (h : Ok L.F x) (hC : ConOk x L G) (hA : At2 k x.m0 L.F (x.Out L.F)
   have b0 : ∀ {Y : Cut2} {rx' own' : List (Nat × Nat)} (_ : Shape L rx' own' Y), (Y.regions g)[0]? = some (g 17, L.F + 8) := fun hs ↦ by rw [Cut.regions_get, hs.rs]; rfl
   refine ⟨by rw [hi]; exact hA.pc, hf, ⟨fun r bb n hb ↦ ?_, fun r bb n hb i hi ↦ ?_, fun r r' bb bb' n n' hro hne hb hb' ↦ ?_⟩,
     Cut2.match_of hr hw hl (fun p hp ↦ by rw [ha] at hp; cases hp) (fun p hp ↦ by rw [hv] at hp; cases hp) hb, hA.kept, fun q hq ↦ hA.frame q fun hn ↦ hq ?_,
-    fun r bb n hb hbo i hi ho ↦ ?_, fun r hr ↦ by rw [hsB.born] at hr; cases hr, hP⟩
+    fun r bb n hb hbo i hi ho ↦ ?_, fun r hr ↦ (by rw [hsB.born] at hr; cases hr), hP⟩
   · by_cases hr : r < 1
     · obtain ⟨rfl, rfl, -⟩ := frame hb hr; omega
     · exact (hfr r (by omega) bb n hb).2.1
@@ -181,7 +181,7 @@ theorem fromW (hS : 1136 + rt.budget ≤ S) (hB : BC A D c b1 b3 z s B t Q R0) (
     have ks := keep0 h hk
     ⟨hB.mem _ _ (fun q hq ↦ ks q (hq.imp id fun hq ↦ ⟨b3, by simp, hq⟩)) hR, wa_keep hT N1 (by omega) fun q hq ↦ ks q (.inr ⟨b1, by simp, hq⟩)⟩
   have hz : noMul.eval ((cW z s (pd b)).envAt k g st.data) = decide (t = 0) := by rw [← hB.q78 g hQ]; exact zero_eval
-  have qst : ∀ {env : Env} {σ : List (Nat × Sym)}, (σ.all fun q ↦ q.1 == 57 || q.1 == 59 || q.1 == 60 || q.1 == 61) = true → env.vars = g → Q (gOf σ env) := fun {env σ} hσ hv ↦ hB.st g _ (fun i _ h1 h2 h3 h4 _ _ ↦ by
+  have qst : ∀ {g : Nat → BitVec 64} {env : Env} {σ : List (Nat × Sym)}, Q g → (σ.all fun q ↦ q.1 == 57 || q.1 == 59 || q.1 == 60 || q.1 == 61) = true → env.vars = g → Q (gOf σ env) := fun {g env σ} hQ hσ hv ↦ hB.st g _ (fun i _ h1 h2 h3 h4 _ _ ↦ by
     subst hv
     refine ChunkWalk.gOf_none ?_
     induction σ with
@@ -193,8 +193,8 @@ theorem fromW (hS : 1136 + rt.budget ≤ S) (hB : BC A D c b1 b3 z s B t Q R0) (
         simp only [Bool.or_eq_true, beq_iff_eq] at this
         simp; omega
       rw [List.lookup_cons, h3]; exact ih hσ.2) hQ
-  have pl0 : ∀ {g' : Nat → BitVec 64}, g' 57 = g 56 → g' 59 = g 58 → Pl2 b1 B (3 * 2 ^ s) 0 g' := fun e1 e2 ↦ ⟨e1.trans (hB.q56 g hQ), e2.trans (hB.q58 g hQ)⟩
-  have s92 : z = false → ∀ env : Env, env.vars = g → (addS (lp (v 50) 16) (shlS (v 92) 3)).eval env = b1.1 + BitVec.ofNat 64 (8 * B + 16 + 0) := fun hz env hv ↦ by
+  have pl0 : ∀ {g g' : Nat → BitVec 64}, Q g → g' 57 = g 56 → g' 59 = g 58 → Pl2 b1 B (3 * 2 ^ s) 0 g' := fun {g _} hQ e1 e2 ↦ ⟨e1.trans (hB.q56 g hQ), e2.trans (hB.q58 g hQ)⟩
+  have s92 : z = false → ∀ {g : Nat → BitVec 64}, Q g → ∀ env : Env, env.vars = g → (addS (lp (v 50) 16) (shlS (v 92) 3)).eval env = b1.1 + BitVec.ofNat 64 (8 * B + 16 + 0) := fun hz {g} hQ env hv ↦ by
     have e1 := shl_eval (env := env) (s := v 92) (x := B) (n := 3) ((congrFun hv 92).trans (hB.q92 g hQ hz)) (by decide) (by omega)
     show BinOp.apply .add .W64 (BinOp.apply .add .W64 (env.vars 50) (BitVec.ofNat 64 16)) _ = _
     rw [add64, add64, e1, congrFun hv 50, hB.q50 g hQ, add_ofNat_add]; congr 2; omega
@@ -205,10 +205,64 @@ theorem fromW (hS : 1136 + rt.budget ≤ S) (hB : BC A D c b1 b3 z s B t Q R0) (
       Eventually (Tr2 rt A D c ids tb m S b1 b2 b3 d) (AtZ A D c m S k b b1 b2 b3 d z s B t Q R0 w0) st' := fun h0 {Y P g st σ SS st'} hA sY hm hpc hck q1 q2 q3 q4 q5 ↦
     Exists.elim (C0.to hA sY noOwn sX hm hpc hck (by simp) (by simp) (pl2Own h q2 (n := 3) (by decide) (by omega) hle) (px_al hB sX (u := 0) q2 q1 q4 (by cases z <;> rfl)) (fun _ hq ↦ by
       rw [show (cX z s (pd b)).bounds = [] by cases z <;> rfl] at hq; cases hq) fun hk ↦ ⟨⟨q1, q2, q3, q4⟩, keepM q5.1 q5.2 hk⟩) fun g' h' ↦ xorLoop C0 h hB h0 (2 ^ s - 1) 0 g' st' (by omega) h'
-  have goO : 5 ≤ s → t = 0 → ∀ {g : Nat → BitVec 64} {st : MachineState}, AT2 A D c m S k b b1 b2 b3 d (cO z s (pd b)) (fun g' d ↦ g' = g ∧ BM R0 b1 w0 t B (3 * 2 ^ s) 0 d) g st → Q g →
+  have goO : 5 ≤ s → t = 0 → ∀ {g : Nat → BitVec 64} {st : MachineState}, AT2 A D c m S k b b1 b2 b3 d (cO z s (pd b)) (fun g d ↦ Q g ∧ BM R0 b1 w0 t B (3 * 2 ^ s) 0 d) g st →
       Eventually (Tr2 rt A D c ids tb m S b1 b2 b3 d) (AtZ A D c m S k b b1 b2 b3 d z s B t Q R0 w0) st := by
-    sorry
-  sorry
+    intro h5 h0 g st hA
+    obtain ⟨hQ, hM⟩ := hA.p.p
+    have sO : Shape (L (pd b)) [] [] (cO z s (pd b)) := by cases z <;> exact ⟨rfl, rfl, rfl, rfl⟩
+    have sV : Shape (L (pd b)) [] [(57, 8 * 12), (59, 8 * 12)] (cV z s (pd b)) := by cases z <;> exact ⟨rfl, rfl, rfl, rfl⟩
+    have e32 : 2 ^ s = 32 * 2 ^ (s - 5) := by rw [show 32 = 2 ^ 5 from rfl, ← Nat.pow_add]; congr 1; omega
+    have h32 := Nat.two_pow_pos (s - 5)
+    have goV : ∀ {σ : List (Nat × Sym)} {SS : SState} {st' : MachineState}, Match ((cO z s (pd b)).envAt k g st.data) SS st'.data → st'.pc = Host.addrOf (k + (cV z s (pd b)).i) →
+        edge (L (pd b)) σ (cO z s (pd b)) (cV z s (pd b)) SS [] = true → Q (gOf σ ((cO z s (pd b)).envAt k g st.data)) → Pl2 b1 B (3 * 2 ^ s) 0 (gOf σ ((cO z s (pd b)).envAt k g st.data)) →
+        gOf σ ((cO z s (pd b)).envAt k g st.data) 60 = BitVec.ofNat 64 (2 ^ s) → gOf σ ((cO z s (pd b)).envAt k g st.data) 61 = px b1 z B 0 0 →
+        Eventually (Tr2 rt A D c ids tb m S b1 b2 b3 d) (AtZ A D c m S k b b1 b2 b3 d z s B t Q R0 w0) st' := fun {σ SS st'} hm hpc hck q1 q2 q3 q4 ↦
+      Exists.elim (C0.to hA sO noOwn sV hm hpc hck (by simp) (by simp) (pl2Own h q2 (n := 12) (by decide) (by omega) hle) (px_al hB sV (u := 0) q2 q1 q4 (by cases z <;> rfl)) (fun _ hq ↦ by
+        rw [show (cV z s (pd b)).bounds = [] by cases z <;> rfl] at hq; cases hq) fun hk ↦ ⟨⟨q1, q2, q3, q4⟩, keepM hM.1 hM.2 hk⟩) fun g' h' ↦ vecLoop C0 h hB h0 h5 (2 ^ s / 4 - 1) 0 g' st' (by omega) h'
+    refine C0.run sO hA (by simp) noOwn (kO b z s hB.hs h5) trivial ?_
+    cases z
+    · refine ⟨⟨trivial, fun _ SS st' hm hck hpc ↦ ?_⟩, ⟨trivial, fun _ SS st' hm hck hpc ↦ ?_⟩, trivial⟩ <;> have hck := ((Bool.and_eq_true _ _).mp hck).1
+      · exact goX h0 hA sO hm hpc hck (qst hQ rfl rfl) (pl0 hQ rfl rfl) rfl (s92 rfl hQ _ rfl) hM
+      · exact goV hm hpc hck (qst hQ rfl rfl) (pl0 hQ rfl rfl) rfl (hB.q56 _ hQ)
+    · refine ⟨⟨trivial, fun _ SS st' hm hck hpc ↦ ?_⟩, ⟨trivial, fun _ SS st' hm hck hpc ↦ ?_⟩, trivial⟩ <;> have hck := ((Bool.and_eq_true _ _).mp hck).1
+      · exact goX h0 hA sO hm hpc hck (qst hQ rfl rfl) (pl0 hQ rfl rfl) rfl rfl hM
+      · exact goV hm hpc hck (qst hQ rfl rfl) (pl0 hQ rfl rfl) rfl rfl
+  refine C0.run sW hA (by simp) noOwn (kW b z s hB.hs) trivial (.app ?_ ⟨?_, trivial⟩)
+  · by_cases h5 : 5 ≤ s
+    · rw [ite_eq_left (show Nat.ble 5 s = true from Nat.ble_eq.mpr h5)]
+      refine ⟨⟨trivial, fun ⟨c1, _⟩ SS st' hm hck hpc ↦ ?_⟩, trivial⟩
+      exact Exists.elim (C0.to (own := []) hA sW noOwn (show Shape (L (pd b)) [] [] (cO z s (pd b)) by cases z <;> exact ⟨rfl, rfl, rfl, rfl⟩) hm hpc ((Bool.and_eq_true _ _).mp hck).1 (by simp) (by simp) noOwn
+        (fun _ hq ↦ by rw [show (cO z s (pd b)).aliases = [] by cases z <;> rfl] at hq; cases hq) (fun _ hq ↦ by rw [show (cO z s (pd b)).bounds = [] by cases z <;> rfl] at hq; cases hq)
+        fun hk ↦ ⟨qst hQ rfl rfl, keepM hR hT hk⟩) fun g' h' ↦ goO h5 (of_decide_eq_true (hz.symm.trans c1)) h'
+    · rw [ite_eq_right (show ¬ Nat.ble 5 s = true from fun e ↦ h5 (Nat.ble_eq.mp e))]
+      cases z
+      · refine ⟨⟨trivial, fun ⟨c1, _⟩ SS st' hm hck hpc ↦ ?_⟩, trivial⟩
+        exact goX (of_decide_eq_true (hz.symm.trans c1)) hA sW hm hpc ((Bool.and_eq_true _ _).mp hck).1 (qst hQ rfl rfl) (pl0 hQ rfl rfl) rfl (s92 rfl hQ _ rfl) ⟨hR, hT⟩
+      · refine ⟨⟨trivial, fun ⟨c1, _⟩ SS st' hm hck hpc ↦ ?_⟩, trivial⟩
+        exact goX (of_decide_eq_true (hz.symm.trans c1)) hA sW hm hpc ((Bool.and_eq_true _ _).mp hck).1 (qst hQ rfl rfl) (pl0 hQ rfl rfl) rfl rfl ⟨hR, hT⟩
+  · by_cases h0 : s = 0
+    · rw [ite_eq_left h0]
+      subst h0
+      refine ⟨by cases z <;> rfl, fun _ SS st' hm hck hpc ↦ ?_⟩
+      exact toTail hp h hb hS hB (by decide) hA sW noOwn hm hpc (cs := [(noMul, false)]) (lim := []) (y := fun _ ↦ true) hck (by simp) hQ fun hk ↦ keepM hR hT hk
+    · rw [ite_eq_right h0]
+      refine ⟨trivial, fun _ SS st' hm hck hpc ↦ ?_⟩
+      have sM : Shape (L (pd b)) [] [(57, 8 * 4), (59, 8 * 4)] (cM z s (pd b)) := by cases z <;> exact ⟨rfl, rfl, rfl, rfl⟩
+      have h2 : 2 * 2 ^ (s - 1) = 2 ^ s := by rw [← Nat.pow_succ']; congr 1; omega
+      have h2' := Nat.two_pow_pos (s - 1)
+      have q1 : Q (gOf σM ((cW z s (pd b)).envAt k g st.data)) := qst hQ rfl rfl
+      have q2 := pl0 (g' := gOf σM ((cW z s (pd b)).envAt k g st.data)) hQ rfl rfl
+      have m8 : ∀ X : Cut2, ∀ m', (mulS (v 61) (.lit 8)).eval (X.envAt k (gOf σM ((cW z s (pd b)).envAt k g st.data)) m') = BitVec.ofNat 64 (0 * 8) := fun _ _ ↦ mulS_eval (q := v 61) rfl
+      refine Exists.elim (C0.to hA sW noOwn sM hm (hpc.trans (by rfl)) ((Bool.and_eq_true _ _).mp hck).1 (by simp) (by simp) (pl2Own h q2 (n := 4) (by decide) (by omega) hle)
+        (P' := fun g d ↦ (Q g ∧ Pl2 b1 B (3 * 2 ^ s) 0 g ∧ g 60 = BitVec.ofNat 64 0 ∧ g 61 = BitVec.ofNat 64 0) ∧ BM R0 b1 w0 t B (3 * 2 ^ s) 0 d)
+        ?_ (fBd h hb sM (fun j h1 h2 ↦ (ChunkWalk.gOf_low (N := 50) (by rfl) _ h2).trans (hA.p.con j h1 h2)) (hA.fixed.of_low fun j hj ↦ ChunkWalk.gOf_low (N := 50) (by rfl) _ (by omega)))
+        fun hk ↦ ⟨⟨q1, q2, rfl, rfl⟩, keepM hR hT hk⟩) fun g' h' ↦ ?_
+      · exact halfAl (k := k) sM (m' := st'.data) (o := 0) q2 (Eq.trans (addP (j := 56) (hB.q56 _ q1) (m8 _ _)) (by congr 2)) (Eq.trans (addP (j := 58) (hB.q58 _ q1) (m8 _ _)) (by congr 2))
+      · by_cases h1 : s = 1
+        · exact tail1 hp h hb hS hB h1 h'
+        · have e4 : 4 * 2 ^ (s - 2) = 2 ^ s := by rw [show 4 = 2 ^ 2 from rfl, ← Nat.pow_add]; congr 1; omega
+          have e5 := Nat.two_pow_pos (s - 2)
+          exact mulLoop C0 h hb hB (by omega) (3 * 2 ^ s / 4 - 1) 0 g' st' (by omega) h'
 
 end
 

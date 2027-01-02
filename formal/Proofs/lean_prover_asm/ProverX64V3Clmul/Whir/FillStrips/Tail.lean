@@ -390,7 +390,7 @@ theorem tail1 (h1 : s = 1) (hA : AT2 A D c m S k b b1 b2 b3 d (cM z s (pd b)) (f
   have hle := hB.le
   have hM : Shape (L (pd b)) [] [(57, 8 * 4), (59, 8 * 4)] (cM z s (pd b)) := by cases z <;> exact ⟨rfl, rfl, rfl, rfl⟩
   obtain ⟨⟨hQ, hP, g60, g61⟩, hR, hT⟩ := hA.p.p
-  have h6 : 3 * 2 ^ s = 6 := by rw [h1]
+  have h6 : 3 * 2 ^ s = 6 := by rw [h1]; rfl
   have hO := pl2Own h hP (n := 4) (by decide) (by omega) hle
   have hload := fun l hl ↦ loadB (k := k) (st := st) hM hP (n := 4) (by omega) hle hT (l := l) hl
   have e60 : (lp (v 60) 1).eval ((cM z s (pd b)).envAt k g st.data) = BitVec.ofNat 64 (0 + 1) := add_eval (env := (cM z s (pd b)).envAt k g st.data) (s := v 60) g60 rfl

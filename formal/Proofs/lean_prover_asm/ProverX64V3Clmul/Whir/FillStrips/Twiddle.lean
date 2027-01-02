@@ -89,7 +89,7 @@ theorem twS_eval (h : Clm A D c m S) (hs : s < D.dim) (hN : N < 2 ^ (D.dim - 1 -
   have e := twiddleOf_bytes D.dim (D.dim - 1 - s) N hd (by omega) hN h24
   rw [show D.dim - (D.dim - 1 - s) - 1 = s by omega, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, show N / 2 ^ 16 % 256 = N / 65536 by omega] at e
   unfold twd
-  rw [← ProverAsm.Contract.Commit.twiddleOf_eq _ _ _ hd (by omega) hN, e, k_add, k_add]
+  rw [← ProverAsm.Contract.Commit.Equiv.twiddleOf_eq _ _ _ hd (by omega) hN, e, k_add, k_add]
   show BinOp.apply .xor .W64 (BinOp.apply .xor .W64 _ _) _ = _
   rw [xor64, xor64, l0, l1, l2, BitVec.xor_comm (((nttTable D.dim s).getD (256 + N / 256 % 256) 0).lane.toBitVec)]
 
@@ -104,7 +104,7 @@ theorem row_eval (h : Clm A D c m S) (hs : s < D.dim) (hN : N < 2 ^ (D.dim - 1 -
   have e := twiddleOf_evals D.dim (D.dim - 1 - s) N hd (by omega) hN
   rw [show D.dim - (D.dim - 1 - s) - 1 = s by omega] at e
   unfold twd
-  rw [← ProverAsm.Contract.Commit.twiddleOf_eq _ _ _ hd (by omega) hN, ← e]
+  rw [← ProverAsm.Contract.Commit.Equiv.twiddleOf_eq _ _ _ hd (by omega) hN, ← e]
   suffices ∀ n ≤ D.dim - 1 - s, sumW env 22 (BitVec.ofNat 64 N) (List.range n) =
       ((List.range n).foldl (fun acc j ↦ if N.testBit j then acc + (nttEvals D.dim).getD (evalStart D.dim s + 1 + j) 0 else acc) (0 : K)).lane.toBitVec from this _ (Nat.le_refl _)
   intro n
@@ -115,7 +115,7 @@ theorem row_eval (h : Clm A D c m S) (hs : s < D.dim) (hN : N < 2 ^ (D.dim - 1 -
     rw [List.range_succ, sumW_append, ih (by omega), List.foldl_append, List.foldl_cons, List.foldl_nil]
     show _ ^^^ (bitW env 22 (BitVec.ofNat 64 N) n ^^^ 0) = _
     have hb : (BitVec.ofNat 64 N).getLsbD n = N.testBit n := by rw [BitVec.getLsbD_ofNat]; simp; omega
-    rw [BitVec.xor_zero, bitW, hb, hl n (by omega)]
+    rw [show bitW env 22 (BitVec.ofNat 64 N) n ^^^ 0 = bitW env 22 (BitVec.ofNat 64 N) n from BitVec.xor_zero, bitW, hb, hl n (by omega)]
     split
     · rw [k_add]
     · exact BitVec.xor_zero
