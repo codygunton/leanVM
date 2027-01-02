@@ -283,7 +283,7 @@ theorem Pl.enter {f : Label} {lim : List (Nat × Nat × Nat)} {dr : List (Nat ×
   exact ⟨g1, hA1, h19, hl, hm, hpc.1, hpc.2, (hA.p.1.leaf he hA1 hm h7 h2 h3).1, hA1.rsp8 h7 hm h4⟩
 
 /-- **A call of `malloc`** for `n` bytes, the answer in the ghost `r`. -/
-theorem stepMalloc {S n r : Nat} {lim : List (Nat × Nat × Nat)} {cts : List Nat} (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S) (hSi : S ≤ 32760) (hA : Pl k c A x fr F Q g st)
+theorem stepMalloc {S n r : Nat} {lim : List (Nat × Nat × Nat)} {cts : List Nat} (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S) (hSi : Fits c S) (hA : Pl k c A x fr F Q g st)
     (hok : libOk "malloc" A B S1 lim [(0, 16)] [(.rax, r)] fr = true) (hw : run code jumpTargets cts (gotW "malloc" A).i (gotW "malloc" A).S = some [⟨[], S1, .call "malloc" B.i⟩]) (hrt : A.ret = B.i)
     (hdi : S1.reg .rdi = some (.lit n)) (hn : 0 < n ∧ n < 2 ^ 64) (hQ : ∀ g', (∀ j, j ≠ 19 → j ≠ r → g' j = g j) → Q g') :
     Goes k s0 (fun st2 ↦ ∃ x' g2, Pl k c B x' fr F Q g2 st2 ∧ (x'.sp = x.sp ∧ x'.pf = x.pf ∧ x'.lines = x.lines) ∧ (∀ j, j ≠ 19 → j ≠ r → g2 j = g j) ∧
@@ -310,7 +310,7 @@ theorem stepMalloc {S n r : Nat} {lim : List (Nat × Nat × Nat)} {cts : List Na
   · exact .done ⟨{ x with σ := σ2, bl := (reg st2.data .rax, n) :: x.bl }, _, fin _ hR' fun _ h ↦ List.mem_cons_of_mem _ h, ⟨rfl, rfl, rfl⟩, hgl, .inr ⟨by rw [hgr]; exact h0, by rw [hgr]⟩⟩
 
 /-- **A call of `calloc`** for `n` zero bytes, the answer in the ghost `r`. -/
-theorem stepCalloc {S n n1 n2 r : Nat} {lim : List (Nat × Nat × Nat)} {cts : List Nat} (hp : Placed code k) (he : LEntry c) (hca : CallocSpec c.rt S) (hSi : S ≤ 32760) (hA : Pl k c A x fr F Q g st)
+theorem stepCalloc {S n n1 n2 r : Nat} {lim : List (Nat × Nat × Nat)} {cts : List Nat} (hp : Placed code k) (he : LEntry c) (hca : CallocSpec c.rt S) (hSi : Fits c S) (hA : Pl k c A x fr F Q g st)
     (hok : libOk "calloc" A B S1 lim [(0, 16)] [(.rax, r)] fr = true) (hw : run code jumpTargets cts (gotW "calloc" A).i (gotW "calloc" A).S = some [⟨[], S1, .call "calloc" B.i⟩]) (hrt : A.ret = B.i)
     (hdi : S1.reg .rdi = some (.lit n1) ∧ S1.reg .rsi = some (.lit n2)) (hn : 0 < n ∧ n1 < 2 ^ 64 ∧ n2 < 2 ^ 64 ∧ n1 * n2 = n) (hQ : ∀ g', (∀ j, j ≠ 19 → j ≠ r → g' j = g j) → Q g') :
     Goes k s0 (fun st2 ↦ ∃ x' g2, Pl k c B x' fr F Q g2 st2 ∧ (x'.sp = x.sp ∧ x'.pf = x.pf ∧ x'.lines = x.lines) ∧ (∀ j, j ≠ 19 → j ≠ r → g2 j = g j) ∧
@@ -341,7 +341,7 @@ theorem stepCalloc {S n n1 n2 r : Nat} {lim : List (Nat × Nat × Nat)} {cts : L
   · exact .done ⟨{ x with σ := σ2, bl := (reg st2.data .rax, n) :: x.bl }, _, fin _ hR' fun _ h ↦ List.mem_cons_of_mem _ h, ⟨rfl, rfl, rfl⟩, hgl, .inr ⟨by rw [hgr]; exact h0, by rw [hgr], by rw [hgr]; exact hz⟩⟩
 
 /-- **A call of `free`** on the block `b` of the run; `bl'` are the blocks that stay, and `F` does not depend on `b`. -/
-theorem stepFree {S : Nat} {lim : List (Nat × Nat × Nat)} {cts : List Nat} (hp : Placed code k) (he : LEntry c) (hfree : FreeSpec c.rt S) (hSi : S ≤ 32760) (hA : Pl k c A x fr F Q g st)
+theorem stepFree {S : Nat} {lim : List (Nat × Nat × Nat)} {cts : List Nat} (hp : Placed code k) (he : LEntry c) (hfree : FreeSpec c.rt S) (hSi : Fits c S) (hA : Pl k c A x fr F Q g st)
     (hok : libOk "free" A B S1 lim [(0, 16)] [] fr = true) (hw : run code jumpTargets cts (gotW "free" A).i (gotW "free" A).S = some [⟨[], S1, .call "free" B.i⟩]) (hrt : A.ret = B.i)
     {b : Region} {j : Nat} (hdi : S1.reg .rdi = some (.var j)) (hj : j ≠ 19) (hgj : g j = b.1) (hb : b ∈ x.bl) {bl' : List Region} (hsub : bl'.Sublist x.bl) (hnb : b ∉ bl') (hd : Dep c bl' fr F)
     (hQ : ∀ g', (∀ j, j ≠ 19 → g' j = g j) → Q g') :

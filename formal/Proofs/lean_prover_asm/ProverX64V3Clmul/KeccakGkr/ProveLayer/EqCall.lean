@@ -143,7 +143,7 @@ theorem LRun.eqTable (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (he : L
     (fun q hq ↦ hq.imp (fun hq ↦ by
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, Prove.add_add_ofNat _ _ _⟩) .inl) (fun _ hq ↦ hq.elim) hkeep hdisp
-    (fun q ⟨i, hi, hq⟩ ↦ (hnew i hi q hq).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr h)) .inr) hsi' hnl' hnb' (List.pairwise_singleton ..)
+    (fun q ⟨i, hi, hq⟩ ↦ (hnew i hi q hq).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr h)) fun h ↦ .inr (.inr (.inr h))) hsi' hnl' hnb' (List.pairwise_singleton ..)
   exact cont st' σ' lines' buf h1 (fun r hr ↦ hsv.1 r hr) a1 a2 w0 (by rw [← Prove.add_add_ofNat]; exact w8) (by rw [← Prove.add_add_ofNat]; exact w16') hE hal hre
 
 end

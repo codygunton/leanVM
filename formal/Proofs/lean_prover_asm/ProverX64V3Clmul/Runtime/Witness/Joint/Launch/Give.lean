@@ -197,7 +197,7 @@ theorem site (S : SiteFor c σ c.tb0 (xb ++ c.bl0) d P l) : SiteFor (again c (En
     objs := fun q hq ↦ let H := S.objs q hq; ⟨⟨H.1.m, H.1.off, H.1.stk, H.1.it, H.1.pool⟩, H.2⟩
     ro := fun q hq ↦ let H := S.ro q hq; ⟨⟨H.1.m, H.1.off, H.1.stk, H.1.it, H.1.pool⟩, H.2⟩
     blks := fun b hb ↦ S.blks b (List.mem_append_left _ (A.objsIn b hb).1)
-    table := fun q hq ↦ let H := S.table q hq; ⟨⟨H.1.m, H.1.off, H.1.stk, H.1.it, H.1.pool⟩, H.2⟩ }, h0.trans (congrFun A.so.threads.1 0).symm, hh.fit, fun q hq ↦ .inl (hh.wr q hq)⟩
+    table := fun q hq ↦ let H := S.table q hq; ⟨⟨H.1.m, H.1.off, H.1.stk, H.1.it, H.1.pool⟩, H.2⟩ }, h0.trans (congrFun A.so.threads.1 0).symm, hh.fit, fun q hq ↦ .inl (hh.wr q hq), fun hT ↦ .inl (ProverAsm.Contract.Prove.EntryImage.PoolWords.of_ready S.ready hT)⟩
 
 /-- **No pool at the new call.** -/
 theorem cold {I : ProverAsm.Contract.Prove.EntryImage.Image} {off : Nat} {line : BitVec 64 × Nat} (S : Cold c I off line σ (xb ++ c.bl0) d) : Cold (again c (EnvW c) K pl plan prog x es σ nb d) I off line σ nb d := by

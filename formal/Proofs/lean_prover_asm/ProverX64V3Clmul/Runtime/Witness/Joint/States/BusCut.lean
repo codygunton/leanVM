@@ -388,6 +388,25 @@ theorem Now.pre (hS : S ≤ 0x1FF480) : BalancePre ProverAsm.Witness.States.hole
   · obtain ⟨o, -, h1, h2⟩ := P.inByte hS hp
     exact ⟨fun ⟨r, hr, hq⟩ ↦ h1 ⟨r, sub r hr, hq⟩, o.own, o.regs, fun hx ↦ h2 (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _)), o.mapped⟩
 
+/-- The bytecode's slice is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
+theorem Now.bytecodeRo : ∀ q', InRange (BitVec.ofNat 64 (stackArg (mE d W z ps sp q ret) 4)) (8 * (argsE W ps sp).L.bytecode.length) q' →
+    ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q' ∧ ¬ ThreadRo q' := fun q' hq ↦ by
+  rw [P.argWord 4 0x101000 (by decide) rfl (by decide), show (argsE W ps sp).L.bytecode.length = 32 from P.vals.honest.code_length] at hq
+  have hq := (NativeRustcX64.Sym.inRange_iff (by decide)).mp hq
+  have hq : 0x101000 ≤ q'.toNat ∧ q'.toNat < 0x101000 + 256 := hq
+  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, free_ro P.proc.hF (.inl ⟨by omega, by omega⟩)⟩
+  have st : Fix r := by
+    rcases List.mem_append.mp hr with hr | hr
+    · exact fix_ro r (List.mem_append_left _ hr)
+    · refine fix_vt r ?_
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hr
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hp
+      refine List.mem_map_of_mem (List.mem_map_of_mem ?_)
+      simp only [vtB, List.mem_append] at hv ⊢
+      tauto
+  have h1 := image_where P.proc.hF (List.mem_append_left _ st.2) hx
+  omega
+
 theorem Now.inputs (hS : S ≤ 0x1FF480) : BalanceInputs ProverAsm.Witness.States.holeLib S (held σ) (argsE W ps sp) (mE d W z ps sp q ret) := by
   have h := P.vals.honest
   have L := P.low hS
@@ -398,7 +417,7 @@ theorem Now.inputs (hS : S ≤ 0x1FF480) : BalanceInputs ProverAsm.Witness.State
   exact {
     df := rfl
     align := show (0x3FE488#64).toNat % 16 = 8 by decide
-    rt := L.rt
+    rt := ProverAsm.Contract.Bus.Balance.loose_pre L.rt
     result := P.proc.mapped (a := fA 480) (by decide)
     top := show (0x3FE488#64).toNat + 72 ≤ 2 ^ 64 by decide
     args := P.proc.mapped (a := fA 0) (by decide)
@@ -456,7 +475,9 @@ theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.ho
       rw [← e] at h2
       omega⟩
     bytecode := by rw [P.argWord 4 0x101000 (by decide) rfl (by decide)]; decide
-    hole := B.hole }
+    bytecodeRo := P.bytecodeRo
+    hole := B.hole
+    rcOff := ProverAsm.Witness.TwoState.objects_apart (x := (inTaskTlsIndexLabel, 16)) (y := (_, TranscriptTier.rcSize)) P.proc.hF ⟨ProverAsm.Witness.TwoState.tls_label oodIndex_mem.1, by decide⟩ ⟨ProverAsm.Witness.TwoState.table_label ProverAsm.Witness.TwoState.rc_table, by decide⟩ (by decide +kernel) }
 
 /-! ## The state -/
 
