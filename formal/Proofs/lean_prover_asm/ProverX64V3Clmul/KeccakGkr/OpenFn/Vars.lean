@@ -43,7 +43,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : DispCtx} {m : MachineData} {rs : List (BitVec 64 × Nat)} {ss ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} {known : List (Reg64 × Sym)} {ws : List Write}
+variable [Host] {c : DispCtx} {m : MachineData} {rs : List (BitVec 64 × Nat)} {ss ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} {known : List (Reg64 × Sym)} {ws : List Write}
   {lb : List (Label × Nat)} {al : List (Sym × Nat × Int)}
 
 /-- **The state is what `vS` describes**, from its registers and its words. -/

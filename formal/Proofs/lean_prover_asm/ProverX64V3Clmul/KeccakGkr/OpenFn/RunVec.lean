@@ -141,7 +141,7 @@ theorem ofE_inj {a b : E} (h : lE a = lE b) : a = b := by
   exact this
 
 section
-variable [Kraken.Labels] {c : DispCtx} {m : MachineData}
+variable [Host] {c : DispCtx} {m : MachineData}
 
 omit [Kraken.Labels] in
 /-- **A part of a region.** -/

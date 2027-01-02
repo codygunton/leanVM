@@ -98,7 +98,7 @@ public section
 
 /-! ## Values -/
 
-theorem voS_eval [Kraken.Labels] {env env' : Env} (h : ∀ g, 100 ≤ g → g < 109 → env.vars g = env'.vars g) : ∀ {s : Sym}, voS s = true → s.eval env = s.eval env'
+theorem voS_eval [Host] {env env' : Env} (h : ∀ g, 100 ≤ g → g < 109 → env.vars g = env'.vars g) : ∀ {s : Sym}, voS s = true → s.eval env = s.eval env'
   | .lit _, _ => rfl
   | .var g, hs => by
     have := of_decide_eq_true hs
@@ -170,7 +170,7 @@ theorem swF_eq (x y g : E) (I B C : Nat → E) (i : Nat) : (mul (mul (lE y) (lE 
   rfl
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-- The lanes of a vector register of a checked leaf. -/
 theorem nrm_lanes (hm : Match env S m) {rg : List (Reg64 × Sym)} {vr : List (RegMm × List Sym)} (h : nrm rg vr S = true) {p : RegMm × List Sym} (hp : p ∈ vr) : Lanes (m.zmms.get512 p.1) (p.2.map (·.eval env)) := by

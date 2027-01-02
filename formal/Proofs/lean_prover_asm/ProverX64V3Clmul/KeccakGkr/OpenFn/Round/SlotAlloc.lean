@@ -93,7 +93,7 @@ theorem tbRun : ∃ lv, run code jumpTargets [1377, 1388] 1341 (vS [] [] [(.rsp,
 theorem next_slots_site : (1340, some "posix_memalign@GOTPCREL") ∈ callsIn openCode 0 openCode.length := by decide +kernel
 
 /-- A value that is not above the bound leaves the byte `0`. -/
-theorem ovB_low [Kraken.Labels] {env : Env} {old v t : Sym} (h : (v.eval env).toNat ≤ (t.eval env).toNat) : ((ovB old v t).eval env).setWidth 8 = 0 := by
+theorem ovB_low [Host] {env : Env} {old v t : Sym} (h : (v.eval env).toNat ≤ (t.eval env).toNat) : ((ovB old v t).eval env).setWidth 8 = 0 := by
   have hc : (SBool.and (.not (.cmp .ult .W64 v t)) (.not (.cmp .eq .W64 v t))).eval env = false := by
     show (!decide (v.eval env < t.eval env) && !decide (v.eval env = t.eval env)) = false
     rw [Bool.and_eq_false_iff, Bool.not_eq_false', Bool.not_eq_false', decide_eq_true_eq, decide_eq_true_eq, BitVec.lt_def, ← BitVec.toNat_inj]

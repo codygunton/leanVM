@@ -130,7 +130,7 @@ theorem call3075 : (3075, some addScalarSym) ∈ callsIn openCode 0 openCode.len
 theorem call3110 : (3110, some rustAllocLabel) ∈ callsIn openCode 0 openCode.length := by decide +kernel
 
 /-- `24` times a number. -/
-theorem t24_eval [Kraken.Labels] {env : Env} {v : Sym} {n : Nat} (h : v.eval env = BitVec.ofNat 64 n) : (t24 v).eval env = BitVec.ofNat 64 (24 * n) := by
+theorem t24_eval [Host] {env : Env} {v : Sym} {n : Nat} (h : v.eval env = BitVec.ofNat 64 n) : (t24 v).eval env = BitVec.ofNat 64 (24 * n) := by
   unfold t24
   simp only [ev_bin, ev_lit, h]
   rw [ProverX64V3Clmul.Trace.mul_apply, ProverX64V3Clmul.Trace.mul_apply, ProverX64V3Clmul.Trace.add_apply]

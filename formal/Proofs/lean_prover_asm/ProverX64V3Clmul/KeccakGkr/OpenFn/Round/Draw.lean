@@ -46,7 +46,7 @@ set_option Elab.async false
 /-! ## The states -/
 
 /-- **The frame's words that a round over the step keeps**, `r` challenges being in the point. -/
-structure RoundWords [Kraken.Labels] (c : OCall) (P : StepPtrs) (gamma : E) (r : Nat) (m : MachineData) : Prop where
+structure RoundWords [Host] (c : OCall) (P : StepPtrs) (gamma : E) (r : Nat) (m : MachineData) : Prop where
   wordsA : WordsA c P.inP m
   wordsB : WordsB c gamma m
   wordsC : WordsC c m

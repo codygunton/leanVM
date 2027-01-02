@@ -183,7 +183,7 @@ theorem FW.atv {c : OCall} {m : MachineData} {o v : Nat} (h : FW c m o v) (hv : 
 theorem fwOf {c : OCall} {m : MachineData} {o v : Nat} (h : WordAt m.dmem (c.l + BitVec.ofNat 64 (o + 16)) 8 v) : FW c m o v := by rw [FW, of_eq]; exact h
 
 /-- `8` less, as the code adds `2^64 - 8`. -/
-theorem sub8_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.vars 0 = BitVec.ofNat 64 n) (h8 : 8 ≤ n) (hn : n < 2 ^ 64) : (Sym.bin .add .W64 (.var 0) (.lit 18446744073709551608)).eval env = BitVec.ofNat 64 (n - 8) := by
+theorem sub8_eval [Host] {env : Env} {n : Nat} (h : env.vars 0 = BitVec.ofNat 64 n) (h8 : 8 ≤ n) (hn : n < 2 ^ 64) : (Sym.bin .add .W64 (.var 0) (.lit 18446744073709551608)).eval env = BitVec.ofNat 64 (n - 8) := by
   rw [ev_bin, ev_lit, ev_var, h, ProverX64V3Clmul.Trace.add_ofNat_apply]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat]

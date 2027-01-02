@@ -81,7 +81,7 @@ structure PN [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat)
   mem : SameOutside m0.dmem d.dmem (Ar m0)
 
 /-- **Before the reduction** (`aC`): `lo`'s limbs and the unreduced product's qwords. -/
-structure PA [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat) (m0 : MachineData)
+structure PA [Host] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   lt : k < 64 * pairs tab
   g18 : g 18 = addrOf nextTable

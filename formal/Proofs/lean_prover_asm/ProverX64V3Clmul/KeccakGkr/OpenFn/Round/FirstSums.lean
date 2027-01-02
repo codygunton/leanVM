@@ -122,7 +122,7 @@ theorem xgRun : ∃ lv, run code jumpTargets [] 1160 (freeS' "free" [] []) = som
 theorem xeRun : ∃ lv, run code jumpTargets [1224, 1838] 1161 (withB [frAl, alignFactAt 1 0 16] (withV [] (vS [16] [1] [(.rsp, .ptr 0 16)] [⟨1, 0, 8, .lit gSpillLo⟩, ⟨1, 8, 8, .lit gSpillHi⟩] [] [(.label spLbl, 1, 0)]))) = some lv ∧
     lv.all (fun lf ↦ deadLf [(zvC, true)] lf || [toXe].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 
-theorem fC_eval [Kraken.Labels] {env : Env} {lo hi : Sym} {lm : List Sym} {j : Nat} (hj : j < 2) (hl : (vlaneAt lm j).eval env = hi.eval env >>> 60) : (fC lo hi lm j).eval env = ProverAsm.Field.reduceHalves (lo.eval env) (hi.eval env) := by
+theorem fC_eval [Host] {env : Env} {lo hi : Sym} {lm : List Sym} {j : Nat} (hj : j < 2) (hl : (vlaneAt lm j).eval env = hi.eval env >>> 60) : (fC lo hi lm j).eval env = ProverAsm.Field.reduceHalves (lo.eval env) (hi.eval env) := by
   rw [← fB_eval (lm := lm) (j := j) hj hl]
   have e : (zT hi).eval env = (zRed hi).eval env := by simp only [zT, zRed, xoS, Sym.eval, xor_ap]; exact BitVec.xor_comm _ _
   simp only [fC, fB, xoS, ev_bin, e]

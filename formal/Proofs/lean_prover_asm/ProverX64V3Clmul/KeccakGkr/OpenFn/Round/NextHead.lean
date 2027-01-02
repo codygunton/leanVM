@@ -123,7 +123,7 @@ theorem Stay.widen {c : OCall} {bl : List Region} {dr dr' : List (Nat × Nat)} {
     exact ho y hy ⟨Nat.le_trans h1 hin.1, Nat.lt_of_lt_of_le hin.2 h2⟩, h.bl⟩
 
 /-- **The words of a round stay** across what writes none of them. -/
-theorem RoundWords.keep [Kraken.Labels] {c : OCall} {P : StepPtrs} {g : E} {r : Nat} {bl : List Region} {dr : List (Nat × Nat)} {m m' : MachineData} (h : RoundWords c P g r m) (Y : Stay c bl dr m.dmem m'.dmem)
+theorem RoundWords.keep [Host] {c : OCall} {P : StepPtrs} {g : E} {r : Nat} {bl : List Region} {dr : List (Nat × Nat)} {m m' : MachineData} (h : RoundWords c P g r m) (Y : Stay c bl dr m.dmem m'.dmem)
     (ho : ((rwOff.all fun o ↦ okF dr o 8) && okF dr 736 24) = true) : RoundWords c P g r m' := by
   rw [Bool.and_eq_true, List.all_eq_true] at ho
   have t : ∀ {o v : Nat}, o ∈ rwOff → FW c m o v → FW c m' o v := fun hm hw ↦ Y.fw (ho.1 _ hm) hw

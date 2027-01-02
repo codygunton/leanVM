@@ -205,12 +205,12 @@ theorem red_code (lo hi : BitVec 64) : ((lo ^^^ ((hi + hi) ^^^ hi) <<< 3) ^^^ ((
   simp only [ProverAsm.Field.Lanes.spill, ProverAsm.Field.reduceHalves, h2, s1, s3, BitVec.shiftLeft_xor_distrib, ← BitVec.shiftLeft_add]
   ac_rfl
 
-theorem fB_eval [Kraken.Labels] {env : Env} {lo hi : Sym} {lm : List Sym} {j : Nat} (hj : j < 2) (hl : (vlaneAt lm j).eval env = hi.eval env >>> 60) : (fB lo hi lm j).eval env = ProverAsm.Field.reduceHalves (lo.eval env) (hi.eval env) := by
+theorem fB_eval [Host] {env : Env} {lo hi : Sym} {lm : List Sym} {j : Nat} (hj : j < 2) (hl : (vlaneAt lm j).eval env = hi.eval env >>> 60) : (fB lo hi lm j).eval env = ProverAsm.Field.reduceHalves (lo.eval env) (hi.eval env) := by
   rw [← red_code, ← shuf_eval hj hl]
   simp only [fB, zRed, xoS, Sym.eval, xor_ap, ProverX64V3Clmul.Trace.add_apply]
   rw [show ∀ x : BitVec 64, BinOp.apply .shl .W64 x (BitVec.ofNat 64 3) = x <<< 3 from fun x ↦ by simp [BinOp.apply, NativeRustcX64.Sym.low, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.shiftCount]; rfl]
 
-theorem fA_eval [Kraken.Labels] {env : Env} {lo hi : Sym} {lm : List Sym} {j : Nat} (hj : j < 2) (hl : (vlaneAt lm j).eval env = hi.eval env >>> 60) : (fA lo hi lm j).eval env = ProverAsm.Field.reduceHalves (lo.eval env) (hi.eval env) := by
+theorem fA_eval [Host] {env : Env} {lo hi : Sym} {lm : List Sym} {j : Nat} (hj : j < 2) (hl : (vlaneAt lm j).eval env = hi.eval env >>> 60) : (fA lo hi lm j).eval env = ProverAsm.Field.reduceHalves (lo.eval env) (hi.eval env) := by
   rw [← fB_eval (lm := lm) (j := j) hj hl]
   simp only [fA, fB, xoS, Sym.eval, xor_ap]
   ac_rfl
@@ -220,7 +220,7 @@ theorem s60_eval [Kraken.Labels] {env : Env} (h : Sym) : (s60 h).eval env = h.ev
   simp [s60, Sym.eval, BinOp.apply, NativeRustcX64.Sym.low, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.shiftCount]
   rfl
 
-theorem t60_eval [Kraken.Labels] {env : Env} (h : Sym) : (Sym.un .trunc .W32 (s60 h)).eval env = h.eval env >>> 60 := by
+theorem t60_eval [Host] {env : Env} (h : Sym) : (Sym.un .trunc .W32 (s60 h)).eval env = h.eval env >>> 60 := by
   rw [ev_un, s60_eval]
   generalize h.eval env = x
   simp only [UnOp.apply, NativeRustcX64.Sym.low, NativeRustcX64.Sym.ext, Width.bits]
