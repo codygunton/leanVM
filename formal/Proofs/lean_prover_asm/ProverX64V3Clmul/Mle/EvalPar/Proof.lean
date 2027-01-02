@@ -99,7 +99,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
     (hbud : rt.budget ≤ St) (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd)
     (hd : ProverX64V3Clmul.Pool.MleEvalPar.MleDrain rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc) (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc)
-    (hbad : ¬ ParFits len n → ∀ st, AtStop st → Stp st)
+    (hbad : ¬ ParFits len n → ¬ SmallTable len n → ∀ st, AtStop st → Stp st)
     (hfew : ¬ FewThreads T → ∀ st, AtStop st → Stp st) (hNam : FailNames G Stp (parCalls k)) :
     MleEvalParSpecIn Stp rt0 rt S cell tb off T len n := by
   intro σ pool wp sc table point htb hoff hlen hn m hpre
@@ -118,7 +118,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
       .inl ⟨hpc, hrsp, Mid.post hpre4.parts (by simp [mleRegions]) hmid hpos hnl hsv hdf hval⟩
   refine entry hp hEval hS304 rfl rfl hpre
     (fun _ ⟨h1, h2, hpo⟩ ↦ .inl ⟨h1, h2, MleEvalParPost.weak (h02.trans (h23.trans h3)) hpo⟩)
-    (fun h st hs ↦ .inr (hbad h st hs)) (fun _ st hs ↦ .inr hs) fun st hA' ↦ ?_
+    (fun h h' st hs ↦ .inr (hbad h h' st hs)) (fun _ st hs ↦ .inr hs) fun st hA' ↦ ?_
   refine packed_call (hPE pool wp sc σ.thr _ rfl rfl (by rw [List.length_take]; omega)) hS hSc hpre hA'
     (fun _ h ↦ .inr h) fun st' hpc hrsp hpost ↦ ?_
   have he := hpre2.ent hS hSc hA'.len_ne hA'.len_le hA'.n3 hA'.dvd hA'.big

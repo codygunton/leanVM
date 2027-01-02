@@ -120,7 +120,7 @@ theorem sF_eq (c : Call) (x : UInt64) :
 blocks they may hand back (`DispatchRt`); the state `sF`; the proof's `Vec` at `pv` holding the
 proof with 24 bytes free, its block live, the old one or one handed out (`MovedD`), apart from the
 stack, the state and the openings' blocks; the state none of the runtime's; the openings' header as at the entry; the proof's block none of
-the bytes `PoolReady` reads and not `IN_TASK`. -/
+the bytes `PoolReady` reads and not `IN_TASK`, and in no scratch's line. -/
 structure Mid [Kraken.Labels] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecHdr)
     (lines' : Nat → BitVec 64 × Nat) (d : MachineData) : Prop where
   df : d.df = false
@@ -139,6 +139,7 @@ structure Mid [Kraken.Labels] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecH
   blkReads : ∀ b ∈ pv.block 1, ∀ q, InRange b.1 b.2 q →
     ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q
   blkIt : ∀ b ∈ pv.block 1, ¬InRange b.1 b.2 c.it
+  blkLines : ∀ b ∈ pv.block 1, ∀ i < c.T, ∀ q, InRange b.1 b.2 q → ¬InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q
 
 /-- At `push`: `Mid`, RSI the proof's length (ghost 40), region 2 the 24 bytes after the proof's
 (ghost 41), the nonce (ghost 38). -/
@@ -189,6 +190,18 @@ theorem old_not_line {b : Region} (hb : b ∈ c.old) : b ∉ c.sc.blocks c.T := 
   refine he.scratch _ ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩,
     inRange_add _ (j := 0) hpos⟩ ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _
       (List.mem_cons_of_mem _ hb')), inRange_add _ (j := 0) hpos⟩
+
+/-- The proof's old block shares no byte with a scratch's line after dispatches. -/
+theorem old_off_lines {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d) :
+    ∀ b ∈ c.old, ∀ i < c.T, ∀ q, InRange b.1 b.2 q → ¬InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q :=
+  fun b hb i hi q hq hl => by
+    obtain ⟨-, -, -, hown, hmap⟩ := he.old_off ⟨b, hb, hq⟩
+    rcases hrt.2.2.2.2.1 i hi q hl with (h | h | ⟨j, hj, h⟩) | ⟨r, hr, -⟩
+    · exact hown h
+    · exact absurd (Option.isNone_iff_eq_none.mp h ▸ hmap) (by decide)
+    · exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, h⟩ ⟨b, old_rest hb, hq⟩
+    · cases hr
 
 /-- **The proof's `Vec` as at the entry**, its header (`TailAt`) and its old block (`OldAt`) kept, the
 block live at `σ'`. -/
@@ -426,7 +439,8 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
           hq⟩ (he.liveApart.1 b hbl.1 j hj) hrt'' (hbl.2.1 j hj) fun ⟨_, h, _⟩ => by cases h).2,
       fun b hb h => (he.old_off ⟨b, hb, h⟩).2.2.1 (by
         show (c.it - c.it).toNat < 1
-        rw [BitVec.sub_self]; decide)⟩
+        rw [BitVec.sub_self]; decide),
+      old_off_lines he hrt''⟩
   exact kP _ _ ((hA.next (B := push) (H' := HIt c) (P' := Pp c x) hm hpc (σ := σPush) (p := 2) (lim := [(1, 0, 32)])
     (by decide +kernel) (push_fresh he mid hg5 hg17 h41) (push_alias mid hg5 h40 h41)
     (fun q hq => by cases hq)
