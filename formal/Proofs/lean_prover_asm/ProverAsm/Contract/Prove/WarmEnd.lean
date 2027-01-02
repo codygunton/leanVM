@@ -89,7 +89,9 @@ structure EndAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (po
   witness : WitnessKept a w m'
   witnessOff : ∀ b ∈ witnessBlocks m'.dmem (proveBuildLoc.witness m), b ∉ bs ∧
     ∀ q, InRange b.1 b.2 q → ¬ scratchRet m' S q
+  witnessPool : ∀ b ∈ witnessBlocks m'.dmem (proveBuildLoc.witness m), ∀ q, InRange b.1 b.2 q → ¬ PoolLate σ' pool wp T sc.tbs m'.dmem q ∧ ¬ InRegions (sc.regions T) q
   layoutFree : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ bs
+  layoutPool : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), ∀ q, InRange b.1 b.2 q → ¬ scratchRet m' S q ∧ ¬ PoolLate σ' pool wp T sc.tbs m'.dmem q ∧ ¬ InRegions (sc.regions T) q
   layoutAt : LayoutAt m'.dmem (frameAt m' 1896) a.layout
   layoutSame : layoutBlocks a.layout m'.dmem (frameAt m' 1896) = layoutBlocks a.layout m.dmem (proveBuildLoc.layout m)
   mu : frameWord m' 1992 = a.layout.shape.mu
@@ -465,7 +467,22 @@ theorem endAt (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a 
       refine (h1.2.2 i hi).2.2 ?_
       unfold scratchRet at hx ⊢
       rwa [hr'] at hx
+    witnessPool := fun b hb q hq ↦ (witness_off hB hE hb q hq).2.imp (fun h hx ↦ h (late_shared hx)) id
     layoutFree := fun b hb hx ↦ hlt b hb (htsame ▸ hx)
+    layoutPool := fun b hb q hq ↦ by
+      obtain ⟨hc, hl⟩ := F.layout_live hb
+      have hla := F.runtime.2.2.1
+      refine ⟨fun hx ↦ F.frame_off_live hl hq (inRange_le (show scratchRet m S q by unfold scratchRet at hx ⊢; rwa [hr'] at hx) (show S + 8 ≤ S + 2888 by omega)), fun hx ↦ F.offPool b (List.mem_cons_of_mem _ hc) q hq (ProverAsm.Commit.X64.Ood.pool_back hD hx), fun ⟨r, hr, hx⟩ ↦ ?_⟩
+      obtain ⟨j, hj, hr⟩ := List.mem_flatMap.mp hr
+      have hj := List.mem_range.mp hj
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact (hD.2.2.1.1.2.2.2.1 j hj).2.2.2.2.2.2 _ (.inl hx) _ (hkeep b hb).1 hq
+      · obtain rfl := List.mem_singleton.mp hr
+        rcases hD.2.2.2.2.1 j hj q hx with (h | h | ⟨i, hi, h⟩) | h
+        · exact ProverAsm.Commit.X64.Keep.live_not_own hla hl hq h
+        · exact ProverAsm.Runtime.not_none_of_some (ProverAsm.Commit.X64.Keep.live_mapped hla hl hq) h
+        · exact F.scratchOff q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, h⟩ ⟨b, List.mem_cons_of_mem _ hc, hq⟩
+        · exact F.layoutOffTaken q ⟨b, hb, hq⟩ h
     layoutAt := hlay
     layoutSame := hlsame
     mu := by

@@ -38,7 +38,7 @@ theorem commitSlots_eq (m : MachineData) : proveCommitLoc.results m ++ proveComm
     commitSlots.map fun s => (frameAt m s.1, s.2) := rfl
 
 /-- The eight-byte words of `prove_execution`'s frame that no code from 2656 to 3748 writes and that the code after 3748 reads, by their offset from RSP. -/
-def keptWords : List Nat := [224, 920, 1696, 1832, 1840, 1848, 1856, 1864, 1872, 1880, 1888]
+def keptWords : List Nat := [128, 224, 904, 912, 920, 1336, 1696, 1816] ++ (List.range 35).map (1824 + 8 * ·) ++ [2104, 2112, 2120, 2128]
 
 /-- They are in the frame, off the `ProverState`, off `commitSlots` and off what `ood_sample` writes. -/
 theorem keptWords_ok : ∀ o ∈ keptWords, o + 8 ≤ 2888 ∧ (o + 8 ≤ 960 ∨ 1248 ≤ o) ∧ (∀ s ∈ commitSlots, s.1 + s.2 ≤ o ∨ o + 8 ≤ s.1) ∧
