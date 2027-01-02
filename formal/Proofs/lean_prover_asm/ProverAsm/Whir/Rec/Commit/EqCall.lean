@@ -7,7 +7,7 @@ public import ProverAsm.Whir.Rec.Kit.Slot
 /-!
 # A call of `eq_table` of the recursive prover
 
-`eqTable_call`: `eq_table(&mut out, &point)` with `out` in the frame and the point in a held block. The table is a new held block; the pool is ready again.
+`eqTable_words`, `eqTable_call`: `eq_table(&mut out, &point)` with `out` in the frame and the point in a held block. The table is a new held block; the pool is ready again.
 -/
 
 namespace ProverAsm.Whir.Rec.Commit
@@ -48,7 +48,8 @@ section
 variable [Host] {rt : Runtime} {S Sr Sc : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 : MachineData} {own : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {k : Nat} {st s0 : MachineState}
 
-theorem eqTable_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb)
+/-- **The call**, with the three words of the table's `Vec`. -/
+theorem eqTable_words (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb)
     (hspec : ∀ X S σ lines D r, SpecOrAbort (Kraken.label! eqTableL) (EqTabPre rt S Sc σ X lines D r) (EqTabPost rt S σ X lines D r)) (hSr : Sr + (recFrame + 8) ≤ S) (hSc : 160 ≤ Sc)
     (hk : CallKept rt S σ T pool wp tb cell sc (recFrame + 8) (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! eqTableL) (hr : Reaches s0 st)
     {o : Nat} (ho : o + 24 + 48 ≤ recFrame) {z : List E} {p : BitVec 64} {c : Nat} (hb : (p, c) ∈ own) (hc : 24 * z.length ≤ c) (h0 : 0 < z.length) (h59 : z.length < 59)
@@ -57,7 +58,7 @@ theorem eqTable_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : R
     (cont : ∀ (st' : MachineState) (σ'' : RtState) (lines'' : Nat → BitVec 64 × Nat) (buf : BitVec 64),
       CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ'' lines'' ((buf, 24 * 2 ^ z.length) :: own) st'.data →
       FrSame m0 recFrame frN [(o, o + 24)] st.data.dmem st'.data.dmem → OwnSame ((a.ps, 288) :: own) st.data.dmem st'.data.dmem → st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      VecHeld [(buf, 24 * 2 ^ z.length)] st'.data.dmem (fr m0 o) (eqTable z).toList → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+      VecHeld [(buf, 24 * 2 ^ z.length)] st'.data.dmem (fr m0 o) (eqTable z).toList → FrWord m0 o (2 ^ z.length) st'.data ∧ FrWord m0 (o + 8) buf.toNat st'.data ∧ FrWord m0 (o + 16) (2 ^ z.length) st'.data → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have H := home_of hE hI htb
   have hAr := args_of hE hI
@@ -164,7 +165,8 @@ theorem eqTable_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : R
       exact hlb i (by rw [hXT]; exact List.mem_range.mp hi) buf h1 (inRange_self hN0)
     · exact .inl ⟨hb, List.not_mem_nil⟩
   have hpw : 2 ^ z.length < 2 ^ 59 := Nat.pow_lt_pow_right (by decide) h59
-  refine cont st2 σ'' lines'' buf hk2 (frSame_disp H hAr hk hSr hso' fun o' ho' hw ↦ ?_) (ownSame_cons (ps_same_disp H hk hSr hso' fun q hq hw ↦ (f4 q hw).2.1 hq) (ownSame_disp H hk hSr hso' (fun _ h ↦ h) fun b hb q hq hw ↦ (f4 q hw).2.2.2.1 ⟨b, hb, hq⟩)) hpc2 hsv.1 ?_ hr2
+  refine cont st2 σ'' lines'' buf hk2 (frSame_disp H hAr hk hSr hso' fun o' ho' hw ↦ ?_) (ownSame_cons (ps_same_disp H hk hSr hso' fun q hq hw ↦ (f4 q hw).2.1 hq) (ownSame_disp H hk hSr hso' (fun _ h ↦ h) fun b hb q hq hw ↦ (f4 q hw).2.2.2.1 ⟨b, hb, hq⟩)) hpc2 hsv.1 ?_
+    ⟨w0, by unfold FrWord; rw [fr_off]; exact w8, by unfold FrWord; rw [fr_off]; exact w16⟩ hr2
   · obtain ⟨i, hi, he⟩ := slot_of hw
     have hr := H.rsp
     have e1 := H.slot_nat hAr.wrap (F := recFrame) (by omega) ho'
@@ -180,6 +182,20 @@ theorem eqTable_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : R
       exact (hk2.la.2.2 _ (hk2.own.live _ List.mem_cons_self)).2.1
     · rw [hlen]
       exact .inr ⟨_, List.mem_cons_self, rfl, le_rfl⟩
+
+/-- The same without the words. -/
+theorem eqTable_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb)
+    (hspec : ∀ X S σ lines D r, SpecOrAbort (Kraken.label! eqTableL) (EqTabPre rt S Sc σ X lines D r) (EqTabPost rt S σ X lines D r)) (hSr : Sr + (recFrame + 8) ≤ S) (hSc : 160 ≤ Sc)
+    (hk : CallKept rt S σ T pool wp tb cell sc (recFrame + 8) (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! eqTableL) (hr : Reaches s0 st)
+    {o : Nat} (ho : o + 24 + 48 ≤ recFrame) {z : List E} {p : BitVec 64} {c : Nat} (hb : (p, c) ∈ own) (hc : 24 * z.length ≤ c) (h0 : 0 < z.length) (h59 : z.length < 59)
+    (hstk : ProverX64V3Clmul.Mle.EqTab.frameSize + ProverX64V3Clmul.Mle.FillTab.stackFor z.length Sc ≤ Sr) (hz : ProverX64V3Clmul.Mle.EqEval.EsAt st.data.dmem p z)
+    (hdi : reg st.data .rdi = fr m0 o) (hsi : reg st.data .rsi = p) (hdx : reg st.data .rdx = BitVec.ofNat 64 z.length) {R : MachineState → Prop} (stop : ∀ st', AllocAbort st' → Reaches st st' → R st')
+    (cont : ∀ (st' : MachineState) (σ'' : RtState) (lines'' : Nat → BitVec 64 × Nat) (buf : BitVec 64),
+      CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ'' lines'' ((buf, 24 * 2 ^ z.length) :: own) st'.data →
+      FrSame m0 recFrame frN [(o, o + 24)] st.data.dmem st'.data.dmem → OwnSame ((a.ps, 288) :: own) st.data.dmem st'.data.dmem → st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
+      VecHeld [(buf, 24 * 2 ^ z.length)] st'.data.dmem (fr m0 o) (eqTable z).toList → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  eqTable_words hE hI htb hspec hSr hSc hk hpc hr ho hb hc h0 h59 hstk hz hdi hsi hdx stop fun st' σ'' l buf h1 h2 h3 h4 h5 h6 _ h7 ↦ cont st' σ'' l buf h1 h2 h3 h4 h5 h6 h7
 
 end
 
