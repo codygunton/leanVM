@@ -29,6 +29,8 @@ theorem oI_z (x : BitVec 64) {a : Int} (h : a = 0) : x = x + BitVec.ofInt 64 a :
 /-- `adi`, where one side may be the address itself. -/
 macro "adz" : tactic => `(tactic| (simp only [oN, oI_add, oI_sub, oI_mul, oI_neg, BitVec.add_assoc, oI_subx]; first | (refine oI_eq _ ?_; omega) | (refine oI_z _ ?_; omega) | (refine (oI_z _ ?_).symm; omega)))
 
+theorem sub_32 (x : BitVec 64) : x + BitVec.ofNat 64 18446744073709551584 = x - BitVec.ofNat 64 32 := by rw [BitVec.sub_eq_add_neg]; rfl
+
 /-- A shift to the right divides. -/
 theorem shr_nat {n j : Nat} (hn : n < 2 ^ 64) (hj : j < 64) : bop .shr .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 j) = BitVec.ofNat 64 (n / 2 ^ j) := by
   show ext .W64 ((low .W64 (BitVec.ofNat 64 n)).ushiftRight (shiftCount .W64 (BitVec.ofNat 64 j))) = _
