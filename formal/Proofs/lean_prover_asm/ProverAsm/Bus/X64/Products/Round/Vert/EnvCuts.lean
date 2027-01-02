@@ -28,7 +28,8 @@ def wide : Cut2 where
   i := 7613
   rs := [(17, frameSize)]
   regs := [(.rsp, .ptr 0 8)]
-  words := [fw 2256 (.var 20), fw 2264 (.var 21), fw 2272 (.var 22), fw 160 (.var 23), fw 224 (.var 24)]
+  words := [fw 160 (.var 23), fw 224 (.var 24), fw 2256 (.var 20), fw 2264 (.var 21), fw 2272 (.var 22)]
+  bounds := frameBounds [(1472, 32), (1504, 32), (1536, 32), (1568, 32), (1600, 32), (1632, 32)]
   ret := 7629
 
 /-- Ghosts: 20 to 22 the last `Vec`, 23 and 24 the next tree's runs. -/
@@ -37,6 +38,7 @@ def one1 : Cut2 where
   rs := [(17, frameSize)]
   regs := [(.rsp, .ptr 0 8)]
   words := [fw 1344 (.var 20), fw 1352 (.var 21), fw 1360 (.var 22), fw 1280 (.var 23), fw 1288 (.var 24)]
+  bounds := frameBounds [(992, 16), (672, 16)]
   ret := 7640
 
 @[inherit_doc one1] def one2 : Cut2 where
@@ -44,6 +46,7 @@ def one1 : Cut2 where
   rs := [(17, frameSize)]
   regs := [(.rsp, .ptr 0 8)]
   words := [fw 1344 (.var 20), fw 1352 (.var 21), fw 1360 (.var 22), fw 1320 (.var 23), fw 1328 (.var 24)]
+  bounds := frameBounds [(992, 16)]
   ret := 7652
 
 /-- Ghosts: 20 to 25 the first two trees' `Vec`s, 26 to 28 the third's, 29 to 31 the numbers of the folded groups, 32 that of the tasks. -/
@@ -53,6 +56,7 @@ def envA : Cut2 where
   regs := [(.rsp, .ptr 0 8)]
   words := [fw 1344 (.var 26), fw 1352 (.var 27), fw 1360 (.var 28), fw 672 (.var 20), fw 680 (.var 21), fw 688 (.var 22), fw 696 (.var 23), fw 704 (.var 24), fw 712 (.var 25), fw 1416 (.var 29), fw 1424 (.var 30), fw 1432 (.var 31),
     fw 664 (.var 32)]
+  bounds := frameBounds [(992, 16), (992, 32), (1024, 32)]
 
 /-! ## What the walks give -/
 
@@ -71,7 +75,7 @@ def wOne2 : List Want := [{ call := true, stop := some (coarsenC 7652), regs := 
 def envO : List Nat := [648, 1728, 1416, 992, 1216, 1472, 2312]
 
 /-- The number of all folded groups. -/
-def sumS : Sym := .bin .add .W64 (.bin .add .W64 (.var 30) (.var 29)) (.var 31)
+def sumS : Sym := .bin .add .W64 (.var 31) (.bin .add .W64 (.var 29) (.var 30))
 
 def fewC : SBool := .or (.cmp .ult .W64 sumS (.lit 256)) (.cmp .eq .W64 sumS (.lit 256))
 
