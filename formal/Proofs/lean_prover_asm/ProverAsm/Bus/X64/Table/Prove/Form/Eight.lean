@@ -192,7 +192,7 @@ end
 theorem leaf_vregs [Host] {env : Env} {lf : Leaf} {k : Nat} {st : MachineState} (hl : lf.Holds env k st) {l : List (RegMm × List Sym)} (h : vregsAt lf.S l = true) : AllOf (fun p : RegMm × List Sym ↦ VecOk env p.2 (st.data.zmms.get512 p.1)) l :=
   allOf_of_forall fun p hp ↦ hl.1.vregs _ _ (of_decide_eq_true (List.all_eq_true.mp h p hp))
 
-theorem back8 {p : BitVec 64} {a : Nat} : off p (a + 8) + BitVec.ofInt 64 (-8) = off p a := by
+public theorem back8 {p : BitVec 64} {a : Nat} : off p (a + 8) + BitVec.ofInt 64 (-8) = off p a := by
   unfold off
   rw [BitVec.ofNat_add, BitVec.add_assoc, BitVec.add_assoc, show BitVec.ofNat 64 8 + BitVec.ofInt 64 (-8) = 0#64 from by decide, BitVec.add_zero]
 

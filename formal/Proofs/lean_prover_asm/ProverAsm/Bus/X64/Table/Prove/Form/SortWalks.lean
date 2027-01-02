@@ -47,6 +47,13 @@ def srt1T : Cut2 where
   regs := srtR ++ [(.rbx, .var 20), (.rax, .ptr 1 0)]
   words := [⟨1, 0, 8, .var 22⟩, ⟨1, 8, 8, .var 23⟩]
 
+/-- **The first two change places**: the smaller one is written at region 1, the first place. -/
+def srtSwT : Cut2 where
+  i := 1049
+  rs := [(17, 3848), (19, 8)]
+  regs := srtR ++ [(.rbx, .var 20), (.rax, .ptr 1 0), (.rcx, .var 23), (.rdx, .var 24)]
+  words := []
+
 /-- **After `ipnsort`.** -/
 def srtBackT : Cut2 where
   i := 1179
@@ -146,7 +153,8 @@ def insKT : Cut2 where
   words := []
 
 sym_walk wSrt0 := run code jumpTargets [969, 1024] srt0T.i srt0T.S
-sym_walk wSrt1 := run code jumpTargets [1055] srt1T.i srt1T.S
+sym_walk wSrt1 := run code jumpTargets [1049, 1055] srt1T.i srt1T.S
+sym_walk wSrtSw := run code jumpTargets [1055] srtSwT.i srtSwT.S
 sym_walk wSrtBack := run code jumpTargets [1058] srtBackT.i srtBackT.S
 sym_walk wSrt2 := run code jumpTargets [1058, 1087] srt2T.i srt2T.S
 sym_walk wInsA := run code jumpTargets [1094, 1110] insAT.i insAT.S
