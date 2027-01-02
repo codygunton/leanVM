@@ -306,12 +306,12 @@ theorem fin (hbs : bs = btL cap n ps X g) (hp : Placed code k) (hfree : FreeSpec
       · exact ho hq
       · exact not_none_of_some hm hq
       · exact h.site.more.dispatch.2.1 _ (Ood.inScratch_regions hj (.inr hq)) hstk
-  · refine hs3'.post (fun q hq => .inl hq) hE.saved.regs hE.df hsz hm3 h8 ((hl _).mpr ⟨hoN, holive⟩)
+  · refine (hs3'.post (fun q hq => .inl hq) hE.saved.regs hE.df hsz hm3 h8 ((hl _).mpr ⟨hoN, holive⟩)
       ((h2.notOld hoB).imp id fun hx => by
         obtain ⟨i, hi, he⟩ := List.mem_map.mp hx
         exact ⟨i, List.mem_range.mp hi, he.symm⟩)
       (fun i hi => ⟨h2.new _ hoB i hi, (h2.block hoB (inRange_lt hi)).2.2.2.2.1⟩)
-      ⟨hrows.1, fun j hj => ?_⟩ hE.cap hE.ptr hE.len
+      ⟨hrows.1, fun j hj => ?_⟩ hE.cap hE.ptr hE.len).1
     rw [hout j (by rwa [Twiddle.length_flatMap_toBytes, length_rowsOut] at hj)]
     exact hrows.2 j hj
 

@@ -80,7 +80,7 @@ at `C`; the jump tables' targets are near, and `__cxa_thread_atexit_impl` is lin
 structure HostFacts [Kraken.Labels] (G C : Label → Nat) : Prop where
   data : ∀ l ∈ proveLabels, addrOf l = BitVec.ofNat 64 (idxAddr proveLabels l)
   few : proveLabels.length ≤ 4096
-  slot : ∀ l ∈ slotLabels, gotAddr l = BitVec.ofNat 64 (G l) ∧ 160 ≤ G l ∧ G l + 8 ≤ 648
+  slot : ∀ l ∈ slotLabels, gotAddr l = BitVec.ofNat 64 (G l) ∧ 160 ≤ G l ∧ G l + 8 ≤ 4744
   slots : ∀ a ∈ slotLabels, ∀ b ∈ slotLabels, a = b ∨ G a + 8 ≤ G b ∨ G b + 8 ≤ G a
   cell : ∀ c ∈ proveImageAll.locals, addrOf c.1 = BitVec.ofNat 64 (C c.1) ∧ C c.1 + c.2 ≤ 160
   cells : ∀ a ∈ proveImageAll.locals, ∀ b ∈ proveImageAll.locals, a ≠ b →
@@ -323,7 +323,7 @@ theorem cell_zero0 (hF : HostFacts G C) {l : Label} {k : Nat} (hc : (l, k) ∈ p
 
 theorem windows (hF : HostFacts G C) :
     Windows (labels proveImageAll) (proveImageAll.got ++ proveImageAll.weak) (idxAddr proveLabels)
-      (fun _ ↦ 0x4000) G 160 648 :=
+      (fun _ ↦ 0x4000) G 160 4744 :=
   idxWindows (Nat.le_trans hF.few (by decide)) (by decide) hF.data hF.slot fun a ha b hb =>
     (hF.slots a (List.mem_append_left _ ha) b (List.mem_append_right _ hb)).resolve_left fun he =>
       syms_got b hb (he ▸ ha)

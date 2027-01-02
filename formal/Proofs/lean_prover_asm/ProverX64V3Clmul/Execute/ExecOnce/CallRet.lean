@@ -36,7 +36,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 /-- **`cpu::prove`'s call returns to directive 75 of Prove.** -/
 theorem CallKnown.ret {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List ProverAsm.Model.End.HeapBlock} {st : MachineState} (h : CallKnown b tb off x R M t σ program bl st) :
     retOf st.data = Host.addrOf (b.k + 75) := by
-  obtain ⟨-, -, -, -, _, _, _, _, _, -, -, -, -, hfr⟩ := h
+  obtain ⟨-, -, -, -, _, _, _, _, _, -, -, -, -, -, hfr⟩ := h
   obtain ⟨_, _, _, -, -, -, -, -, -, -, -, -, hs, -, -⟩ := hfr
   exact hs.2
 
@@ -55,8 +55,8 @@ theorem startPost_shim {outp res : BitVec 64} {σ1 σ' : RtState} {m1 : MachineD
 /-- The restarted entry and Prove's frame for `owned L` are those for `shimRepr`. -/
 theorem _root_.ProverAsm.Contract.Prove.CallRestart.shim {L : List HeapBlock} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {st : MachineState} (h : CallRestart (owned L) b tb cell off x R M t σ program bl st) :
     CallRestart shimRepr b tb cell off x R M t σ program bl st := by
-  obtain ⟨σ', m1, m, L', d, Z, hM, hup, hnew, r, g, s, h1, h2, ok, h⟩ := h
-  exact ⟨σ', m1, m, L', d, { Z with post := fun σ1 m2 h ↦ startPost_shim (Z.post σ1 m2 h) }, hM, hup, hnew, r, g, s, h1, h2,
+  obtain ⟨σ', m1, m, L', d, Z, hM, hup, hnew, hws, r, g, s, h1, h2, ok, h⟩ := h
+  exact ⟨σ', m1, m, L', d, { Z with post := fun σ1 m2 h ↦ startPost_shim (Z.post σ1 m2 h) }, hM, hup, hnew, hws, r, g, s, h1, h2,
     { ok with prog := ok.prog, witness := ⟨ok.witness.1, ok.witness.2.1, ok.witness.2.2.1, fun i hi ↦ (ok.witness.2.2.2 i hi).1⟩ }, h⟩
 
 /-- **From `start`'s return `r` to `cpu::prove`'s call** (`CallKnown`), with `TABLES` built there, where Prove owns the blocks that the witness's elements name (`CallerOwn`); or to a return before it. The output's buffer is as at the entry (`SameBuf`). No premise is on `start`. -/

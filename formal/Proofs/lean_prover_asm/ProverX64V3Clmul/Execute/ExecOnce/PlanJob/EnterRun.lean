@@ -186,6 +186,7 @@ theorem enter_topo_cold {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb
         · exact .inl hb'
         · exact .inr fun q hq ↦ .inl (.inl (.inr (.inr ⟨b, hb, hb', hq⟩)))
       topoS := fun hc ↦ absurd ht hc
+      words := fun _ hT ↦ absurd ht (not_topoCold hT)
       frame := fun o h1 h2 ↦ by
         obtain ⟨a1, a2, a3, a4⟩ := frame_hi (rt := rt) (X := eoX tb off 0) he hS h1 h2
         have hs := (kit_stk (rt := rt) (X := eoX tb off 0) he hS).1 ((kit_frame he hS).frame_stk a1)
@@ -296,6 +297,7 @@ theorem enter_pool_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hs
     exact
       { lt := hlt
         topo := hT.inv.pub.topo
+        words := fun _ ht' ↦ ⟨topologyAt_unique ht ht' ▸ hT.inv.pub.topo, fun _ _ _ hp ↦ absurd hcold.once hp.not_uninit⟩
         mv := mv
         real := real
         names := by

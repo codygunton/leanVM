@@ -18,7 +18,7 @@ the block's test.
 namespace ProverAsm.Bus.X64.Products.VMessage
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees
 open ProverAsm.Bus.X64.ProductsInto (badd bsub bmul bshl bult)
@@ -62,6 +62,7 @@ theorem shl3 {a : Nat} (h : 8 * a < 2 ^ 64) :
 section
 variable [Host] {rt : Runtime} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- A byte of a label region is not one the task may change. -/
 theorem lab_not_wr (hpre : VMessagePre rt S values ones eq task inp m0) {x : BitVec 64 × Nat}
@@ -110,11 +111,11 @@ theorem pad_eval (hpre : VMessagePre rt S values ones eq task inp m0) {g : Nat �
 
 /-- **The group past the table**: padded, its rows in the table copied, to `pc`. -/
 theorem g_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 5816 ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 5816 ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) gp
       (fun g d => LP S values ones eq task m0 j j g d ∧ ((g 46).toNat = 64 * j ∧ values.size < 64 * j + 64 ∧
         Vertical.covered ones (16 * j) (16 * j + 16) = false)) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       ∃ g', At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) pc
         (fun g d => LP S values ones eq task m0 j j g d ∧
           (PadAt values j d.dmem (g 21) ∧ Vertical.covered ones (16 * j) (16 * j + 16) = false)) g' st) st := by
@@ -139,7 +140,7 @@ theorem g_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
   have eSub : BinOp.apply .sub .W64 (g 26) (minS.eval env) = BitVec.ofNat 64 (values.size - 64 * j) := by
     rw [eMin, h26]
     exact subn (by omega) (by omega)
-  refine At2.walk hp hA (cuts := gcuts ++ [2245]) (jt := jt) wG ⟨trivial, rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts ++ [2245]) (jt := jt) wG ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the panic: never
     exfalso
@@ -222,13 +223,13 @@ theorem g_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     have l8 : (g 21 - 8#64).toNat = (g 21).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (n := 8) (by omega)
     have esrc : (envW m0 4 + BitVec.ofNat 64 (1536 * j)).toNat = (envW m0 4).toNat + 1536 * j :=
       toNat_add_ofNat _ _ (by omega)
-    refine Eventually.mono (vcall (Sc := Sm) (B := pc) (l := "memcpy") (o := 4104) (n := 1536)
+    refine Eventually.monoR (vcall (Sc := Sm) (B := pc) (l := "memcpy") (o := 4104) (n := 1536)
       (P' := fun g d => LP S values ones eq task m0 j j g d ∧
         (PadAt values j d.dmem (g 21) ∧ Vertical.covered ones (16 * j) (16 * j + 16) = false))
       (Pc := fun m => MemcpyPre m ∧ StackOk m Sm ∧ DataRule rt (CopyMem Sm m) m)
       (Qc := fun m m' => UpToScratch Sm MemcpyPost m m' ∧ m'.df = false) hpre hS hSm
       hcpy rfl rfl hA (fun h => h.1.1.1) hm hpc hrsp
-      (by omega) ?_ ?_ eMc.1 eMc.2 ?_) fun st2 h => ⟨_, h⟩
+      (by omega) (fun q hq => (copyW_sub hrdi hrdx hq).imp_left fun h => by unfold InRange at h ⊢; omega) ?_ ?_ eMc.1 eMc.2 ?_) fun st2 h => ⟨_, h⟩
     · intro hstk hdf hmemA
       refine ⟨⟨(slot_stack hpre hS (Sc := 0) (by omega) hB hk0 hrsp).1, ?_, ?_, ?_, ?_, ?_, ?_⟩, hstk, slot_data hpre hS hSm hB hdf hmemA hrsp fun a ha => ?_⟩
       · show Mapped _ (reg st1.data .rdi) (reg st1.data .rdx).toNat
@@ -320,14 +321,14 @@ theorem c_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) pc
       (fun g d => LP S values ones eq task m0 j j g d ∧
         (PadAt values j d.dmem (g 21) ∧ Vertical.covered ones (16 * j) (16 * j + 16) = false)) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       AtL k S values ones eq task m0 bt j j (fun g' => Slots (Vertical.load values j) g' ∧
         Vertical.covered ones (16 * j) (16 * j + 16) = false) st) st := by
   obtain ⟨⟨⟨-, hQ⟩, -, -⟩, hpad, hnc⟩ := hA.p
   let env := pc.envAt k g st.data
   have hA' : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) pc
       (fun g d => LP S values ones eq task m0 j j g d ∧ True) g st := { hA with p := ⟨hA.p.1, trivial⟩ }
-  refine At2.walk hp hA' (cuts := gcuts) (jt := jt) wPc ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA' (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := gcuts) (jt := jt) wPc ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   refine .done _ ⟨_, lstep (B := bt) (al := eqAl) hpre hS hA' rfl rfl rfl rfl hm hpc ePc σSlots_keys ksS bt_kinds rfl
     ?_ ?_ (fun q hq => by cases hq) rfl ⟨fun s hs i hi => ?_, hnc⟩⟩

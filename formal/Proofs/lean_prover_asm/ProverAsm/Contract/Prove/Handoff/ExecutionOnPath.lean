@@ -146,7 +146,7 @@ theorem build_onPath_ends_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 Sm Si k
     rcases he with he | ⟨p3, he⟩
     · exact .pure fun _ hL ↦ ⟨w, ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans hL, .inr ⟨⟨p1, σw, hwin⟩, j, (List.sublist_append_left _ _).trans hL,
         .inr ⟨⟨p2, hks⟩, e, hL, .inl he⟩⟩⟩
-    obtain ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h4, h5, h5w, h6, h7, h8, h9, h10, h11, hf⟩ := id he
+    obtain ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h4, h5, h5w, h6, h7, h8, h9, h10, h11, -, hf⟩ := id he
     refine .next hf fun f ⟨q1, σd, q2, q3, q4⟩ _ _ ↦ .pure fun _ hL ↦ ?_
     have hL1 := (List.sublist_append_left _ _).trans hL
     have hL2 := (List.sublist_append_left _ _).trans hL1
