@@ -41,7 +41,7 @@ structure Call.PassEnv (c : Call) (Stp : MachineState → Prop) (it : BitVec 64)
   register : ∃ kr, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr
   alloc : ∃ ka, NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka
   finish : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf ∧
-    ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st
+    ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st
   ok : StopsOk Stp
   lanes : c.a.numNtts ≤ 4096
   num : ∃ ks kl k0 k1 k2 kt, NumPlaced ks kl k0 k1 k2 kt

@@ -69,10 +69,10 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
     (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
-    (hlive : ∀ M', DtorsLive r i K n M') :
+    (hlive : DtorsLive r i K n M) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 6 := by
   subst htbL
@@ -122,8 +122,8 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
   have hd1' := hd1 fun h0 ↦ hv0 (key.2.symm.trans h0.2)
   have hkey : keyOf s1.data = (reg s.data .rdi).toNat % 2 ^ 32 := by
     unfold keyOf; rw [hrdi1, BitVec.toNat_setWidth]
-  have hlv : ∀ k', m ≤ k' → K (r.s k').lib (keyOf s1.data) := fun k' hk ↦ by
-    rw [hkey]; exact hlive k' m hp.1.1.1 hk _ hv0 key k' hk (Nat.le_refl _)
+  have hlv : ∀ k', m ≤ k' → k' ≤ M → K (r.s k').lib (keyOf s1.data) := fun k' hk hkM ↦ by
+    rw [hkey]; exact hlive m hp.1.1.1 hmM _ hv0 key k' hk hkM
   -- 29: the call instruction, a step on the frame reading the GOT slot
   have hlm : "pthread_setspecific" ∈ startLabels := by simp [startLabels]
   have hls : "pthread_setspecific" ∈ threadSyms := by simp [threadSyms]
@@ -211,7 +211,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
   have hF₂ : ∀ q, F q → F₂ q := fun _ h ↦ .inl h
   rcases call_upto (Lg := Lg') hsys hsp r i n hy.trans hF₂ hy.keep (fun g hg q hq ↦ hy.not_own hg.1 hq) hstep
       (fun _ g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg.1)
-      hp2 hm2M ((hG.mono hp2.1.1.1 (Nat.le_refl _)).and fun k' hk _ ↦ hlv k' (by omega))
+      hp2 hm2M ((hG.mono hp2.1.1.1 (Nat.le_refl _)).and fun k' hk hkb ↦ hlv k' (by omega) hkb)
       (hnr.mono hp2.1.1.1 (Nat.le_refl _)) with
     hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hq3, hK3, hmp3, hst3⟩
   · exact .inl hrun

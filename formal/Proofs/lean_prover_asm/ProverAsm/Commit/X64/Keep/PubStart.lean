@@ -118,7 +118,7 @@ theorem keep_job {StpS : MachineState → Prop} {rt0 : Runtime} (hw : Weaker rt0
   obtain ⟨σ, d, hps⟩ := hpin
   -- The flags' gap at `2^62`: the hole unmapped at the start (`CommitPre`), left alone to the pin's entry.
   have hhu : HoleUnmapped m0.dmem := by
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hhu⟩ := h
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hhu, -⟩ := h
     exact hhu
   obtain ⟨a, hg, hah⟩ : ∃ a, FlagsGap cx.G0 d.dmem a ∧ ∀ q, InRange a cx.G0 q → InHole q :=
     ⟨BitVec.ofNat 64 (2 ^ 62), flagsGap_of_hole (hhu.of_kept hps.2.2.2.2.2.2.2.2.2) (MerkleInst.G0_le cx),

@@ -221,6 +221,17 @@ theorem flush_lock_at [Host] {code : List Directive} {k j : Nat} (hp : Placed co
   rw [hk.cons.1]
   exact Host.layout.instrSize_pos _
 
+/-- **`LibOffInstr` from the library's text** (`TextOk.off`): an instruction of placed code has bytes
+(`instrSize_pos`), so at a place of the library it would be data, which an instruction is not. -/
+theorem libOffInstr_of [Host] {lib : Int64 → Prop} (hT : TextOk lib) : LibOffInstr lib := by
+  intro c k j i hp hj hl
+  have hk := Cfg.placed_infix hp hj
+  have hz : 0 < Host.layout.size (k + j) := by
+    unfold Kraken.Layout.size
+    rw [hk.cons.1]
+    exact Host.layout.instrSize_pos _
+  exact absurd (hT.off (k + j) (.instr i) hk.cons.1 hz hl) fun h ↦ h
+
 /-- No place of the C library holds an instruction of placed code. -/
 theorem not_lib_at [Host] {lib : Int64 → Prop} (hlib : LibOffProg lib)
     {code : List Directive} {k j : Nat} (hp : Placed code k) {i : Instr} (hj : code[j]? = some (.instr i)) :
@@ -290,13 +301,14 @@ theorem rmw_stepA {K W Wa : BitVec 64 → Prop} {code : List Directive} {k j : N
     (hmapR : ∀ d, R s.data.dmem d → Mapped d a 8)
     (hone : ∀ d, Mapped d a 8 → stepS Host.exe (X64.view s d) (OneSpan a)) :
     Lift.StepA lib Call Spawn tb F Wa (InRange a 8) R Lg s fun st ↦
-      (st.pc = Host.addrOf (k + j + 1) ∧ (∀ r, reg st.data r = reg s.data r) ∧ st.data.df = s.data.df) ∧
+      (st.pc = Host.addrOf (k + j + 1) ∧ (∀ r, reg st.data r = reg s.data r) ∧ st.data.df = s.data.df ∧
+        Mapped st.data.dmem a 8) ∧
       ∀ q, K q → ¬ InRange a 8 q → st.data.dmem.get? q = s.data.dmem.get? q := by
   refine ⟨view_stepAt (Wr := InRange a 8) (wl := DrainWalk.bytesOf a 8) hy (fun _ h ↦ DrainWalk.mem_bytesOf h) hF hl
     fun d hd ↦ ?_, fun g d _ hd ↦ ?_⟩
   · have h := rmw_step (m := { s.data with dmem := d }) hp hrs hb (hmapR d hd) hnw
     rw [← hpc] at h
-    exact Kraken.Effects.AllAcc.post (fun st ⟨h1, _, h3, h4, h5, _⟩ ↦ ⟨⟨h1, h4, h5⟩, h3⟩) h
+    exact Kraken.Effects.AllAcc.post (fun st ⟨h1, h2, h3, h4, h5, _⟩ ↦ ⟨⟨h1, h4, h5, h2.1⟩, h3⟩) h
   · obtain ⟨h1, h2⟩ := DrainWalk.one_reads (Call := Call) (tb := tb) hl (hone d (hmapR d hd))
     exact ⟨.inl h1, fun h ↦ absurd h hl, fun q hq ↦ h2 g q hq⟩
 

@@ -48,6 +48,9 @@ theorem claimNull_unmask {calls : List LibSite} {st : MachineState} (h : @ClaimN
   let ⟨s, h1, r, h2, h3, h4, h5⟩ := h
   ⟨s, h1, r, h2, h3, reaches_unmask h4, h5⟩
 
+private theorem libAbort_unmask {st : MachineState} (h : @LibAbort (@instLabelsOfHost (H.mask N)) st) : LibAbort st := by
+  rwa [mask_inst] at h
+
 private theorem allocStage_mask {k : Nat} {calls : List (Label × Nat)} : @allocStage (H.mask N) k calls = allocStage k calls := by
   unfold allocStage
   simp only [mask_addrOf]
@@ -80,7 +83,7 @@ private theorem commitStop_unmask {kg kc cd kn ks kf : Nat} {s0 st : MachineStat
     · exact ⟨_, List.mem_cons_self, rfl, fun _ _ h ↦ h⟩
     · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, rfl, fun _ _ h ↦ allocStop_unmask h⟩
     · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), rfl, fun _ _ h ↦ allocStop_unmask h⟩
-    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), rfl, fun _ _ h ↦ ⟨reaches_unmask h.1, claimNull_unmask h.2⟩⟩
+    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), rfl, fun _ _ h ↦ ⟨reaches_unmask h.1, h.2.imp claimNull_unmask libAbort_unmask⟩⟩
     · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))), rfl, fun _ _ h ↦ allocStop_unmask h⟩
 
 private theorem failStop_unmask {km ke kp kf : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@failStage (H.mask N) (@evalParCalls (H.mask N) km ke kp kf)) s0 st) : StageStop (failStage (evalParCalls km ke kp kf)) s0 st := by

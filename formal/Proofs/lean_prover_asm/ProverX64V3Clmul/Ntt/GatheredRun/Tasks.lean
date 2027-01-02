@@ -187,7 +187,7 @@ theorem localJob_of_last {κ : SrcKind} {y : GJob κ}
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LastRun k D y)
-    (h : Site D y) (hG : GrowOk D y) (hstop : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st) :
+    (h : Site D y) (hG : GrowOk D y) (hstop : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st) :
     LocalJob D True False (fun _ => y.R) y.W (y.Q D.m.dmem) (fun _ => 5) (Bounds k ka kf D y) where
   pos _ := Nat.succ_pos 4
   apart _ _ _ _ hap _ hq := GJob.claim_apart h.winNw (fun q hq => (h.winOff q hq).1) hap hq
@@ -201,13 +201,13 @@ theorem localJob_of_last {κ : SrcKind} {y : GJob κ}
     | 0, _, hb =>
       exact (seg0 hk h id (show 1 ≠ 5 by decide) hco hb hg hpl).monoR fun _ h' => .inr (.inr (.inr (.inr h')))
     | 1, _, hb =>
-      exact (seg1 hk hkr h id (show 2 ≠ 5 by decide) hco hb hg hpl).monoR fun _ h' =>
+      exact (seg1 hk hkr h (fun _ h => hstop _ (.inr h)) id (show 2 ≠ 5 by decide) hco hb hg hpl).monoR fun _ h' =>
         .inr (h'.imp_right fun h' => .inr (.inr h'))
     | 2, _, ⟨r, a⟩ =>
       exact (seg2 hk hka hkf h hG id (show 3 ≠ 5 by decide) (fun _ _ h' => h') hco r a hg hpl htok).monoR
         fun _ h' => h'.imp_right fun h' => h'.imp_right fun h' => .inr (.inr h')
     | 3, _, hb =>
-      exact (seg3 hka hkf h hG hstop id (show 4 ≠ 5 by decide) (fun _ _ h' => h') hco hb hg hpl htok).monoR
+      exact (seg3 hka hkf h hG (fun _ h => hstop _ (.inl h)) id (show 4 ≠ 5 by decide) (fun _ _ h' => h') hco hb hg hpl htok).monoR
         fun _ h' => h'.imp_right fun h' => h'.imp_right .inl
     | 4, _, hb => exact (seg4 hk hka hkf hT h hG hco hb hg hpl htok).monoR fun _ h' =>
         h'.imp_right .inl
@@ -232,7 +232,7 @@ theorem dispatch_last {κ : SrcKind} {y : GJob κ} (hd : DrainSpecMachine rt S c
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hgp : y.gp.Ok) (hg : y.gp.g ≤ 18)
     (hfit : y.need ≤ 2 ^ 58) (hroom : rt.budget + 640 ≤ S)
     (hn : y.winLen ≤ 2 ^ 64) (hm : Mapped m.dmem y.w y.winLen)
-    (hstop : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
+    (hstop : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
     (hS : ∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
       Site (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) y ∧
       LastRun k (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) y) :
@@ -264,7 +264,7 @@ theorem dispatch_tasks {y : GJob} (hd : DrainSpecMachine rt S cell off)
     (hL : LaneOk y) (htk : job.tasks = y.gp.step / 8) (hgp : y.gp.Ok) (hg : y.gp.g ≤ 18)
     (hroom : rt.budget + 640 ≤ S) (hN : rt.budget + N ≤ S)
     (hn : y.winLen ≤ 2 ^ 64) (hm : Mapped m.dmem y.w y.winLen)
-    (hstop : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
+    (hstop : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
     (hS : ∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
       Site (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) y) :
     Eventually (step1 Host.exe) (fun st => stop st ∨ st.pc = out ∧ I st ∧

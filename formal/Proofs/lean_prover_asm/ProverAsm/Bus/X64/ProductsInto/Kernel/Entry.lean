@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.ProductsInto.Kernel.Stage
+public import ProverAsm.Runtime.RegsIn
 
 /-!
 # `vertical::products_into`'s closure: its entry

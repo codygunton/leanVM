@@ -38,10 +38,10 @@ theorem adv_at90 (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
     (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
-    (hlive : ∀ M', DtorsLive r i K n M') (hkh : KeysHeld r i K n M) (hgot : StackGotApart rt sp)
+    (hlive : DtorsLive r i K n M) (hkh : KeysHeld r i K n M) (hgot : StackGotApart rt sp)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) {kl : Nat}
     (hpll : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code kl) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
@@ -84,8 +84,8 @@ theorem adv_at90 (hsys : lib (Kraken.label! "syscall"))
   · exact .inl hrun
   have hf3 := hf2.frame htls hwa hap hfr2 hso3 hT3.mapped hsv3.2.2.2.1 hsv3.2.2.2.2 hdf3
   have hrbx3 : reg u3.data .rbx = box := hsv3.1.trans hrbx2
-  have hlv : ∀ k', m3 ≤ k' → K (r.s k').lib (keyOf u3.data) := fun k' hk ↦ by
-    unfold keyOf; rw [hrdi3]; exact hlv2 k' (by omega)
+  have hlv : ∀ k', m3 ≤ k' → k' ≤ M → K (r.s k').lib (keyOf u3.data) := fun k' hk hkM ↦ by
+    unfold keyOf; rw [hrdi3]; exact hlv2 k' (by omega) hkM
   -- 93: the call instruction through `pthread_setspecific`'s slot
   have hls : "pthread_setspecific" ∈ threadSyms ++ startRtSyms := by simp [threadSyms]
   rcases tgot_upto hsys hsp hlib hy hFW hstk hap hG hI hcnt hown hpl tsSpec93 callLeaf_sites.2.2.2.2.2.2.1
@@ -104,7 +104,7 @@ theorem adv_at90 (hsys : lib (Kraken.label! "syscall"))
       (Qp := LibRetQ L i u3.data Lg' (startKeep Call B K)) hsys hsp hy hstk hap hwa hG hI hcnt hnr hown hl
       hL.spec_ne_free (tFrame hf3.common.stack).1 (tFrame hf3.common.stack).2.2 (Nat.le_refl _) (by decide)
       (e := 72) (by decide) (by decide) hT3.rsp (by rw [hT3.rsp]; bv_omega) hf3.common.stack hf3.df
-      hf3.common.dtors hce hp4 hm4M hc4 (fun k' hk ↦ hlv k' (by omega)) (fun _ h ↦ .inr h)
+      hf3.common.dtors hce hp4 hm4M hc4 (fun k' hk hkM ↦ hlv k' (by omega) hkM) (fun _ h ↦ .inr h)
       (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩) (fun hsite ↦
         ⟨lib_at (Lg := Lg') (Rl := fun _ ↦ noBytes) (Wl := fun _ _ ↦ InRange ((L.tls i).1 + L.errnoOff) 4)
             (Rel := fun _ ↦ noBytes) (Pre := fun g m ↦ K g (keyOf m)) (Post := startKeep Call B K)

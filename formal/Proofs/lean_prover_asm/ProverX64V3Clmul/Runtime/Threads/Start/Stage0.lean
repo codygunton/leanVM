@@ -161,6 +161,7 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
       words := mp_tr h.handle.words (by decide) fun q hq ↦ hoff q (ko_words hq) (hX.words q hq)
       arcNoWrap := h.handle.arcNoWrap
       align := h.handle.align
+      nz := h.handle.nz
       name := wa_tr h.handle.name (by decide) fun q hq ↦
         have hw := in_sub2 (o := 16) (o' := 24) hq (by decide) (by decide) (by decide)
         hoff q (ko_words hw) (hX.words q hw)
@@ -176,6 +177,7 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
     hoff q (ko_workers hw) (hX.workers q hw)
   dtors := hD
   gotNoWrap := h.gotNoWrap
+  vtNoWrap := h.vtNoWrap
   dtorsFn := mp_tr h.dtorsFn (by decide) fun q hq ↦
     have hi : StartImage q := .inr (.inr (.inr (.inr (.inr hq))))
     hoff q (ko_img hi) (hX.image q hi)
@@ -241,6 +243,8 @@ theorem record_trX (h : StartRecord d p wp num) : StartRecord d' p wp num where
       hoff q (ko_workers hb) (hX.workers q hb), hn⟩
   once := wa_tr h.once (by decide) fun q hq ↦ hoff q (ko_once hq) (hX.once q hq)
   handle := mp_tr h.handle (by decide) fun q hq ↦ hoff q (ko_rec hq) (hX.handle q hq)
+  poolNoWrap := h.poolNoWrap
+  noWrap := h.noWrap
 
 end
 
@@ -287,7 +291,7 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {Inv : MachineState → Prop}
     (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
-    (hcnt : CountOn r i F tp o n M) (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
+    (hcnt : CountOn r i F tp o n M) (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 0 := by
   intro s m hmM hp hs

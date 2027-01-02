@@ -65,6 +65,11 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {bs rs ro : List (BitVec 64 × Nat)}
 
+/-- The GOT slot of `__errno_location`, the last clause of `CommitPre`. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.CommitPre.onceErrno {loc : CommitLoc} (h : CommitPre rt S σ T pool wp cell sc loc msg m) : OnceErrnoSlot S m := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h⟩ := h
+  exact h
+
 /-- The runtime's part of `CommitPre` at another runtime, whose invariant holds. -/
 theorem CommitPre.swapRt {rt' : Runtime} {loc : CommitLoc} (h : CommitPre rt' S σ T pool wp cell sc loc msg m)
     (hi : rt.Inv σ m.dmem) : CommitPre rt S σ T pool wp cell sc loc msg m := by
@@ -72,7 +77,7 @@ theorem CommitPre.swapRt {rt' : Runtime} {loc : CommitLoc} (h : CommitPre rt' S 
   exact ⟨h1, h2, h3, ⟨h4, hi, h5⟩, h6⟩
 
 /-- **The blocks `bs` can be lent at `m`**: they are live; and none of their bytes is in a worker's
-scratch, one that the pool reads or its threads use, or one of what the commitment and `ood_sample` read. -/
+scratch, one that the pool reads or its threads use, or one of what the commitment and `ood_sample` read, the GOT slot of `__errno_location` among them (`errno`). -/
 structure LendOff (σ : RtState) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
     (bs : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   live : ∀ b ∈ bs, b ∈ σ.live
@@ -81,6 +86,7 @@ structure LendOff (σ : RtState) (S T : Nat) (pool wp cell : BitVec 64) (sc : Sc
   thread : 2 ≤ T → ∀ q, InRegions bs q → ¬ ThreadRo q
   reads : ∀ q, InRegions bs q → ¬ InRegions ((proveCommitLoc.msg m, 8 * msg.length) :: itR sc :: claimOnceSlot ::
     (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8) :: (commitConsts ++ oodRo)) q
+  errno : ∀ q, InRegions bs q → ¬ InRange (gotAddr "__errno_location") 8 q
 
 /-- A lent block is off the frame. -/
 theorem LendOff.frame (hb : LendOff σ S T pool wp cell sc msg bs m) (hla : LiveApart σ m.dmem)
@@ -228,7 +234,8 @@ theorem oodStart_lend (e : OodStart S σ T pool wp cell sc msg m) (hla : LiveApa
       fun i hi ho => ho.elim ((e.regs.2.1 t ht).2.1 i hi) fun hq => hO hq ⟨t, ht, inRange_add _ hi⟩,
       (e.regs.2.1 t ht).2.2⟩, e.regs.2.2⟩
     claim := fun q hq => ⟨fun ho => ho.elim (e.claim q hq).1 fun hx => hb.reads q hx ⟨_, List.mem_cons_of_mem _
-      (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩, (e.claim q hq).2⟩ }
+      (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩, (e.claim q hq).2⟩
+    errno := fun q hq ho => ho.elim (e.errno q hq) fun hx => hb.errno q hx hq }
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl
   · exact hb.frame hla e.frame hq (e.frame.inFrag_slot (o := 8) (n := 2880) (by decide) hin)
@@ -269,7 +276,7 @@ theorem oodStart_quiet (a : Quiet rt S σ slots pv m σ' m') (hsl : SlotsOk slot
   have hown : ∀ r ∈ [frameR m, msgR m msg, itR sc] ++ oodRo, ∀ i < r.2, ¬ σ'.own (r.1 + BitVec.ofNat 64 i) :=
     fun r hr i hi => (a.byte (hsafe r hr i hi)).1.2
   refine ⟨fun t ht => ?_, fun v hv => ⟨?_, (e.vtables v hv).2⟩, ⟨fun i hi => ?_, e.worker.2.1, ?_⟩, fun r hr => ?_,
-    ?_, ?_, ?_, inTask_keep hkeep e.inTask, fun r hr => ?_, fun q hq => ?_⟩
+    ?_, ?_, ?_, inTask_keep hkeep e.inTask, fun r hr => ?_, fun q hq => ?_, fun q hq => ?_⟩
   · have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ (oodRo : List (BitVec 64 × Nat)) :=
       List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)))
     refine ⟨⟨fun i hi => (hro _ hr i hi).trans ((e.tables t ht).1.1 i hi), (e.tables t ht).1.2⟩, fun i hi => ?_,
@@ -315,6 +322,9 @@ theorem oodStart_quiet (a : Quiet rt S σ slots pv m σ' m') (hsl : SlotsOk slot
       rwa [a.rsp] at hs
     · unfold Fragment.InFrag Fragment.fragBase at hf ⊢
       rwa [a.rsp] at hf
+  · have h1 := e.errno q hq
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
+    exact (a.byte ⟨h.onceErrno.1 i hi, h1⟩).1.2
 
 end
 

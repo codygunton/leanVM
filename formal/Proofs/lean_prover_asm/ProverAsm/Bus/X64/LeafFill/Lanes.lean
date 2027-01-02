@@ -225,7 +225,7 @@ theorem edgeF (hx : Ok x) (hA : At k x bf A Q g st) {B : Cut2} {Q' : (Nat → Bi
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {ks : List Kd} {p : Nat}
     {bd : List (Sym × Nat)} (hok : eOk σ A B ks p bd S [] = true) {l : List (Nat × Nat)} (hl : B.rs.drop 8 = l) (hp : 8 ≤ p)
     (hk : ∀ i q, l[i]? = some q → InK x (ks.getD i .frm) (gOf σ (A.envAt k g st.data) q.1) q.2 ∧
-      (ks.getD i .frm = .heap → Mapped st.data.dmem (gOf σ (A.envAt k g st.data) q.1) q.2))
+      (ks.getD i .frm = .heap → HeapIn x bf st.data.dmem (gOf σ (A.envAt k g st.data) q.1) q.2))
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ bd, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)

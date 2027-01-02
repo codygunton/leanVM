@@ -128,11 +128,11 @@ theorem shHead_run (hfn : NoWrap fb 176) {u : MachineState} (hu : ShEntry k fb d
     rwa [hld w hw, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordOf_lt8 _ _)] at h
 
 /-- **After the spawn hooks** (24 → the pool loop's call at 26): on the frame alone; RDI and RSI the frame's words at
-`fb + 96` and `fb + 104` (the copied closure's words at 32 and 40). -/
+`fb + 96` and `fb + 104` (the copied closure's words at 32 and 40); DF kept. -/
 theorem shLoop_run (hnw : fb.toNat + 176 ≤ 2 ^ 64) {u : MachineState} (hu : ShAt k fb 24 u) :
     Eventually (FAcc fb 176) (fun st ↦ ShAt k fb 26 st ∧ Saved u.data st.data ∧
       reg st.data .rdi = BitVec.ofNat 64 (wordOf u.data.dmem (fb + 96#64) 8) ∧
-      reg st.data .rsi = BitVec.ofNat 64 (wordOf u.data.dmem (fb + 104#64) 8)) u :=
+      reg st.data .rsi = BitVec.ofNat 64 (wordOf u.data.dmem (fb + 104#64) 8) ∧ st.data.df = u.data.df) u :=
   fwalk (ret := 0) hp shLoop hnw hu.pc hu.mapped
     (match_ofMachine ⟨rfl, trivial⟩ ⟨by
       show rspOf u.data = fb + BitVec.ofInt 64 0
@@ -141,7 +141,7 @@ theorem shLoop_run (hnw : fb.toNat + 176 ≤ 2 ^ 64) {u : MachineState} (hu : Sh
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨⟨hq, (leaf_ptr (o := 0) hs rfl).trans (by rw [BitVec.add_zero]),
       leaf_mapped hnw hu.mapped hs⟩, leaf_saved hs rfl rfl rfl rfl rfl,
       (hs.regs .rdi _ rfl).trans (load_frame hu.mapped (by omega)),
-      (hs.regs .rsi _ rfl).trans (load_frame hu.mapped (by omega))⟩, trivial⟩
+      (hs.regs .rsi _ rfl).trans (load_frame hu.mapped (by omega)), hs.df⟩, trivial⟩
 
 end
 
