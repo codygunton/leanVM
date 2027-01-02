@@ -207,17 +207,17 @@ abbrev eSlotC : List Exp := [lastE offS, nextE (.ptr 2 (-120)) offS]
 /-- The number of the claims. -/
 abbrev cCount : Cut2 := tm 6286 0 [(.rax, .var 20), (.r12, .var 21), (.rdx, .var 22)] [fw 72 (.var 23)]
 abbrev numC : Sym := .bin .mul .W64 (.lit 7905747460161236407) (.bin .shr .W64 (.bin .sub .W64 (.var 22) (.var 21)) (.lit 3))
-abbrev eCount : List Exp := [here 6297 [] [] [fw 296 (.var 20), fw 304 (.var 21), fw 312 numC] [(296, 320)]]
+abbrev eCount : List Exp := [here 6297 [] [(.rbp, .var 23)] [fw 296 (.var 20), fw 304 (.var 21), fw 312 numC] [(296, 320)]]
 
 /-! ## The call -/
 
-abbrev cArgs : Cut2 := tm 6297 6327 [] [fw 1984 (.lit ncol), fw 1976 (.ptr 1 (-120)), ⟨1, 0, 8, .lit 1⟩, ⟨1, 8, 8, .var 20⟩, ⟨1, 16, 8, .var 21⟩, fw 1840 (.var 22), fw 1832 (.var 23), fw 2112 (.var 24), fw 2120 (.var 25), fw 2128 (.var 26)] [(18, 24)] [1]
+abbrev cArgs : Cut2 := tm 6297 6327 [(.rbp, .var 27)] [fw 1984 (.lit ncol), fw 1976 (.ptr 1 (-120)), ⟨1, 0, 8, .lit 1⟩, ⟨1, 8, 8, .var 20⟩, ⟨1, 16, 8, .var 21⟩, fw 1840 (.var 22), fw 1832 (.var 23), fw 2112 (.var 24), fw 2120 (.var 25), fw 2128 (.var 26)] [(18, 24)] [1]
 abbrev lenQ : Sym := .bin .shl .W64 (.lit 1) (.un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var 20)))
 abbrev restQ : Sym := .bin .sub .W64 (.var 22) (.var 21)
 abbrev longQ : SBool := .and (.not (.cmp .ult .W64 lenQ restQ)) (.not (isE lenQ restQ))
 abbrev argL : List (Nat × Nat) := [(240, 248), (272, 280), (1344, 1352), (1376, 1384)]
 abbrev eArgs : List Exp := [here 7514 [(.cmp .ult .W64 (.var 22) (.var 21), true)] [] [] [], here 7453 [(longQ, true)] [] [] [],
-  into ProverAsm.Contract.KeccakGkr.fromCommittedLabel 6327 [(longQ, false)] [(.rdi, fp 480), (.rsi, .var 24), (.rdx, .var 25), (.rcx, .var 26), (.r8, ad (.var 23) (ml (.var 21) 8)), (.r9, lenQ)] [] argL]
+  into ProverAsm.Contract.KeccakGkr.fromCommittedLabel 6327 [(longQ, false)] [(.rdi, fp 480), (.rsi, .var 24), (.rdx, .var 25), (.rcx, .var 26), (.r8, ad (.var 23) (ml (.var 21) 8)), (.r9, lenQ), (.rbx, .var 21), (.rbp, .var 27), (.r12, ad (.var 23) (ml (.var 21) 8)), (.r14, lenQ)] [] argL]
 
 end
 
