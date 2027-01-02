@@ -146,7 +146,7 @@ theorem more_step {Sr kr kg : Nat} (hp : Placed code k) (hE : AtEntry c) (hSr : 
       (hsv _ rfl).trans (g6.trans r2), fun h ↦ absurd h (by decide)⟩
 
 /-- Where the scan of side `l` ends: no more than one range, or all in a buffer, or a refused allocation. -/
-def ScanOut (k : Nat) (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) (ts : BitVec 64 × Nat) (s : BusState) (sp : Sponge) (lines : Nat → BitVec 64 × Nat) (O : Nat → BitVec 64 × Nat) (l : Nat) (s0 st : MachineState) : Prop :=
+@[expose] def ScanOut (k : Nat) (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) (ts : BitVec 64 × Nat) (s : BusState) (sp : Sponge) (lines : Nat → BitVec 64 × Nat) (O : Nat → BitVec 64 × Nat) (l : Nat) (s0 st : MachineState) : Prop :=
   BalanceRefused k s0 st ∨ (∃ b, AtEnd k c F B V G ts s sp lines O l b st ∨ AtFound k c F B V G ts s sp lines O l b st) ∧ Reaches s0 st
 
 section
