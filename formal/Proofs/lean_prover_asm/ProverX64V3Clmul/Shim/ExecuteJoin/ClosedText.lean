@@ -3,7 +3,7 @@ import ProverAsm.Contract.Prove.LayoutPlaced
 import ProverAsm.Contract.Prove.ReadyShared
 import ProverAsm.Model.Segments.EventsFit
 import ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
-import ProverX64V3Clmul.Runtime.DispKit.LibDf
+import ProverX64V3Clmul.Runtime.LibraryAnswers
 import ProverAsm.Runtime.X64.EnvLookup.Env
 import ProverAsm.Runtime.X64.Hrk.EntropyAt
 import ProverX64V3Clmul.Runtime.TraceOff
@@ -44,7 +44,7 @@ open ProverAsm.Model.Segments (eventsFit)
 open Frozen.P08 (exitHost)
 open ProverAsm.Runtime.Hrk (Asks EntropyAt HrkCallsWith LeafSite OwnRsp Seen hashmapRandomKeysLabel)
 open ProverAsm.Statement.TranscriptTier (InRegions)
-open ProverX64V3Clmul.DispKit (BackFrom CallOff LibDf Trace)
+open ProverX64V3Clmul.DispKit (BackFrom CallOff LibDf LibraryAnswers RuntimeCode Trace runtimeCode_iff)
 open ProverX64V3Clmul.Execute.ExecOnce (execOnly)
 open ProverX64V3Clmul.Hints (tableLabel)
 
@@ -73,11 +73,27 @@ structure Placement : Prop where
   positive : ∀ l ∈ [tableLabel, Build.X64.gPowTablesLabel], addrOf l ≠ 0
   aligned : (addrOf tableLabel).toNat % 8 = 0
 
-/-- **The C library and the kernel do what their contracts say** (`RuntimeContracts`), and two things that these do not state: `bcmp` and the setups of the thread pool return with the direction flag clear (`LibDf`), and the environment does not set `DBG_PROF`. -/
+/-- **The C library and the kernel do what their contracts say**, and so does the thread pool:
+
+- `answers`: each answer of the C library to a call is the call's return, as the contract of the function says;
+- `code`: the contracts of the pool's two setups, of `drain`, of `Once::call` and of one entry of the linkage table. They are code of the linked file;
+- `profile`: the environment does not set `DBG_PROF`. -/
 structure Library : Prop where
-  contracts : RuntimeContracts p.rt p.rt.budget p.Sw p.tb (p.tb + addrOf workerIdDtpoffLabel) p.off
-  flag : LibDf p.rt p.rt.budget p.tb p.off
+  answers : LibraryAnswers p.rt p.rt.budget p.tb
+  code : RuntimeCode p.rt p.rt.budget p.Sw p.tb (p.tb + addrOf workerIdDtpoffLabel) p.off
   profile : GetenvDbgProfSpec p.rt p.rt.budget
+
+variable {p} in
+/-- The contracts of the runtime follow. -/
+theorem Library.contracts (h : Library p) : RuntimeContracts p.rt p.rt.budget p.Sw p.tb (p.tb + addrOf workerIdDtpoffLabel) p.off := h.code.contracts h.answers
+
+variable {p} in
+/-- So does that `bcmp` and the setups return with the direction flag clear. -/
+theorem Library.flag (h : Library p) : LibDf p.rt p.rt.budget p.tb p.off := h.code.libDf h.answers
+
+/-- **`Library` is the contracts of the runtime, the flag and the environment, with `LibraryAnswers` beside them.** It asks for nothing else. -/
+theorem library_iff : Library p ↔ (RuntimeContracts p.rt p.rt.budget p.Sw p.tb (p.tb + addrOf workerIdDtpoffLabel) p.off ∧ LibDf p.rt p.rt.budget p.tb p.off ∧ GetenvDbgProfSpec p.rt p.rt.budget) ∧ LibraryAnswers p.rt p.rt.budget p.tb :=
+  ⟨fun h ↦ ⟨⟨h.contracts, h.flag, h.profile⟩, h.answers⟩, fun ⟨⟨h1, h2, h3⟩, h4⟩ ↦ ⟨h4, (runtimeCode_iff h4).2 ⟨h1, h2⟩, h3⟩⟩
 
 /-- **The prover's own bytes in the process**: its data with the calling thread's variables, and the words through which it calls the C library. -/
 def Thread.file (q : BitVec 64) : Prop := InRegions (imageRegions pinnedImage p.tb) q ∨ ¬ GotApart q 1

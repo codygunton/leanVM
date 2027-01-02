@@ -64,7 +64,7 @@ private theorem commitStage_memory {cd kn ks kf kg kc : Nat} {s0 st : MachineSta
     · exact ends.elim
     · exact .inl (.of_stop (allocStage_alloc ends))
     · exact .inl (.of_stop (allocStage_alloc ends))
-    · exact ends.2.imp_left fun h ↦ .of_stop (h.alloc transformCalls_exits)
+    · exact ends.2.imp (fun h ↦ .of_stop (h.alloc transformCalls_exits)) And.left
     · exact .inl (.of_stop (allocStage_alloc ends))
   | claim mem => exact absurd mem List.not_mem_nil
   | record mem => exact absurd mem List.not_mem_nil
