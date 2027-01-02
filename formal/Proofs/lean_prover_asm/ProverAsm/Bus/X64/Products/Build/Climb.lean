@@ -238,7 +238,7 @@ theorem climb_rows (X : Cx') (D : Dx rt S Sd cell sc.off) (hpi : ∀ cur, Spec (
     obtain ⟨Q3, -⟩ := hlv3 rfl
     have hrs3 : nil.regions (ghosts m0 []) = frameReg m0 :: [] := rfl
     refine Q3.walk H X.placed nil_ok (fs := []) (ms := []) (c := (0, 0)) (bs := []) (bd := []) ⟨rfl, rfl, rfl, rfl⟩ hrs3 (fun _ h ↦ by cases h) .nil (G3.stop _ rfl) trivial trivial (fun _ h ↦ by cases h) trivial trivial (fun _ h ↦ by cases h)
-      (fun _ h ↦ by cases h) (.inl rfl) (fun w hw p hp ↦ by rw [List.mem_singleton.mp hw] at hp; cases hp) hs3 ⟨fun st4 G4 hs4 _ ↦ .done _ (stop _ (refusedAt (i := 669) G4 rfl rfl (.head _) ha hst1.2 hz hs4 (by decide +kernel))), trivial⟩
+      (fun _ h ↦ by cases h) (.inl rfl) (fun w hw p hp ↦ by rw [List.mem_singleton.mp hw] at hp; cases hp) hs3 ⟨fun st4 G4 hs4 _ ↦ .done _ (stop _ (refusedAt (i := 669) G4 rfl rfl (.head _) ha hst1.2 hz (cause_of_null hc hz) hs4 (by decide +kernel))), trivial⟩
   all_goals
     have hne : reg st2.data .rax ≠ 0 := fun e ↦ by
       have h : (!CmpOp.eq.apply .W64 (BinOp.and.apply .W64 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0)) = true := G3.conds.1

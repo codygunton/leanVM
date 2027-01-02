@@ -133,10 +133,10 @@ theorem tab_seen (X : Cx') {m : MachineData} (hk : Kept' m) {c : Label × List U
 /-- **A refused allocation**: the walk from the call's return to `handle_error`. -/
 theorem refusedAt {A : Cut2} {gs : Nat → BitVec 64} {w : Want} {ret : Nat} {c st1 st2 st' : MachineState} {own' : List (BitVec 64 × Nat)} {σ'' : RtState} (G : Got rt S σ T pool wp tb cell sc (taken g) (g.regions m0) m0 σ'' lines own' A gs k st1.data w st')
     (h1 : w.stop = some (.call errL ret)) (h2 : w.dead = false) (h3 : (Reg64.rdi, Sym.lit 8) ∈ w.regs) {kp : List (BitVec 64 × Nat)} (ha : After m0 (Kit.written g m0) s0 c "malloc" [] kp st2) {i : Nat} (hi : retOf c.data = Host.addrOf (k + (i + 1)))
-    (hx : reg st2.data .rax = 0) (hr : Reaches st2 st') (hcl : (calls.any fun c ↦ c == (i, some "malloc@GOTPCREL")) = true) : ProductsRefused k s0 st' := by
+    (hx : reg st2.data .rax = 0) (href : Host.refuses) (hr : Reaches st2 st') (hcl : (calls.any fun c ↦ c == (i, some "malloc@GOTPCREL")) = true) : ProductsRefused k s0 st' := by
   have e1 := (G.stop _ h1).1
   have e2 := mem_of_allOf (G.live h2).2.2.2.1 h3
-  refine lib_stop (i := i) hcl rfl ?_ (.inl ⟨e1, by rw [e2]; show BitVec.ofNat 64 8 ≠ 0; decide⟩)
+  refine lib_stop (i := i) hcl rfl ?_ (.inl ⟨e1, by rw [e2]; show BitVec.ofNat 64 8 ≠ 0; decide, href⟩)
   rw [← hi]
   exact ha.answered _ hx _ hr
 
@@ -230,7 +230,7 @@ theorem to_asked (X : Cx') (u : Fin 3) (h : BuildHead rt S σ T pool wp tb cell 
   -- `malloc`'s answer
   refine P2.walk H X.placed got_ok (fs := [(608, .var 21)]) (c := (0, 0)) (bs := []) (bd := []) (ms := []) ⟨rfl, rfl, rfl, rfl⟩ hrs2 (fun _ h ↦ by cases h) .nil hpc2 ⟨rfl, trivial⟩ ⟨at_num (P2.frame.word (by decide) (by decide) h.outerBytes), trivial⟩ (fun _ h ↦ by cases h) trivial trivial
     (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (.inl rfl) (fun w hw p hp ↦ by simp only [wGot, List.mem_cons, List.not_mem_nil, or_false] at hw; rcases hw with rfl | rfl <;> cases hp) (Reaches.refl _)
-    ⟨fun st3 G3 hs3 _ ↦ .done _ (stop _ (refusedAt (i := 338) G3 rfl rfl (.head _) ha hst1.2 (of_decide_eq_true (and_self_zero _ G3.conds.1).symm) hs3 (by decide +kernel))), fun st3 G3 hs3 hlv3 ↦ ?_, trivial⟩
+    ⟨fun st3 G3 hs3 _ ↦ .done _ (stop _ (refusedAt (i := 338) G3 rfl rfl (.head _) ha hst1.2 (of_decide_eq_true (and_self_zero _ G3.conds.1).symm) (cause_of_null hc (of_decide_eq_true (and_self_zero _ G3.conds.1).symm)) hs3 (by decide +kernel))), fun st3 G3 hs3 hlv3 ↦ ?_, trivial⟩
   have hne : reg st2.data .rax ≠ 0 := of_decide_eq_false (and_self_zero _ G3.conds.1).symm
   obtain ⟨-, hal, rfl⟩ := hc.resolve_left fun h ↦ hne h.1
   obtain ⟨P3, -⟩ := hlv3 rfl

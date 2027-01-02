@@ -228,7 +228,7 @@ theorem to_built (X : Cx') (hroot : RootRow rt S σ T pool wp tb cell sc g m0 k)
       have hj0 : j - 1 + 1 = j := by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; omega
       refine Q2.walk H X.placed (asked_ok j hj) (fs := []) (ms := []) (c := (0, 0)) (bs := []) (bd := []) ⟨rfl, rfl, rfl, rfl⟩ hrs2 (fun _ h ↦ by cases h) .nil (ha.pc.trans hst1.2) ⟨rfl, trivial⟩ trivial (fun _ h ↦ by cases h) trivial trivial (fun _ h ↦ by cases h)
         (fun _ h ↦ by cases h) (.inl rfl) (fun w hw p hp ↦ by simp only [wAsked, List.mem_cons, List.not_mem_nil, or_false] at hw; rcases hw with rfl | rfl <;> cases hp) (Reaches.refl _) ⟨fun st3 G3 hs3 _ ↦ ?_, fun st3 G3 hs3 hlv3 ↦ ?_, trivial⟩
-      · exact .done _ (stop _ (refusedAt (i := j - 1) G3 rfl rfl (.head _) ha (by rw [hj0]; exact hst1.2) (of_decide_eq_true (and_self_zero _ G3.conds.1).symm) hs3 hcl))
+      · exact .done _ (stop _ (refusedAt (i := j - 1) G3 rfl rfl (.head _) ha (by rw [hj0]; exact hst1.2) (of_decide_eq_true (and_self_zero _ G3.conds.1).symm) (cause_of_null hc (of_decide_eq_true (and_self_zero _ G3.conds.1).symm)) hs3 hcl))
       have hnz : reg st2.data .rax ≠ 0 := of_decide_eq_false (and_self_zero _ G3.conds.1).symm
       obtain ⟨-, hal, rfl⟩ := hc.resolve_left fun h ↦ hnz h.1
       obtain ⟨Q3, sm3⟩ := hlv3 rfl

@@ -48,7 +48,7 @@ theorem reserve_scalars {k kf : Nat} (hp : Placed ProverX64V3Clmul.Runtime.Reser
       have h1 : newCap (reg m .rsi).toNat (reg m .rdx).toNat h.cap.toNat 24 ≤ 2 ^ 58 := by
         unfold newCap
         split <;> omega
-      omega)).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2
+      omega)).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2.1 h.2.2
 
 /-- **A step of two levels up to its first round** (`Parts.two`). -/
 theorem two_call (hB : BusCalls rt S0 Sw tb cell off) (hp : Placed productsCode k) (hS : busStack S0 ≤ S + 2464) (hb : rt.budget = S0) (ho : sc.off = off) (hC : ProductsCall rt S σ T pool wp tb cell sc g m0) (j : Nat) (hj : leftAt g.D j % 2 = 0) :
