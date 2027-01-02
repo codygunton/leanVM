@@ -201,7 +201,9 @@ theorem Now.returned (cd : Nat) : CommitReturned cd sInput ProverAsm.Witness.Sta
         · have := ProverAsm.Runtime.LibcWitness.rgN (A := 0x100000) (n := 152) hp (by decide); omega
         · have := ProverAsm.Runtime.LibcWitness.rgN (A := 0x101000) (n := 8 * 32) hp (by decide); omega
       obtain ⟨o, h2, h3, -⟩ := P.proc.ok (p := p) (.inl (by omega))
-      exact ⟨⟨o.mapped, fun h ↦ by have := stk h; omega, o.own, o.regs, fun h ↦ by have := (P.proc.blk h).2; omega, fun h ↦ o.work (.inl (.inl h)), fun _ ↦ h3, h2⟩, o.got⟩
+      exact ⟨⟨o.mapped, fun h ↦ by have := stk h; omega, o.own, o.regs, fun h ↦ by have := (P.proc.blk h).2; omega, fun h ↦ o.work (.inl (.inl h)), fun _ ↦ h3, h2⟩, o.got, fun ⟨r, hr, hx⟩ ↦ by
+        have := image_where P.proc.hF (List.mem_append_left _ hr) hx
+        omega⟩
     bound := by rw [xf_eq]; exact wordAt H (by decide +kernel)
     shape := by rw [xf_eq, xf_eq, xf_eq, hk]; exact ⟨wordAt H (by decide +kernel), wordAt H (by decide +kernel), wordAt H (by decide +kernel)⟩
     input := fun p hp ↦ by

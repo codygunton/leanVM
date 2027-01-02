@@ -198,6 +198,35 @@ theorem live_at [Kraken.Labels] {own others : List (BitVec 64 × Nat)} {dx : Dat
         have := (lay_mem_at H hy).2
         omega }
 
+theorem colsA_E (W : Witness) (ps : ProverState) (sp : Sponge) : (argsE W ps sp).colsA = W.cols := by
+  show ((W.cols.toList.map (·.toList)).map List.toArray).toArray = W.cols
+  rw [List.map_map, show (List.toArray ∘ fun c : Array K ↦ c.toList) = id from rfl, List.map_id]
+
+/-- **The columns are views.** -/
+theorem views_at {own : List (BitVec 64 × Nat)} (V : Vals W z ps sp q) (ho : ∀ c ∈ ownD, c ∈ own) : Views own W aQ (argsE W ps sp) := by
+  have h := V.honest
+  have e1 : (bufsP W).length = 210 := by unfold bufsP; rw [List.length_map, List.length_range]
+  refine ⟨e1.trans (places_len h).symm, (colsP_ok h).1.trans (places_len h).symm, fun i hi ↦ ?_⟩
+  have hi : i < 210 := by rw [← e1]; exact hi
+  show match W.layout.placements.getD i none with | some p => (bufsP W).getD i 0 = off aQ (8 * p.index) | none => ProverAsm.Contract.Prove.Cut.Held own ((bufsP W).getD i 0) (8 * ((colsP W).getD i []).length)
+  rw [bufs_get hi]
+  have hl := col_le h i
+  rcases buf_at V hi with ⟨p, hp, e, -⟩ | ⟨hp, h1, h2, e⟩
+  · rw [hp]; exact e
+  · rw [hp, e]
+    refine .inr ⟨(colP (i - 116), 0x40000), ho _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.2 ⟨i - 116, List.mem_range.2 (by omega), rfl⟩)))))), rfl, ?_⟩
+    dsimp only
+    omega
+
+/-- The blocks that the frame names are among those of this cut. -/
+theorem live_le (H : InMem d W z ps q) : ∀ c ∈ (liveE d).all 210, c ∈ ownD ∧ c.1.toNat ≤ 0x11245980 := fun c hx ↦ by
+  rcases List.mem_append.1 (show c ∈ moreB ++ (colsB ++ layC d) from hx) with h | h
+  · have := (show ∀ r ∈ moreB, r.1.toNat ≤ 0x11245980 by decide +kernel) c h
+    exact ⟨List.mem_append_right _ h, this⟩
+  have h : c ∈ ownC := (List.mem_append.1 h).elim (fun h ↦ List.mem_append_right _ (cols_ok.2.2.1 c h).1) fun h ↦ (lay_mem_at H h).1
+  have := ownC_le c h
+  exact ⟨List.mem_append_left _ h, by omega⟩
+
 /-- The blocks that the opening takes are none of those that the frame names. -/
 theorem tak_off (H : InMem d W z ps q) : ∀ c ∈ takP, c ∉ (liveE d).all 210 := fun c hx hy ↦ by
   have hx' := cols_ok.2.2.2 c hx
@@ -388,30 +417,6 @@ theorem Now.pre (hS : S ≤ 0x1FF480) : BalancePre ProverAsm.Witness.States.hole
   · obtain ⟨o, -, h1, h2⟩ := P.inByte hS hp
     exact ⟨fun ⟨r, hr, hq⟩ ↦ h1 ⟨r, sub r hr, hq⟩, o.own, o.regs, fun hx ↦ h2 (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _)), o.mapped⟩
 
-/-- The bytecode's slice is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
-theorem Now.bytecodeRo : ∀ q', InRange (BitVec.ofNat 64 (stackArg (mE d W z ps sp q ret) 4)) (8 * (argsE W ps sp).L.bytecode.length) q' →
-    ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q' ∧ ¬ ThreadRo q' := fun q' hq ↦ by
-  rw [P.argWord 4 0x101000 (by decide) rfl (by decide), show (argsE W ps sp).L.bytecode.length = 32 from P.vals.honest.code_length] at hq
-  have hq := (NativeRustcX64.Sym.inRange_iff (by decide)).mp hq
-  have hq : 0x101000 ≤ q'.toNat ∧ q'.toNat < 0x101000 + 256 := hq
-  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, fun h ↦ ?_⟩
-  swap
-  · rcases ProverAsm.Witness.TwoState.ro_at P.proc.hF h with h | ⟨_, -, h⟩
-    · omega
-    · have := ProverAsm.Witness.TwoState.win_low P.proc.hF h
-      omega
-  have st : Fix r := by
-    rcases List.mem_append.mp hr with hr | hr
-    · exact fix_ro r (List.mem_append_left _ hr)
-    · refine fix_vt r ?_
-      obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hr
-      obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hp
-      refine List.mem_map_of_mem (List.mem_map_of_mem ?_)
-      simp only [vtB, List.mem_append] at hv ⊢
-      tauto
-  have h1 := image_where P.proc.hF (List.mem_append_left _ st.2) hx
-  omega
-
 theorem Now.inputs (hS : S ≤ 0x1FF480) : BalanceInputs ProverAsm.Witness.States.holeLib S (held σ) (argsE W ps sp) (mE d W z ps sp q ret) := by
   have h := P.vals.honest
   have L := P.low hS
@@ -454,6 +459,25 @@ theorem Now.inputs (hS : S ≤ 0x1FF480) : BalanceInputs ProverAsm.Witness.State
       rw [ers]
       exact ⟨h1, o.own, h2, o.mapped⟩ }
 
+/-- The bytecode's words are in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
+theorem Now.code_ro {q : BitVec 64} (hq : InRange 0x101000#64 (8 * 32) q) :
+    ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q := by
+  have hq := ProverAsm.Runtime.LibcWitness.rgN (A := 0x101000) hq (by decide)
+  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, fun ht ↦ by
+    obtain ⟨r, hr, hx⟩ := WarmProve.ro_fixed ht
+    have := image_where P.proc.hF (List.mem_append_left _ hr) hx
+    omega⟩
+  have st : Fix r := by
+    rcases List.mem_append.1 hr with hr | hr
+    · exact fix_ro r (List.mem_append_left _ hr)
+    · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hr
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hp
+      refine ⟨Nat.succ_pos _, read_fixed (l := (v.1, vtableCall + 8)) (readsE v ?_)⟩
+      simp only [List.mem_append] at hv ⊢
+      tauto
+  have := image_where P.proc.hF (List.mem_append_left _ st.2) hx
+  omega
+
 /-- **The callee's whole precondition.** -/
 theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.holeLib S (held σ) 2 pE wE tbP cellW (scW C) (argsE W ps sp) (mE d W z ps sp q ret) := by
   have h := P.vals.honest
@@ -463,9 +487,7 @@ theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.ho
     pre := P.pre hS
     inputs := P.inputs hS
     tbs := WarmProve.tb_eq.symm
-    honest := ⟨_, _, _, W, h.witness, rfl, by
-      show ((W.cols.toList.map (·.toList)).map List.toArray).toArray = W.cols
-      rw [List.map_map, show (List.toArray ∘ fun c : Array K ↦ c.toList) = id from rfl, List.map_id]⟩
+    honest := ⟨_, _, _, W, h.witness, rfl, colsA_E W ps sp⟩
     vtables := by
       rw [P.argWord 8 (0x3FE490 + 960) (by decide) rfl (by decide)]
       unfold VtablesOff
@@ -480,27 +502,11 @@ theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.ho
       rw [← e] at h2
       omega⟩
     bytecode := by rw [P.argWord 4 0x101000 (by decide) rfl (by decide)]; decide
-    bytecodeRo := P.bytecodeRo
+    bytecodeRo := fun q hq ↦ P.code_ro (by rw [P.argWord 4 0x101000 (by decide) rfl (by decide), show (argsE W ps sp).L.bytecode.length = 32 from h.code_length] at hq; exact hq)
     hole := B.hole
-    rcOff := ProverAsm.Witness.BusTwo.objects_apart (x := (inTaskTlsIndexLabel, 16)) (y := (_, TranscriptTier.rcSize)) P.proc.hF ⟨ProverAsm.Witness.TwoState.tls_label oodIndex_mem.1, by decide⟩ ⟨ProverAsm.Witness.TwoState.table_label ProverAsm.Witness.TwoState.rc_table, by decide⟩ (by decide +kernel) }
+    rcOff := ProverAsm.Witness.BusTwo.objects_apart (x := (inTaskTlsIndexLabel, 16)) (y := (_, ProverAsm.Statement.TranscriptTier.rcSize)) P.proc.hF ⟨ProverAsm.Witness.TwoState.tls_label oodIndex_mem.1, by decide⟩ ⟨ProverAsm.Witness.TwoState.table_label ProverAsm.Witness.TwoState.rc_table, by decide⟩ (by decide +kernel) }
 
 /-! ## The state -/
-
-theorem Now.views : Views ownD W aQ (argsE W ps sp) := by
-  have h := P.vals.honest
-  have e1 : (bufsP W).length = 210 := by unfold bufsP; rw [List.length_map, List.length_range]
-  refine ⟨e1.trans (places_len h).symm, (colsP_ok h).1.trans (places_len h).symm, fun i hi ↦ ?_⟩
-  have hi : i < 210 := by rw [← e1]; exact hi
-  have eb : (bufsP W).getD i 0 = bufP W i := by unfold bufsP; rw [List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_map, List.getElem_range]
-  show match W.layout.placements.getD i none with | some p => (bufsP W).getD i 0 = off aQ (8 * p.index) | none => ProverAsm.Contract.Prove.Cut.Held ownD ((bufsP W).getD i 0) (8 * ((colsP W).getD i []).length)
-  rw [eb]
-  have hl := col_le h i
-  rcases buf_at P.vals hi with ⟨p, hp, e, -⟩ | ⟨hp, h1, h2, e⟩
-  · rw [hp]; exact e
-  · rw [hp, e]
-    refine .inr ⟨(colP (i - 116), 0x40000), List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.2 ⟨i - 116, List.mem_range.2 (by omega), rfl⟩))))), rfl, ?_⟩
-    dsimp only
-    omega
 
 end
 
@@ -521,10 +527,8 @@ theorem Now.busCall (cd : Nat) (P : Now G C σ d W z ps sp q (retW cd)) : BusCal
   start := P.vals.start
   kept := P.proc.kept (by show (0x3FE488#64 : BitVec 64) = _; decide)
   call := P.call (by decide)
-  data := ⟨rfl, by
-    show ((W.cols.toList.map (·.toList)).map List.toArray).toArray = W.cols
-    rw [List.map_map, show (List.toArray ∘ fun c : Array K ↦ c.toList) = id from rfl, List.map_id]⟩
-  views := P.views
+  data := ⟨rfl, colsA_E W ps sp⟩
+  views := views_at P.vals fun _ h ↦ h
   transcript := ⟨P.vals.holds, rfl, rfl, by
     unfold balancePs
     rw [P.argWord 8 (0x3FE490 + 960) (by decide) rfl (by decide), xf_eq]
