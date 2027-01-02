@@ -65,7 +65,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {table 
 /-- **The rows**: from 35, `malloc(24 R)` and the row loop, to `L24` (`At247`) or an allocation failure. -/
 theorem rows_task (G : ρ.Heap rt Sc) (hg : TaskIn ρ S table.length point.length m0) (hp : Placed code k) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0) {st : MachineState} (H : At35 k rt S σ point m0 σc p st)
-    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ s ∈ mleCalls k kp, ∀ st, FailAt ρ s st → R st)
+    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ s ∈ mleSites k kp, ∀ st, FailAt ρ s st → R st)
     (cont : ∀ σc' buf st', At247 k rt S σ table point m0 σc' p buf st' → Eventually ρ.tr R st') :
     Eventually ρ.tr R st := by
   unfold taskStack at hS
