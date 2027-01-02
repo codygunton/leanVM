@@ -87,7 +87,7 @@ theorem JdF.frame [Kraken.Labels] {a : BalanceArgs} {s j : Nat} {r : List E × E
 /-- **One more claim**: its point's block `(p, length)` joins the exact blocks. -/
 theorem Exact.push {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {cs : List ColumnClaim} {c : ColumnClaim} {p : BitVec 64} (h : Exact d L g cs)
     (hp : HdrAt d (off (g 35) (56 * cs.length)) (p, c.point.length)) : Exact d (CutState.vb 24 (p, c.point.length) ++ L) g (cs ++ [c]) := by
-  obtain ⟨Fs, pts, h1, h2, h3⟩ := h
+  obtain ⟨Fs, pts, h1, h2, h3, h4⟩ := h
   have e : ∀ i < cs.length, (cs ++ [c]).getD i default = cs.getD i default := fun i hi => by rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left hi]
   have e' : (cs ++ [c]).getD cs.length default = c := by rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _)]; simp
   have hpb : pointBlocks (fun i => if i = cs.length then p else pts i) (cs ++ [c]) = pointBlocks pts cs ++ CutState.vb 24 (p, c.point.length) := by
@@ -98,7 +98,7 @@ theorem Exact.push {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitV
     refine congrArg (· ++ _) (List.flatMap_congr fun i hi => ?_)
     have hi := List.mem_range.mp hi
     rw [e i hi, ite_eq_right (by omega)]
-  refine ⟨Fs, fun i => if i = cs.length then p else pts i, ?_, h2, fun i hi => ?_⟩
+  refine ⟨Fs, fun i => if i = cs.length then p else pts i, ?_, h2, fun i hi => ?_, h4⟩
   · rw [hpb, ← List.append_assoc]
     exact (List.perm_append_comm).trans (h1.append_right _)
   · rw [List.length_append, List.length_singleton] at hi
@@ -127,7 +127,7 @@ theorem PSideG.claim (h : BalanceInputs rt S σ0 a m0) {s j : Nat} (hs : s < 3)
     (hw32 : BytesAt d'.dmem (off (g 149) 32) (wordsBytes [g 144, g 145, g 146])) :
     PSideG rt S σ0 m0 a o s (fun r => jobsRun a r s (j + 1)) claimsW jobsW noObs (JdF a s j) g' d' := by
   obtain ⟨-, hin, hag, σ, hrt0, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', L, hrun,
-    ⟨pv, hps, hgr, hpb, hpr⟩, hWf, hB, hC, hF, ⟨hO, hX⟩, ⟨⟨⟨hJm, hpt⟩, hroom⟩, h149⟩⟩ := hP
+    ⟨pv, hps, hgr, hpb, hpr, hst⟩, hWf, hB, hC, hF, ⟨hO, hX⟩, ⟨⟨⟨hJm, hpt⟩, hroom⟩, h149⟩⟩ := hP
   obtain ⟨cs0, ⟨⟨hcs, hj, hFs, hJ, h143, hmu, hsv⟩, h142, h141, hcol, hκ, h148⟩, hv⟩ := hJm
   subst hsv
   set Z : BitVec 64 → Prop := InRange (g 149) 56 with hZ
@@ -263,8 +263,8 @@ theorem PSideG.claim (h : BalanceInputs rt S σ0 a m0) {s j : Nat} (hs : s < 3)
         rw [List.getElem_append_right (by omega)]
         simpa using hnew
   refine ⟨hdf, fun p hp => ?_, fun k hk8 => (hg _ (by omega) (by omega)).trans (hag k hk8), σ, ⟨?_, ?_, ?_⟩,
-    hk0.leaf hk hh, w, beta, zeta, sp, bytes, hM, ?_, fun i hi => ?_, fs, _, _, _, ptW g ++ L, hrun',
-    ⟨pv, ?_, ?_, hpb, fun p hp => ?_⟩, ⟨fun x hx i hi => ?_, fun i hi => ?_⟩, ?_, hC', fun l hl => ?_,
+    hk0.leaf hk hh (fun q hq => hkeep q (result_facts h hq).2.2.1 fun hz => result_srcW h hq (hZsrc q hz)), w, beta, zeta, sp, bytes, hM, ?_, fun i hi => ?_, fs, _, _, _, ptW g ++ L, hrun',
+    ⟨pv, ?_, ?_, hpb, fun p hp => ?_, fun i hi => (hg i (by have := hi.2.1; omega) hi.2.2.2.2).trans (hst i hi)⟩, ⟨fun x hx i hi => ?_, fun i hi => ?_⟩, ?_, hC', fun l hl => ?_,
     ⟨fun l h1 h2 => ?_, ?_⟩, ?_⟩
   · -- the inputs
     obtain ⟨hno, hsc, hmp⟩ := input_facts h hp

@@ -138,23 +138,27 @@ def HdrAt (d : DataMem) (p : BitVec 64) (b : BitVec 64 × Nat) : Prop := UsizeAt
 def pointBlocks (pts : Nat → BitVec 64) (cs : List ColumnClaim) : List (BitVec 64 × Nat) :=
   (List.range cs.length).flatMap fun i => CutState.vb 24 (pts i, (cs.getD i default).point.length)
 
+/-- The forms' blocks are 16-aligned, the claims' buffer 8-aligned. -/
+def ExactAl (g : Nat → BitVec 64) : Prop := (∀ l < 3, (g (78 + l)).toNat % 16 = 0) ∧ (g 35).toNat % 8 = 0
+
 /-- **The blocks `L` are those of the three sides' forms and of the claims' points, each once**, and the headers in memory name
-them: each form's two `Vec`s, each claim's point, with their capacities. -/
+them: each form's two `Vec`s, each claim's point, with their capacities. The buffers are aligned (`ExactAl`). -/
 def Exact (d : DataMem) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (cs : List ColumnClaim) : Prop :=
   ∃ (Fs : Nat → CutState.FormBufs) (pts : Nat → BitVec 64), L.Perm (CutState.formBlocks Fs 3 ++ pointBlocks pts cs) ∧
     (∀ l < 3, (Fs l).buf = g (78 + l) ∧ ∀ t < 6, HdrAt d (off (g (78 + l)) (72 * t)) ((Fs l).coeffs t) ∧
       HdrAt d (off (g (78 + l)) (72 * t + 24)) ((Fs l).prods t)) ∧
-    ∀ i < cs.length, HdrAt d (off (g 35) (56 * i)) (pts i, (cs.getD i default).point.length)
+    (∀ i < cs.length, HdrAt d (off (g 35) (56 * i)) (pts i, (cs.getD i default).point.length)) ∧ ExactAl g
 
 /-- **What the pass keeps of the entry**: its data memory; its live blocks but the proof's; the hole; each new live block is in
-memory of the runtime or not in use at the entry, or in the entry's proof block. -/
+memory of the runtime or not in use at the entry, or in the entry's proof block; the place of the function's result. -/
 structure Since (a : BalanceArgs) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop where
   mem : KeptRel (rtRel (widen a σ0).own) m0.dmem d.dmem
   live : ∀ b ∈ σ0.live, b ∉ a.ps.proofBlock → b ∈ σ.live
   fresh : ProverAsm.Bus.X64.Balance.Fresh (widen a σ0) m0 σ d
+  result : ∀ q, InRange (reg m0 .rdi) 120 q → d.dmem.get? q = m0.dmem.get? q
 
 theorem Since.same {a : BalanceArgs} {σ0 σ : RtState} {m0 d d' : MachineData} (h : Since a σ0 m0 σ d) (hm : d'.dmem = d.dmem) :
-    Since a σ0 m0 σ d' := ⟨hm ▸ h.mem, h.live, fun p h1 h2 => by rw [hm]; exact h.fresh.1 p h1 h2, h.fresh.2⟩
+    Since a σ0 m0 σ d' := ⟨hm ▸ h.mem, h.live, ⟨fun p h1 h2 => by rw [hm]; exact h.fresh.1 p h1 h2, h.fresh.2⟩, fun q hq => by rw [hm]; exact h.result q hq⟩
 
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)

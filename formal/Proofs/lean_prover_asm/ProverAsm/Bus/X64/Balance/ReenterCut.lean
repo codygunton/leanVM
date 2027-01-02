@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # A cut of `leaf::prove_balance` as a cut of its re-entry
 
 - `cutG`: the ghosts of a walk's cut, read off the memory: each word of the cut's list gives its own ghost.
-- `Body.at2`: the state at a cut of `CutState.lean` is at the walks' cut `C`, over the present memory as the entry (`Body.enter`).
+- `Body.atCut`, `Body.at2`: the state at a cut of `CutState.lean` is at the walks' cut `C`, over the present memory as the entry (`Body.enter`).
 - `frame_same`: the words that two such cuts share are the same bytes of the frame.
 - `Body.same`: a byte of the `ProverState` or of a held block that the stretch does not write stays.
 -/
@@ -103,34 +103,46 @@ variable [Host] {k : Nat} {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 
 omit [Host] in
 theorem toNat_word (x : BitVec 64) (i : Nat) : UInt8.ofNat (x.toNat / 256 ^ i) = Sym.byteOf x i := by rw [Sym.byteOf, Nat.pow_mul]
 
-/-- **The state at a cut of the body is at the walks' cut `C`**, whose regions are the start's and whose words are `baseW` and `W`; the runtime is counted as `σ1` (`Counts`). `hv`: the words of `W` that are no ghosts. -/
-theorem Body.at2 (hE : AtEntry c) (h : Body c σ' lines own 0 st.data) (hs : Sent c pv sp bytes σ' st.data) {R : List (BitVec 64 × Nat)} {σ1 : RtState} (hC : Counts (psBlocks c pv) R own σ' σ1) (hS : fsz ≤ c.S) {C : Cut2} {W : List Write} (hW : framed W = true)
-    (hpc : st.pc = Host.addrOf (k + C.i)) (hrs : C.rs = rsF) (hlab : C.labels = labsF) (hregs : C.regs = [(.rsp, .ptr 0 8)]) (hwords : C.words = baseW ++ W) (hborn : C.born = []) (hal : C.aliases = [])
-    (hvr : C.vregs = []) (hbd : ∀ q ∈ C.bounds, (q.1.eval (C.envAt k (cutG W (here c.m0 st.data)) st.data)).toNat < q.2)
-    (hv : ∀ w ∈ W, (∀ j, w.v ≠ .var j) → ∀ i < 8, st.data.dmem.get? (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval (C.envAt k (cutG W (here c.m0 st.data)) st.data)) i))
-    {rel : Option (BitVec 64 → Prop)} {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (cutG W (here c.m0 st.data)) st.data) :
-    At2 k (here c.m0 st.data) fsz (Quiet σ1 c.S (sentArgs c.a pv sp bytes) (here c.m0 st.data)) (Hp σ1 (here c.m0 st.data)) C P (cutG W (here c.m0 st.data)) st rel := by
+/-- RSP at a cut of the body, as the walks' cuts have it. -/
+theorem Body.rsp_at (h : Body c σ' lines own 0 st.data) {C : Cut2} {g : Nat → BitVec 64} (hrs : C.rs = rsF) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) : reg st.data .rsp = (Sym.ptr 0 8).eval (C.envAt k g st.data) := by
+  have hb0 : (C.envAt k g st.data).base 0 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
+    show ((C.regions g)[0]?.map (·.1)).getD 0 = _
+    rw [Cut.regions_get, hrs]
+    exact h17
+  show rspOf st.data = (C.envAt k g st.data).base 0 + BitVec.ofInt 64 8
+  rw [hb0, h.call.rsp]
+  show rspOf c.m0 - BitVec.ofNat 64 2456 = rspOf c.m0 - BitVec.ofNat 64 2464 + 8#64
+  bv_omega
+
+/-- **The state at a cut of the body is at the walks' cut `C`** with the ghosts `g`, the entry's below 31. The cut's regions are the start's and its words `baseW` and `W`, which the memory has (`hv`); the runtime is counted as `σ1` (`Counts`). -/
+theorem Body.atCut (hE : AtEntry c) (h : Body c σ' lines own 0 st.data) (hs : Sent c pv sp bytes σ' st.data) {R : List (BitVec 64 × Nat)} {σ1 : RtState} (hC : Counts (psBlocks c pv) R own σ' σ1) (hS : fsz ≤ c.S) {C : Cut2} {g : Nat → BitVec 64}
+    (hg : ∀ j < 31, g j = startG (here c.m0 st.data) j) {W : List Write} (hW : ∀ w ∈ W, w.r = 0 ∧ w.n = 8)
+    (hpc : st.pc = Host.addrOf (k + C.i)) (hrs : C.rs = rsF) (hlab : C.labels = labsF) (hregs : ∀ p ∈ C.regs, reg st.data p.1 = p.2.eval (C.envAt k g st.data)) (hwords : C.words = baseW ++ W) (hborn : C.born = []) (hal : C.aliases = [])
+    (hvr : C.vregs = []) (hbd : ∀ q ∈ C.bounds, (q.1.eval (C.envAt k g st.data)).toNat < q.2)
+    (hv : ∀ w ∈ W, ∀ i < 8, st.data.dmem.get? (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval (C.envAt k g st.data)) i))
+    {rel : Option (BitVec 64 → Prop)} {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P g st.data) :
+    At2 k (here c.m0 st.data) fsz (Quiet σ1 c.S (sentArgs c.a pv sp bytes) (here c.m0 st.data)) (Hp σ1 (here c.m0 st.data)) C P g st rel := by
   have H := hE.home
   have hB := h.enter hE hs hC
   have h0 := start_at (k := k) (P := fun _ _ ↦ True) hB.toBalanceEntry hS trivial
   have hr1 := H.rsp
-  have hlow := fun {j} (hj : j < 31) ↦ cutG_low hW (m1 := here c.m0 st.data) hj
-  have hreg : C.regions (cutG W (here c.m0 st.data)) = c0.regions (startG (here c.m0 st.data)) := by
+  have hlow := fun {j} (hj : j < 31) ↦ hg j hj
+  have hreg : C.regions g = c0.regions (startG (here c.m0 st.data)) := by
     unfold Cut.regions
     rw [hrs]
     refine List.map_congr_left fun p hp ↦ ?_
     have : p.1 < 31 := of_decide_eq_true (List.all_eq_true.mp (show rsF.all (fun p ↦ decide (p.1 < 31)) = true by decide +kernel) p hp)
     rw [hlow this]
-  have hbase : ∀ r, (C.envAt k (cutG W (here c.m0 st.data)) st.data).base r = (c0.envAt k (startG (here c.m0 st.data)) (here c.m0 st.data)).base r := fun r ↦ by
-    show ((C.regions (cutG W (here c.m0 st.data)))[r]?.map (·.1)).getD 0 = ((c0.regions (startG (here c.m0 st.data)))[r]?.map (·.1)).getD 0
+  have hbase : ∀ r, (C.envAt k g st.data).base r = (c0.envAt k (startG (here c.m0 st.data)) (here c.m0 st.data)).base r := fun r ↦ by
+    show ((C.regions g)[r]?.map (·.1)).getD 0 = ((c0.regions (startG (here c.m0 st.data)))[r]?.map (·.1)).getD 0
     rw [hreg]
-  have hb0 : (C.envAt k (cutG W (here c.m0 st.data)) st.data).base 0 = rspOf c.m0 - BitVec.ofNat 64 fsz := by rw [hbase]; rfl
+  have hb0 : (C.envAt k g st.data).base 0 = rspOf c.m0 - BitVec.ofNat 64 fsz := by rw [hbase]; rfl
   have hlf : (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat = (rspOf c.m0).toNat - fsz := H.sub hS
   have hfz : fsz = 2464 := rfl
-  have hev : ∀ {j : Nat}, j < 31 → (Sym.var j).eval (C.envAt k (cutG W (here c.m0 st.data)) st.data) = startG (here c.m0 st.data) j := fun hj ↦ hlow hj
+  have hev : ∀ {j : Nat}, j < 31 → (Sym.var j).eval (C.envAt k g st.data) = startG (here c.m0 st.data) j := fun hj ↦ hlow hj
   -- A pushed register.
   have push : ∀ {o j : Nat} {r : Reg64} {a : BitVec 64}, (r, a) ∈ ProverAsm.Contract.Whir.pushed c.m0 → r.idx = j → a.toNat = (rspOf c.m0).toNat - fsz + o → o + 8 ≤ fsz → j < 18 → ∀ i < 8,
-      st.data.dmem.get? (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (o + i)) = some (Sym.byteOf ((Sym.var j).eval (C.envAt k (cutG W (here c.m0 st.data)) st.data)) i) := fun {o j r a} hm hj ha ho hj' i hi ↦ by
+      st.data.dmem.get? (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (o + i)) = some (Sym.byteOf ((Sym.var j).eval (C.envAt k g st.data)) i) := fun {o j r a} hm hj ha ho hj' i hi ↦ by
     subst hj
     rw [hev (by omega), startG_low hj', fixedG_reg]
     have hw := WordAt.get? (h.call.saved _ hm) hi
@@ -146,15 +158,10 @@ theorem Body.at2 (hE : AtEntry c) (h : Body c σ' lines own 0 st.data) (hs : Sen
       exact h0.wf.noWrap r _ _ hr
     · obtain ⟨r, hr⟩ := List.getElem?_of_mem (show x ∈ c0.regions (startG (here c.m0 st.data)) by rw [← hreg]; exact hx)
       exact h0.wf.mapped r _ _ hr
-    · show (C.regions (cutG W (here c.m0 st.data))).Pairwise _
+    · show (C.regions g).Pairwise _
       rw [hreg, c0_regions]
       exact (start_facts hB.toBalanceEntry hS).2
-  · rw [hregs, List.mem_singleton] at hp
-    subst hp
-    show rspOf st.data = (C.envAt k _ st.data).base 0 + BitVec.ofInt 64 8
-    rw [hb0, h.call.rsp]
-    show rspOf c.m0 - BitVec.ofNat 64 2456 = rspOf c.m0 - BitVec.ofNat 64 2464 + 8#64
-    bv_omega
+  · exact hregs p hp
   · rw [hwords] at hw
     rcases List.mem_append.mp hw with hw | hw
     · unfold baseW at hw
@@ -165,7 +172,7 @@ theorem Body.at2 (hE : AtEntry c) (h : Body c σ' lines own 0 st.data) (hs : Sen
           · exact List.mem_append_left _ (List.mem_cons_of_mem _ hw)
           · exact List.mem_append_right _ hw
         have hk := h0.m.known w hw0 i hi
-        have he : w.v.eval (C.envAt k (cutG W (here c.m0 st.data)) st.data) = w.v.eval (c0.envAt k (startG (here c.m0 st.data)) (here c.m0 st.data)) := by
+        have he : w.v.eval (C.envAt k g st.data) = w.v.eval (c0.envAt k (startG (here c.m0 st.data)) (here c.m0 st.data)) := by
           rcases List.mem_append.mp hw with hw | hw
           · obtain ⟨j, hj, rfl⟩ := List.mem_mapIdx.mp hw
             rfl
@@ -188,29 +195,47 @@ theorem Body.at2 (hE : AtEntry c) (h : Body c σ' lines own 0 st.data) (hs : Sen
         · exact push (r := .r13) (a := rspOf c.m0 - 32#64) (by simp [ProverAsm.Contract.Whir.pushed]) rfl (by rw [hn 32 (by omega)]; omega) (by omega) (by decide) i hi
         · exact push (r := .r12) (a := rspOf c.m0 - 40#64) (by simp [ProverAsm.Contract.Whir.pushed]) rfl (by rw [hn 40 (by omega)]; omega) (by omega) (by decide) i hi
         · exact push (r := .rbx) (a := rspOf c.m0 - 48#64) (by simp [ProverAsm.Contract.Whir.pushed]) rfl (by rw [hn 48 (by omega)]; omega) (by omega) (by decide) i hi
-    · have hf := List.all_eq_true.mp hW w hw
-      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hf
-      obtain ⟨⟨⟨hr, hn8⟩, ho⟩, hg⟩ := hf
+    · obtain ⟨hr, hn8⟩ := hW w hw
       rw [hn8] at hi
       show st.data.dmem.get? ((C.envAt k _ st.data).base w.r + _) = some (Sym.byteOf (w.v.eval (C.envAt k _ st.data)) i)
       rw [hr, hb0]
-      by_cases hj : ∃ j, w.v = .var j
-      · obtain ⟨j, hj⟩ := hj
-        rw [hj] at hg ⊢
-        simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hg
-        have e : cutG W (here c.m0 st.data) j = word st.data.dmem (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 w.off) := by
-          unfold cutG
-          rw [hg.2]
-          rfl
-        show _ = some (Sym.byteOf (cutG W (here c.m0 st.data) j) i)
-        have hm : Mapped st.data.dmem (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 w.off) 8 := fun i hi ↦ h.call.stk_map H (H.stkR.mpr (by
-          rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]; omega))
-        rw [e, ← get?_of_word hm hi, BitVec.add_assoc, ← BitVec.ofNat_add]
-      · exact hv w hw (fun j he ↦ hj ⟨j, he⟩) i hi
+      exact hv w hw i hi
   · rw [hlab] at hp
     exact (hbase _).trans (h0.m.labels _ _ (by
       obtain ⟨l, r⟩ := p
       exact (show ∀ p ∈ labsF, c0.labels.lookup p.1 = some p.2 by decide +kernel) _ hp))
+
+/-- **The state at a cut of the body is at the walks' cut `C`**, the ghosts read off the memory. Its regions are the start's and its words `baseW` and `W`; the runtime is counted as `σ1` (`Counts`). `hv`: the words of `W` that are no ghosts. -/
+theorem Body.at2 (hE : AtEntry c) (h : Body c σ' lines own 0 st.data) (hs : Sent c pv sp bytes σ' st.data) {R : List (BitVec 64 × Nat)} {σ1 : RtState} (hC : Counts (psBlocks c pv) R own σ' σ1) (hS : fsz ≤ c.S) {C : Cut2} {W : List Write} (hW : framed W = true)
+    (hpc : st.pc = Host.addrOf (k + C.i)) (hrs : C.rs = rsF) (hlab : C.labels = labsF) (hregs : C.regs = [(.rsp, .ptr 0 8)]) (hwords : C.words = baseW ++ W) (hborn : C.born = []) (hal : C.aliases = [])
+    (hvr : C.vregs = []) (hbd : ∀ q ∈ C.bounds, (q.1.eval (C.envAt k (cutG W (here c.m0 st.data)) st.data)).toNat < q.2)
+    (hv : ∀ w ∈ W, (∀ j, w.v ≠ .var j) → ∀ i < 8, st.data.dmem.get? (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval (C.envAt k (cutG W (here c.m0 st.data)) st.data)) i))
+    {rel : Option (BitVec 64 → Prop)} {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (cutG W (here c.m0 st.data)) st.data) :
+    At2 k (here c.m0 st.data) fsz (Quiet σ1 c.S (sentArgs c.a pv sp bytes) (here c.m0 st.data)) (Hp σ1 (here c.m0 st.data)) C P (cutG W (here c.m0 st.data)) st rel := by
+  have H := hE.home
+  have hr1 := H.rsp
+  have hlf : (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat = (rspOf c.m0).toNat - fsz := H.sub hS
+  have hfz : fsz = 2464 := rfl
+  have hf := fun w hw ↦ List.all_eq_true.mp hW w hw
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hf
+  refine h.atCut hE hs hC hS (fun j hj ↦ cutG_low hW hj) (fun w hw ↦ (hf w hw).1.1) hpc hrs hlab (fun p hp ↦ ?_) hwords hborn hal hvr hbd (fun w hw i hi ↦ ?_) hP
+  · rw [hregs, List.mem_singleton] at hp
+    subst hp
+    exact h.rsp_at hrs (cutG_base hW)
+  · obtain ⟨⟨⟨hr, hn8⟩, ho⟩, hg⟩ := hf w hw
+    by_cases hj : ∃ j, w.v = .var j
+    · obtain ⟨j, hj⟩ := hj
+      rw [hj] at hg ⊢
+      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hg
+      have e : cutG W (here c.m0 st.data) j = word st.data.dmem (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 w.off) := by
+        unfold cutG
+        rw [hg.2]
+        rfl
+      show _ = some (Sym.byteOf (cutG W (here c.m0 st.data) j) i)
+      have hm : Mapped st.data.dmem (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 w.off) 8 := fun i hi ↦ h.call.stk_map H (H.stkR.mpr (by
+        rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]; omega))
+      rw [e, ← get?_of_word hm hi, BitVec.add_assoc, ← BitVec.ofNat_add]
+    · exact hv w hw (fun j he ↦ hj ⟨j, he⟩) i hi
 
 /-- **The frame's bytes that two cuts of a re-entry have in shared words** are the same. -/
 theorem frame_same {m1 : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st st' : MachineState}
@@ -266,6 +291,7 @@ theorem frame_same {m1 : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → B
 
 end
 
+#guard_axioms Body.atCut
 #guard_axioms Body.at2
 #guard_axioms frame_same
 

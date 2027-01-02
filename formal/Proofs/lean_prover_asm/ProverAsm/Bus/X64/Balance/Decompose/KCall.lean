@@ -150,7 +150,7 @@ theorem PSideG.move (h : BalanceInputs rt S σ0 a m0) {s : Nat}
     (hC' : ClaimsInP d2.dmem (C' g' ++ L') L' g' cs) (hF' : ∀ l < s, FormsIn d2.dmem L' (g' (78 + l)) (fs.getD l #[]))
     (hO' : ∀ l, s < l → l < 3 → SideOk d2.dmem L' (g' (78 + l))) (hE' : Exact d2.dmem L' g' cs) (hq' : Q' (w, beta, zeta) cs L' g' d2) :
     PSideG rt S σ0 m0 a o s R C' W' O Q' g' d2 := by
-  obtain ⟨pv, hps, hgr, hpb, hpr⟩ := hT
+  obtain ⟨pv, hps, hgr, hpb, hpr, hst⟩ := hT
   have hkg : ∀ {p}, ¬σ.own p → ¬InBlk X p → (d1.dmem.get? p).isSome → (d2.dmem.get? p).isSome := fun h1 h2 h3 => hmv.keep.getRt (fun h => h.elim h1 h2) h3
   have hLD : ∀ x ∈ σ.live, ∀ y ∈ σ.live, x ≠ y → Apart x.1 x.2 y.1 y.2 := apart_of_pairwise hrt.2.1.1.2.1
   have hLD' : ∀ x ∈ σ'.live, ∀ y ∈ σ'.live, x ≠ y → Apart x.1 x.2 y.1 y.2 := apart_of_pairwise hmv.live.2.1
@@ -201,7 +201,7 @@ theorem PSideG.move (h : BalanceInputs rt S σ0 a m0) {s : Nat}
     exact hg j (by omega) (by omega) (by omega) (by omega)
   have hS2 : Since a σ0 m0 σ' d2 := by
     refine ⟨hk0.mem.trans_rt hmv.keep (fun _ h => h) fun p hp => hp.elim (hrt.2.2 p) fun hx => (hXsrc p hx).1,
-      fun b hb hpb => hkl b (hk0.live b hb hpb) fun hbX => ?_, hk0.fresh.1.trans hh, fun b hb hb0 q hq => ?_⟩
+      fun b hb hpb => hkl b (hk0.live b hb hpb) fun hbX => ?_, ⟨hk0.fresh.1.trans hh, fun b hb hb0 q hq => ?_⟩, fun q hq => ?_⟩
     · exact Since.old h hb hpb (hB.2 b (hX b hbX)).2.1
     · obtain ⟨i, hi, rfl⟩ := range_byte hq
       rcases hln b hb with hl | hl
@@ -210,6 +210,9 @@ theorem PSideG.move (h : BalanceInputs rt S σ0 a m0) {s : Nat}
         · exact hrt.2.2 _ hc
         · exact hk0.mem.isNoneRt hc
         · exact (hXsrc _ hc).1
+    · obtain ⟨h1, h2, h3, h4⟩ := result_facts h hq
+      have e := hk0.result q hq
+      exact (hkeep q (entry_not_ownW hrt h1 h2 h4) (by rw [e]; exact h1) h3 fun hx => result_srcW h hq (hXsrc q hx).1).1.trans e
   have hBn : Blocks (widen a σ0) m0 σ' d2 (W' g' ++ C' g' ++ L') := by
     have hall : ∀ x ∈ W' g' ++ C' g' ++ L', 0 < x.2 ∧ NewBlk (widen a σ0) m0 σ' d2 x.1 x.2 ∧ x ∈ σ'.live := by
       intro x hx
@@ -228,7 +231,7 @@ theorem PSideG.move (h : BalanceInputs rt S σ0 a m0) {s : Nat}
     (hpr p hp).2.2.2 (.inl hw)
   refine ⟨hdf, fun p hp => ?_, fun k hk8 => (hgl _ (by omega)).trans (hag k hk8), σ', ⟨hmv.inv,
     ⟨hmv.live, hmv.got, hmv.threads.1.trans hrt.2.1.2.2.1, hmv.threads.2.trans hrt.2.1.2.2.2⟩, fun p hp => ?_⟩, hS2, w, beta, zeta, sp, bytes, hM, ?_, fun j hj => ?_,
-    fs, cs, sp', bytes', L', hrun, ⟨pv, ?_, hgr, hpb, fun p hp => ?_⟩, ⟨fun x hx i hi => ?_, fun j hj => ?_⟩, hBn, hC', hF', ⟨hO', hE'⟩, hq'⟩
+    fs, cs, sp', bytes', L', hrun, ⟨pv, ?_, hgr, hpb, fun p hp => ?_, fun j hj => (hg j (by have := hj.2.1; omega) hj.2.2.1 hj.2.2.2.1 hj.2.2.2.2).trans (hst j hj)⟩, ⟨fun x hx i hi => ?_, fun j hj => ?_⟩, hBn, hC', hF', ⟨hO', hE'⟩, hq'⟩
   · -- the inputs
     obtain ⟨hno, hsc, hmp⟩ := input_facts h hp
     have hmp1 : (d1.dmem.get? p).isSome := by rw [hin p hp]; exact hmp

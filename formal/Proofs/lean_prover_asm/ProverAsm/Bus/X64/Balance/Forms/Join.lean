@@ -324,7 +324,8 @@ theorem AtPoint.finish (hE : AtEntry c) (hS : fsz ≤ c.S) (h : AtPoint c F z pv
     obtain ⟨hb, h16, ht⟩ := hside i hi
     obtain ⟨m0, m1, m2⟩ := w6 i hi
     exact formsAt_new hnw hb h16 (hrt.2.1.1.2.2 _ (hBl.2 _ hb).2.2).2.2.1 ht m0 (by rw [bf_off]; exact m1) (by rw [bf_off]; exact m2)
-  exact ⟨fun l ↦ doneBufs (g' (78 + l)) (p l), σ'', ⟨(List.append_nil _).symm ▸ body, s1, sidesAt_zero h.walked, s2, s3, s4, s5, s6, s7, s8⟩, by decide, ProverAsm.Bus.X64.wordAt_of_usizeAt w1, ProverAsm.Bus.X64.wordAt_of_usizeAt w2⟩
+  exact ⟨fun l ↦ doneBufs (g' (78 + l)) (p l), σ'', ⟨(List.append_nil _).symm ▸ body, s1, sidesAt_zero h.walked, s2, s3, s4, s5, s6, s7, s8⟩, by decide, ProverAsm.Bus.X64.wordAt_of_usizeAt w1, ProverAsm.Bus.X64.wordAt_of_usizeAt w2, fun _ ↦ rfl,
+    fun i hi _ ↦ ⟨(hside i hi).2.1, fun t ht ↦ ⟨rfl, by rw [forms0_get ht]; simp [doneBufs, BusForm.new]⟩⟩⟩
 
 /-- `__rust_alloc` on a stack of 16 bytes more than the library's. -/
 theorem rust_alloc {rt : Runtime} {S0 Sw : Nat} {tb cell : BitVec 64} {offS : Nat} (hB : BusCalls rt S0 Sw tb cell offS) : RustAllocSpec rt (S0 + 16) := by

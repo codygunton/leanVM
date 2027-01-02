@@ -125,7 +125,7 @@ theorem form_change (hnw : ∀ x ∈ claimsW g ++ L, NoWrap x.1 x.2) (hpos : ∀
       Exact d' L' g' cs ∧ ClaimsInP d' (claimsW g' ++ L') L' g' cs ∧
       (∀ l < 3, l ≠ s → ∀ fs, FormsIn d L (g (78 + l)) fs → FormsIn d' L' (g' (78 + l)) fs) ∧ (∀ l < 3, l ≠ s → SideOk d L (g (78 + l)) → SideOk d' L' (g' (78 + l))) ∧
       ∀ fs F, FormsIn d L (g (78 + s)) fs → (∀ h : t < fs.size, FormIn d' (vb 24 c ++ vb 40 pr') (off (g (78 + s)) (72 * t)) (F fs[t])) → FormsIn d' L' (g' (78 + s)) (fs.modify t F) := by
-  obtain ⟨Fs, pts, hL, hF, hP⟩ := hE
+  obtain ⟨Fs, pts, hL, hF, hP, hAl⟩ := hE
   have hhdr : ∀ l < 3, SideHdr d (Fs l) := fun l hl t' ht' => by rw [(hF l hl).1]; exact (hF l hl).2 t' ht'
   have hp0 := formBlocks_split (Fs' := Fs) (pts := pts) (cs := cs) hs ht (fun _ _ => rfl) rfl rfl fun _ _ => rfl
   rw [(hF s hs).1] at hp0
@@ -174,7 +174,7 @@ theorem form_change (hnw : ∀ x ∈ claimsW g ++ L, NoWrap x.1 x.2) (hpos : ∀
       refine ⟨⟨_, hv, (vb_in (c := (pts i, cs[i].point.length)) hn).mono fun x hx => List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by rw [e]; exact hx⟩⟩, hr⟩
   refine ⟨?_, ?_, fun l hl hls fs hf => ?_, fun l hl hls hf => ?_, fun fs F hf hnew => ?_⟩
   · -- the blocks are exact
-    refine ⟨fun l => if l = s then { Fs s with prods := fun t' => if t' = t then pr' else (Fs s).prods t' } else Fs l, pts, ?_, fun l hl => ?_, fun i hi => ?_⟩
+    refine ⟨fun l => if l = s then { Fs s with prods := fun t' => if t' = t then pr' else (Fs s).prods t' } else Fs l, pts, ?_, fun l hl => ?_, fun i hi => ?_, fun l hl => by rw [hg (78 + l) (by omega) (by omega)]; exact hAl.1 l hl, by rw [hg 35 (by decide) (by decide)]; exact hAl.2⟩
     · have := formBlocks_split (Fs := Fs) (Fs' := fun l => if l = s then { Fs s with prods := fun t' => if t' = t then pr' else (Fs s).prods t' } else Fs l) (pts := pts) (cs := cs) hs ht
         (fun l hl => by simp [hl]) (by simp) (by simp) fun t' ht' => by simp [ht']
       refine hL'.trans (.symm (this.trans (List.Perm.of_eq ?_)))

@@ -73,6 +73,15 @@ theorem w_cJc1_ok : cJcChk 1 w_cJc1.S0 = true := by decide +kernel
 
 theorem w_cJc2_ok : cJcChk 2 w_cJc2.S0 = true := by decide +kernel
 
+/-- The registers that the call keeps, at the call: the point's buffer, the job's address, `κ` and the column. -/
+def cJcRegs (S : SState) : Bool := S.reg .rbx == some (.var 55) && S.reg .r13 == some (.ptr 7 0) && S.reg .rbp == some (.var 141) && S.reg .r12 == some (.var 142)
+
+theorem w_cJc0_regs : cJcRegs w_cJc0.S0 = true := by decide +kernel
+
+theorem w_cJc1_regs : cJcRegs w_cJc1.S0 = true := by decide +kernel
+
+theorem w_cJc2_regs : cJcRegs w_cJc2.S0 = true := by decide +kernel
+
 sym_walk w_cJm0 := run code jumpTargets cutsK (cJm 0).i (cJm 0).S
 
 sym_walk w_cJm1 := run code jumpTargets cutsK (cJm 1).i (cJm 1).S

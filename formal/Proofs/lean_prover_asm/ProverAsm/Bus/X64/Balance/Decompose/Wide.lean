@@ -145,6 +145,21 @@ theorem pb_out (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {p : BitVec 64
   rw [he]
   exact psRegs_out h hS (pb_mem hx) hin
 
+/-- **A byte of the function's result**: data memory at the entry, none of the runtime's, off the stack and not of the entry's proof block. -/
+theorem result_facts (h : BalanceInputs rt S σ0 a m0) {q : BitVec 64} (hq : InRange (reg m0 .rdi) 120 q) :
+    (m0.dmem.get? q).isSome ∧ ¬σ0.own q ∧ ¬scratchRet m0 S q ∧ ¬InRegions a.ps.proofBlock q := by
+  have hr := pre_regs' h
+  obtain ⟨hoff, hown, -⟩ := hr.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hS0 : S ≤ (rspOf m0).toNat := (pre_rt h.toBalanceEntry).1.1
+  have h72 := (pre_frame h.toBalanceEntry).2.2.2.1
+  have he : q = reg m0 .rdi + BitVec.ofNat 64 (q - reg m0 .rdi).toNat := by
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+  refine ⟨by rw [he]; exact h.result _ hq, by rw [he]; exact hown _ hq, fun hs => ?_, fun ⟨x, hx, hin⟩ => ?_⟩
+  · exact not_inRange_of_apart (b := rspOf m0 - BitVec.ofNat 64 S) (n := S + 8) hoff.2.symm
+      (by unfold NoWrap; rw [toNat_sub_ofNat hS0]; omega) hoff.1 hq hs
+  · obtain ⟨hx0, -, -, -, hap, -⟩ := psRegs_facts h (pb_mem (m0 := m0) hx)
+    exact not_inRange_of_apart hap hoff.1 hx0.1 hin hq
+
 /-- **A block live at the entry, but the proof's, is none of those handed out since**: these are the runtime's, not in use or the proof block's. -/
 theorem Since.old (h : BalanceInputs rt S σ0 a m0) {σ : RtState} {d : MachineData} {b : BitVec 64 × Nat} (hb : b ∈ σ0.live) (hpb : b ∉ a.ps.proofBlock)
     (hn : NewBlk (widen a σ0) m0 σ d b.1 b.2) : False := by
@@ -197,6 +212,12 @@ theorem stack_srcW (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hs : scrat
 theorem input_srcW (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hp : a.inputs p) :
     ¬((widen a σ0).own p ∨ Unm m0 p) :=
   not_srcW (input_facts h hp).2.2 (input_facts h hp).1 fun hb => (pb_facts h hb).2.2.2.1 hp
+
+/-- **A byte of the result is not where the blocks come from.** -/
+theorem result_srcW (h : BalanceInputs rt S σ0 a m0) {q : BitVec 64} (hq : InRange (reg m0 .rdi) 120 q) :
+    ¬((widen a σ0).own q ∨ Unm m0 q) :=
+  let ⟨h1, h2, _, h4⟩ := result_facts h hq
+  not_srcW h1 h2 h4
 
 /-- **A byte of a GOT slot is not where the blocks come from.** -/
 theorem got_srcW (h : BalanceInputs rt S σ0 a m0) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}

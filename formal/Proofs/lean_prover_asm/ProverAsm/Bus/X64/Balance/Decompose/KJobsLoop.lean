@@ -330,14 +330,14 @@ theorem cJb_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
 /-- **`cJc s`'s walk** ends at the call of `mle_eval_par` (`cbM s`): what the run from it reaches, the run from `cJc s` reaches. -/
 theorem cJc_walk (hp : Placed code k) {s j : Nat} (hs : s < 3) {R : MachineState → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJc s) (PJc rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own))
-    (hmle : ∀ {lf : Leaf} {st1 : MachineState}, leafOk (cJc s) (.callTo (cbM s)) lf = true → lf.Holds ((cJc s).envAt k g st.data) k st1 → lf.stop = .call mleEvalParSym 5274 → Reaches st st1 →
+    (hmle : ∀ {lf : Leaf} {st1 : MachineState}, leafOk (cJc s) (.callTo (cbM s)) lf = true → lf.Holds ((cJc s).envAt k g st.data) k st1 → lf.stop = .call mleEvalParSym 5274 → cJcRegs lf.S = true → Reaches st st1 →
       Eventually (step1 Host.exe) R st1) : Eventually (step1 Host.exe) R st := by
-  have go : ∀ {S0 : SState}, run code jumpTargets cutsK (cJc s).i (cJc s).S = some [⟨[], S0, .call mleEvalParSym 5274⟩] → cJcChk s S0 = true → Eventually (step1 Host.exe) R st :=
-    fun hw hc => At2.walkReach hp hA hw ⟨rfl, trivial⟩ ⟨fun _ hl hr => hmle hc hl rfl hr, trivial⟩
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsK (cJc s).i (cJc s).S = some [⟨[], S0, .call mleEvalParSym 5274⟩] → cJcChk s S0 = true → cJcRegs S0 = true → Eventually (step1 Host.exe) R st :=
+    fun hw hc hc' => At2.walkReach hp hA hw ⟨rfl, trivial⟩ ⟨fun _ hl hr => hmle hc hl rfl hc' hr, trivial⟩
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
-  · exact go w_cJc0 w_cJc0_ok
-  · exact go w_cJc1 w_cJc1_ok
-  · exact go w_cJc2 w_cJc2_ok
+  · exact go w_cJc0 w_cJc0_ok w_cJc0_regs
+  · exact go w_cJc1 w_cJc1_ok w_cJc1_regs
+  · exact go w_cJc2 w_cJc2_ok w_cJc2_regs
 
 end
 

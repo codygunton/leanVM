@@ -70,13 +70,20 @@ theorem proveBalance_split (a : BalanceArgs) :
   unfold proveBalance prefixScript restScript
   simp only [script_bind_assoc, script_ret_bind]
 
-/-- **Where the transcript starts**: the sponge and the proof's bytes at the start of the prover's bus phase. A part that is entered in the middle has a later sponge and a longer proof at its own entry. -/
-abbrev Origin : Type := Sponge × List UInt8
+/-- **Where the part starts**: the sponge and the proof's bytes at the start of the prover's bus phase, and the ghosts of the loop's head. A part that is entered in the middle has a later sponge and a longer proof at
+its own entry. -/
+structure Origin where
+  sponge : Sponge
+  proof : List UInt8
+  ghosts : Nat → BitVec 64
+
+/-- The ghosts that no step of the loop changes: those of the loop's head but the claims' (34 to 36). -/
+def LoopG (j : Nat) : Prop := 31 ≤ j ∧ j < 78 ∧ j ≠ 34 ∧ j ≠ 35 ∧ j ≠ 36
 
 /-- The model's state at the sides loop's head: the prefix ran from the origin's sponge to `(w, β, ζ)`, `sp`,
 `bytes`. -/
 def DecModel (a : BalanceArgs) (o : Origin) (w : List E) (beta : E) (zeta : List E) (sp : Sponge) (bytes : List UInt8) : Prop :=
-  transcriptRun (prefixScript a) o.1 = some ((w, beta, zeta), sp, bytes)
+  transcriptRun (prefixScript a) o.sponge = some ((w, beta, zeta), sp, bytes)
 
 /-! ## The memory -/
 
@@ -134,23 +141,24 @@ def DecStatic (a : BalanceArgs) (σ0 : RtState) (m0 : MachineData) (w : List E) 
 /-- **The transcript at the sides loop's head**: the `ProverState` at the eighth stack argument holding `sp` and the proof
 so far with `bytes`, each byte of the proof's block the runtime's or not data memory at the entry, or the entry's proof
 block's (a `send` may move the proof into a block it frees later); the `ProverState`'s bytes and its
-blocks' data memory, none of the runtime's, off the entry's `S` bytes of stack and none of `U`'s. -/
+blocks' data memory, none of the runtime's, off the entry's `S` bytes of stack and none of `U`'s. The ghosts that no step changes are the origin's. -/
 def DecTranscript (a : BalanceArgs) (o : Origin) (S : Nat) (σ0 : RtState) (m0 : MachineData) (sp : Sponge)
     (bytes : List UInt8) (σ : RtState) (g : Nat → BitVec 64) (md : MachineData) (U : BitVec 64 → Prop) : Prop :=
-  ∃ pv, TranscriptTier.ProverStateAt σ md.dmem (g 30) sp (o.2 ++ bytes) a.ps.openings
+  ∃ pv, TranscriptTier.ProverStateAt σ md.dmem (g 30) sp (o.proof ++ bytes) a.ps.openings
       { a.ps.heap with proof := pv } ∧ sp.ground = none ∧
     (∀ p, TranscriptTier.InRegions (pv.block 1) p → σ0.own p ∨ (m0.dmem.get? p).isNone ∨
       TranscriptTier.InRegions a.ps.proofBlock p) ∧
-    ∀ p, TranscriptTier.InRegions ((g 30, TranscriptTier.psSize) :: { a.ps.heap with proof := pv }.blocks) p →
-      ¬σ.own p ∧ ¬scratchRet m0 S p ∧ (md.dmem.get? p).isSome ∧ ¬U p
+    (∀ p, TranscriptTier.InRegions ((g 30, TranscriptTier.psSize) :: { a.ps.heap with proof := pv }.blocks) p →
+      ¬σ.own p ∧ ¬scratchRet m0 S p ∧ (md.dmem.get? p).isSome ∧ ¬U p) ∧
+    ∀ j, LoopG j → g j = o.ghosts j
 
 /-- `DecTranscript` with fewer bytes `U` to avoid. -/
 theorem DecTranscript.weaken {a : BalanceArgs} {o : Origin} {S : Nat} {σ0 σ : RtState} {m0 md : MachineData} {sp : Sponge}
     {bytes : List UInt8} {g : Nat → BitVec 64} {U U' : BitVec 64 → Prop}
     (h : DecTranscript a o S σ0 m0 sp bytes σ g md U) (hU : ∀ p, U' p → U p) :
     DecTranscript a o S σ0 m0 sp bytes σ g md U' := by
-  obtain ⟨pv, h1, h2, h3, h4⟩ := h
-  exact ⟨pv, h1, h2, h3, fun p hp => ⟨(h4 p hp).1, (h4 p hp).2.1, (h4 p hp).2.2.1, fun hu => (h4 p hp).2.2.2 (hU p hu)⟩⟩
+  obtain ⟨pv, h1, h2, h3, h4, h5⟩ := h
+  exact ⟨pv, h1, h2, h3, fun p hp => ⟨(h4 p hp).1, (h4 p hp).2.1, (h4 p hp).2.2.1, fun hu => (h4 p hp).2.2.2 (hU p hu)⟩, h5⟩
 
 /-- The ghosts of the blocks that the function holds across the loop (`DecLive`). -/
 def liveGhosts : List Nat := [33, 37, 38, 43, 47, 51, 55]

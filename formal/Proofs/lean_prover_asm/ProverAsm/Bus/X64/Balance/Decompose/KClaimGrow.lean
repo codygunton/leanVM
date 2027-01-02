@@ -123,10 +123,10 @@ theorem JpF.frame [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s j : Na
 
 /-- **The exact blocks, the claims' buffer moved.** -/
 theorem Exact.move {d d' : DataMem} {L : List (BitVec 64 × Nat)} (hnw : ∀ x ∈ L, NoWrap x.1 x.2) (hag : ∀ q, InBlk L q → d'.get? q = d.get? q) {g g' : Nat → BitVec 64} {cs : List ColumnClaim}
-    (h : Exact d L g cs) {N : Nat} (hby : BytesAt d' (g' 35) (NativeRustcX64.bytesOf d (g 35) N)) (hN : 56 * cs.length ≤ N) (hg : ∀ l < 3, g' (78 + l) = g (78 + l)) : Exact d' L g' cs := by
+    (h : Exact d L g cs) {N : Nat} (hby : BytesAt d' (g' 35) (NativeRustcX64.bytesOf d (g 35) N)) (hN : 56 * cs.length ≤ N) (hg : ∀ l < 3, g' (78 + l) = g (78 + l)) (hal : (g' 35).toNat % 8 = 0) : Exact d' L g' cs := by
   have hform := h.form
-  obtain ⟨Fs, pts, h1, h2, h3⟩ := h
-  refine ⟨Fs, pts, h1, fun l hl => ?_, fun i hi => ?_⟩
+  obtain ⟨Fs, pts, h1, h2, h3, h4⟩ := h
+  refine ⟨Fs, pts, h1, fun l hl => ?_, fun i hi => ?_, fun l hl => by rw [hg l hl]; exact h4.1 l hl, hal⟩
   · rw [hg l hl]
     have hB : InBlks L (g (78 + l)) 432 := .inr ⟨_, hform l hl, le_rfl, le_rfl⟩
     exact ⟨(h2 l hl).1, fun t ht => ⟨((h2 l hl).2 t ht).1.keep hnw hag hB (by omega), ((h2 l hl).2 t ht).2.keep hnw hag hB (by omega)⟩⟩
@@ -326,7 +326,7 @@ theorem claims_grow (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (Rc := fun q => ρ.own q ∨ scratch st1.data Sr q ∨ InBlk (claimsW g0) q ∨ (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := PJg rt S σ0 m0 a o s j) (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
     fun _ h => h.imp (fun h => ⟨_, h⟩) id
-  obtain ⟨σ', h', hpost, hraw, hcap', h63', -, hbl', hby, hlive, hmv, hno, -, hh, hdf2⟩ := hq2
+  obtain ⟨σ', h', hpost, hraw, hcap', h63', hal8, hbl', hby, hlive, hmv, hno, -, hh, hdf2⟩ := hq2
   dsimp only at hcap' hby hlive hmv hpost hraw hno
   rw [hrdi] at hraw hno hpost
   rw [hblk] at hpost hlive hmv
@@ -467,7 +467,7 @@ theorem claims_grow (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   · intro cs L hB hK hC hE
     have hLk : ∀ q, InBlk L q → st2.data.dmem.get? q = st1.data.dmem.get? q := fun q hq =>
       hK q hq.right (hB.right_mid.not_left (W := claimsW g0) hq)
-    refine hE.move (fun x hx => hB.nw x (List.mem_append_right _ hx)) hLk (N := 56 * (g0 34).toNat) ?_ (by have := hC.2.1; omega) fun l _ => gne _ (by omega) (by omega)
+    refine hE.move (fun x hx => hB.nw x (List.mem_append_right _ hx)) hLk (N := 56 * (g0 34).toNat) ?_ (by have := hC.2.1; omega) (fun l _ => gne _ (by omega) (by omega)) (by rw [g35]; exact hal8)
     rw [g35, h35, h34]; exact hby
   · intro r cs L _ hB hK hq
     have hB2 : Blocks (widen a σ0) m0 ρ st1.data (jpW g0 ++ claimsW g0) :=

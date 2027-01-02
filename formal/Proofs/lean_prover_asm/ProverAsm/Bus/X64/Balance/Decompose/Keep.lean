@@ -156,8 +156,8 @@ theorem Exact.keep {d d' : DataMem} {L C : List (BitVec 64 × Nat)} {g g' : Nat 
     (hnw : ∀ x ∈ C ++ L, NoWrap x.1 x.2) (hag : ∀ q, InBlk (C ++ L) q → d'.get? q = d.get? q)
     (hF : ∀ l < 3, (g (78 + l), 432) ∈ L) (hC : InBlks (C ++ L) (g 35) (56 * cs.length)) (hg : ∀ l < 3, g' (78 + l) = g (78 + l))
     (h35 : g' 35 = g 35) (h : Exact d L g cs) : Exact d' L g' cs := by
-  obtain ⟨Fs, pts, h1, h2, h3⟩ := h
-  refine ⟨Fs, pts, h1, fun l hl => ?_, fun i hi => ?_⟩
+  obtain ⟨Fs, pts, h1, h2, h3, h4⟩ := h
+  refine ⟨Fs, pts, h1, fun l hl => ?_, fun i hi => ?_, fun l hl => by rw [hg l hl]; exact h4.1 l hl, by rw [h35]; exact h4.2⟩
   · rw [hg l hl]
     have hB : InBlks (C ++ L) (g (78 + l)) 432 := .inr ⟨_, List.mem_append_right _ (hF l hl), le_rfl, le_rfl⟩
     exact ⟨(h2 l hl).1, fun t ht => ⟨((h2 l hl).2 t ht).1.keep hnw hag hB (by omega), ((h2 l hl).2 t ht).2.keep hnw hag hB (by omega)⟩⟩
@@ -173,8 +173,8 @@ theorem Exact.form {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitV
 
 /-- **What the pass keeps of the entry, across a leaf**: the runtime the same. -/
 theorem Since.leaf {a : BalanceArgs} {σ0 σ : RtState} {m0 d d' : MachineData} (h : Since a σ0 m0 σ d) (hk : Kept d.dmem d'.dmem)
-    (hh : HoleKept d d') : Since a σ0 m0 σ d' :=
-  ⟨h.mem.trans hk, h.live, h.fresh.1.trans hh, h.fresh.2⟩
+    (hh : HoleKept d d') (hr : ∀ q, InRange (reg m0 .rdi) 120 q → d'.dmem.get? q = d.dmem.get? q) : Since a σ0 m0 σ d' :=
+  ⟨h.mem.trans hk, h.live, ⟨h.fresh.1.trans hh, h.fresh.2⟩, fun q hq => (hr q hq).trans (h.result q hq)⟩
 
 /-- The blocks after the written ones. -/
 theorem _root_.ProverAsm.Bus.X64.Balance.Forms.Blocks.right {σ0 : RtState} {m0 : MachineData} {σ : RtState}
@@ -243,7 +243,7 @@ theorem PSideG.keepW (h : BalanceInputs rt S σ0 a m0) {s : Nat}
       (∀ q, InBlk (C g ++ L) q → d'.dmem.get? q = d.dmem.get? q) → Q r cs L g d → Q' r cs L g' d') :
     PSideG rt S σ0 m0 a o s R C' W' O Q' g' d' := by
   obtain ⟨-, -, hag, σ, hrt0, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', L, hrun,
-    ⟨pv, hps, hgr, hpb, hpr⟩, hWf, hB, hC, hF, ⟨hO, hX⟩, hq⟩ := hP
+    ⟨pv, hps, hgr, hpb, hpr, hst⟩, hWf, hB, hC, hF, ⟨hO, hX⟩, hq⟩ := hP
   have hB' : Blocks (widen a σ0) m0 σ d (W g ++ (C g ++ L)) := by rw [← List.append_assoc]; exact hB
   -- a byte handed out since the entry, outside `W g`, is kept
   have hsrc : ∀ q, ((widen a σ0).own q ∨ Unm m0 q) → ¬InBlk (W g) q → d'.dmem.get? q = d.dmem.get? q := fun q hq hw =>
@@ -265,9 +265,10 @@ theorem PSideG.keepW (h : BalanceInputs rt S σ0 a m0) {s : Nat}
       · exact hsrc _ (hnew i (by omega)).1 fun hw => hWf.1 x hx i hi hw.left.left
   have hsame : SameOutside d.dmem d'.dmem fun p => scratchRet m0 S p ∨ InBlk (W g) p := fun p hp =>
     Classical.byContradiction fun hne => hp (hchg p hne)
-  refine ⟨hdf, hin, fun k hk8 => (hg _ (by omega)).trans (hag k hk8), σ, hrt σ L hrt0 hB, hk0.leaf hk hh, w, beta,
+  refine ⟨hdf, hin, fun k hk8 => (hg _ (by omega)).trans (hag k hk8), σ, hrt σ L hrt0 hB, hk0.leaf hk hh (fun q hq => Classical.byContradiction fun hne => (hchg q hne).elim (result_facts h hq).2.2.1 fun hw =>
+      result_srcW h hq (blk_byte hB' hw.left).1), w, beta,
     zeta, sp, bytes, hM, hS'.ghosts fun j _ hj => hg j (by omega), fun j hj => ?_, fs, cs, sp', bytes', L, hrun,
-    ⟨pv, ?_, hgr, ?_, fun p hp => ?_⟩, ⟨fun x hx i hi => ?_, fun j hj => ?_⟩,
+    ⟨pv, ?_, hgr, ?_, fun p hp => ?_, fun j hj => (hg j (by have := hj.2.1; omega)).trans (hst j hj)⟩, ⟨fun x hx i hi => ?_, fun j hj => ?_⟩,
     by rw [hW, hC']; exact hB.step (fun _ h => h) (Kept.toRel hk) fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2, ?_,
     fun l hl => ?_, ⟨fun l h1 h2 => ?_, ?_⟩, hQ σ (w, beta, zeta) cs L hS hB hCLk hq⟩
   · obtain ⟨n, hn, hlv, hnb⟩ := hL j hj
