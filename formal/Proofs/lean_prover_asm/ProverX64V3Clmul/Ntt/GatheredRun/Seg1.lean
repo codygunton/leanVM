@@ -186,7 +186,7 @@ theorem tls_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.cod
 
 /-- **Segment 1**: `LocalJob.walk` from `__tls_get_addr`'s return. -/
 theorem seg1 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {kr : Nat}
-    (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr) (h : Site D y) (habort : ∀ st, LibAbort st → D.stop st) {A : Prop} (hA : ¬ A)
+    (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr) (h : Site D y) (habort : ∀ st, LibAbort st → Host.refuses → D.stop st) {A : Prop} (hA : ¬ A)
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
     {Rest : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (hn : 2 ≠ n c)
     {γ : Ghost} {st : MachineState} (hco : ClaimOf D.T D.job.tasks c) (hb : Bd k D y Rest c m0 1 (γ.tok c.worker) st)

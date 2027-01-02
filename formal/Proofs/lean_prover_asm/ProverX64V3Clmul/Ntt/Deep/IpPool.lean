@@ -120,7 +120,7 @@ theorem ip_own (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr N
   rcases h with ⟨h, -⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨n, -, h⟩
   · exact .inl h
   · exact .inr (.inl h)
-  · exact .inr (.inr (.inr (h.call fun _ h => o.null _ (.inr h))))
+  · exact .inr (.inr (.inr (h.call fun _ h hr => o.null _ (.inr ⟨h, hr⟩))))
   · exact .inr (.inr (.inr h.call))
 
 /-- **The own segments.** -/

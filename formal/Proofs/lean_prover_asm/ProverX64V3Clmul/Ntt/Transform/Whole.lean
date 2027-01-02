@@ -85,7 +85,7 @@ theorem Call.Parts.callees (H : c.Parts Ss k Sc St Sg Sr)
   have h1 : c.rt.budget ≤ c.rt.budget + 128 := Nat.le_add_right _ _
   exact ⟨hmc.up h1, hms.up h1, htls.up h1, hplt, fun σ m hm =>
     ProverX64V3Clmul.Runtime.Register.register_specR hkr (C := ProverAsm.Runtime.X64.Conf.all)
-      (hcxa.up h1).toR (fun _ _ _ => .inl fun _ h => hnull _ (.inr h.1)) σ m ⟨hm, .all⟩,
+      (hcxa.up h1).toR (fun _ _ _ => .inl fun _ h => hnull _ (.inr ⟨h.1, h.2.2.1⟩)) σ m ⟨hm, .all⟩,
     ProverX64V3Clmul.Ntt.Transpose.ReserveCall.reserve_linesTo hka hkf hpma hmc hfree (Nat.le_refl _)
       (fun h => absurd h (by decide)) (fun _ h => hnull _ (.inl h)) (by decide)⟩
 

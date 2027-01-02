@@ -329,7 +329,7 @@ private theorem TwoCall.objs (h : TwoCall b R M t) {q : BitVec 64} (hq : CallByt
 /-- **C11.11: the premises of `ExecuteCorrect`** at a call of `leanvm_prover_execute` from the same state, which has the invariant `Inv`. That invariant is the `Ready` with which the text is proved (`executeCorrect_of`): the state at a process's start has it, and the
 caller's own steps keep it. -/
 theorem TwoCall.execute (h : TwoCall b R M t) : ∃ (p : ProverAsm.Statement.Closed.Thread) (K : BitVec 64 → Prop) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
-    CodeLoaded ∧ Placement p ∧ Library p ∧ Inv p b.σ₀ K b.m0 ∧ Proper p K b.σ₀ a b.m0 ∧ Trace r ∧ r 0 = ⟨b.m0, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff p (retOf b.m0) r e ∧ ∃ ex, a.x.execution = .ok ex := by
+    CodeLoaded ∧ Placement p ∧ Library p ∧ Inv p b.σ₀ K b.m0 ∧ Proper p K b.σ₀ a b.m0 ∧ Trace r ∧ r 0 = ⟨b.m0, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff p (retOf b.m0) r e ∧ (∃ ex, a.x.execution = .ok ex) ∧ p.rt = b.rt := by
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, -, -, c4, -, c5, -, ex, -, -, -, -, e1, e2, e3, -, en⟩ := written_call 0 0 0 0 0
   obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨b.m0, Kraken.label! ProverAsm.Statement.executeLabel⟩
   obtain ⟨e, he⟩ := c5 T hT (by rw [hT0]; exact h.base)
@@ -381,7 +381,7 @@ theorem TwoCall.execute (h : TwoCall b R M t) : ∃ (p : ProverAsm.Statement.Clo
         · exact kept_off h.legal (h.objs hq) hK
         · exact ((h.objects.held r hr').2 q hx).2.2 (h.objs hq)
         · exact hK (got hq)
-    heap := fun c hc ↦ ?_ }, hT, hT0, h.ret ▸ he, CallInput.executes⟩
+    heap := fun c hc ↦ ?_ }, hT, hT0, h.ret ▸ he, CallInput.executes, e1.trans h.rt.symm⟩
   · rw [e1, ← h.rt]
     exact ⟨hr.2.1, hr.2.2.1, hr.2.2.2.2.1⟩
   · rw [e2, e3]
@@ -455,15 +455,22 @@ theorem execute_warm : ∃ (p : ProverAsm.Statement.Closed.Thread) (σ : RtState
     CodeLoaded ∧ Placement p ∧ Library p ∧ Inv p σ K m ∧ Proper p K σ a m ∧ Trace r ∧ r 0 = ⟨m, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff p (retOf m) r e ∧ (∃ ex, a.x.execution = .ok ex) ∧
       ¬ PoolUninit m.dmem ∧ TopologyAt 2 m.dmem ∧ σ.tls 1 ≠ 0 := by
   obtain ⟨b, R, M, h, h1, h2, h3⟩ := warm_call
-  obtain ⟨p, K, a, r, e, g1, g2, g3, g4, g5, g6, g7, g8, g9⟩ := h.execute
+  obtain ⟨p, K, a, r, e, g1, g2, g3, g4, g5, g6, g7, g8, g9, -⟩ := h.execute
   exact ⟨p, b.σ₀, K, b.m0, a, r, e, g1, g2, g3, g4, g5, g6, g7, g8, g9, h1, h2, h3⟩
+
+/-- **The same, with the library's runtime**: the one of the witness. -/
+theorem execute_warm_rt : ∃ (p : ProverAsm.Statement.Closed.Thread) (σ : RtState) (K : BitVec 64 → Prop) (m : MachineData) (a : Args) (r : Nat → MachineState),
+    CodeLoaded ∧ Placement p ∧ Library p ∧ Inv p σ K m ∧ Proper p K σ a m ∧ Trace r ∧ r 0 = ⟨m, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ p.rt = wrt (400 + 1312) ∧ ¬ PoolUninit m.dmem ∧ TopologyAt 2 m.dmem ∧ σ.tls 1 ≠ 0 := by
+  obtain ⟨b, R, M, h, h1, h2, h3⟩ := warm_call
+  obtain ⟨p, K, a, r, -, g1, g2, g3, g4, g5, g6, g7, -, -, g10⟩ := h.execute
+  exact ⟨p, b.σ₀, K, b.m0, a, r, g1, g2, g3, g4, g5, g6, g7, g10.trans h.rt, h1, h2, h3⟩
 
 /-- **C11.11 at a call that finds no pool and two processors counted.** -/
 theorem execute_detected : ∃ (p : ProverAsm.Statement.Closed.Thread) (σ : RtState) (K : BitVec 64 → Prop) (m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
     CodeLoaded ∧ Placement p ∧ Library p ∧ Inv p σ K m ∧ Proper p K σ a m ∧ Trace r ∧ r 0 = ⟨m, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff p (retOf m) r e ∧ (∃ ex, a.x.execution = .ok ex) ∧
       PoolUninit m.dmem ∧ TopologyAt 2 m.dmem := by
   obtain ⟨b, R, M, t, h, h1, h2⟩ := detected_call
-  obtain ⟨p, K, a, r, e, g1, g2, g3, g4, g5, g6, g7, g8, g9⟩ := h.execute
+  obtain ⟨p, K, a, r, e, g1, g2, g3, g4, g5, g6, g7, g8, g9, -⟩ := h.execute
   exact ⟨p, b.σ₀, K, b.m0, a, r, e, g1, g2, g3, g4, g5, g6, g7, g8, g9, h1, h2⟩
 
 end
@@ -474,6 +481,7 @@ end
 #guard_axioms seed_start_detected
 #guard_axioms next_call_two
 #guard_axioms execute_warm
+#guard_axioms execute_warm_rt
 #guard_axioms execute_detected
 
 end ProverX64V3Clmul.Runtime.Witness.Joint

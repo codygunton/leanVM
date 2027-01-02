@@ -180,7 +180,7 @@ private theorem start_fixed (hRC : RuntimeContracts rt libcStack workerStack tls
     · exact h
   have hleaf : LeafLater r i G rt libcStack := leafLater_on hF.random hL hr hbase (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
     fun h j _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2))
-  have h := start_callOr_cont_of_contracts (E := Later r i G) (SM := StartWrites tls) (S := S) (x := x) (R := R) hk hl (startPlaced_of hF.placed) hRC hF.tables (by omega)
+  have h := start_callOr_cont_of_contracts (E := Later r i G) (SM := StartWrites tls) (S := S) (x := x) (R := R) hk hl (startPlaced_of hF.placed) (.of_contracts hRC) hF.tables (by omega)
     (fun σ m1 h1 h2 kR ↦ (randomState_later (p := i) (G := G) hF.random hleaf htls hplt (by omega) (by omega) hmask σ m1 h1 h2 fun r h3 h4 h5 ↦ (kR r h3 h4 h5).mono fun st h ↦ hend st h).mono
       fun _ h ↦ .inr (.inr h)) hpre
   rw [← hl] at hi
