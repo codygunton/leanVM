@@ -205,7 +205,7 @@ theorem am_rdi : wAm.S0.reg .rdi = some (.lit 8) := by
   decide +kernel
 
 /-- **`start_of(run).cursors`** from `malloc`'s return (1150) to 1251; the run stops without a block. -/
-theorem copy_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hs : Str X sp N)
+theorem copy_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hcause : g 227 = 0#64 → Host.refuses) (hs : Str X sp N)
     (C : g 227 ≠ 0#64 → Cp X (g 227) sp N v xb) (hA : X.At am xb (fun g _ ↦ g 317 = w) g st)
     (kB : g 227 ≠ 0#64 → ∀ g' st', X.At bj xb (CpQ (g 227) v N (BjP (g 227) w)) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -218,7 +218,8 @@ theorem copy_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hs : Str
     absurd ((cond_nz hc).1 h0) (by rw [hb]; decide)
   refine At2.walkRet hX.placed hA free_Am wAm 4923 ⟨fun _ ↦ rfl, fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (hR _ (.of_raw hpc.1 (by
-      rw [show reg st'.data .rdi = _ from hm.regs .rdi _ am_rdi]; exact (by decide : BitVec.ofNat 64 8 ≠ 0)))), fun
+      rw [show reg st'.data .rdi = _ from hm.regs .rdi _ am_rdi]; exact (by decide : BitVec.ofNat 64 8 ≠ 0))
+        (hcause ((cond_nz hc.1).2 rfl)))), fun
           st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hz := hnz hc.2.2.1 rfl

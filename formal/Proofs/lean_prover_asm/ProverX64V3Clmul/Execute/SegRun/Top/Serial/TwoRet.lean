@@ -201,7 +201,7 @@ theorem two_ret [LanesPin] (G : Lib c) {y0 t u : WalkState GPow} {mk : Nat} {e :
     exact hgot.elim (fun h ↦ absurd h.1 h0) (·.2)
   refine Cps.copy_walk (N := t.2.1.streams.size) (sp := hs.ptr) (v := curs c u) C2_ok hX
     ⟨(hk 107 rfl).trans hsp, (hk 108 rfl).trans hcnt', rfl⟩
-    (fun st' h' ↦ .inr h')
+    (fun st' h' ↦ .inr h') (fun h0 ↦ hgot.elim (·.2.2) fun h ↦ absurd h0 h.1)
     (fun h0 ↦ ⟨hI.pos, ⟨hs.cap.toNat, hle, List.mem_append_left _ hsb⟩, hcu, by
       rw [hnb h0]
       exact List.mem_singleton_self _⟩) h2'.re fun h0 g3 st3 h3 ↦ .done _ (.inl ?_)

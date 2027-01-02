@@ -73,7 +73,6 @@ theorem FrameKept.slotWord {D : PushCode} (hj : D.j < 6) (hnw : NoWrap (c.R - 8#
 section
 variable [Host] {env : Env}
 
-omit [Host] in
 /-- **`malloc`'s null test**: RAX `0`. -/
 theorem null_eval' (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env =
     false) : env.regs .rax ≠ 0 := by
@@ -81,7 +80,6 @@ theorem null_eval' (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .r
     beq_eq_false_iff_ne] at h
   exact h
 
-omit [Host] in
 /-- **The chunks' `Vec`'s test** (`roomC t`): its length `l` against its capacity `cp`, both
 words. -/
 theorem full_eval' {t l cp : Nat} (hl : env.load 0 (t + 16 + 8) 8 = BitVec.ofNat 64 l)
