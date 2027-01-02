@@ -12,7 +12,8 @@ and strings included, so that no lexer's reading of a file can hide one (a user 
   spans lines) and `#exit`;
 * the ways to skip the kernel that `#print axioms` cannot see: `skipKernelTC` and any `skipKernel`
   option, a quoted `debug` option name, `addDeclCore`, `addDeclWithoutChecking`, `doCheck`,
-  `ofReduceBool`, `trustCompiler`, adding to the environment past `addDecl` (`addConstAsync`,
+  `ofReduceBool`, `trustCompiler`, native evaluation as a proof (`nativeEqTrue`, `Elf.Heavy`'s
+  `nativeDecideProof` and `heavyEqProof`), adding to the environment past `addDecl` (`addConstAsync`,
   `commitConst`, `Kernel.Environment.add`), an axiom added by a metaprogram (`axiomDecl`), and `open
   private`, which reaches private definitions such as the kernel's environment's own;
 * the metaprograms that add a declaration, change the options it is added under, or elaborate text or
@@ -72,7 +73,8 @@ RESTRICTED = ("addDecl|addAndCompile|addPreDefinitions|withOptions|modifyEnv|set
               "run_cmd|run_elab|run_meta|evalExpr|evalConst|modifyScope|setBool|setOption")
 # Searched in the raw text, after no letter or `_` (a digit before one is a literal of its own).
 WORDS = ("native_decide|unsafe|implemented_by|extern|bv_decide|bv_check|addDeclCore|"
-         "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|addConstAsync|commitConst|"
+         "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|nativeEqTrue|nativeDecideProof|heavyEqProof|"
+         "addConstAsync|commitConst|"
          "Environment\\.add|axiomDecl")
 START = r"(?<![^\W\d])"
 RAW_PATTERN = re.compile(
@@ -97,11 +99,25 @@ CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«
 # modules that `Bridge.RustcIngest.Core` writes from the pinned assembly.
 ALLOWED = {
     ("formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean", "native_decide"):
-        "`heavy_decide` closes a goal by `native_decide` in development mode only; the axiom footprint shows its "
+        "`heavy_decide` closes a goal by native evaluation in development mode only; the axiom footprint shows its "
         "auxiliary axioms there (`--allow-native`), and the kernel mode (`lake-build.py --kernel-checks`) uses "
         "`decide +kernel`",
+    ("formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean", "nativeEqTrue"):
+        "named in `heavyAux`'s docstring, which names the auxiliary axioms as `nativeEqTrue` does",
+    ("formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean", "nativeDecideProof"):
+        "`heavy_decide` proves its goal by `Elf.nativeDecideProof` in development mode only",
     ("formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean", "evalTactic"):
-        "`heavy_decide` runs one of two fixed quotations, `decide +kernel` or `native_decide`",
+        "`heavy_decide` runs one fixed quotation, `decide +kernel`",
+    ("formal/Proofs/elf/Elf/Heavy.lean", "native_decide"):
+        "`nativeDecideProof` names its auxiliary axioms as `native_decide` does, so that the axiom footprint and "
+        "`#guard_axioms` know them",
+    ("formal/Proofs/elf/Elf/Heavy.lean", "nativeEqTrue"):
+        "`nativeDecideProof`, `native_decide`'s proof by native evaluation, under `proverAsm.kernelChecks` false "
+        "only (`heavyEqProof`, `heavy_decide`); the kernel mode checks every use by the kernel",
+    ("formal/Proofs/elf/Elf/Heavy.lean", "nativeDecideProof"):
+        "defined here, used by `heavyEqProof` in development mode only",
+    ("formal/Proofs/elf/Elf/Heavy.lean", "heavyEqProof"):
+        "defined here: `Eq.refl` in kernel mode, `nativeDecideProof` in development mode",
     ("formal/Proofs/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
         "`kernel_rfl` sets `Elab.async` to false, so that `mkAuxLemma` adds its lemma, checked by the "
         "kernel, before the tactic returns",
@@ -192,13 +208,22 @@ ALLOWED = {
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):
         "parses the symbolic executor command's own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "addDecl"):
-        "adds safe literal definitions for `sym_part` and theorems by `Eq.refl`, checked by the kernel",
+        "adds safe literal definitions for `sym_part` and theorems by `heavyEqProof`, checked by the kernel",
+    ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "heavyEqProof"):
+        "`sym_block` and `sym_part` prove their equation in the mode of the heavy checks",
+    ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "nativeDecideProof"):
+        "named in the module's docstring",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "#eval"):
         "`sym_walk` expands to an `#eval` of `addWalkThm`, from its own quotation",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "runParserCategory"):
         "parses `sym_walk`'s own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "addDecl"):
-        "adds safe literal definitions of the walk's states and a theorem by `Eq.refl`, checked by the kernel",
+        "adds safe literal definitions of the walk's states and a theorem by `heavyEqProof` (`sym_walk`) or "
+        "`Eq.refl` (`sym_walk_shared`), checked by the kernel",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "heavyEqProof"):
+        "`sym_walk` proves its equation in the mode of the heavy checks",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "nativeDecideProof"):
+        "named in the module's docstring",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "unsafe"):
         "`sym_walk_shared` builds the states' terms with a memo keyed by the values' addresses (`ptrAddrUnsafe`); "
         "it only shares the term's subterms, which the kernel checks by `Eq.refl`",
@@ -209,7 +234,11 @@ ALLOWED = {
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "runParserCategory"):
         "parses `sym_block`'s own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "addDecl"):
-        "`sym_block` adds a theorem by `Eq.refl`, checked by the kernel",
+        "`sym_block` adds a theorem by `heavyEqProof`, checked by the kernel",
+    ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "heavyEqProof"):
+        "`sym_block` proves its equation in the mode of the heavy checks",
+    ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "nativeDecideProof"):
+        "named in the module's docstring",
     ("formal/Bridge/RustcIngest/Command.lean", "elabCommand"):
         "elaborates the modules that `Bridge.RustcIngest.Core` writes from the pinned assembly, whose only option "
         "is `Elab.async`",

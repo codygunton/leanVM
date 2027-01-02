@@ -18,7 +18,7 @@ open ProverX64V3Clmul.Prove.CpuProveExecution
 @[expose] public section
 
 /-- `callOkB` with the call by `callOkX 93`. -/
-noncomputable def callOkBX (A : Cut2) (tgt : Nat → Option EdgeB) (lim : List (Nat × Nat × Nat)) (l : Label) (r : Nat)
+def callOkBX (A : Cut2) (tgt : Nat → Option EdgeB) (lim : List (Nat × Nat × Nat)) (l : Label) (r : Nat)
     (S : SState) : Bool :=
   r == A.ret && match tgt r with
     | some e => e.call == some l &&
@@ -43,7 +43,7 @@ theorem callOkBF_of_X {A : Cut2} {tgt : Nat → Option EdgeB} {lim : List (Nat �
   · cases h2
 
 /-- `leafOkBF` with each call by `callOkBX`. -/
-noncomputable def leafOkBX (A : Cut2) (tgt : Nat → Option EdgeB) (lim : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
+def leafOkBX (A : Cut2) (tgt : Nat → Option EdgeB) (lim : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
   match lf.stop with
   | .call l r => callOkBX A tgt lim l r lf.S
   | _ => leafOkBF A tgt lim lf
@@ -56,7 +56,7 @@ theorem leafOkBF_of_X {A : Cut2} {tgt : Nat → Option EdgeB} {lim : List (Nat �
   | _ => exact h
 
 /-- `walkOkBG` with the leaves by `leafOkBX`. -/
-noncomputable def walkOkBX (A : Cut2) (tgt : Nat → Option EdgeB) (f : Leaf → Bool) : Bool :=
+def walkOkBX (A : Cut2) (tgt : Nat → Option EdgeB) (f : Leaf → Bool) : Bool :=
   match run code jt cutsB A.i A.S with
   | some lv => lv.all fun lf => leafOkBX A tgt (limS2 A) lf && f lf
   | none => false
