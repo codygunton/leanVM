@@ -40,7 +40,7 @@ words hold (`XAt`, `CURRENT` holding `cv`), the worker runs and `ParkHyp` (at th
 holds with bytes `Fp` holding the pool's two words, the generation and every byte outside the frame and `Bo`. -/
 def OffPark (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : BitVec 64) (i : Nat)
     (Bo : BitVec 64 → Prop) (T N : Nat) : Prop :=
-  ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → XAt r i cura cv n₀ →
+  ∀ n₀ t₀, n₀ ≤ N → (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → XAt r i cura cv n₀ →
     t₀.mode = .run ∧
     ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp n₀ T N ∧
       (∀ q, WordByte p q → Fp q) ∧ (∀ q, InRange p 8 q → Fp q) ∧ (∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q)
@@ -57,7 +57,7 @@ theorem off_foot_park {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 c
     (hN : NoStopBefore r T (m + 1)) (hmN : m ≤ N) :
     FootAt r i m (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q) (fun _ ↦ True) := by
   have hpark := offFrom_park (r := r) hw hR h64
-  obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H n₀ t₀ ht₀ hpark hX
+  obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H n₀ t₀ (Nat.le_trans hm hmN) ht₀ hpark hX
   refine ⟨fun hIS ↦ ?_, fun _ _ _ _ _ ↦ trivial, ?_⟩
   · exact quietAt_anti (fun q hq ↦ Classical.byContradiction fun h' ↦ hq (hB q h'))
       (park_quiet (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP ht₀ hr₀ rfl hpark rfl m hm hst hbk hN hmN hIS)
@@ -416,7 +416,7 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64} {H
       ∀ q, StartK (K i) (tp i) q ∨ Kb i m q → ¬ WorkerFoot p (sp j) (Bo j) (Dw j m) q)
     (hlib : ∀ i m, St i → Hz m → ∀ q, (StartK (K i) (tp i) q ∨ Kb i m q) ∨ DtorsB q →
       ¬ Call.own (r.s (m + 1)).lib q)
-    (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
+    (hD : ∀ i m, St i → Hz m → DtorsOnce r i m) (hmap : ∀ i m, St i → Hz m → DtorsMapped r i (m + 1))
     -- `drain`, the exit, thread 0
     (hdr : ∀ j m, 1 ≤ j → j < T → Hz m → (∃ n t₀, n ≤ m ∧ (r.s n).thr j = some t₀ ∧
       AtDrain k (sp j) p (view t₀.st ((r.s n).view (arch lib Call Spawn) j)) ∧
@@ -454,7 +454,8 @@ theorem pool_feet {r : Run (arch lib Call Spawn)} {k T : Nat} {p : BitVec 64} {H
       ((hFB j hs q hq).elim .inl fun h ↦ .inr (.inl h))) (fun j m _ _ hi ↦ hEo j m hi)
     (fun j m hs hne hIS t ht q hq ↦ .inr (.inr ⟨(hSt j hs).1, (hSt j hs).2, hRs j m hs hne.1 hIS t ht q hq⟩))
     (fun i j m hs hne hji q hq ↦ poolWf_startK hap0 hapW hs hne.1 hji hq)
-    (fun i m hs hne ↦ hlib i m hs hne.1) hD hmap (fun _ h ↦ h) hA ?_ hB
+    (fun i m hs hne ↦ hlib i m hs hne.1) (fun i m hs hne ↦ hD i m hs hne.1) (fun i m hs hne ↦ hmap i m hs hne.1)
+    (fun _ h ↦ h) hA ?_ hB
   · exact fun j m ↦ hall (m + 1) j m (Nat.lt_succ_self m)
   -- `hC`: a thread out of its start and of the phases with their own rely
   intro j m hg hnS hnIn

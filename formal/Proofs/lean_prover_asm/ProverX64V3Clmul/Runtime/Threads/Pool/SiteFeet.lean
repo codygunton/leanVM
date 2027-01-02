@@ -426,7 +426,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (mapF : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
     (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)) b)
     (hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn r j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q)
-    (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
+    (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, n₀ ≤ b → (r.s n₀).thr j = some t₀ →
       ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
       t₀.mode = .run ∧ t₀.tb = (L.tls j).1)
@@ -472,7 +472,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q)
     (hlib : ∀ i m, St i → m < b → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i m q) ∨ DtorsB q →
       ¬ Call.own (r.s (m + 1)).lib q)
-    (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
+    (hD : ∀ i m, St i → m < b → DtorsOnce r i m) (hmap : ∀ i m, St i → m < b → DtorsMapped r i (m + 1))
     -- the site: the layout, the counter (`0` from `a`, the move before it landing thread 0's store of it), the
     -- entries
     (hl : DispLay th X job J R W cell S ctr) (hctr : ctr = L.p + 128#64)

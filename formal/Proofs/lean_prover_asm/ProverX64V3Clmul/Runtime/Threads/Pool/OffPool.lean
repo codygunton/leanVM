@@ -339,8 +339,8 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : 
         ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off 0 T N ∧
         (∀ q, ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off q → Bo q) ∧ cur + 16#64 = cv))
     (refused : RefusedOff k r i (OffFs p sp Bo) Ns) (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q))
-    (park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → XAt r i cura cv n₀ →
-      t₀.mode = .run ∧
+    (park : ∀ n₀ t₀, n₀ ≤ N → (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) →
+      XAt r i cura cv n₀ → t₀.mode = .run ∧
       ∃ rt cur wp off, ParkPool Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off n₀ T N ∧
         ∀ q, ParkWr ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off q → Bo q)
     (hNs : N ≤ Ns) (xF : ∀ q, XB cura cv q → ¬ InRange (wframe sp) 80 q ∧ ¬ WordByte p q)
@@ -367,8 +367,8 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : 
       fun _ h ↦ .inl h, fun q h ↦ (offFp_out q h).imp id (hBo q), hcv⟩
   refused := refused
   buf0 := hb0
-  park n₀ t₀ ht hpk hX := by
-    obtain ⟨hr, rt, cur, wp, off, P, hBo⟩ := park n₀ t₀ ht hpk hX
+  park n₀ t₀ hn ht hpk hX := by
+    obtain ⟨hr, rt, cur, wp, off, P, hBo⟩ := park n₀ t₀ hn ht hpk hX
     exact ⟨hr, rt, cur, wp, off, _, parkHyp_of P, fun _ h ↦ .inl h, fun _ h ↦ .inr (.inl h),
       fun q h ↦ (offFp_out q h).imp id (hBo q)⟩
   xF := xF
@@ -406,7 +406,7 @@ theorem offHyp_poolBo {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 :
       (OffFs p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)) Ns)
     (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨
       PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff q))
-    (park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) →
+    (park : ∀ n₀ t₀, n₀ ≤ N → (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) →
       XAt r i cura (cur + 16#64) n₀ → t₀.mode = .run ∧ t₀.tb = (L.tls i).1 ∧
       ParkPool Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur L.wp (L.tls i).1 L.errnoOff n₀ T N)
     (hNs : N ≤ Ns) (xF : ∀ q, XB cura (cur + 16#64) q → ¬ InRange (wframe sp) 80 q ∧ ¬ WordByte p q)
@@ -419,8 +419,8 @@ theorem offHyp_poolBo {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 :
   offHyp_of hp hlib hsys hsp stops nwP nwF apart frame mapF mapG
     (fun hW0 ↦ (start hW0).imp id fun ⟨hb, w64, x, hx, hx63, h0, P⟩ ↦
       ⟨hb, w64, rt, cur, L.wp, (L.tls i).1, L.errnoOff, x, hx, hx63, h0, P, fun _ h ↦ .inr h, rfl⟩)
-    refused hb0 (fun n₀ t₀ ht hpk hX ↦ by
-      obtain ⟨hr, htb, P⟩ := park n₀ t₀ ht hpk hX
+    refused hb0 (fun n₀ t₀ hn ht hpk hX ↦ by
+      obtain ⟨hr, htb, P⟩ := park n₀ t₀ hn ht hpk hX
       rw [htb]
       exact ⟨hr, rt, cur, L.wp, L.errnoOff, P, fun _ h ↦ .inr h⟩)
     hNs xF xown kx
@@ -429,8 +429,8 @@ theorem offHyp_poolBo {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 :
 theorem parkBack_of_off {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : BitVec 64} {T i N Ns : Nat}
     {Bo F : BitVec 64 → Prop} (H : OffHyp (Call := Call) k r p sp cura q56 cv i Bo F T N Ns) :
     ParkBack k r p sp cura q56 cv T i N :=
-  parkBack_of fun n₀ t₀ ht hpk hX ↦
-    let ⟨hr, rt, cur, wp, off, Fp, HP, _, hG, _⟩ := H.park n₀ t₀ ht hpk hX
+  parkBack_of fun n₀ t₀ hn ht hpk hX ↦
+    let ⟨hr, rt, cur, wp, off, Fp, HP, _, hG, _⟩ := H.park n₀ t₀ hn.le ht hpk hX
     ⟨hr, rt, cur, wp, off, Fp, HP, hG⟩
 
 /-- **What a site's `drain` gives a worker of the pool** (`WorkerHyp`'s site clauses), below the horizon `N`: from each
@@ -497,7 +497,7 @@ theorem off_quiet {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : 
     · exact quietAt_anti (fun q hq ↦ Classical.byContradiction fun h' ↦ hq (hB q h'))
         (ppos_quiet_run HP hx (by omega) h0 hb0 m hm hbk hst hN hmN hIS)
   · have hpark := offFrom_park (r := r) hw hR h64
-    obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H.park n₀ t₀ ht₀ hpark hX
+    obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H.park n₀ t₀ (by omega) ht₀ hpark hX
     exact quietAt_anti (fun q hq ↦ Classical.byContradiction fun h' ↦ hq (hB q h'))
       (park_quiet (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP ht₀ hr₀ rfl hpark rfl m hm hst hbk hN hmN hIS)
 

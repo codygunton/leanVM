@@ -257,7 +257,7 @@ theorem feet_starts {St : Nat → Prop} {NoEnd : Nat → Nat → Prop} {K F : Na
     (hap : ∀ i j m, St i → NoEnd i m → j ≠ i → ∀ q, StartK (K i) (tp i) q ∨ Kb i m q → ¬ Wf j m q)
     (hlib : ∀ i m, St i → NoEnd i m → ∀ q, (StartK (K i) (tp i) q ∨ Kb i m q) ∨ DtorsB q →
       ¬ Call.own (r.s (m + 1)).lib q)
-    (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
+    (hD : ∀ i m, St i → NoEnd i m → DtorsOnce r i m) (hmap : ∀ i m, St i → NoEnd i m → DtorsMapped r i (m + 1))
     (hG : ∀ M, (∀ j m, m < M → FootAt r j m (Wf j m) (Rf j m) ∧ Ex j m) → Gm M)
     (hA : ∀ j M, (∀ m, m < M → In' j m → ¬ IS r j m →
         Rl' j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
@@ -282,7 +282,7 @@ theorem feet_starts {St : Nat → Prop} {NoEnd : Nat → Nat → Prop} {K F : Na
     exact ⟨⟨hf.wr, hRs j m hs.1 hs.2, hf.buf⟩, hEs j m hs.1 hs.2 hi⟩
   · intro i m hg hin hn hmv
     exact ⟨fun hs ↦ startRl_move h0 (hthr i hs.1) hn (fun hw ↦ (hmv hw).1) (hap i · m hs.1 hs.2) (hlib i m hs.1 hs.2)
-      (hD i m hs.1) (hmap i (m + 1) hs.1), fun h' ↦ hB i m hg h' hn hmv⟩
+      (hD i m hs.1 hs.2) (hmap i m hs.1 hs.2), fun h' ↦ hB i m hg h' hn hmv⟩
 
 end
 

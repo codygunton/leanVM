@@ -418,7 +418,7 @@ path's writes in `Bo`; the count's base and `CURRENT` there are the words (`XAtL
 footprints only below `N`. -/
 theorem offPark_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp0 : BitVec 64}
     {Bo : BitVec 64 → Prop} {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt i num N sp0 Wf)
-    (hpk : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
+    (hpk : ∀ n₀ t₀, n₀ ≤ N → (r.s n₀).thr i = some t₀ →
       ParkAt k (sp0 - 376#64) L.p (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
         t₀.st (Vw r i n₀) →
       t₀.mode = .run ∧ t₀.tb = (L.tls i).1)
@@ -426,8 +426,8 @@ theorem offPark_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N : Nat} {sp
       BitVec.ofNat 64 (3 * num), 0#64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff q → Bo q) :
     OffPark (Call := Call) k r L.p (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * num)) (L.record i + 16#64) i Bo L.T N := by
-  intro n₀ t₀ ht hpark hX
-  obtain ⟨hr, htb⟩ := hpk n₀ t₀ ht hpark
+  intro n₀ t₀ hn ht hpark hX
+  obtain ⟨hr, htb⟩ := hpk n₀ t₀ hn ht hpark
   obtain ⟨hcnt, hc0⟩ := XAtL.park hX
   rw [htb]
   exact ⟨hr, rt, L.record i, L.wp, L.errnoOff, _, parkHyp_of (P.pool _ hcnt hc0),
@@ -482,7 +482,7 @@ theorem offHyp_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N Ns : Nat} {
     (start : OffStartL k r L rt i num sp0 Bo Ns)
     (refused : RefusedOff k r i (OffFs L.p (sp0 - 376#64) Bo) Ns)
     (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe (sp0 - 376#64)) 80 q ∨ Bo q))
-    (hpk : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
+    (hpk : ∀ n₀ t₀, n₀ ≤ N → (r.s n₀).thr i = some t₀ →
       ParkAt k (sp0 - 376#64) L.p (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
         t₀.st (Vw r i n₀) →
       t₀.mode = .run ∧ t₀.tb = (L.tls i).1)
@@ -499,8 +499,8 @@ theorem offHyp_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N Ns : Nat} {
       fun ⟨h66, w64, x, hx, hx63, h0, hcnt, hc0⟩ ↦
       ⟨h66, w64, rt, L.record i, L.wp, (L.tls i).1, L.errnoOff, x, hx, hx63, h0, P.pool w64 hcnt hc0,
         fun q h ↦ hBo q h, rfl⟩)
-    refused hb0 (fun n₀ t₀ ht hpark hX ↦ by
-      obtain ⟨hr, htb⟩ := hpk n₀ t₀ ht hpark
+    refused hb0 (fun n₀ t₀ hn ht hpark hX ↦ by
+      obtain ⟨hr, htb⟩ := hpk n₀ t₀ hn ht hpark
       obtain ⟨hcnt, hc0⟩ := XAtL.park hX
       rw [htb]
       exact ⟨hr, rt, L.record i, L.wp, L.errnoOff, P.pool _ hcnt hc0, fun q h ↦ hBo q h⟩) hNs xF P.xown P.kx

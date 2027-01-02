@@ -2560,7 +2560,8 @@ structure OffHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv : B
       (∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q) ∧ cur + 16#64 = cv)
   refused : RefusedOff k r i F Ns
   buf0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q)
-  park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → XAt r i cura cv n₀ →
+  park : ∀ n₀ t₀, n₀ ≤ N → (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) →
+    XAt r i cura cv n₀ →
     t₀.mode = .run ∧
     ∃ rt cur wp off Fp, ParkHyp Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off Fp n₀ T N ∧
       (∀ q, WordByte p q → Fp q) ∧ (∀ q, InRange p 8 q → Fp q) ∧ (∀ q, ¬ Fp q → InRange (wframe sp) 80 q ∨ Bo q)
@@ -2606,7 +2607,7 @@ theorem worker_off {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv :
       obtain ⟨hn, hc⟩ := ppos_back_words HP hx (by omega) h0 hb0 m hm hbk hst hN hmN hb
       exact ⟨t', ht', hr', hsp', h14, hR', h66, xat_of hcv hc hn hx hx63⟩
   · have hpark := offFrom_park (r := r) hw hR h64
-    obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, hW, hG, -⟩ := H.park n₀ t₀ ht₀ hpark hX
+    obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, hW, hG, -⟩ := H.park n₀ t₀ (by omega) ht₀ hpark hX
     obtain ⟨hq, hB⟩ := worker_off_park (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP hW hG ht₀ hr₀ rfl hpark rfl
       m hm hbk hst hN hmN
     refine ⟨hq, fun hb ↦ ?_⟩
@@ -2634,7 +2635,7 @@ theorem off_foot {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : B
         (by have := H.hNs; omega)
     · exact ppos_buf HP hx (by omega) hB h0 hb0 H.buf0 m (Nat.zero_le _) hbk hst hN hmN
   · have hpark := offFrom_park (r := r) hw hR h64
-    obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H.park n₀ t₀ ht₀ hpark hX
+    obtain ⟨hr₀, rt, cur, wp, off, Fp, HP, -, -, hB⟩ := H.park n₀ t₀ (by omega) ht₀ hpark hX
     exact park_buf (f := ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩) HP hB ht₀ hr₀ rfl hpark rfl hb0 m hm hbk hst hN
       hmN
 

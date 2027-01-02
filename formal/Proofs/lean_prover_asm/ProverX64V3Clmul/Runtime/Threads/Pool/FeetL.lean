@@ -111,7 +111,7 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
     (mapF : ∀ j m, 1 ≤ j → j < L.T → m ≤ N → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
     (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)) N)
     (hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn r j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q)
-    (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
+    (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, n₀ ≤ N → (r.s n₀).thr j = some t₀ →
       ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
       t₀.mode = .run ∧ t₀.tb = (L.tls j).1)
@@ -155,7 +155,7 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
       InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q)
     (hlib : ∀ i m, St i → Hz m → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i m q) ∨ DtorsB q →
       ¬ Call.own (r.s (m + 1)).lib q)
-    (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
+    (hD : ∀ i m, St i → Hz m → DtorsOnce r i m) (hmap : ∀ i m, St i → Hz m → DtorsMapped r i (m + 1))
     -- `drain`, the exit, thread 0
     (hdr : ∀ j m, 1 ≤ j → j < L.T → Hz m → (∃ n t₀, n ≤ m ∧ (r.s n).thr j = some t₀ ∧
       AtDrain k (sp0 j - 376#64) L.p (view t₀.st ((r.s n).view (arch lib Call Spawn) j)) ∧
@@ -221,7 +221,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) j (Bo j) (OffFs L.p (sp0 j - 376#64) (Bo j)) L.T M Ns :=
     fun M hg hM j hj hjT _ hNs hNsN hs ↦ offHyp_at (hPF M hg hM j hj hjT)
       (fun m h ↦ mapF j m hj hjT (by omega)) (fun m h ↦ hmapG j m hj hjT (by omega)) hs
-      ((refused j hj hjT).mono hNsN) ((hb0e j hj hjT).mono offFs_out) (hpk j hj hjT) (hBo j hj hjT) hNs (xF j hj hjT)
+      ((refused j hj hjT).mono hNsN) ((hb0e j hj hjT).mono offFs_out)
+      (fun n₀ t₀ hn ↦ hpk j hj hjT n₀ t₀ (by omega)) (hBo j hj hjT) hNs (xF j hj hjT)
   -- where a worker not at a walked place at moment 0 is, up to `m + 1`: in its start, its statement from `StartIn`
   -- with its rely up to `m` from the footprints below `m + 1` (`startRl_move`); else on the parking path
   have hS1 : ∀ m, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex (m + 1) →
@@ -235,7 +236,7 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
       exact startRl_move (Wf := PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0) (Rf := PoolRd Hz L.T Ro R0) h0
         (hthr j hs) hn
         (fun _ ↦ (hg _ k' (by omega)).1) (fun _ hw _ hq ↦ poolWf_startK hap0 hapW hs hNk hw hq) (hlib j k' hs hNk)
-        (hD j k' hs) (hmap j (k' + 1) hs)
+        (hD j k' hs hNk) (hmap j k' hs hNk)
     · exact .inr (hPS0 j hj hjT hs hW0)
   -- each worker's `OffHyp` and `WorkerHyp` at the horizon `m + 1`, `drain`'s clauses there given
   have hH1 : ∀ m, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex (m + 1) → (∀ m' < m + 1, Hz m') →
@@ -319,7 +320,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
       exact fun M hg hM j hj hjT hs ↦
         ⟨_, hH M hg (hzb _ hM) j hj hjT (M + 1) (Nat.le_succ M) (hHzN M hM) fun hW0 ↦ .inr (hPS0 j hj hjT hs hW0)⟩
     · -- `hPk`: `offPark_at` at the horizon `M`
-      exact fun M hg hM j hj hjT ↦ offPark_at (hPF M hg (hzb _ hM) j hj hjT) (hpk j hj hjT) (hBo j hj hjT)
+      exact fun M hg hM j hj hjT ↦ offPark_at (hPF M hg (hzb _ hM) j hj hjT)
+        (fun n₀ t₀ hn ↦ hpk j hj hjT n₀ t₀ (Nat.le_trans hn (hHzN M hM).le)) (hBo j hj hjT)
   have hgAll : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M :=
     fun _ j m _ ↦ htab j m
   have hJ : ∀ M, Hz M → JoinsUpTo r L.p L.T M := fun M hM ↦ hFJ M (hgAll M) hM

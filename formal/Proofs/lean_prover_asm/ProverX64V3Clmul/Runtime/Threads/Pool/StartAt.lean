@@ -194,7 +194,7 @@ second case) with its words (`XAtL`), running with its block (`hpk`), its `ParkH
 `b` (`ParkFeet.pool`, `parkHyp_of`), the count there its base with room 3 (`XAt`), then `parkStart0_after`. -/
 theorem parkStart0_of_park {b n₀ : Nat} (P : ParkFeet Call k r L rt i num b sp0 Wf) (hN : NoStopBefore r L.T b)
     (hi : 1 ≤ i) (hnb : n₀ ≤ b) (hbk : ∀ m', n₀ < m' → m' ≤ b → ¬ Back k r i m')
-    (hpk : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
+    (hpk : ∀ n₀ t₀, n₀ ≤ b → (r.s n₀).thr i = some t₀ →
       ParkAt k (sp0 - 376#64) L.p (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
         t₀.st (Vw r i n₀) →
       t₀.mode = .run ∧ t₀.tb = (L.tls i).1)
@@ -204,7 +204,7 @@ theorem parkStart0_of_park {b n₀ : Nat} (P : ParkFeet Call k r L rt i num b sp
     (h64 : W64 (sp0 - 376#64) t₀.st (Vw r i n₀)) (hX : XAtL r L i n₀) :
     ParkStart0 k (r.after b) L rt i num sp0 := by
   have hpark := offFrom_park (r := r) hw hR h64
-  obtain ⟨hr₀, htb⟩ := hpk n₀ t₀ ht₀ hpark
+  obtain ⟨hr₀, htb⟩ := hpk n₀ t₀ hnb ht₀ hpark
   obtain ⟨hcnt, hc0⟩ := XAtL.park hX
   have H := parkHyp_of (P.pool (reg t₀.st.data .r13) hcnt hc0)
   obtain ⟨x, hx, -, h0, hc, hb0⟩ := park_start H ht₀ hr₀ htb hpark rfl fun m hm ↦ hN m (by omega)
@@ -255,7 +255,7 @@ theorem winStart_out {sp0 : Nat → BitVec 64} {num : Nat → Nat} {Bo K : Nat �
     (hP : PoolAt r L.p L.T b) (hcw : CW r L.p L.T b) (hN1 : NoStopBefore r L.T (b + 1))
     (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j b)
     (hPF : ∀ j, 1 ≤ j → j < L.T → ParkFeet Call k r L rt j (num j) b (sp0 j) Wf)
-    (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
+    (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, n₀ ≤ b → (r.s n₀).thr j = some t₀ →
       ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
       t₀.mode = .run ∧ t₀.tb = (L.tls j).1)
