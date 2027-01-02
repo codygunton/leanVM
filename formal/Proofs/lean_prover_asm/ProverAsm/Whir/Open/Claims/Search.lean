@@ -119,7 +119,7 @@ theorem testz : ∀ x : Fin 2, CmpOp.eq.apply .W8 (BinOp.and.apply .W8 (UnOp.app
 /-! ## The search on the model -/
 
 /-- Pattern `j` is the first with the factors `low`. -/
-def FirstAt (ps : List Pattern) (low : List Factor) (j : Nat) : Prop := ∃ h : j < ps.length, ps[j].factors = low ∧ ∀ j' (h' : j' < j), ps[j'].factors ≠ low
+@[expose] def FirstAt (ps : List Pattern) (low : List Factor) (j : Nat) : Prop := ∃ h : j < ps.length, ps[j].factors = low ∧ ∀ j' (h' : j' < j), ps[j'].factors ≠ low
 
 theorem find_first {ps : List Pattern} {low : List Factor} {j : Nat} (h : FirstAt ps low j) : ps.findIdx? (·.factors == low) = some j := by
   obtain ⟨h1, h2, h3⟩ := h
@@ -204,7 +204,7 @@ theorem elem_inj {q : BitVec 64} {j n : Nat} (h : 120 * n < 2 ^ 64) (hj : j ≤ 
   omega
 
 /-- The end of the search, at directive `2777` or `2785`. -/
-def Found (k : Nat) (a : OpenArgs) (i : Nat) (q : BitVec 64) (z : MachineState) : Prop :=
+@[expose] def Found (k : Nat) (a : OpenArgs) (i : Nat) (q : BitVec 64) (z : MachineState) : Prop :=
   (z.pc = Host.addrOf (k + 2785) ∧ ∀ j (h : j < (pats a i).length), (pats a i)[j].factors ≠ lowF a i) ∨
     (z.pc = Host.addrOf (k + 2777) ∧ ∃ j, FirstAt (pats a i) (lowF a i) j ∧ reg z.data .r14 = off q (120 * j))
 
