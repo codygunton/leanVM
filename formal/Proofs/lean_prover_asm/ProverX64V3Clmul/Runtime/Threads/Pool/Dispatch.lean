@@ -63,8 +63,8 @@ theorem entry_rd (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc,
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {j n : Nat} {x : MachineData} {cell : BitVec 64} {wk : Nat} {F : BitVec 64 → Prop}
     (sh : Shape T job Inv J R eff W) (hrun : SeqOffLib.Claims lib rt S T job cell Inv J eff W (fun _ ↦ R) stop)
-    (E : SiteEntry r j n x job Inv J R cell S wk T F) (hg : ∀ k, siteLg Call x job J R cell S (r.s k).lib) {M : Nat}
-    (hnM : n ≤ M)
+    (E : SiteEntry r j n x job Inv J R cell S wk T F) {M : Nat} (hnM : n ≤ M)
+    (hg : ∀ k, k ≤ M → siteLg Call x job J R cell S (r.s k).lib)
     (hk : ∀ m, n ≤ m → m < M → ¬ IS r j m →
       Lift.Keeps (KC r j n x job R W cell S wk m)
         ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) ∧
@@ -74,7 +74,7 @@ theorem entry_rd (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc,
     SafeRd r j n (F := F) x job (SiteJ Inv J cell wk x S) Stp (siteW x W S wk) (siteRd x R W S wk) M := by
   obtain ⟨t, ht, hr, hat⟩ := E.thr
   exact site_drain_rd (tb := t.tb) sh hrun hC0 hA hlibM hsp hp hlib E.g hT hT4 hroom E.ha E.hsc E.hx E.hal E.hs
-    E.fFr E.fCtr hst hNM E.hf E.htop E.hjob E.hdf htn E.hta E.hsl E.hJ hsys hspL r hg j n M hnM
+    E.fFr E.fCtr hst hNM E.hf E.htop E.hjob E.hdf htn E.hta E.hsl E.hJ hsys hspL r j n M hnM hg
     (fun m h1 h2 hIS _ ↦ relyR_of_keeps (hk m h1 h2 hIS).1 (hrest m h1 h2 hIS))
     (fun m₀ v b w hn hx hwb m h1 h2 hIS _ ↦
       relyC_of_keeps (hk m (by omega) h2 hIS).1 (hrest m (by omega) h2 hIS) hn h1 hx hwb)
@@ -150,11 +150,11 @@ theorem not_joined_of_wait {p : BitVec 64} {T i b : Nat} (hi : 1 ≤ i) (hT : i 
 to the window's end `b` with `F` the pool's two words, and not joined at `b` (`not_joined_of_wait`). While `drain`
 runs its steps are quiet on the words, so the worker would stay joined (`joinedH_stays`) through `b`. -/
 theorem ended_before {p : BitVec 64} {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMem → Prop}
-    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} (hlw : WordsOff r p i) (hnb : n ≤ b) (hjn : JoinedH r p i n)
+    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} (hlw : WordsOff r p i b) (hnb : n ≤ b) (hjn : JoinedH r p i n)
     (hsafe : SafeRd r i n (F := WordByte p) x job J' Stp Wc Rdc b) (hout : ¬ JoinedH r p i b) :
     ∃ n', n ≤ n' ∧ n' < b ∧ Ended r i x Stp n' := by
   have hstay : Lift.Quiet r i (WordByte p) n b → JoinedH r p i b := fun hq ↦ by
-    have h := joinedH_stays hlw hjn (b - n) (by rwa [Nat.add_sub_cancel' hnb])
+    have h := joinedH_stays hlw hjn (b - n) (by omega) (by rwa [Nat.add_sub_cancel' hnb])
     rwa [Nat.add_sub_cancel' hnb] at h
   rcases hsafe with ⟨⟨hq, -⟩, -⟩ | ⟨n', h1, h2, hq, -, -, -, -, t', ht', hr', hend⟩
   · exact absurd (hstay hq) hout

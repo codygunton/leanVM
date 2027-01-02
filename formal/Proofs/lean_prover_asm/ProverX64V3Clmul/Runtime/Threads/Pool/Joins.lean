@@ -54,16 +54,17 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 def GenMoves (r : Run (arch lib Call Spawn)) (p : BitVec 64) (s : Nat) : Prop :=
   (wordsAt (r.s (s + 1)).mem p).gen ≠ (wordsAt (r.s s).mem p).gen
 
-/-- **The sites' premise on the generation and the entry word** (OPEN, the sites' obligation):
+/-- **The sites' premise on the generation and the entry word** (OPEN, the sites' obligation), at the moves below
+the horizon `N` (a site's window: after it thread 0 runs other code):
 - `once`: between two moves of the generation the entry word was closed: only thread 0 moves it, by the bump of an
   opening, after the opening's `0` landed on the entry word and before its close;
 - `entry0`: thread 0's own steps change the entry word only to a closed one (its close; the opening's store of `0`
   is buffered and lands by a flush);
 - `start`: an entry word open at the start is `0`. -/
-structure GenSite (r : Run (arch lib Call Spawn)) (p : BitVec 64) : Prop where
-  once : ∀ s s', s < s' → GenMoves r p s → GenMoves r p s' →
+structure GenSite (r : Run (arch lib Call Spawn)) (p : BitVec 64) (N : Nat) : Prop where
+  once : ∀ s s', s < s' → s' < N → GenMoves r p s → GenMoves r p s' →
     ∃ c, s < c ∧ c ≤ s' ∧ Closed (wordsAt (r.s c).mem p).entry
-  entry0 : ∀ s, r.who s = 0 → Step (arch lib Call Spawn) 0 (r.s s) (r.s (s + 1)) →
+  entry0 : ∀ s, s < N → r.who s = 0 → Step (arch lib Call Spawn) 0 (r.s s) (r.s (s + 1)) →
     (wordsAt (r.s (s + 1)).mem p).entry ≠ (wordsAt (r.s s).mem p).entry → Closed (wordsAt (r.s (s + 1)).mem p).entry
   start : ¬ Closed (wordsAt (r.s 0).mem p).entry → (wordsAt (r.s 0).mem p).entry = 0
 
@@ -426,8 +427,9 @@ theorem quietW {F : BitVec 64 → Prop} (hF : ∀ q, FG p q → F q) {m : Nat} (
 
 include W in
 /-- A step quiet on the words is no join. -/
-theorem not_joins {m : Nat} (hq : IS r i m → Lift.QuietAt r i (WordByte p) m) : ¬ JoinsAt r p i m :=
-  fun ⟨hIS, hne⟩ ↦ hne (wordsSame_of_quietAt hIS.2 (hq hIS) (W.lw (m + 1))).1
+theorem not_joins {m : Nat} (hq : IS r i m → Lift.QuietAt r i (WordByte p) m) (hmN : m + 1 ≤ N) :
+    ¬ JoinsAt r p i m :=
+  fun ⟨hIS, hne⟩ ↦ hne (wordsSame_of_quietAt hIS.2 (hq hIS) (W.lw (m + 1) · hmN)).1
 
 /-- A generation load with no store to the generation buffered reads the generation in memory. -/
 theorem read_gen {m : Nat} (hb : BufIn r i m (fun q ↦ ¬ GenByte p q))
@@ -469,25 +471,25 @@ theorem ready_w {m : Nat} (ham : a < m) {f : Bool} {t : Thr MachineState} (ht : 
     (hr : t.mode = .run) {j : Nat} (hw : WReg k sp p j t.st)
     (he : WAt k sp p j (view t.st ((r.s m).view (arch lib Call Spawn) i)) →
       Eventually (WAcc sp) (JCut k sp p cura q56 g f) (view t.st ((r.s m).view (arch lib Call Spawn) i)))
-    (hb : BufIn r i m (fun q ↦ ¬ GenByte p q)) (hx : XAt r i cura cv m) :
+    (hb : BufIn r i m (fun q ↦ ¬ GenByte p q)) (hx : XAt r i cura cv m) (hmN : m ≤ N) :
     JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 cv g i a m (jrank f) :=
   ready_cut (s := view t.st ((r.s m).view (arch lib Call Spawn) i)) ham ht hr ⟨rfl, rw_refl _⟩
-    (wsegG hlib hnw W (he (wat_of_wreg hw (W.mapF m)))) hb hx
+    (wsegG hlib hnw W (he (wat_of_wreg hw (W.mapF m hmN)))) hb hx
 
 /-- **Ready in `drain`**: ended at `m` (back at the exit, R12 and the fixed registers kept, or at a stop entry), or
 still in it. -/
-theorem ready_drainJ (hlw : WordsOff r p i) {m n : Nat} {d : Bool} {t₀ : Thr MachineState} (hnm : n ≤ m)
+theorem ready_drainJ (hlw : WordsOff r p i N) {m n : Nat} {d : Bool} {t₀ : Thr MachineState} (hnm : n ≤ m)
     (ht₀ : (r.s n).thr i = some t₀) (hr₀ : t₀.mode = .run)
     (hd : AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)))
     (har : FirstArr k r p sp cura q56 i n) (h12 : d = true → reg t₀.st.data .r12 = g) (hjn : JoinedH r p i n)
     (hbn : BufIn r i n (InRange (wframe sp) 80)) (hq : Lift.Quiet r i (WordByte p) n m)
     (hne : ∀ n', n ≤ n' → n' < m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop n')
     (hR₀ : WRegs sp cura q56 t₀.st ((r.s n).view (arch lib Call Spawn) i))
-    (hW : FWords sp cura q56 ((r.s m).view (arch lib Call Spawn) i)) (hx : XAt r i cura cv m) :
+    (hW : FWords sp cura q56 ((r.s m).view (arch lib Call Spawn) i)) (hx : XAt r i cura cv m) (hmN : m ≤ N) :
     ∃ ph, JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 cv g i a m ph ∧ drank d ≤ ph := by
   by_cases hE : Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data AtStop m
   · obtain ⟨t, ht, hr, ⟨hpc, hrsp, hcs, hdf⟩ | hst⟩ := hE
-    · have hJ := joinedH_stays hlw hjn (m - n) (by rwa [Nat.add_sub_cancel' hnm])
+    · have hJ := joinedH_stays hlw hjn (m - n) (by omega) (by rwa [Nat.add_sub_cancel' hnm])
       rw [Nat.add_sub_cancel' hnm] at hJ
       refine ⟨_, .ret d t ht hr ⟨hpc.trans hd.2.1, ?_, (hcs .r14 rfl).trans hd.2.2.2.2.1⟩
         ⟨(hcs .rbx rfl).trans hR₀.1, (hcs .rbp rfl).trans hR₀.2.1, hdf, hW.1, hW.2⟩ hJ
@@ -508,15 +510,16 @@ theorem ready_intoJ {m sj : Nat} {d : Bool} {t : Thr MachineState} {s : MachineS
     (he : Eventually (StepAt lib Call Spawn t.tb (fun q ↦ ¬ InRange (wframe sp) 80 q) (RW sp) (fun _ ↦ True))
       (DrainR k sp p cura q56 (r12At r i sj) true) s) (hb : BufIn r i m (InRange (wframe sp) 80))
     (hj : JoinedH r p i m) (hx : XAt r i cura cv m) (har : Arr r i m) (hdg : d = true → r12At r i sj = g)
-    (hsj : sj < m) (hjs : JoinsAt r p i sj) (hno : ∀ l, sj < l → l < m → ¬ EntArr k r p sp cura q56 i sj l) :
+    (hsj : sj < m) (hjs : JoinsAt r p i sj) (hno : ∀ l, sj < l → l < m → ¬ EntArr k r p sp cura q56 i sj l)
+    (hmN : m ≤ N) :
     ∃ ph, JPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 cv g i a m ph ∧ drank d ≤ ph := by
   rcases arrive_or ht har hsj hjs hno with ⟨hd, hR, e12, hfa⟩ | ⟨hE, hno'⟩
   · exact ready_drainJ W.lw (Nat.le_refl _) ht hr hd hfa (fun h ↦ e12.trans (hdg h)) hj hb DrainWalk.quiet_nil
-      (fun _ h1 h2 ↦ absurd h2 (by omega)) hR ⟨hR.2.2.2.1, hR.2.2.2.2⟩ hx
+      (fun _ h1 h2 ↦ absurd h2 (by omega)) hR ⟨hR.2.2.2.1, hR.2.2.2.2⟩ hx hmN
   · cases he with
     | step _ mid hs hrest =>
       exact ⟨_, .into d t s mid sj ht hr hat hs hrest hb hj hx hdg hsj hjs hno', Nat.le_refl _⟩
-    | done _ hQ => exact absurd (drainR_of_at hat hQ (W.mapF m)) hE
+    | done _ hQ => exact absurd (drainR_of_at hat hQ (W.mapF m hmN)) hE
 
 /-- A load's step within equality on the view leaves the view and keeps `WRegs` and `W64` (R13 kept). -/
 theorem regs_load {m : Nat} {t : Thr MachineState} {l : MachineState} {m₁ : MachineData}
@@ -538,7 +541,7 @@ include hsys hsp hp hlib hnw W in
 /-- **A worker's step from where it stands after its join at `a`**: it stands somewhere after it, of a rank no lower;
 and if the step is a join, the rank was `1` and is at least `2` after it. -/
 theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205)))
-    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
+    (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) (hpark : ParkBack k r p sp cura q56 cv T i N) {m ph : Nat} (ham : a < m)
     (hpool : ∀ m' ≤ m, PoolAt r p T m') (hns : ∀ n₀ ≤ m, ¬ StopAt r i n₀) (hN : NoStopBefore r T (m + 1))
     (hmN : m < N)
@@ -549,14 +552,14 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
   have fg : ∀ q, FG p q → FGX p cura cv q := fun _ h ↦ .inl h
   -- the words after the worker's step quiet on `FGX`, or after another's move
   have xq : XAt r i cura cv m → Lift.QuietAt r i (FGX p cura cv) m → XAt r i cura cv (m + 1) :=
-    fun hx hq ↦ hx.quiet hq (fun _ h ↦ .inr h) (W.xown (m + 1))
+    fun hx hq ↦ hx.quiet hq (fun _ h ↦ .inr h) (W.xown (m + 1) · hmN)
   have xo : XAt r i cura cv m → ¬ IS r i m → XAt r i cura cv (m + 1) := fun hx hIS ↦ hx.keep (W.kx m hN hmN hIS)
   cases h with
   | free f t s mid ht hr hat hs hrest hb hx =>
     by_cases hIS : IS r i m
     · obtain ⟨hq, l, m₁, hl, hm₁, hat', -⟩ := stepAt_run hsys hsp ht hr hat hs hIS
       exact ⟨_, ready_cut (by omega) hl hr hat' (hrest _ hm₁) (bufG_next fg hb fun _ ↦ hq) (xq hx hq),
-        Nat.le_refl _, fun hj ↦ absurd hj (not_joins W fun _ ↦ quietW fg hq)⟩
+        Nat.le_refl _, fun hj ↦ absurd hj (not_joins W (fun _ ↦ quietW fg hq) hmN)⟩
     · have ht' := (Lift.not_step_keeps r hIS).2 t ht hr
       exact ⟨_, .free f t s mid ht' hr
         (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (W.frame m hN hmN hIS)) hs hrest
@@ -564,7 +567,7 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
   | load f t j ht hr hj hw hR h64 h13 hb hx =>
     by_cases hIS : IS r i m
     · have hs := genJ_at (lib := lib) (Call := Call) (Spawn := Spawn) (tb := t.tb) (F := FGX p cura cv) hp hlib hnw
-        hj hw (W.mapG m)
+        hj hw (W.mapG m hmN.le)
       have hat : At (fun d₁ d₂ ↦ d₂ = d₁) t ((r.s m).view (arch lib Call Spawn) i)
           (view t.st ((r.s m).view (arch lib Call Spawn) i)) := ⟨rfl, rfl⟩
       obtain ⟨hq, l, m₁, hl, ⟨hw', hmem, h13', h12', hdf, hbx, hbp⟩, hat', hrg⟩ := stepAt_run hsys hsp ht hr hat hs hIS
@@ -577,8 +580,8 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         show l.data.regs.get64 .r13 = _; rw [hrg]; exact h13'
       obtain ⟨hR', h64'⟩ := regs_load hat' hrg hmem hdf hbx hbp h13' hR
       have hb' := bufG_next fg hb fun _ ↦ hq
-      refine ⟨_, ready_w hlib hnw W (by omega) hl hr hwl ?_ hb' (xq hx hq), Nat.le_refl _,
-        fun hj' ↦ absurd hj' (not_joins W fun _ ↦ quietW fg hq)⟩
+      refine ⟨_, ready_w hlib hnw W (by omega) hl hr hwl ?_ hb' (xq hx hq) hmN, Nat.le_refl _,
+        fun hj' ↦ absurd hj' (not_joins W (fun _ ↦ quietW fg hq) hmN)⟩
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl
       · exact fun hu ↦ cutJ64 hp W.nwF hu hR' (h64' (h64 rfl)) e12 fun hf ↦ e13.trans (h13 hf)
@@ -590,7 +593,7 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
   | entry t ht hr hw hR h12 hne hb hx =>
     by_cases hIS : IS r i m
     · have hs := entryJ_at (lib := lib) (Call := Call) (Spawn := Spawn) (tb := t.tb) (F := FGX p cura cv) hp hlib
-        hnw hw (W.mapE m)
+        hnw hw (W.mapE m hmN.le)
       have hat : At (fun d₁ d₂ ↦ d₂ = d₁) t ((r.s m).view (arch lib Call Spawn) i)
           (view t.st ((r.s m).view (arch lib Call Spawn) i)) := ⟨rfl, rfl⟩
       obtain ⟨hq, l, m₁, hl, ⟨hw', hmem, h13', h12', hdf, hbx, hbp⟩, hat', hrg⟩ := stepAt_run hsys hsp ht hr hat hs hIS
@@ -604,21 +607,21 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
       have hR' := (regs_load hat' hrg hmem hdf hbx hbp h13' hR).1
       exact ⟨_, ready_w hlib hnw W (by omega) hl hr hwl
         (fun hu ↦ cutJ196 hp W.nwF hu hR' (e12.trans h12) fun h ↦ hne (e12.symm.trans (h.trans e13)))
-        (bufG_next fg hb fun _ ↦ hq) (xq hx hq),
-        Nat.le_refl _, fun hj' ↦ absurd hj' (not_joins W fun _ ↦ quietW fg hq)⟩
+        (bufG_next fg hb fun _ ↦ hq) (xq hx hq) hmN,
+        Nat.le_refl _, fun hj' ↦ absurd hj' (not_joins W (fun _ ↦ quietW fg hq) hmN)⟩
     · exact ⟨_, .entry t ((Lift.not_step_keeps r hIS).2 t ht hr) hr hw
         (wregs_move (W.frame m hN hmN hIS) rfl rfl rfl hR) h12 hne
         (bufG_next fg hb fun h ↦ absurd h hIS) (xo hx hIS), Nat.le_refl _, fun hj' ↦ absurd hj'.1 hIS⟩
   | join t ht hr hw hcx hR h12 hne hx =>
     by_cases hIS : IS r i m
     · obtain ⟨-, l, hl, hpc', hrg, hcase⟩ :=
-        join_step hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m) hcx hIS.2
-      obtain ⟨hbe, l', hl', hdf, hso⟩ := join_frame hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m) hIS.2
+        join_step hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m hmN.le) hcx hIS.2
+      obtain ⟨hbe, l', hl', hdf, hso⟩ := join_frame hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m hmN.le) hIS.2
       have hll : l' = l := congrArg Thr.st (Option.some.inj (hl'.symm.trans hl))
       subst hll
       have hwl : WReg k sp p 202 l' :=
         ⟨hpc', (hrg .rsp (by decide)).trans hw.2.1, (hrg .r14 (by decide)).trans hw.2.2⟩
-      have hu := wat_of_wreg hwl (W.mapF (m + 1))
+      have hu := wat_of_wreg hwl (W.mapF (m + 1) hmN)
       have hat : At (RW sp) { t with st := l' } ((r.s (m + 1)).view (arch lib Call Spawn) i)
           (view l' ((r.s (m + 1)).view (arch lib Call Spawn) i)) := ⟨rfl, rw_refl _⟩
       have h0 := direct_empty hsp ht hr (by rw [hw.1]; exact hl201)
@@ -638,12 +641,13 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
           (tb := t.tb) hlib (into202 hp W.nwF hu hR' hz))
         rw [f12] at hwk
         obtain ⟨ph', hJ, hle⟩ := ready_intoJ (d := true) W hl hr hat hwk hb (joinedH_join hIS he) hx' ⟨m, rfl, hIS⟩
-          (fun _ ↦ (r12At_of ht).trans h12) (Nat.lt_succ_self m) ⟨hIS, by omega⟩ fun _ h1 h2 ↦ absurd h2 (by omega)
+          (fun _ ↦ (r12At_of ht).trans h12) (Nat.lt_succ_self m) ⟨hIS, by omega⟩ (fun _ h1 h2 ↦ absurd h2 (by omega))
+          hmN
         exact ⟨ph', hJ, by simp only [drank] at hle; omega, fun _ ↦ ⟨rfl, by simp only [drank] at hle; omega⟩⟩
       · have hnj : ¬ JoinsAt r p i m := fun ⟨_, hne'⟩ ↦ hne' (by simp only [wordsAt, hmem])
         have hb : BufIn r i (m + 1) (fun q ↦ ¬ GenByte p q) := by intro e he; rw [h0] at he; cases he
         exact ⟨_, ready_w hlib hnw W (by omega) hl hr hwl (fun hu ↦ cutJ202 hp W.nwF hu hR' hz e12
-          fun h ↦ hne ((hrg .r12 (by decide)).symm.trans (h.trans (hrg .r13 (by decide))))) hb hx', Nat.le_refl _,
+          fun h ↦ hne ((hrg .r12 (by decide)).symm.trans (h.trans (hrg .r13 (by decide))))) hb hx' hmN, Nat.le_refl _,
           fun h ↦ absurd h hnj⟩
     · exact ⟨_, .join t ((Lift.not_step_keeps r hIS).2 t ht hr) hr hw hcx
         (wregs_move (W.frame m hN hmN hIS) rfl rfl rfl hR) h12 hne (xo hx hIS), Nat.le_refl _,
@@ -656,9 +660,10 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
       have hb' : BufIn r i (m + 1) (InRange (wframe sp) 80) := bufIn_next hb fun _ e he ↦
         (hqf.2 e he).imp id fun h y hy ↦ Classical.byContradiction (h y hy)
       obtain ⟨ph', hJ, hle⟩ := ready_intoJ W hl hr hat' (hrest _ hm₁) hb'
-        (by rw [joinedH_quiet W.lw hIS hq]; exact hj) (hx.quiet hqf (fun q h ↦ (W.xF q h).1) (W.xown (m + 1)))
-        ⟨m, rfl, hIS⟩ hdg (by omega) hjs fun l h1 h2 ↦ hno l h1 (by omega)
-      exact ⟨ph', hJ, hle, fun hj' ↦ absurd hj' (not_joins W fun _ ↦ hq)⟩
+        (by rw [joinedH_quiet W.lw hIS hq hmN]; exact hj)
+        (hx.quiet hqf (fun q h ↦ (W.xF q h).1) (W.xown (m + 1) · hmN))
+        ⟨m, rfl, hIS⟩ hdg (by omega) hjs (fun l h1 h2 ↦ hno l h1 (by omega)) hmN
+      exact ⟨ph', hJ, hle, fun hj' ↦ absurd hj' (not_joins W (fun _ ↦ hq) hmN)⟩
     · have ht' := (Lift.not_step_keeps r hIS).2 t ht hr
       exact ⟨_, .into d t s mid sj ht' hr
         (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (W.frame m hN hmN hIS)) hs hrest
@@ -686,13 +691,13 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
       · exact hx.keep (W.drainX n t₀ ht₀ hr₀ hd har hjn hbn m hnm (by omega) hne hIS)
       · exact xo hx hIS
     obtain ⟨ph', hJ, hle⟩ := ready_drainJ W.lw (by omega) ht₀ hr₀ hd har h12 hjn hbn hq'
-      (fun n' h1 h2 ↦ hne n' h1 (by omega)) hR₀ hW' hx'
-    exact ⟨ph', hJ, hle, fun hj ↦ absurd hj (not_joins W fun hIS ↦ hq' m hnm (Nat.lt_succ_self m) hIS)⟩
+      (fun n' h1 h2 ↦ hne n' h1 (by omega)) hR₀ hW' hx' hmN
+    exact ⟨ph', hJ, hle, fun hj ↦ absurd hj (not_joins W (fun hIS ↦ hq' m hnm (Nat.lt_succ_self m) hIS) hmN)⟩
   | ret d t ht hr hw hR hj h12 hx =>
     by_cases hIS : IS r i m
-    · obtain ⟨-, ⟨l, hl, hpc', hrg⟩, he, -⟩ := exit_step hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m)
+    · obtain ⟨-, ⟨l, hl, hpc', hrg⟩, he, -⟩ := exit_step hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m hmN.le)
         (exited_lt hi hT hj (hpool m (Nat.le_refl _))) hIS.2
-      obtain ⟨hbe, l', hl', hdf, hso⟩ := exit_frame hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m) hIS.2
+      obtain ⟨hbe, l', hl', hdf, hso⟩ := exit_frame hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m hmN.le) hIS.2
       have hll : l' = l := congrArg Thr.st (Option.some.inj (hl'.symm.trans hl))
       subst hll
       have h0 := direct_empty hsp ht hr (by rw [hw.1]; exact hl205)
@@ -704,7 +709,7 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         wregs_move (rw_locked W.apart hnw W.nwF (fun _ h ↦ .inr h) hbe h0 hso) (hrg .rbx) (hrg .rbp) hdf hR
       exact ⟨_, ready_w hlib hnw W (by omega) hl hr hwl
         (fun hu ↦ cutJ206 (f := d) hp W.nwF hu hR' fun hd ↦ (hrg .r12).trans (h12 hd)) hb
-        (hx.keep (keeps_locked (fun q h h' ↦ (W.xF q h).2 (.inr h')) hbe h0 hso)),
+        (hx.keep (keeps_locked (fun q h h' ↦ (W.xF q h).2 (.inr h')) hbe h0 hso)) hmN,
         by cases d <;> decide, fun hj' ↦ absurd he hj'.2⟩
     · exact ⟨_, .ret d t ((Lift.not_step_keeps r hIS).2 t ht hr) hr hw
         (wregs_move (W.frame m hN hmN hIS) rfl rfl rfl hR) (by rw [joinedH_other hIS]; exact hj) h12 (xo hx hIS),
@@ -713,7 +718,7 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
   | off f n₀ t₀ han hle ht₀ hw₀ hR₀ h64₀ h13 hnb hbl hX₀ =>
     have hW := W.off n₀ (.inr ⟨t₀, ht₀, hw₀, hR₀, h64₀, fun _ _ _ _ ↦ .inr trivial, hX₀⟩) m hle hnb
       (fun m' _ h2 ↦ hns m' h2) hN hmN
-    have hnj : ¬ JoinsAt r p i m := not_joins W hW.1
+    have hnj : ¬ JoinsAt r p i m := not_joins W hW.1 hmN
     have hP := hpark n₀ t₀ ht₀ hw₀ hR₀ h64₀ hX₀ m hle hpool (fun m' _ h2 ↦ hns m' h2) hnb hN hmN
     have hb' : BufIn r i (m + 1) (fun q ↦ ¬ GenByte p q) := bufIn_next (hbl m hle (Nat.le_refl _)) hP.1
     by_cases hB : Back k r i (m + 1)
@@ -724,10 +729,10 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
       rw [ht] at ht''; cases ht''
       rcases hpc with hpc | hpc | hpc
       · exact ⟨_, ready_w hlib hnw W (by omega) ht hr ⟨hpc, hrsp, h14⟩
-          (fun hu ↦ cutJ55 hp W.nwF hu hR fun hf ↦ h13'.trans (h13 hf)) hb' hx, Nat.le_refl _,
+          (fun hu ↦ cutJ55 hp W.nwF hu hR fun hf ↦ h13'.trans (h13 hf)) hb' hx hmN, Nat.le_refl _,
           fun h ↦ absurd h hnj⟩
       · exact ⟨_, ready_w hlib hnw W (by omega) ht hr ⟨hpc, hrsp, h14⟩
-          (fun hu ↦ cutJ66 hp W.nwF hu hR (h66 hpc) fun hf ↦ h13'.trans (h13 hf)) hb' hx, Nat.le_refl _,
+          (fun hu ↦ cutJ66 hp W.nwF hu hR (h66 hpc) fun hf ↦ h13'.trans (h13 hf)) hb' hx hmN, Nat.le_refl _,
           fun h ↦ absurd h hnj⟩
       · obtain ⟨hne, l, hl1, hl2, h12⟩ := h195 hpc
         have hg : reg t.st.data .r12 = g := by
@@ -767,7 +772,7 @@ include hsys hsp hp hlib hnw W in
 /-- **Along the run after the join at `a`**: where the generation stays `g`, the worker stands somewhere, of rank at
 least `2` after any later join. -/
 theorem jpos_run (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205)))
-    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
+    (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) (hpark : ParkBack k r p sp cura q56 cv T i N) {c : Nat}
     (hpool : ∀ m' ≤ c, PoolAt r p T m')
     (hns : ∀ n₀ ≤ c, ¬ StopAt r i n₀) (hN : NoStopBefore r T c) (hcN : c ≤ N)
@@ -796,11 +801,10 @@ theorem gen_moves_between (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : LibOffProg lib)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
-    {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T i N : Nat} {sp cura q56 cv : BitVec 64}
-    (W : WorkerHyp k r p sp cura q56 cv T i N)
-    (hx0 : Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 i → XAt r i cura cv 0)
-    (hpark : ParkBack k r p sp cura q56 cv T i N) (hi : 1 ≤ i) (hT : i < T) {a b c : Nat} (hab : a < b) (hbc : b < c)
+    {p : BitVec 64} {T i N : Nat} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8) {sp cura q56 cv : BitVec 64}
+    (W : WorkerHyp k r p sp cura q56 cv T i N) (hpark : ParkBack k r p sp cura q56 cv T i N) (hi : 1 ≤ i)
+    (hT : i < T) {a b c : Nat} (hab : a < b) (hbc : b < c)
     (ha : JoinsAt r p i a) (hb : JoinsAt r p i b) (hc : JoinsAt r p i c) (hpool : ∀ m' ≤ c, PoolAt r p T m')
     (hns : ∀ n₀ ≤ c, ¬ StopAt r i n₀) (hN : NoStopBefore r T (c + 1)) (hcN : c < N) :
     ∃ s, a < s ∧ s < c ∧ GenMoves r p s := by
@@ -819,7 +823,7 @@ theorem gen_moves_between (hsys : lib (Kraken.label! "syscall"))
       have := hst (l - (a + 1)) (by omega)
       rw [show a + 1 + (l - (a + 1)) = l by omega] at this
       rw [this]
-  have hw := wpos_upto hsys hsp hp hlib hnw W offBuf_all (fun _ _ _ _ ↦ .inr trivial) hx0 hl201 hl205 hmapE hmapX hi
+  have hw := wpos_upto hsys hsp hp hlib hnw W offBuf_all (fun _ _ _ _ ↦ .inr trivial) hl201 hl205 hmapE hmapX hi
     hT hpool (fun m' h ↦ hN m' (by omega)) hcN.le (a + 1) (by omega)
   obtain ⟨ph₀, h0⟩ := jpos_of_wpos (g := BitVec.ofNat 64 (wordsAt (r.s (a + 1)).mem p).gen) (a := a) hw (.inl ha)
   obtain ⟨ph, hJ, h2⟩ := jpos_run hsys hsp hp hlib hnw W hl201 hl205 hmapE hmapX hi hT hpark hpool hns
@@ -869,18 +873,16 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat}
   (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
   (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
-  {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-  (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
+  {p : BitVec 64} {N : Nat} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
+  (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
   (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
-  (sp cura q56 cv : Nat → BitVec 64) {N : Nat}
+  (sp cura q56 cv : Nat → BitVec 64)
   (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-  (hx0 : ∀ i, 1 ≤ i → i < T →
-    Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp i) (cura i) (q56 i) i → XAt r i (cura i) (cv i) 0)
 
-include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
+include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
 /-- **How the entry word moves**, where the pool's invariant held up to the move, below the horizon: it stays, or
 closes, or opens to `0` (the opening's store landing), or, open, is one more by a worker's join. -/
-theorem entry_moves (hgen : GenSite r p) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt r p T m')
+theorem entry_moves (hgen : GenSite r p N) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt r p T m')
     (hns : ∀ m' ≤ m, ∀ j, 1 ≤ j → j < T → ¬ StopAt r j m') (hmN : m < N) :
     (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry ∨
       Closed (wordsAt (r.s (m + 1)).mem p).entry ∨
@@ -893,18 +895,18 @@ theorem entry_moves (hgen : GenSite r p) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt
   · rcases Nat.eq_zero_or_pos (r.who m) with h0 | h1
     · by_cases hch : (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry
       · exact .inl hch
-      · exact .inr (.inl (hgen.entry0 m h0 (h0 ▸ hs) hch))
+      · exact .inr (.inl (hgen.entry0 m hmN h0 (h0 ▸ hs) hch))
     · have hTm := hT m hs
-      rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 m hpool
+      rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW m hpool
           (fun n₀ h j h1 h2 ↦ hns n₀ (by omega) j h1 h2) hmN h1 hs with
         hq | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
-      · exact .inl (wordsSame_of_quietAt hs hq ((hW _ h1 hTm).lw (m + 1))).1
+      · exact .inl (wordsSame_of_quietAt hs hq ((hW _ h1 hTm).lw (m + 1) · hmN)).1
       · obtain ⟨-, _, -, -, -, ⟨-, hrax, he, -⟩ | ⟨-, hmem⟩⟩ :=
-          join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m) hcx hs
+          join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m hmN.le) hcx hs
         · have hopen : ¬ Closed (wordsAt (r.s m).mem p).entry := by unfold Closed closedBit; omega
           exact .inr (.inr (.inr ⟨hopen, he, h1, hTm, ⟨rfl, hs⟩, by omega⟩))
         · exact .inl (by simp only [wordsAt, hmem])
-      · exact .inl (exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX m)
+      · exact .inl (exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX m hmN.le)
           (exited_lt h1 hTm hn (hpool m (Nat.le_refl _))) hs).2.2.1
   · rcases (flush_words hc hfl).2 with ⟨-, he, -⟩ | ⟨e, B, hb, -, hm⟩
     · exact .inl he
@@ -920,10 +922,10 @@ theorem entry_moves (hgen : GenSite r p) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt
   · exact .inl (by rw [he])
 
 open Classical in
-include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
+include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
 /-- **The entry word counts joins since it last opened**: open at `M`, it has been open since some `w`, and is at
 most the number of workers' joins from `w` to `M`. -/
-theorem entry_le_joins (hgen : GenSite r p) :
+theorem entry_le_joins (hgen : GenSite r p N) :
     ∀ M, M ≤ N → (∀ m' ≤ M, PoolAt r p T m') → (∀ m' ≤ M, ∀ j, 1 ≤ j → j < T → ¬ StopAt r j m') →
       ¬ Closed (wordsAt (r.s M).mem p).entry →
       ∃ w ≤ M, (∀ l, w ≤ l → l ≤ M → ¬ Closed (wordsAt (r.s l).mem p).entry) ∧
@@ -939,7 +941,7 @@ theorem entry_le_joins (hgen : GenSite r p) :
       rcases Nat.lt_or_ge l (M + 1) with h | h
       · exact hw l h1 (by omega)
       · rw [show l = M + 1 by omega]; exact hopen
-    rcases entry_moves hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 hgen hpM hnM (by omega) with
+    rcases entry_moves hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hgen hpM hnM (by omega) with
       he | hcl | ⟨-, h0⟩ | ⟨ho, he, hw1, hwT, hj⟩
     · have ho : ¬ Closed (wordsAt (r.s M).mem p).entry := by rw [← he]; exact hopen
       obtain ⟨w, hw, hl, hle⟩ := entry_le_joins hgen M (by omega) hpM hnM ho
@@ -965,11 +967,11 @@ theorem entry_le_joins (hgen : GenSite r p) :
       omega
 
 open Classical in
-include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hW hx0 in
+include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hW in
 /-- **A worker joins at most four times while the entry word stays open**: the generation moves at most once then
 (`GenSite.once`), and on either side of the move no three joins (`gen_moves_between`). -/
 theorem worker_joins_le (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-    (hgen : GenSite r p) {j : Nat}
+    (hgen : GenSite r p N) {j : Nat}
     (hj1 : 1 ≤ j) (hjT : j < T) {w M : Nat} (hopen : ∀ l, w ≤ l → l ≤ M → ¬ Closed (wordsAt (r.s l).mem p).entry)
     (hpool : ∀ m' ≤ M, PoolAt r p T m') (hns : ∀ m' ≤ M, ¬ StopAt r j m') (hN : NoStopBefore r T M) (hMN : M ≤ N) :
     ((Finset.Ico w M).filter fun s ↦ JoinsAt r p j s).card ≤ 4 := by
@@ -979,7 +981,7 @@ theorem worker_joins_le (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp
       ∀ b ∈ (Finset.Ico w M).filter (fun s ↦ JoinsAt r p j s),
       ∀ c ∈ (Finset.Ico w M).filter (fun s ↦ JoinsAt r p j s), a < b → b < c →
         ∃ s, a < s ∧ s < c ∧ GenMoves r p s := fun a ha b hb c hc hab hbc ↦
-    gen_moves_between hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX (hW j hj1 hjT) (hx0 j hj1 hjT) (hpark j hj1 hjT)
+    gen_moves_between hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX (hW j hj1 hjT) (hpark j hj1 hjT)
       hj1 hjT hab hbc
       (hmem a ha).2.2 (hmem b hb).2.2 (hmem c hc).2.2 (fun m' h ↦ hpool m' (by have := (hmem c hc).2.1; omega))
       (fun m' h ↦ hns m' (by have := (hmem c hc).2.1; omega))
@@ -988,9 +990,9 @@ theorem worker_joins_le (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp
     intro s s' h1 h2 h3 h4 hs hs'
     by_contra hne
     rcases Nat.lt_or_gt_of_ne hne with h | h
-    · obtain ⟨c, hc1, hc2, hc⟩ := hgen.once s s' h hs hs'
+    · obtain ⟨c, hc1, hc2, hc⟩ := hgen.once s s' h (by omega) hs hs'
       exact hopen c (by omega) (by omega) hc
-    · obtain ⟨c, hc1, hc2, hc⟩ := hgen.once s' s h hs' hs
+    · obtain ⟨c, hc1, hc2, hc⟩ := hgen.once s' s h (by omega) hs' hs
       exact hopen c (by omega) (by omega) hc
   by_cases hm : ∃ s, w ≤ s ∧ s < M ∧ GenMoves r p s
   · obtain ⟨s₀, h1, h2, hs₀⟩ := hm
@@ -1014,23 +1016,23 @@ theorem worker_joins_le (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp
     omega
 
 open Classical in
-include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
+include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
 /-- **`JoinsBounded`, derived**: with fewer than `2^32` threads, the workers' premises (`WorkerHyp`, and the parking
 path's `ParkBack`) and the sites' premise on the generation (`GenSite`), the entry word, while open where the pool's
 invariant held up to the moment and no worker has stood at a stop entry, is at most `4 (T - 1)`, below
 `2^63 - 1`. -/
 theorem joinsBounded_of (hT32 : T < 2 ^ 32)
     (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-    (hgen : GenSite r p) : JoinsBounded r p T N := by
+    (hgen : GenSite r p N) : JoinsBounded r p T N := by
   intro M hMN hpool hns hopen
   obtain ⟨w, -, hw, hle⟩ :=
-    entry_le_joins hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 hgen M hMN.le hpool hns hopen
+    entry_le_joins hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hgen M hMN.le hpool hns hopen
   have hsub : ((Finset.Ico w M).filter fun s ↦ 1 ≤ r.who s ∧ r.who s < T ∧ JoinsAt r p (r.who s) s) ⊆
       (Finset.Ico 1 T).biUnion fun j ↦ (Finset.Ico w M).filter fun s ↦ JoinsAt r p j s := fun s hs ↦ by
     simp only [Finset.mem_filter] at hs
     exact Finset.mem_biUnion.2 ⟨r.who s, Finset.mem_Ico.2 ⟨hs.2.1, hs.2.2.1⟩, Finset.mem_filter.2 ⟨hs.1, hs.2.2.2⟩⟩
   have h1 := (Finset.card_le_card hsub).trans (card_biUnion_le_mul fun j hj ↦
-    worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp cura q56 cv hW hx0 hpark hgen (Finset.mem_Ico.1 hj).1
+    worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp cura q56 cv hW hpark hgen (Finset.mem_Ico.1 hj).1
       (Finset.mem_Ico.1 hj).2 hw hpool (fun m' h ↦ hns m' h j (Finset.mem_Ico.1 hj).1 (Finset.mem_Ico.1 hj).2)
       (fun m' h j' h1 h2 ↦ hns m' (by omega) j' h1 h2) hMN.le)
   rw [Nat.card_Ico] at h1
@@ -1039,20 +1041,22 @@ theorem joinsBounded_of (hT32 : T < 2 ^ 32)
   rw [h63]; rw [h32] at hT32
   omega
 
-include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
+include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
 /-- **The pool's invariant along a run, up to the first stop, the joins bounded**: `poolInv_run_loop` with
 `JoinsBounded` from `joinsBounded_of`. What stays: fewer than `2^32` threads, the parking path's `ParkBack` (from
 PoolOff's theorem with `ParkAt` at each parking), the sites' `GenSite` and their keeping of the invariant (`hsite`),
-and the workers' `WorkerHyp`. -/
+both below the horizon `N`, and the workers' `WorkerHyp`. -/
 theorem poolInv_run_gen (hT32 : T < 2 ^ 32)
     (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-    (hgen : GenSite r p) (h0 : PoolAt r p T 0)
-    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
+    (hgen : GenSite r p N) (h0 : PoolAt r p T 0)
+    (hsite : ∀ m, m < N → (∀ m' ≤ m, PoolAt r p T m') →
+      (∀ m', m' < m → 1 ≤ r.who m' → Step (arch lib Call Spawn) (r.who m') (r.s m') (r.s (m' + 1)) →
+        WStep k r p (r.who m') m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1)) :
     ∀ M, NoStopBefore r T M → M ≤ N → PoolAt r p T M :=
   poolInv_run_loop hsys hsp hp hlib hl201 hl205 r hnw hmapE hmapX
-    (joinsBounded_of hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 hT32 hpark hgen) h0 hT
-      hsite sp cura q56 cv hW hx0
+    (joinsBounded_of hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hT32 hpark hgen) h0 hT
+      hsite sp cura q56 cv hW
 
 end
 end ProverAsm.Threads.Pool

@@ -1308,6 +1308,520 @@ later, the entry word is closed before `a` and after thread 0's close until `b`:
 **Next:** item 7's `hwk` (`Woken`: the start line's `once_mem`/`once_buf`) and `hSo`/`hSw` after MAPSWR; item 9
 (`OpenWindow`, `GenSite`, `hsite`, `WordsOff`, `hc0`/`hm0`, `DispLay`); 8; 10–12; POOL's setup.
 
+## Step 2, thirty-second part (worker `ThreadPool31`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done:**
+- **Merge**: fork main `feb99ea1e0` (a-threads3 `fd3957966c` and a-thstart `d48987a74a` landed). `fix-place-index`
+  changed nothing, and `Pool/` needed no change. The module list gains `Start.LzCalls`, `Start.LzRun`,
+  `Start.Stage17` and `Pool.Keep0` (`/tmp/tp31-mods` on Lucy).
+- **`GenSite r p N`, with a horizon** (`ec48a4b40d`): `once` and `entry0` are asked only at moves below `N`.
+  `poolInv_run_loop`, `poolInv_run_gen` and `wpos_at` ask `hsite` below their horizon. `pool_feet_at`, `site_feet`
+  and `repl_site_feet` ask `hgen` at each horizon `M < b` and `hsite` at each move `m < b`, each seeing the table
+  below (`FeetBelow`, at `hsite` the move `m` included). After the window thread 0 runs other code, so a site can
+  give them only inside it.
+- **`Lift.can_step_grp`**: `can_step_buf2` with the buffer's shape after the step (as it was, or one group more,
+  off `F`). `can_step_buf2` follows from it, and its statement is unchanged. ThreadStart25 was told.
+- **Thread 0's steps keep `PoolAt` (item 9's `hsite`)** (`0ca818729e` and the next commit; new `Pool/Keep0.lean`):
+  `keep0_grp`/`keep0_quiet`/`keep0_foot` (a step that keeps the words on its view, the words not the library's),
+  `keep0_open` (a step of `QuietOpen`'s walk), `keep0_wait` (a step of `QuietWait`'s walk: no write, or a locked access
+  that leaves the entry word or closes it with its joins, `poolInv_close0` split out of `close_step0`). `site0_pos`
+  (`Site0Run.lean`, split out of `site0_q`): where thread 0 stands in `Q` (`OpenPos`, `WaitPos`). `site0_keep`:
+  `site_feet`'s new `hsiteQ`. `site_feet` now splits `hsite`:
+  - in `Q`, `hsiteQ` (in `hAq`'s form; the rely from the table by `hBq`);
+  - in thread 0's `drain`, derived from `Ex` with `hDw0` (what its `drain` writes is apart from the words) and
+    `hlw0` (`WordsOff r L.p 0`);
+  - left: `hsite` at moves before `s`, out of `Q` and of `drain`: the opening's stores (`opening_off`,
+    `opening_exited`, `opening_entry`, `Pool/Store.lean`) and thread 0's code before them (POOL's setup, the previous
+    site's code).
+  `open_wake` asks `hBW` only at moves that are not thread 0's step.
+  `site0_keep`'s premises are internal and come from the layout: `hlw`, `hWa`, `hWk`, `hWl` and `hE` (the opening's
+  writes, the wake's stack and its `errno` word, and what `drain` left are apart from the words).
+
+**Next:** `GenSite` at each horizon from the same phases (`entry0` holds in `Q` and in `drain` as `hsite` does,
+since no such step changes the entry word but the close; `once` needs that no worker writes the generation, from
+`PoolWf`, and that thread 0 bumps it once per window); `hsite` before `s` from `Store0` with `BufC`'s shape; then
+`OpenWindow`, `hc0`/`hm0` (`ctr_window_start`), `WordsOff`, `DispLay` (item 9); item 7's `hwk` and `hSo`/`hSw`
+(after a-libmodel lands); 8; 10–12; POOL's setup.
+
+## Step 2, thirty-third part (worker `ThreadPool32`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done:**
+- **`Keep0At r p T m`** (`Pool/Keep0.lean`): thread 0's step keeps `PoolAt` and changes the entry word only to a
+  closed one (`Entry0At`, with no invariant asked: `GenSite` is needed before the invariant is known). `keep0_grp`,
+  `keep0_quiet`, `keep0_foot`, `keep0_open`, `keep0_wait` and `site0_keep` now conclude it (no `hinv` argument).
+- **`GenSite.entry0` from the phases** (`site_feet`, `repl_site_feet`): `hgen` is gone. `GenSite` at each horizon is
+  built inside `site_feet` from `honce` (the `once` clause, still a premise), `hgs` (`start`) and `entry0`: in `Q` by
+  `hsiteQ` (now `Keep0At`), in thread 0's `drain` by `keep0_foot` with `hDw0`/`hlw0`, elsewhere by the new `hent0`
+  (asked, like `hsite`, only of thread 0's steps out of `Q` and of `drain`).
+- **`once`: `QuietOpen` does not give it.** Its `quiet` lets the opening's walk take the atomic access to the
+  generation any number of times. Main's ruling: an internal per-site premise, no trusted change.
+  `OpenOnceGen r p s e` (`SiteFeet.lean`): of thread 0's steps in `[s, e)` at most one moves the generation.
+  `genOnce_of` gives `honce` at a horizon `N` from the previous window's `GenSite r p a` (`hpre`), the entry word
+  closed at `a` (`hca`), the generation moving from `a` on only at thread 0's steps in `[s, e)` (`hmv`) and
+  `OpenOnceGen`. `word_still`/`gen_still`: a move within its mover's footprint apart from a word (the word none of
+  the library's) leaves it, so `hmv` is the table's footprints apart from the generation but thread 0's in `[s, e)`.
+- **`repl_lockGen`** (`ReplFeet.lean`, `decide +kernel`): of `replicate`'s 433 directives the only locked one on
+  `(%r14)` is the opening's `lock incq` at 96. Seen by `#eval` (not kernel-checked): the back edges into `[0, 96]`
+  (284 to 82, 291 to 87) are the lock-at-76 retry paths before the opening; the wake loop (238–259, back to 105) has
+  no locked instruction.
+
+**How each internal premise is to be discharged** (the plan owner's rule: at P.02's host or at the record; routes,
+not yet proved, but `repl_lockGen`):
+- `hDw0`, `hE`: `drain`'s writes (`WrD`/`WrE`, the job's `regionsW`, its stack, the counter, `B 0`) apart from the
+  pool's words: `DispLay`'s apartness with `PoolThere.apart`/`far` (the pool is `PoolMem`, off the claims' bytes).
+- `hlw0`, `hlw` (and `WordsOff` of the workers): `wordsOff_of_block`/`wordsOff_of_live`, the pool a live block
+  (`PoolThere.live`) in every state, each in order (`hok`).
+- `hWa`: `priv` is `fun _ ↦ False` at `replicate` (`FnDispatch`); the return slot is below the frame, the
+  generation at offset 0: `poolBytes` layout arithmetic (`gen_apart`-like, `bv_omega`).
+- `hWk`: a started worker's parker word is in the workers' array (`wp`), apart from the `Pool` (`PoolLive`).
+- `hWl`: the futex wake's stack is `drain`'s scratch stack and its `errno` word thread 0's TLS (`herr`), both off
+  `PoolMem` by `PoolThere.far`.
+- `hent0`, `hsite` before `s`: the opening's stores (`opening_off`, `opening_exited`, `opening_entry`) and the code
+  before them (setup, previous site): item 2, open.
+- `honce` via `genOnce_of`: `hpre` is the previous window's (the setup's at the first window, where the generation
+  does not move before the first opening); `hca` from the previous wait's close (`QuietOpen.shut` on the view, the
+  buffer with no entry on the entry word); `hmv` by `gen_still` with the generation off `WorkerFoot` (frame, `Bo`:
+  `PoolApart`-like layout; `Dw`: as `hDw0`) and off thread 0's `W0` outside its opening, and a generation-off-the-
+  library premise (as `WordsOff`); in the opening thread 0's `W0` holds the generation, so there a flush of thread
+  0 needs its buffer without an entry on the generation (the bump is a direct step, the walk's plain writes are
+  `priv` and the return slot); `OpenOnceGen` per site from its walk (`repl_lockGen` and the walk's shape).
+- `hgs`: the setup's start (entry word closed or `0` at moment 0).
+
+**Next:** `hmv` from the table (`gen_still` at each move); `hent0`/`hsite` before `s`; `OpenWindow`, `hc0`/`hm0`,
+`WordsOff`, `DispLay`; item 7's `hwk`, `hSo`/`hSw` after a-libmodel; 8; 10–12; POOL's setup.
+
+## Step 2, thirty-fourth part (worker `ThreadPool33`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done (`f3e1a1befa`): `hmv` from the footprint table; `honce` is gone.**
+- **`OpenPos r priv mc J m`** (`Pos0.lean`): its buffer clause is `OpenB` (the opening's stores to `exited` and the
+  entry word, `priv`, the return slot). `open_next` shows it: the walk's other writes (the generation, parker words)
+  are atomic accesses, a load writing nothing (`load_in`), a locked access draining the buffer (`direct_empty`).
+  `OpenPos` lost `T`, `wp`, `a`; `openPos_foot` still gives `OpenW` (`OpenB.openW`). `openB_gen`: `OpenB` is off the
+  generation, `priv` and the return slot apart from it.
+- **`site_feet` derives `GenSite.once`** at each horizon `M` (`hmvM`, then `genOnce_of`): from `a` on, a move that
+  moves the generation is thread 0's step in `[s, e)`. Every other move is within a footprint off it (`gen_still`):
+  a worker's `WorkerFoot` (frame: `gen_not_wframeL` from `ParkLayAt`; `Bo`: `hBog`; the words: `gen_not_word`;
+  `Dw`: `hDwF`), thread 0 out of `[s, e)` within `W0` (`Wo0`: `hW0g`; `Dw 0`: `hDwF`), thread 0's flush in `[s, e)`
+  by `hb0g` (its buffer off the generation), the generation none of the library's (`hlF`).
+- **Premises, all internal** (no trusted change). Gone: `honce`, `hlw0`, `hlw`, `hDw0`. New, with routes:
+  - `hpre`, `hca`, `hone`: `genOnce_of`'s at a moment `w` (the previous window's `GenSite` up to `w`; the entry word
+    closed at `w`; `OpenOnceGen` per site from `repl_lockGen` and the walk's shape). `w` is NOT `a`: `OpenWindow`
+    has the entry word open at `a` whenever it opens before `b`, so `Closed` at `a` would make the premises say the
+    window never opens. Take `w := a - 1`, the move landing the opening's store to the entry word;
+  - `hb0g` (in `hsiteQ`'s form): discharged by `site0_gen` (`Site0Run.lean`, from `site0_pos`) with `e := n 0`,
+    which asks `hWg` (`priv` and the return slot off the generation: as `site0_keep`'s `hWa`, `priv` empty at
+    `replicate`, the slot below the frame);
+  - `hlF` (the words and the generation none of the library's; gives the workers' `WordsOff`): `notOwn_of` with the
+    pool's bytes in a live block (`PoolThere.live`) in every state, `hAC`/`hok`/`hTh` as `site_feet` has them;
+  - `hDwF` (`drain`'s writes, for every drain, off the words and the generation): as `hDw0`'s route (`DispLay`'s
+    apartness, the pool off the claims' bytes);
+  - `hW0g` (`Wo0` off the generation out of `[s, e)`): by the choice of `Wo0` (the futex's and `OpenW` only in the
+    opening);
+  - `hBog` (`Bo` off the generation): at `Bo := PoolBo`, `poolBo_gen` (`SiteFeet.lean`; the parking path's writes
+    by `parkWr_gen` from `ParkLayAt`), left only the start's writes off the generation (`hwS`, as `startWr_offFs`'s
+    `hw` for the words).
+
+**Merge**: fork main `dfbd8ca8ff` (MemModel's `Step.wake` with the off-queue set) merged into `53a0b80899` without
+conflict; `fix-place-index` changed nothing; every Threads module builds.
+
+**Open in item 2 (`hsite`/`hent0` before `s`):** `OpenWindow` makes the run per window (the entry word closed
+before `a`), so "before `s`" is `[0, a)` (thread 0's code from the previous site's end: POOL's setup) and `[a, s)`.
+With `a` the landing of the counter's `0` (`ctr_window_start`) and `s ≥ a` (take `s := max (m₀ + 1) a`, `open_upto`
+from `open_start`), thread 0's steps in `[a, s)` are at most the stores to `exited` and the entry word (the tail is
+consecutive, and the `lock incq` waits for the buffer). Each is a `Store0`: memory unchanged, so `Entry0At` holds,
+and `PoolAt` by `opening_exited`/`opening_entry_of_win` with `CW`/`Win` carried by `cw_next`/`win_next` (they need
+`hwork`, inside `pool_feet_at`).
+
+## Step 2, thirty-fifth part (worker `ThreadPool34`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Discharging, no new ground.** `site_feet`/`repl_site_feet` have six top-level premises fewer (112 to 106; 11
+removed, 5 added), no trusted change:
+- **`hlF` proved**: `hlive` (the dispatch's bytes live, image or threads' own) now covers the pool's bytes too
+  (`DispB … ∨ InRange L.p poolBytes`); `hlF` follows by `notOwn_of` and `fg_pool` (the words and the generation in
+  `poolBytes`). Route of the widened clause: the pool a live block in every state (`block_run` from `PoolLive`'s
+  `(p, poolBytes) ∈ σ.live` at the setup, as for the dispatch's bytes).
+- **`hDwF` and `hDA` proved** from `hDP` (each drain's buffer at entry, its stack `Own` and the claims' bytes off the
+  pool) and `hctr : ctr = L.p + 128#64` (`drain`'s counter is the pool's word at 128: thread 0's
+  `movq $0, 128(%r14)`), by `wrAt_in` (`drain`'s `WrAt` at `siteW` within `Own`, the counter and `W`) and
+  `ctr_not_z`. Routes: `hctr` the site's `DispLay`/`ctrAt` at the pool; `hDP` the layout of the site (`drain`'s
+  stacks in the threads' stacks, the claims' bytes in the job's regions, apart from the pool's live block,
+  `LiveDisjoint`; the buffers at entry: thread 0's after the `lock incq` only `priv` and the return slot, a worker's
+  only its loop frame).
+- **`hent0` proved** from `hmem0` (thread 0's steps in `[a, b)` out of `Q` and of `drain` leave memory: at a site
+  these are the opening's stores before `s`, buffered) with `OpenWindow` (closed before `a - 1`) and `hz0` (the move
+  at `a - 1` lands the counter's `0`, off the entry word by `hctr`).
+- **`hc0`, `hm0` proved** from `hz0 : ∃ a₀ e, a = a₀ + 1 ∧ IsZ ctr e ∧ (r.s a).mem = Ent.apply (r.s a₀).mem e` by
+  `ctr_window_start`. Route: the site chooses `a` as one past the flush of thread 0's store of `0` to the counter.
+- **`PoolSetup r L Bo w`** (`SiteFeet.lean`, routes in its docstring): `pre`, `ca` (was `hpre`, `hca`), `gs` (`hgs`),
+  `P0` (`h0P`), `bog` (`hBog`).
+- **`hBog`, the start's writes: only the setup.** ThreadStart27: no start premise gives `StartWr` apart from the pool
+  (`StartWordsApart.reads` is apart from `p + poolWorkers` only); it is a fact about the pool's objects. So `bog` is
+  `PoolSetup`'s: `poolBo_gen` with each `StartWr` piece a live block other than the pool, a thread's own region
+  apart from every live block, or a static.
+- **`hW0g`: not local.** `Wo0` is the site's choice (thread 0's writes out of `drain` and `Q`: the opening's prefix
+  in `[w, s)`, the wait after `e`); at replicate `Wo0 m := OpenW` in the opening and the futex's `errno` word in the
+  wait, so it is `Site0Run`'s, with `errno` off the pool (`herr` widened to `poolBytes`) and the prefix's stores on
+  the words (not the generation).
+- **`hWg` (`site0_gen`): not local.** `priv` and the return slot apart from the generation: `QuietOpen` gives no
+  apartness; at replicate `priv` is the dispatch's (`FnDispatch`) and the slot is in thread 0's frame, which the
+  sequential site proof has apart from the pool (`OpenDisp`'s `Apart c.base K.fsz c.X.p poolBytes`).
+
+**`site_feet`'s premises** (`repl_site_feet` the same, less `sh`/`hrun`/`hroom`, which it proves: `repl_shape`,
+`hoff`, `repl_room` from `hw`):
+
+| premises | status |
+| --- | --- |
+| `eDw` `eW0` `eRt` `eR0` `eEx` `eWo` `eRo` | definitions (the caller's `rfl`) |
+| `hlF` `hDwF` `hDA` `hent0` `hc0` `hm0` `hlw` `hlw0` `hDw0` `honce` `hmv` `hgen` | proved (this part and the last two) |
+| `PS` (`pre` `ca` `gs` `P0` `bog`) | setup, in `PoolSetup` |
+| `hlive` (pool clause), `hDP`, `hctr`, `hz0`, `hmem0`, `hwin`, `ha0` | setup/site layout and the site's choice of `a`, routes above and in part 34 |
+| `hone` | site: `repl_lockGen` and the walk's shape |
+| `hb0g` | proved by `site0_gen` (asks `hWg`: site layout) |
+| `hsite` | open, item 2 (below); it now receives each worker's earlier step as a `WStep` (discharged in part 36) |
+| `hW0g`, `hsiteQ`, `hAq`, `hBq`, `h0o`, `hCo` `hCr` `hCc` (thread 0's) | `Site0Run` (`site0_keep`, `site0_q`, `site0_rely`, `site_apart`); item 7's `hwk` waits on ThreadStart27 (`Woken`/`once_buf`) |
+| `hJs` | waits on LibModel2 (`SomeOn`, with `hSo`/`hSw`) |
+| `hp` `hlibP` `hl201` `hl205` `hsys` `hsp` `hst0` `hC0` `hLA` `hlibM` `hspM` `hpD` `hst` `htn` | code placement and the library model: the record (P.02), `LibApart`, LibModel2 |
+| `hNS` `hT` `hT0` `hT4` `hT32` `hnone` `h0` `hb0e` `hthr` `hmapG` `hmapE` `hmapEm` `hmapXm` `hmX` `mapF` | the run and the pool's setup (K2 mappings: `Pool/Mapped.lean`) |
+| `hPF0` `hPS0` `refused` `hpk` `hBo` `x0w` `xF` `hSt` `hS` `hfK` `hRs` `hRw` `hrd` `hXR` `hap0` `hPA` `hKb` `hDw` `h0S` `h0A` `h0C` `h0U` `hDS` `hDC` `hDU` `hlib` `hD` `hmap` | the workers' and the starts' (`pool_feet_at`'s): ThreadStart27's start line, `ParkLayAt`, `PoolApart` (setup layout) |
+| `hl` (`DispLay`), `hDT` `hDs` `hnD` `E` `hbuf` `hrunK` `hQ` `hB0` `hBc` `hent` `hFw` `hXsp` `hS200` `hOwnS` `hcw` `hWw` `hAC` `hok` `hTh` | the site's dispatch (items 8, 10–12; `drains_hent` for `hent`) |
+
+**Item 2, `hsite`: the `WStep`s exposed** (second commit). `hsite` of `poolInv_run_workers`, `poolInv_run_loop`,
+`poolInv_run_gen`, `wpos_at`, `pool_feet_at`, `site_feet` and `repl_site_feet` now also receives, at move `m`, that
+each worker's step before `m` is a `WStep` (from `hwork`, the invariant having held up to it). That is what
+`cw_next`/`win_next` ask of the others' moves. **Finding on the split:** the opening's tail is the stores of `0` to
+the counter (128), `exited` (384) and the entry word (256), then the `lock incq` (`opening_prog`). `a` is one past
+the flush of the counter's store, so that store, and possibly the other two, are thread 0's steps *before* `a`. So
+"`[a, s)` only the two stores" is not the right cut. The carry runs from the previous site's close: `CW` at the
+end of its wait (`cw_of_wait`), kept by the others (`cw_next`), by thread 0's steps off the words (`cw_quiet0`: its
+code between the sites, the `BetweenJobs` line) and its counter store (`cw_counter`); then `win_of_exited`,
+`win_next` and `opening_entry_of_win`. So `hsite` is to be discharged as: `CW` at a moment `c` (the previous wait's
+close, a `PoolSetup` field at the first window) and, from `c` to `s`, the shape of thread 0's steps (off the
+words, or the opening's three stores in order), which is `BetweenJobs`' and the opening's (`opening_prog`).
+
+**Next:** `hsite` as above (the shape premise from `BetweenJobs`/`opening_prog`, `CW` into `PoolSetup`);
+`OpenWindow` (`hwin`); `DispLay`; item 7's `hwk` after ThreadStart27; `hJs` after LibModel2; 8; 10–12; POOL's setup
+(`PoolSetup`, `hlive`, `hDP`, `hctr`, `hz0`).
+
+## Step 2, thirty-sixth part (worker `ThreadPool35`, branch `a-threads3`; every Threads module built, not `all`)
+
+`a19bb74117`. No change to trusted text.
+
+- **`hsite` discharged by the carry** (`Pool/Carry.lean`). `tail_carry` carries `CW` from the window's start through
+  `cw_quietAt`, `cw_counter` and `cw_next`. It then carries `Win` from the store to `exited` (`win_of_exited`,
+  `win_next`). `tail_keep` gives `PoolAt` at each step of thread 0 up to `s`: `keep0_quiet`, `opening_off`,
+  `win_of_exited`, then `opening_entry_of_win` at `s - 1`. From `s` on, thread 0 is in `Q` or `drain`, the new site
+  premise `h0Q` (route: `Site0Run`'s `Q`, `OpenPos` from `s` to `n 0` and `WaitPos` from `drain`'s end to `b`).
+  `site_feet` and `repl_site_feet` no longer take `hsite`.
+- **The shape premise is `PoolSetup.tail : OpenTail r L.p 0 s`.** `between_jobs` does not give it directly: its
+  `Quiet r 0 (IdleW L)` covers the entry word and the generation, but not `exited` (not in `IdleBytes`). It takes
+  one of two forms:
+  - up to the store to `exited` at `x`, a step keeps the words (`QuietAt … WordByte`) or stores `0` to the
+    counter;
+  - then the store to `exited`, no step of thread 0, and the store to the entry word at `s - 1`.
+
+  The stores are `opening_prog`'s. **Open:** that thread 0's code between the sites leaves `exited`. Nothing proves
+  it yet.
+- **The window is re-based at moment 0** (Main's decision (i)). Before this, `hent`, `OpenWindow` and the
+  moment-0 premises counted from the run's start, so `site_feet` could hold only at the first dispatch.
+  - The window is now stated on `Run.after r w`, with `w` the previous wait's `out` (the setup's end at the first
+    site).
+  - `PoolSetup r L Bo s` holds `gs`, `P0`, `bog`, `cw : CW r L.p L.T 0` and `tail`. `pre` and `ca` are gone
+    (derived at `0`).
+  - The workers at `0` use ThreadPool18's re-basing (`Walked0`, `ParkStart0`, `StartIn`).
+  - `hb0e` is now `BufIn r j 0 (¬ OffFs …)`: a worker may be on its way from `drain`'s exit to its parking, with
+    frame or `Bo` stores buffered off the words. The same relaxation is in `pool_feet_at`, `offHyp_at`,
+    `offHyp_of` and `offHyp_poolBo`. The first site's empty buffers are the instance `bufIn_nil`.
+  - **Later window:** `cw` is `cw_of_wait` from the previous `DrainEnds`' `Waited`/`I` at `out`. `P0`, `hb0e`
+    and the workers' places are the previous window's `pool_feet_at` (`hpool`, `WPos`): its proof, not yet
+    exported.
+- **`OpenWindow` fixed** (`Pool/Arrivals.lean`): the entry word is now open in one stretch from some `o ≥ a`. The old
+  form had it open at `a`, which cannot hold: the counter's store lands at `a - 1` and the entry word's later
+  (FIFO). `joins_window_le`, `drains_start` and `hent0` are adapted.
+- **The premise table** (one line each, with giver, proved and record; sums at the foot):
+  `docs/ai/prover-fv/drafts/live/POOL-PREMISES.md` on Lucy.
+  - Per site and not by `decide`: 14 window-start premises from one generic theorem, and 43 of the site's own, of
+    which 11 are instances of proved generic lemmas.
+  - Nobody gives about 28 yet.
+  - **The stop rule is met**, so items 8 and 10–12 are not started. The proposed cut is a generic window theorem
+    that derives the site-layout and phase premises from `DispatchAt.late`, `QuietOpen`/`QuietWait` and `SiteLay`.
+
+**Next:** Main's decision on the cut. Then:
+- export `PoolAt`/`WPos` at the horizon from `pool_feet_at` (the window-start route);
+- `OpenTail`'s `exited` clause;
+- `hwin` from the tail and the wait's close;
+- `DispLay`;
+- item 7's `hwk` after ThreadStart27, and `hJs` after LibModel2.
+
+## Step 2, forty-fourth part (worker `ThreadPool42`, branch `a-threads3`; paused for the second CSL trial)
+
+- **Fork main merged** (`1269e6d6e464`: `start_safe`, the `StartSafe` cut, `Start.After`). One conflict,
+  `Pool/Table.lean`'s `startIn_of_safe`: both sides kept (`RefusedOff k r i F N`, main's `hstop`, still unbounded).
+  `fix-place-index`: no change.
+- **`ParkFeet`'s horizon: not started in code**, paused by the plan owner for the second CSL trial. The plumbing is
+  mapped in `drafts/live/WINDOW-HORIZONS.md` ("The plumbing, mapped"): with `hok` from `ok_run` (a spawn keeping
+  `ok`, via the `Spawn` slot change), `ParkHyp.lg` needs no bound; an index `Nl` (= `OffHyp`'s `Ns`, `OffPark`'s
+  `M + 1`) for `ParkHyp.cown`, `hlibA`, K2, with `m < Nl` on the listed step lemmas and walks of `Pool/Off.lean`
+  and the 33 uses in Off, OffPool, ParkL, StartAt, Table, WRegs. Then the four fields out of `ParkFeet` as new
+  `WinSetup` fields limited to `WinHz` (tell `WindowExample2`).
+- **Left, in Main's order**: `ParkFeet`'s horizon; the Pool switch to `TextOk`/`LibOffInstr` (ThreadStart31's
+  names); `startIn_of_safe`'s bounded `hstop` (`∀ j < N`); delete `Run.after` from `Pool/Carry.lean`, import
+  `Start.After`; condition 4's recorded rows; the proof. Trip wire (the plan owner's): 8 rounds, or one more hollow
+  premise in `WindowThm`/`WinStart`/`ParkFeet`, then compare with the CSL numbers again.
+
+## Step 2, forty-third part (worker `ThreadPool42`, branch `a-threads3`; the internal limits)
+
+Every Threads module of `/tmp/tp41-mods` built before each commit; not `all`. No trusted change, no `sorry`, no
+`WindowThm`/`WinSetup`/`WinStart`/`WinRely` name or field changed (only `RefusedIn.off`'s statement, now to
+`RefusedOff … N`).
+
+- **The internal limits** (`drafts/live/WINDOW-HORIZONS.md`, Status): `site_feet` and `repl_site_feet` ask every
+  moment premise up to `b` (`m ≤ b`, a move `m < b`), but `hnone`, `hT` (invariants of `ThreadsAt`) and `hPF0`'s
+  `ParkFeet` fields. Each inner lemma asks them up to its own horizon: `WordsOff r p i N` (`a6827369d7`, from
+  ThreadPool41's patch), `WorkerHyp`'s `mapF`/`mapG`/`mapE`/`xown`, the memory's entry word and `exited` mapped in
+  the worker/joins/window lemmas (`51c1d3781c`; the one-move lemmas at the one moment), `hok`/`hlivP`/`notOwn_of`,
+  `Carry.lean`'s tail (`N` with `M ≤ N`), `RefusedOff k r i F N`, `StartIn … N`, `OffHyp.mapF`/`mapG`, the start's
+  tail (`spos_step`: quiet up to `Nf`, its position below `Nf`) (`c121652c24`), `OffHyp.park`/`OffPark` (`n₀ ≤ N`),
+  `feet_starts`' `hD`/`hmap` (`47835080af`). `pool_feet` and `pool_feet_at` take `N` with `Hz m → m < N`.
+- **Left of the internal limits, with its design** (WINDOW-HORIZONS, "Open"): the library's facts and K2 that
+  `ParkFeet` carries (`hok`, `hlibA`, `hcown`, `hI`) and that reach `ParkRun`/`ParkHyp` (`lg`, `cown`, the parking
+  bytes mapped) and `OffHyp.xown`. Findings: `ParkFeet.after` carries them into the next window (as `WinStart` did the
+  start's facts before `WinRely`); and the parking path has two horizons, the footprints' `N` and the library's,
+  which must be the start's `Ns` (a step at `N` reads the library at `N + 1`, and `hH1` has the library only up to
+  `m + 1` for `OffHyp … (m + 1) (m + 1)`). Plan: `Ns` into `ParkHyp`, `ParkRun`, `ParkPool`, `OffPark`; the four
+  fields out of `ParkFeet`, as `pool_feet_at`/`site_feet` premises up to `b` (`hlibA` from `hlivP`; `hcown`, K2 new
+  `WinSetup` fields limited to `WinHz`: a `WindowThm` change, tell `WindowExample`).
+- **`hlivP`** is no invariant of `PoolLive`: that no call frees the pool is a fact of every thread's calls. It stays
+  a premise up to `b`, from `WinSetup.poolLive`. `hok` is one (`ok_run`), given a spawn keeping `ok`.
+- **Left after this**: the above; condition 4 (recorded rows for the window theorem's premises at `replicate` and
+  `step_sums::<1>`, not started); the start line's merge (re-base `StartIn` at `b`, `startIn_of_safe`'s `hlg`
+  bounded, `LibOffProg` → `LibOffInstr`), the `Spawn` slot change; the window theorem's proof.
+
+## Step 2, forty-second part (worker `ThreadPool41`, branch `a-threads3`; a stop at `out`, `Kb` absolute, thread 0's phase)
+
+Every Threads module of `/tmp/tp41-mods` (`tp39-mods` with `Pool.Phase0`) built; not `all`. No trusted change, no
+`sorry`.
+
+- **A stop at `out` is a stop end** (Main's decision on `hNb`): `WinEnd`'s stop branch is `StopBefore r w (b + 1)`.
+  `Ends` (in `DrainEnds`) counts an end of the process at the moment `n` thread 0 first reaches `out` (its second
+  case at that `n`); a panic there is excluded as any other, by the jobs' no-panic obligations. `winStart_out` takes
+  `hN1 : NoStopBefore r L.T (b + 1)` in place of `hN` and `hNb`; `noStopBefore_of_not` gives it from
+  `¬ StopBefore r w (w + n)` (every stop entry is `EndStop` or `PanicStop`).
+- **`hlw`**: `wordsOff_of_win` from `WinLib.hAC`, `hTh`, `WinSetup.hok`, `poolLive`, `hnw` (as inside `site_feet`).
+- **`Kb` indexed by the run's moment**: `WinStart.hS`/`hlib` read `Kb j (w + m)`, so one `Kb` serves every window
+  (the start line's re-basing gives the rely at `Kb j (b + m)`). `winStart_out`'s `hlib'` is gone: it is the window
+  start's `hlib` at `b + m`. Left in `winStart_out`: `hS'` only (`Start.startSafeAt_after`, ThreadStart30's
+  `Start.After` on a-thstart `23aa1c0ea5`, not on fork main yet; at the merge delete `Run.after` from
+  `Pool/Carry.lean` and import `Start.After`).
+- **`Pool/Phase0.lean`**: thread 0's phase `Phase0 s (n 0) e₀ b` (`site_feet`'s `Q`; `site0_q`'s `hQj`, `hQ0` by
+  `Phase0.th`, `phase0_zero`); `phase0_q` (`site_feet`'s `hQ`), `phase0_in` (`h0Q`), `phase0_out` (out of the phase
+  and of `drain`, before `b`, thread 0 is before `s`: `hmem0`, `h0o` asked of the opening's tail and before only).
+- **The window's horizon** (`dc57b98cd0`; `drafts/live/WINDOW-HORIZONS.md`, the list): `WinHz` (up to thread 0's
+  first `out`, before any stop since `w`); `WinSetup … Hz`'s moment fields guarded by `Hz m`, `refused` is
+  `RefusedIn … Hz`; the start facts of the window's moments moved from `WinStart` to `WinRely … St w Hz`
+  (`StartInH`): a window's end can not give facts of the next window's moments. `Pool/HorizonTests.lean`: two
+  concrete runs (a store after `out`, a worker at a stop) where the old premise fails and the limited one holds.
+- **`siteLg` and `hlive` bounded** (`eef9e77e0d`): `drain`'s bounded theorems and the site forms ask the library's
+  states up to their horizon (`run_upto_le`, `step_upto_le`); `site_feet`'s `hlive` is split, the dispatch's bytes
+  live up to `b` only (false past `out`: a later job frees them), the pool's over the run (`hlivP`).
+- **Example (c)** (`e633e2089e`, `b4a2e85c76`): `Threads/DrainEndsEx.lean` (`threadsAt_noSpawn`, `exL`, `exS`,
+  `drainEnds_premises_of`) and `ProverAsm/P03/DrainEndsEx.lean` (`drainEnds_premises_recorded`, closed at the
+  recorded host, in `ProverAsmP03`'s globs; build `+ProverAsm.P03.DrainEndsEx` after
+  `scripts/p03record/build.sh --generate-only`). `Spawn` never answers until the `Spawn` slot change (agreed,
+  after the start line's landing: `Spawn` returns `Option (Nat × Thr)`, `SpawnOk` `j < T ∧ t.tb = (L.tls j).1`,
+  with the scan gate and `SETUP-OWED.md` conditions; the diff to Main first).
+- **Left, in order**: the internal limits (about 150 sites: `∀ m, Mapped …`, `hok`, `WordsOff`/`WorkerHyp.lw`,
+  `xown`, `RefusedOff`, `ParkFeet`'s `hok`/`hlibA`/`hcown`, `hlivP`: each bounded by its lemma's horizon, so the
+  limited `WinSetup` can feed `site_feet`); after the start line's landing: merge (drop `Run.after` from
+  `Carry.lean`, import `Start.After`; replace `startOff_of_safe`/`startIn_of_safe`'s temporary `hstop` by the
+  `NoStopBefore` bound; `LibOffProg` → `LibOffInstr` in Pool's users), then the `Spawn` slot change; then the
+  window theorem's proof. Tell `WindowExample` of every `WindowThm`/`WinSetup`/`WinStart` name change.
+
+## Step 2, forty-first part (worker `ThreadPool40`, branch `a-threads3`; the workers' part of `WinStart` at `out`)
+
+Every Threads module of `/tmp/tp39-mods` built; not `all`. No trusted change, no `sorry`.
+
+- **`x0w` is gone** (open item: "the worker holds no clone at a walked pc"). Instead of proving that, the selector
+  changed: `OffFrom`'s first case, `OffHyp.start`, `OffStartL`, `site_feet`'s and `WinStart`'s `hPS0` now read "not
+  at a walked place WITH ITS WORDS" (`¬ (Walked0 ∧ XAt)`), and `wpos_zero` walks a worker only with its words. A
+  worker at a place of the loop's shape without its words (e.g. at 191 on the way back holding its clone: count
+  `x + 1`) is on its parking path, which carries it (`PPos`). `x0w` is dropped from `wpos_zero`, `wpos_upto`,
+  `worker_wstep`, `poolInv_run_loop`, `Joins`' section (`gen_moves_between` … `poolInv_run_gen`), `joinsUpTo_of`,
+  `OffHyp`, `offHyp_of`, `offHyp_poolBo`, `offHyp_at`, `pool_feet_at`, `site_feet`, `repl_site_feet`, `WinStart`.
+- **`pool_feet_at`, `site_feet`, `repl_site_feet` export at `b`** each worker's `ParkFeet` at the horizon `b` and its
+  `OffBuf` up to `b` (the array word export is `ParkFeet.arr` of it).
+- **`Pool/StartAt.lean`**: `ParkFeet.after` from any horizon; `PPos.cnt`; `parkStart0_after` (a worker on its
+  parking path since `n₀`, not back since, is there at `b` re-based: `ppos_run`, `PPos.after`, the count its base
+  plus the clone, room 2 left), `parkStart0_of_park` (from a parking: `XAtL` there gives the base's room 3),
+  `parkStart0_of_start` (from `ParkStart0` at the window's start); `StOut` (a worker still in its start since the
+  window's start); **`winStart_out`**: `WinStart … (StOut …) b` from `PoolAt`/`CW` at `b`, no stop entry before `b`
+  nor at `b` (`hNb`), `WordsOff` (`hlw`), `site_feet`'s exports (`WPos`, `ParkFeet`, `OffBuf` at `b`), `hpk`,
+  `hBoW`, the window's start's `hPS0` and its starts' facts. `winStart_of_walked` is deleted (subsumed).
+- Left in `winStart_out`: `hS'` (`StartIn` on `r.after b` for `StOut`) and `hlib'` (the library owning none of the
+  start's kept bytes on `r.after b`, at `Kb i m`: note `WinStart` keeps one `Kb` across windows), the start line's
+  (ThreadStart29); `hNb`: `WinEnd`'s stop branch is `StopBefore r w b`, which does not cover a worker at a stop entry
+  at `b` itself (the window theorem's proof has to exclude it or the branch to reach `b + 1`).
+- **Next**: `StartIn` re-based (ThreadStart29); the phase premises from the lifted `QuietOpen`/`QuietWait`, the
+  layout premises, the end clause, `KeepMine`, atomicity, condition 4.
+
+## Step 2, fortieth part (worker `ThreadPool39`, branch `a-threads3`; `site_feet` at `out`)
+
+Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm`, `Pool.WindowThm` and `Pool.StartAt`; not
+`all`. No trusted change, no `sorry`.
+
+- **`site_feet` (and `repl_site_feet`) export the pool at `b`**: `PoolAt` up to `b`, each worker's `WPos` at `b`
+  and the array word at `b` (`pool_feet_at`'s third part now gives the array word too; `ParkFeet.arr` moved from
+  `Pool/StartAt.lean` to `Pool/FeetL.lean`). Inside: `hmvM`, `hgen` at `M ≤ b`; `drain`'s clauses `hDrL` at
+  `M ≤ b` (was inline in the `pool_feet_at` call).
+  - `GenSite` at `b`: `entry0` at the move `b - 1` needs **`hab : a ≤ b`** (new site premise): before `a - 1` the
+    entry word is closed by `OpenWindow`, which speaks only of moments below `b`.
+  - `DrainHyp` at `b`, a worker whose first arrival at `drain`'s entry is `b` itself: the dispatch's drains are
+    now those entered up to `b`: **`hDs` at `Drains … (b + 1)`, `hent` with `n' ≤ b`** (`drains_hent` at `b + 1`
+    gives it). `hKp` takes `Drains … b` back by `drains_le` for a drain entered before `b` (`hDsb`). A drain
+    entered at `b` is in `D` but in no `InD`/`KpD` (both ask `m < b`), so nothing else changed.
+- The StartIn re-basing (open item 4) is asked of `ThreadStart29` (its route: shifting `StartSafeAt`/`StartOffTo`
+  to `r.after b` from the facts on `r`, after its library merge and `start_safe`).
+- **Merge** of fork `main` `537c665ca6` (the library model; `75eba229db`). `Pool/MapsKept.lean` is gone on main: the
+  build list is `/tmp/tp39-mods` on Lucy (`tp31-mods` without it, with `SiteForm`, `WindowThm`, `StartAt`).
+- **`hSo`/`hSw`/`hJs`** (`SomeOn`): `someOn_run` (`Pool/SiteFeet.lean`) at every moment, from `MapInv K` at the
+  window's start, none of `K` the library's after any move, `LibContracts.mapsKept` and `SpawnOk`
+  (`libKeepsAt_of`, `Pool/Mapped.lean`). `LibKeepsAt` (and `mapInv_step`'s `hL`) now ask the move's end at the
+  library's state of the next moment, not at every state (what `MapsKept`'s `own g'` needs).
+- **Open item 1, the way back's history**: `PT`/`PPos` take `pre : Prop` (approved): `PT.back195`'s history is
+  `pre ∨ ∃ l, …`. In-run parkings (`park_start`, `park_run`, `park_back`) are at `False`; `OffHyp.start` and
+  `ParkStart0` at `True`, carrying `¬ Back … 0` in place of "not at 66" (`ppos_not_back0` deleted).
+  `PT.after`/`PPos.after` (`Pool/StartAt.lean`) re-base a worker's parking place at `b`.
+- **Open item 2, the count's room** (Main's decision: room 3 on the base, Pool-internal): `XAt` carries
+  `x + 3 < 2 ^ 63`; `ParkStart0`'s and `OffHyp.start`'s base `x + 3`; Pool's `StartIn`, `OffStartL`, `OffHyp.start`
+  and `startIn_of_safe`, `start_words` `x0 + 5` (the Start line's `x0 + 3` unchanged); `XAtL.park` weakens to 2
+  (`ParkHyp.cnt0` keeps room 2). A worker holding its clone at `out` has count `x + 1` with room 2 left, so
+  `ParkStart0`'s count clause holds re-based. The setup gives `x0 + 5` (the count there is about `T + 2`).
+- **Next**: `h = false` at a walked pc from the path's structure (`x0w` for an off-path worker standing at a walked
+  pc, e.g. 191 on the way back: its count is its base); then the off-path workers' part of `WinStart` at `out`
+  (`PPos.after`, `ParkFeet.after`, the count at `b` from the base, `¬ Back` at `b` from `wpos_out`'s `OffFrom`; a
+  worker parking exactly at `b` by `park_start`); `StartIn` re-based when ThreadStart29 gives it; then the phase
+  premises, the layout premises, the end clause, `KeepMine`, atomicity, condition 4.
+
+## Step 2, thirty-ninth part (worker `ThreadPool38`, branch `a-threads3`; the walked workers at `out`)
+
+Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm`, `Pool.WindowThm` and `Pool.StartAt`; not
+`all`. No trusted change, no `sorry`. LibModel3's library-model commit is not on fork main yet: nothing merged.
+
+- **`Walked0` gains the join** (`Pool/Position.lean`): a window re-based at a wait's end may start with a worker at
+  its join (201, RCX = RAX + 1, its `lock cmpxchg` to fail on the closed entry word). `wpos_zero` puts it in
+  `WPos.join`. Only `wpos_zero` takes `Walked0` apart, so nothing else changed.
+- **`Pool/StartAt.lean`** (new): the workers' part of `WinStart` at `out` when each worker is at a walked place.
+  - `wpos_out`: with `CW` at `b` (no worker joined), a worker's `WPos` at `b` is `Walked0` on `r.after b` with its
+    words (`XAt`) and its buffer (frame and `Bo`), or a path not walked since `n₀ ≤ b`, not back since. `into`,
+    `drain` (`joinedH_quiet_run`) and `ret` are joined; `stop` is the stop branch.
+  - `ParkFeet.after` (with `ParkInv.after`, `noStopBefore_after`): `hPF0` at `b` from the horizon-0 `ParkFeet` and
+    the array word at `b`; `ParkFeet.arr` gives that word below a horizon.
+  - `winStart_of_walked`: `WinStart … (fun _ ↦ False) b` from `PoolAt`/`CW` at `b`, no stop before `b`, the
+    `ParkFeet`, the array word at `b`, `Bo` off the pool's words (`hBoW`, **a new setup premise**: `hb0e`'s
+    `¬ OffFs` form needs it, `bog` covers only the generation) and every worker walked at `b`.
+  - `Run.after_after`: `(r.after w).after d = r.after (w + d)` (the window's `WPos` is on `r.after w`).
+- **Open, the workers on a path not walked at `b`** (`wpos_out`'s second case). Findings:
+  1. *Parking path.* `ppos_run` gives `PPos … n₀ b`. It re-bases to `PPos (r.after b) … 0 0` (`ParkStart0`) but
+     for `PT.back195`, whose history (the generation's load at 103, some `l` in `[n₀, m)`) cannot lie before the
+     re-based `0`: a worker on the way back between 104 and 195 at `b`. Proposed: a `Prop` parameter `pre` of
+     `PT`/`PPos`, the history `pre ∨ ∃ l, …`; `pre := False` at the in-run parkings (`park_back`, `ParkBackAt`
+     keep their history), `pre := True` in `ParkStart0`, which then carries `¬ Back … 0` (known at `b`: no way back
+     since `n₀`) in place of "not at 66" (`ppos_not_back0` only at `pre := False`). About 55 lines of
+     `Pool/Off.lean` name `PT`/`PPos`.
+  2. *The count's room.* `ParkStart0` (and `ParkHyp.cnt0`) ask the count word `x'` with `x' + 2 < 2 ^ 63`. Holding
+     its clone (`h = true`, 86 to 177) the count is `x + 1` with only `x + 2 < 2 ^ 63` known. Either room 3 in
+     `XAt` and `ParkHyp.cnt0` (the start's `x0 + 4` becomes `x0 + 5`), or `OffHyp.start`'s parking case takes a
+     `ParkHyp` without `cnt0` (only `park_start`, at an in-run parking, reads it).
+  3. *`x0w` for such a worker*: it may satisfy `Walked0` at `b` (e.g. on the way back, its steps to 191 only the
+     frame's). `CURRENT` holds along the path (`ppos_run`); the count is item 2.
+  4. *A worker still in its start at `b`*: `St'` and `StartIn (r.after b)`, the start's statement from a moment
+     inside it (`Start.StartSafeAt` at `n_s = 0` on the re-based run from a `StartMid` at `b`: the start line's
+     `StartSafe` goes on from any `StartMid`; a re-basing lemma for it is the Start line's to give), and `hthr`,
+     `hfK`, `hlib`, `hD`, `hmap` by shifting.
+  5. `WPos`, `PoolAt` and the array word at `b` itself (one move past `site_feet`'s horizon `· < b`).
+- **`pool_feet_at`'s third part takes the horizon apart** (second commit, `Pool/FeetL.lean`): at any `M` whose
+  moments below lie in `Hz`, given no stop before `M`, `GenSite` at `M` and `drain`'s clauses (`DrainHyp`) at `M`,
+  `PoolAt` up to `M` and each worker's `WPos` at `M`. So `M = b` needs no `Hz b`. Its internal `hPF`, `hH`, `hH1`,
+  `hW1`, `hpoolOf` take the same. `site_feet` still drops the third part. To feed `M = b` it needs:
+  - `GenSite` at `b`: `hmvM`/`hgen` stated with `M ≤ b` (only `hW0g`'s `m < b` uses the bound), and `entry0`'s
+    `hent0` case at `s = b - 1` (there thread 0 is in `Q` or `drain` by `h0Q` once past the opening);
+  - `DrainHyp` at `b`: its keeping clauses need only moves below `b`; its `drain` clause at `M' = b` asks a `SafeAt`
+    for a worker whose first arrival at `drain`'s entry is `b` itself, which `hent` (arrivals before `b`) does not
+    cover. Either `hent` up to `b` (the canonical drains `Drains … (b + 1)`), or `SafeAt … b b` from `RunsAt` at the
+    entry (the entry's `Pos`, `drain`'s own walk), or rule the arrival out at `b` (it is joined, against `CW` at
+    `b`; but `cw_of_wait` uses `PoolAt` at `b`).
+  Then `PoolAt`, `WPos` and the array word (`ParkFeet.arr` at horizon `b`, from `hPF`) at `b`.
+
+**Next**, in order: `site_feet`'s export at `b` (above); then items 1 to 4 of the open list; then the phase premises
+from the lifted `QuietOpen`/`QuietWait`, the layout premises, the end clause, `KeepMine`, atomicity, condition 4.
+
+## Step 2, thirty-eighth part (worker `ThreadPool37`, branch `a-threads3`; the adapter, condition 3, the start at `out`)
+
+Every Threads module of `/tmp/tp31-mods` built, with `Pool.SiteForm` and `Pool.WindowThm`; not `all`. No trusted
+change, no `sorry`.
+
+- **The one adapter** (`49696e0124`). `Pool/SiteForm.lean` now holds the site form (`SiteRow`, `PoolAtOpen`,
+  `SiteAtOpen`, `JobBytes`, moved from `WindowThm.lean`, names unchanged) and `Open.dispatchAt_of`: each kit's
+  `AtOpen.dispatchAtTo` body once, over the row, from `SiteRow.KitOk` (one `decide`: the opening's check, its finals
+  fixed, the pool in a callee-saved register, the wait's known registers among the finals, the wait's check, no own
+  slot, no slot holding the pool, `ret = call + 1`) and the two halves, at the row's view `SiteRow.view`. A kit with
+  own slots would need the adapter with slots (none of the two instances has one). `repl_window` uses it
+  (`replRow_kit`) and now lacks only `hS0`, `hT`, `hoff`, `A`, as `sums_window`.
+- **Condition 3** (`2eedc7a903`). `IdleW` (`BetweenRun.lean`, the bytes thread 0 may not write between two sites)
+  holds all of the pool's words: the counter and `exited` beside the generation and the entry word. Every proof
+  treats `IdleW` as a set, so no walk changed. The stretch therefore ends at the opening's tail `o₂ = o - 2`:
+  `Arrive` now has thread 0 where `o₂` stands, `Quiet r 0 (IdleW L) w s₀` and no opening since `w`; `TailTo`
+  (a per-site premise) relates `o₂` to the opening `o` by the tail's first two stores (`tailMem`). `openTail_of`
+  gives `OpenTail` (`PS.tail`, with its `exited` clause) from that and the tail's three stores.
+- **The start at `out`**: `pool_feet_at` also exports `PoolAt` up to each horizon and each worker's `WPos` there
+  (`site_feet` ignores them, `⟨hF, hFJb, -⟩`). `Carry.lean`: `poolAt_after`, `cw_after`, `gs_after`, `h0_after`
+  re-base `PoolAt`, `CW`, the entry word and `BufsOk` at `out` to the next window's moment `0` (`PS.P0`, `PS.cw`,
+  `PS.gs`, `h0`), with `joinedH_never`.
+
+**Next**, in ThreadPool36's order: the workers' part of `WinStart` at `out` (`hb0e`, `hPF0`, `hPS0`, `x0w`, the
+starts) from the exported `WPos` at `b` (the ThreadPool18 re-basing: `Walked0`, `ParkStart0`, `StartIn`);
+`site_feet` to export `PoolAt`/`WPos` at the window's end (its horizon is `· < b`, so `out` itself needs one more
+move); then the phase premises from the lifted `QuietOpen`/`QuietWait`, the layout premises, the end clause,
+`KeepMine` and atomicity.
+
+## Step 2, thirty-seventh part (worker `ThreadPool36`, branch `a-threads3`; the cut's statement, step 1 only)
+
+The plan owner's cut: one window theorem; a site gives its `DispatchAt` and its claims. `Pool/WindowThm.lean` (copy:
+`drafts/live/WINDOW-INSTANCES.lean` on Lucy) states it, proves nothing of it, and instantiates it at two sites. No
+change to trusted text, no `sorry`.
+
+- `WindowThm`, a `def … : Prop`. Premises by giver: `WinCode`, `WinLib`, `WinSetup` (once); `WinStart` at the
+  window's start `w` (the previous `WinEnd`, or POOL's setup); per site `SiteRow` with `SiteRow.Ok` (one `decide`),
+  `DispatchAt`, `SeqOffLib.Open` of the opening's states, `SiteClaims`; the arrival `Arrive` (`between_jobs` and
+  `IdleView`, or a stop). Conclusion `WinEnd`: `AtomicAt`/`LibOffAt` up to thread 0's first `out`, then (unless a stop)
+  `DrainEnds`' end clause, `WinStart` at `out`, `KeepMine` to the next opening.
+- `SiteRow` is the plan owner's "SiteLay"; that name is taken (`Site.SiteLay`, the thread's layout at `drain`'s entry).
+  Its rows: the opening's tail (`OpeningShape`), the only lock on the generation in `[o - 2, hi)`, the wait's states
+  near an instruction. `replRow_ok` and `sumsRow_ok` by `decide +kernel`.
+- `repl_window` (replicate, opening 95) and `sums_window` (`step_sums::<1>` in `open`, opening 601, five dispatches
+  in the function, its own frame). Each names as premises what the site's landed theorems do not give; their
+  docstrings list them.
+
+**Found by the second site:** its `DispatchAt` needs `SiteOpen.AtOpen`, which nothing produces, and 14 of its 26
+fields are the pool's and the runtime's state at the opening, not the function's. So the site's input should be its
+dispatch theorem as a function of that state, with the window theorem giving the state (`DispatchAt.late` already
+re-derives `PoolThere` at a `Late` change). Also `hroom` (no bound on `y.tasks`), `SeqOffLib.Open`, and the
+generation's row as a range (the certificate names a label at 3388, outside `[599, 1008)`).
+
+**The re-cut** (plan owner: yes; `drafts/live/SITE-FORM.md`, sent to lane B):
+- a site gives its dispatch theorem as a function of the pool's state: `PoolAtOpen` (14 fields, the window gives
+  them) → `SiteAtOpen` (12 fields, the function's) → `DispatchAt`; plus `SiteClaims` and `SiteAtOpen` at its
+  sequential opening. Landed sites: one adapter `Open.dispatchAt_of` (to write), the common body of the kits'
+  `AtOpen.dispatchAtTo`; `sums_window` shows it at one kit, `AtOpen` built from the two halves field by field.
+- `hroom` is no site premise: `DispatchAt.room` (`CounterRoom`) with at most `5 T + 1` drains.
+- `SiteRow.visits`: the directives the opening's checker visits (`openVisits`, `Open.ok`'s ways), one output, two
+  rows in `SiteRow.Ok`: each near an instruction (`SeqOffLib.Open`), no lock on the generation but the tail's
+  (`OpenOnceGen`). `replRow_ok`, `sumsRow_ok` hold.
+- `WinEnd`'s atomicity starts at the opening `s₀`; thread 0 between sites is `between_jobs`', no atomicity claimed.
+- `sums_window` now lacks only `hS0` (the function's half), `hoff` (claims, by the jobs' checks) and `A` (arrival);
+  `repl_window` also `hsite` (replicate's `DispatchAt` is inside `pool_dispatch`: the adapter gives it).
+
+**Next:** the proof of `WindowThm`, and `Open.dispatchAt_of`.
+
 ## The library model (worker `LibModel2`, 1 Jan 2027; branch `prover-fv/worker/a/a-libmodel`)
 
 Trusted text changed in `Design/X64.lean` (plan owner's rulings P0, P1, M3; reviewer's 29th and 30th reads):

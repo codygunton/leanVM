@@ -214,20 +214,22 @@ theorem joinsUpTo_zero : JoinsUpTo r p T 0 where
     exact Nat.zero_le _
   opn _ _ _ _ hs := absurd hs (Nat.not_lt_zero _)
 
-/-- **The window's entry word** (a site's): before `b` it is open only from `a` on, in one stretch. -/
+/-- **The window's entry word** (a site's): before `b` it is open only in one stretch from a moment `o ≥ a` (the
+landing of the opening's store to it, after that of its store to the counter at `a - 1`). -/
 def OpenWindow (r : Run (arch lib Call Spawn)) (p : BitVec 64) (a b : Nat) : Prop :=
-  ∀ s, s < b → ¬ Closed (wordsAt (r.s s).mem p).entry →
-    a ≤ s ∧ ∀ l, a ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem p).entry
+  ∃ o, a ≤ o ∧ ∀ s, s < b → ¬ Closed (wordsAt (r.s s).mem p).entry →
+    o ≤ s ∧ ∀ l, o ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem p).entry
 
 open Classical in
 /-- **A worker joins at most five times before `B ≤ N`**, in the window (`OpenWindow … a b`, `B ≤ b`): its joins
-there are where the entry word is open (`JoinsUpTo.opn`), so in one stretch from `a` over which it stays open; at
-most four below its last join there (`JoinsUpTo.four`), and that one. -/
+there are where the entry word is open (`JoinsUpTo.opn`), so in one stretch over which it stays open; at most four
+below its last join there (`JoinsUpTo.four`), and that one. -/
 theorem joins_window_le {N B a b j : Nat} (hF : JoinsUpTo r p T N) (hBN : B ≤ N) (hBb : B ≤ b)
     (hwin : OpenWindow r p a b) (hj1 : 1 ≤ j) (hjT : j < T) :
     ((Finset.range B).filter fun s ↦ JoinsAt r p j s).card ≤ 5 := by
+  obtain ⟨o, -, hwin⟩ := hwin
   have hopen : ∀ s, s < B → JoinsAt r p j s →
-      a ≤ s ∧ ∀ l, a ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem p).entry := fun s hs hjs ↦
+      o ≤ s ∧ ∀ l, o ≤ l → l ≤ s → ¬ Closed (wordsAt (r.s l).mem p).entry := fun s hs hjs ↦
     hwin s (by omega) (hF.opn j s hj1 hjT (by omega) hjs)
   set A := (Finset.range B).filter (fun s ↦ JoinsAt r p j s) with hA
   rcases A.eq_empty_or_nonempty with h | hne
@@ -236,13 +238,13 @@ theorem joins_window_le {N B a b j : Nat} (hF : JoinsUpTo r p T N) (hBN : B ≤ 
   have hM : M ∈ A := A.max'_mem hne
   rw [hA, Finset.mem_filter, Finset.mem_range] at hM
   obtain ⟨haM, hoM⟩ := hopen M hM.1 hM.2
-  have hsub : A ⊆ insert M ((Finset.Ico a M).filter fun s ↦ JoinsAt r p j s) := fun s hs ↦ by
+  have hsub : A ⊆ insert M ((Finset.Ico o M).filter fun s ↦ JoinsAt r p j s) := fun s hs ↦ by
     have hle : s ≤ M := A.le_max' s hs
     rw [hA, Finset.mem_filter, Finset.mem_range] at hs
     rcases Nat.eq_or_lt_of_le hle with h | h
     · rw [h]; exact Finset.mem_insert_self _ _
     · exact Finset.mem_insert_of_mem (Finset.mem_filter.2 ⟨Finset.mem_Ico.2 ⟨(hopen s hs.1 hs.2).1, h⟩, hs.2⟩)
-  have h4 := hF.four j hj1 hjT a M (by omega) hoM
+  have h4 := hF.four j hj1 hjT o M (by omega) hoM
   have := (Finset.card_le_card hsub).trans (Finset.card_insert_le _ _)
   omega
 
@@ -253,6 +255,7 @@ theorem drains_start {a N : Nat} (hF : JoinsUpTo r p T N) (hwin : OpenWindow r p
   rcases hu with rfl | ⟨j, n, rfl, hj, hjT, hn, -, -, -, s, hs, hjs, -⟩
   · rw [drN, ite_eq_left rfl]; exact ha0
   · rw [drN_enc hj hjT] at hN ⊢
+    obtain ⟨o, hao, hwin⟩ := hwin
     have := (hwin s (by omega) (hF.opn j s hj hjT (by omega) hjs)).1
     omega
 
@@ -264,36 +267,34 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat}
   (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
   (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
-  {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-  (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
+  {p : BitVec 64} {N : Nat} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
+  (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
   (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
-  (sp cura q56 cv : Nat → BitVec 64) {N : Nat}
+  (sp cura q56 cv : Nat → BitVec 64)
   (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-  (hx0 : ∀ i, 1 ≤ i → i < T →
-    Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k r p (sp i) (cura i) (q56 i) i → XAt r i (cura i) (cv i) 0)
 
-include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW hx0 in
+include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
 /-- **`JoinsUpTo` up to the horizon `N`**, where the pool's invariant holds and no worker stands at a stop entry up
 to `N`: a worker's step that changes the entry word is a `WStep` (`worker_wstep`), so its join at 201 from an open
 word (`join_step`); and `worker_joins_le`. -/
 theorem joinsUpTo_of (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i) (cura i) (q56 i) (cv i) T i N)
-    (hgen : GenSite r p) (hpool : ∀ m' ≤ N, PoolAt r p T m') (hN : NoStopBefore r T (N + 1)) :
+    (hgen : GenSite r p N) (hpool : ∀ m' ≤ N, PoolAt r p T m') (hN : NoStopBefore r T (N + 1)) :
     JoinsUpTo r p T N where
   four j hj1 hjT _ M hMN hopen :=
-    worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp cura q56 cv hW hx0 hpark hgen hj1 hjT hopen
+    worker_joins_le hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX sp cura q56 cv hW hpark hgen hj1 hjT hopen
       (fun m' h ↦ hpool m' (by omega)) (fun m' h ↦ hN m' (by omega) j hj1 hjT) (fun m' h ↦ hN m' (by omega)) hMN
   opn j s hj1 hjT hs hjs := by
     obtain ⟨⟨hwho, hst⟩, hne⟩ := hjs
     subst hwho
-    rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW hx0 s
+    rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW s
         (fun m' h ↦ hpool m' (by omega)) (fun m' h ↦ hN m' (by omega)) (by omega) hj1 hst with
       hq | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
-    · exact (hne (wordsSame_of_quietAt hst hq ((hW _ hj1 hjT).lw (s + 1))).1).elim
+    · exact (hne (wordsSame_of_quietAt hst hq ((hW _ hj1 hjT).lw (s + 1) · (by omega))).1).elim
     · obtain ⟨-, _, -, -, -, ⟨-, hrax, he, -⟩ | ⟨-, hmem⟩⟩ :=
-        join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE s) hcx hst
+        join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE s (by omega)) hcx hst
       · unfold Closed closedBit; omega
       · exact (hne (by simp only [wordsAt, hmem])).elim
-    · exact (hne (exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX s)
+    · exact (hne (exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX s (by omega))
         (exited_lt hj1 hjT hn (hpool s (by omega))) hst).2.2.1).elim
 
 end

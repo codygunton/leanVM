@@ -303,18 +303,18 @@ theorem ctrUp_feet (hl : DispLay th X job J R W cell S ctr) {a M : Nat} {U : Fin
     (hwc : ∀ m q, a ≤ m → m < M → InRange ctr 8 q → Wr (r.who m) m q →
       ∃ u, th u = r.who m ∧ In u m ∧ ∃ v b, XaddAt r (r.who m) m ctr v b)
     (hxo : ∀ m u, a ≤ m → m < M → th u = r.who m → In u m → XOn r (th u) (X u) job (n u) (m + 1))
-    (hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q) :
+    (hlc : ∀ m q, m < M → InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q) :
     CtrUp r ctr a M ∧ ∀ m, a ≤ m → m ≤ M → Mapped (r.s m).mem ctr 8 := by
   have hmv : ∀ m, a ≤ m → m < M →
       (∀ k < 8, (r.s (m + 1)).mem.get? (ctr + BitVec.ofNat 64 k) = (r.s m).mem.get? (ctr + BitVec.ofNat 64 k)) ∨
         ∃ v b, XaddAt r (r.who m) m ctr v b := fun m h1 h2 ↦
-    ctr_move (hF m h1 h2) (fun q hq hw ↦ let ⟨_, _, _, h⟩ := hwc m q h1 h2 hq hw; h) (hlc m)
+    ctr_move (hF m h1 h2) (fun q hq hw ↦ let ⟨_, _, _, h⟩ := hwc m q h1 h2 hq hw; h) (hlc m · h2)
   -- a `lock xadd` of the counter is a step of a thread in one of its drains
   have hxin : ∀ j m v b', a ≤ m → m < M → XaddAt r j m ctr v b' → r.who m = j ∧ ∃ u, th u = j ∧ In u m := by
     intro j m v b' h1 h2 hx
     obtain rfl : r.who m = j := hx.is.1
     refine ⟨rfl, Classical.byContradiction fun hn ↦ hx.not_quiet ((hF m h1 h2).wr hx.is) (fun q hq hw ↦ hn ?_)
-      (hlc m)⟩
+      (hlc m · h2)⟩
     obtain ⟨u, hu, hin, -⟩ := hwc m q h1 h2 hq hw
     exact ⟨u, hu, hin⟩
   refine ⟨ctrUp_of (U := U) (th := th) (s := n) hc0 hroom hmv fun j m v b' h1 h2 hx ↦ ?_, fun m h1 h2 ↦ ?_⟩
@@ -426,7 +426,7 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
     (hCc : ∀ j m, a ≤ m → m < b → (∀ u, th u = j → ¬ In u m) → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
     (hlib : ∀ i m, Kp i m → r.who m ≠ th i → ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q →
       ¬ Call.own (r.s (m + 1)).lib q)
-    (hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q)
+    (hlc : ∀ m q, m < b → InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q)
     (h0 : BufsOk (r.s 0)) {i m : Nat} (hKp : ∀ u m', m' ≤ m → Kp u m' → a ≤ n u ∧ n u ≤ m' ∧ m' < b)
     (hInU : ∀ u m', m' ≤ m → In u m' → u ∈ U)
     (hGm : ∀ j m', a ≤ m' → m' < m →
@@ -453,7 +453,7 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
     ctrUp_feet hl hc0 hm0 hroom (In := In) (n := n)
       (fun u m' hm' h ↦ ⟨hInU u m' (by omega) h, (hKp u m' (by omega) (hInKp u m' h)).2.1⟩)
       (fun m h1 h2 ↦ (hF m h1 h2).1) (fun m q h1 h2 hq hw ↦ wrS_ctr hl hBc hCc h1 (by omega) hq hw)
-      (fun m u h1 h2 hu hin ↦ by rw [hu]; exact (hF m h1 h2).2 u hu hin) hlc
+      (fun m u h1 h2 hu hin ↦ by rw [hu]; exact (hF m h1 h2).2 u hu hin) fun m' q h ↦ hlc m' q (by omega)
   have hc := hG m hmb.le (by omega) fun m' h1 h2 ↦ hGm _ m' h1 h2
   have hc1 : r.who m ≠ th i → CtrUp r ctr a (m + 1) := fun hw ↦ (hG (m + 1) (by omega) le_rfl fun m' h1 h2 ↦ by
     rcases Nat.lt_or_ge m' m with h' | h'
@@ -494,7 +494,7 @@ theorem site_rely_at (hl : DispLay th X job J R W cell S ctr) {a b : Nat} {U : F
       exact (ctr_off (hGm (th i) m' (by omega) (by omega)).1
         fun q hq hw ↦ let ⟨_, _, _, h⟩ := wrS_ctr hl hBc hCc (by omega) (by omega) hq hw; h).2
   exact site_keep_step hl (u := i) ht htr hn ham hc1 (hc.2 m ham (Nat.le_refl m)) hb0 (fun hw ↦ (hf hw).1)
-    (fun hw q hq hw' ↦ let ⟨_, _, _, h⟩ := wrS_ctr hl hBc hCc ham hmb hq hw'; h) hKo hRo (hlib i m hi) (hlc m)
+    (fun hw q hq hw' ↦ let ⟨_, _, _, h⟩ := wrS_ctr hl hBc hCc ham hmb hq hw'; h) hKo hRo (hlib i m hi) (hlc m · hmb)
     (hJs (m + 1) (by omega) (by omega)) h0
 
 /-- **`relyR` from `KC` kept** and the rest. -/

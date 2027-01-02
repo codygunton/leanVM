@@ -32,8 +32,13 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 
 open ProverAsm.Threads.Lift (StepAt At EndIn Keeps IS QuietAt Quiet)
 
-/-- The bytes thread 0 may not write in the stretch: the idle pool's and the statics its threads write. -/
-def IdleW (L : PoolLayout) (q : BitVec 64) : Prop := IdleBytes L q ∨ L.statics q
+/-- **The bytes thread 0 may not write in the stretch**: the idle pool's, the statics its threads write, and all of
+the pool's words: the generation and `Pool::entry` (in `IdleBytes`), `Pool::counter` and `Pool::exited`. The
+stretch ends at the next opening's tail (`openingTail`, whose first two stores write the counter and `exited`), so
+thread 0's code between two sites writes none of the pool's words: the window's `OpenTail` follows from it. -/
+def IdleW (L : PoolLayout) (q : BitVec 64) : Prop :=
+  IdleBytes L q ∨ L.statics q ∨ InRange (L.p + BitVec.ofNat 64 poolCounter) 8 q ∨
+    InRange (L.p + BitVec.ofNat 64 poolExited) 8 q
 
 /-- The library's state `g` owns no byte of `M`. -/
 def NoOwn (Call : LibCalls G) (M : BitVec 64 → Prop) (g : G) : Prop := ∀ q, M q → ¬ Call.own g q
@@ -44,8 +49,8 @@ stretch lifts), to the ends `P` with the blocks held after it:
 
 - a step within the rely "agree on `Mine L H`" (`StepAt`): proved from EVERY view that agrees with its own memory on
   thread 0's bytes, so it READS NOTHING OUTSIDE `Mine L H` but through a library call's contract; it WRITES NO BYTE
-  of `IdleW L` (the idle pool's, the statics its threads write) and buffers none; a library call it makes is by the
-  library's contracts, from every state of the library that owns no byte of `Mine L H`;
+  of `IdleW L` (the idle pool's, the statics its threads write, the pool's words) and buffers none; a library call
+  it makes is by the library's contracts, from every state of the library that owns no byte of `Mine L H`;
 - at a library call, its post holds of the CALL'S OWN END, with the blocks held after it (`heldStep`: an
   allocation's block joins, a freed one leaves), so the new block's bytes are as the real run has them. -/
 def StepMine (tb : BitVec 64) (L : PoolLayout) (H : List (BitVec 64 × Nat)) (s : MachineState)

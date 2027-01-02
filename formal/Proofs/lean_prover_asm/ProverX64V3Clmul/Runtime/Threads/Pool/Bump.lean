@@ -184,6 +184,29 @@ theorem exited_of_entry {d d' : DataMem} (hso : SameOutside d d' (InRange (entry
     wordOf d' (exitedAt p) 8 = wordOf d (exitedAt p) 8 :=
   wordOf_tr fun _ hn ↦ hso _ (entry_not_exited hn).1
 
+/-- **A draining step of thread 0 that closes the entry word or leaves it keeps the invariant**: every buffer as it
+was (thread 0's empty), `exited` as it was, and the entry word as it was or closed with the joins it counted. -/
+theorem poolInv_close0 (hw : r.who m = 0) (hbuf : ∀ j, (r.s (m + 1)).buf j = (r.s m).buf j)
+    (hb0 : (r.s m).buf 0 = [])
+    (hx' : (wordsAt (r.s (m + 1)).mem p).exited = (wordsAt (r.s m).mem p).exited)
+    (he' : (wordsAt (r.s (m + 1)).mem p).entry = (wordsAt (r.s m).mem p).entry ∨
+      joins (wordsAt (r.s (m + 1)).mem p).entry = joins (wordsAt (r.s m).mem p).entry ∧
+        Closed (wordsAt (r.s (m + 1)).mem p).entry)
+    (hinv : PoolAt r p T m) : PoolAt r p T (m + 1) := by
+  rcases he' with he | ⟨hjn, hcl⟩
+  · exact poolInv_same ⟨he, hx'⟩ (.inl (hbuf 0)) (fun j _ e he ↦ .inl (by rwa [hbuf j] at he)) hinv
+  have hj' : ∀ j, 1 ≤ j → (JoinedH r p j (m + 1) ↔ JoinedH r p j m) :=
+    fun j hj ↦ joinedH_others hw j (by omega)
+  have hja := joinedAny_same (J' := fun j ↦ JoinedH r p j (m + 1)) (J := fun j ↦ JoinedH r p j m) (T := T) hj'
+  have h0w : wordEnts p ((r.s m).buf 0) = [] := by rw [hb0]; rfl
+  obtain ⟨hc, hset⟩ := hinv
+  refine ⟨bufC_nil (i := 0) hc h0w (fun j _ ↦ hbuf j) (hbuf 0), ?_⟩
+  rcases hset with hbal | ⟨-, hz⟩
+  · refine .inl ?_
+    unfold Balance at hbal ⊢
+    rw [hjn, hx', hja, ← hbal]
+  · exact .inr ⟨hcl, hja.trans hz⟩
+
 /-- **Thread 0's close keeps the invariant**: a locked step at `lock cmpxchgq %rcx, 256(%r)`, `r` the pool, RCX
 counting the joins RAX counts and closed. A failure changes nothing; a success leaves `exited` and the joins and
 closes the entry word; thread 0's buffer is empty, the others as they were, no worker's status changes. -/
@@ -207,26 +230,16 @@ theorem close_step0 (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g'
   rcases hP with ⟨hent, hso, hwa⟩ | hd
   swap
   · have hmem : (r.s (m + 1)).mem = (r.s m).mem := hm.trans hd
-    exact poolInv_same ⟨by simp only [wordsAt, hmem], by simp only [wordsAt, hmem]⟩ (.inl (hbuf 0))
-      (fun j _ e he ↦ .inl (by rwa [hbuf j] at he)) hinv
+    exact poolInv_close0 hw hbuf hb0 (by simp only [wordsAt, hmem]) (.inl (by simp only [wordsAt, hmem])) hinv
   have he' : (wordsAt (r.s (m + 1)).mem p).entry = (reg t.st.data .rcx).toNat := by
     show wordOf (r.s (m + 1)).mem (entryAt p) 8 = _
     rw [hm]; exact hwa.2
   have hx' : (wordsAt (r.s (m + 1)).mem p).exited = (wordsAt (r.s m).mem p).exited := by
     show wordOf (r.s (m + 1)).mem (exitedAt p) 8 = wordOf (r.s m).mem (exitedAt p) 8
     rw [hm]; exact exited_of_entry hso
-  have hj' : ∀ j, 1 ≤ j → (JoinedH r p j (m + 1) ↔ JoinedH r p j m) :=
-    fun j hj ↦ joinedH_others hw j (by omega)
-  have hja := joinedAny_same (J' := fun j ↦ JoinedH r p j (m + 1)) (J := fun j ↦ JoinedH r p j m) (T := T) hj'
-  have h0w : wordEnts p ((r.s m).buf 0) = [] := by rw [hb0]; rfl
-  obtain ⟨hc, hset⟩ := hinv
-  refine ⟨bufC_nil (i := 0) hc h0w (fun j _ ↦ hbuf j) (hbuf 0), ?_⟩
-  rcases hset with hbal | ⟨-, hz⟩
-  · refine .inl ?_
-    unfold Balance at hbal ⊢
-    rw [he', hcx.1, hx', hja, ← hbal]
-    exact congrArg joins hent.symm
-  · exact .inr ⟨by rw [he']; exact hcx.2, hja.trans hz⟩
+  refine poolInv_close0 hw hbuf hb0 hx' (.inr ⟨?_, by rw [he']; exact hcx.2⟩) hinv
+  rw [he', hcx.1]
+  exact congrArg joins hent.symm
 
 end
 

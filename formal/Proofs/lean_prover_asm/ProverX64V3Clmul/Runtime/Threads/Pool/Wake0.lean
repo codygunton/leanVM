@@ -182,17 +182,17 @@ theorem open_wake {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {sl
       InRange wp (workerBytes * T) q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ.thr i) threadBytes q) ∨
       InRange (rspOf mc + 8#64) 8 q → ¬ Call.own g q)
     (hstk : ∀ g q, scratch mc rt.budget q → ¬ Call.own g q)
-    {a m : Nat} (h : OpenPos r T wp priv mc J a m) (hlt : ∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc)
+    {m : Nat} (h : OpenPos r priv mc J m) (hlt : ∃ t, (r.s m).thr 0 = some t ∧ lib t.st.pc)
     (hdr : ∀ t, (r.s m).thr 0 = some t → t.st.pc ≠ Kraken.label! drainLabel)
     (herr : ∀ t, (r.s m).thr 0 = some t → ∀ q, InRange (t.tb + off) 4 q →
       ¬ OpenKeep S slot priv mc q ∧ ¬ InRange wp (workerBytes * T) q)
     (hR : ¬ IS r 0 m → ORely r S T wp σ slot priv mc m)
-    {Wo Ro : BitVec 64 → Prop} (hBW : ∀ q, OpenW r T wp priv mc a m q → Wo q)
+    {Wo Ro : BitVec 64 → Prop} (hBW : ¬ IS r 0 m → ∀ q, OpenB priv mc q → Wo q)
     (hWo : ∀ t, (r.s m).thr 0 = some t → ∀ q,
       libWr rt (fun _ ↦ InRange (t.tb + off) 4) (view t.st ((r.s m).view (arch lib Call Spawn) 0)).data q → Wo q)
     (hRo : ∀ t, (r.s m).thr 0 = some t → ∀ q,
       libRd rt futexRd (view t.st ((r.s m).view (arch lib Call Spawn) 0)).data q → Ro q) :
-    FootAt r 0 m Wo Ro ∧ OpenPos r T wp priv mc J a (m + 1) := by
+    FootAt r 0 m Wo Ro ∧ OpenPos r priv mc J (m + 1) := by
   obtain ⟨t, ht, hr, hJ, hb⟩ := h
   have hlt' : lib t.st.pc := by
     obtain ⟨t', ht', hl⟩ := hlt
@@ -201,9 +201,9 @@ theorem open_wake {rt : Runtime} {S T : Nat} {wp : BitVec 64} {σ : RtState} {sl
   swap
   · -- another thread's move: thread 0 stays, its view kept as `OthersOpen` says
     have ht' := (Lift.not_step_keeps r hIS).2 t ht hr
-    exact ⟨⟨fun h ↦ absurd h hIS, fun h ↦ absurd h hIS, hb.mono hBW⟩, t, ht', hr,
+    exact ⟨⟨fun h ↦ absurd h hIS, fun h ↦ absurd h hIS, hb.mono (hBW hIS)⟩, t, ht', hr,
       (hQ.others _ _ hJ (hR hIS)).1,
-      bufIn_next (hb.mono fun _ h ↦ h.mono (Nat.le_succ m)) fun h ↦ absurd h hIS⟩
+      bufIn_next hb fun h ↦ absurd h hIS⟩
   -- thread 0 stands at the futex wake
   rcases hoff _ hJ hlt' with ⟨hpc', -⟩ | ⟨S', hbS, -, hsp, hsy, hpre, -, hret⟩
   · exact absurd hpc' (hdr t ht)

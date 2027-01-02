@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.FeetL
+import ProverX64V3Clmul.Runtime.Threads.Pool.Carry
 
 /-!
 # A site's dispatch inside the footprint table: one induction over time (threads, step 2)
@@ -85,9 +86,223 @@ theorem words_not_own {x : MachineData} {S : Nat} {L : PoolLayout} {rt : Runtime
     simp only [Apart, NoWrap, InRange] at hnw hap hnS hs hq
     bv_omega
 
+/-- **A move within its mover's footprint leaves a word apart from it**: a step keeps the word on the mover's view and
+lands only the library's bytes in memory, or runs on an empty buffer (its view memory); a flush lands an entry of
+the buffer, within the footprint; the idle move changes nothing. The word none of the library's after the move. -/
+theorem word_still {r : Run (arch lib Call Spawn)} {m : Nat} {a : BitVec 64} {Wr Rd : BitVec 64 → Prop}
+    (hf : FootAt r (r.who m) m Wr Rd) (hW : ∀ q, Wr q → ¬ InRange a 8 q)
+    (hl : ∀ q, InRange a 8 q → ¬ Call.own (r.s (m + 1)).lib q) :
+    wordOf (r.s (m + 1)).mem a 8 = wordOf (r.s m).mem a 8 := by
+  rcases r.next m with hs | hfl | ⟨-, -, he⟩
+  · rcases (step_bufs hs).2 with h | ⟨h0, h1⟩
+    · exact wordOf_tr fun n hn ↦ h _ (hl _ (in_lt hn (by decide)))
+    have hk := (hf.wr ⟨rfl, hs⟩).1
+    have e0 : (r.s m).view (arch lib Call Spawn) (r.who m) = (r.s m).mem := by simp [Sys.view, Arch.view, h0]
+    have e1 : (r.s (m + 1)).view (arch lib Call Spawn) (r.who m) = (r.s (m + 1)).mem := by
+      simp [Sys.view, Arch.view, h1]
+    rw [e0, e1] at hk
+    exact wordOf_tr fun n hn ↦ hk _ ⟨fun hw ↦ hW _ hw (in_lt hn (by decide)), hl _ (in_lt hn (by decide))⟩
+  · exact flush_word hfl fun g hg e he x hx hq ↦ hW _ (hf.buf e (List.mem_flatten.2 ⟨g, hg, he⟩) x hx) hq
+  · rw [he]
+
+/-- **The generation moves only where its mover's footprint holds it** (`word_still` at the generation), the
+generation none of the library's. So at a site the generation moves only at thread 0's bump: the workers' footprints
+and thread 0's out of its opening are apart from it (`genOnce_of`'s `hmv`). -/
+theorem gen_still {r : Run (arch lib Call Spawn)} {m : Nat} {p : BitVec 64} {Wr Rd : BitVec 64 → Prop}
+    (hf : FootAt r (r.who m) m Wr Rd) (hW : ∀ q, Wr q → ¬ GenByte p q)
+    (hl : ∀ q, GenByte p q → ¬ Call.own (r.s (m + 1)).lib q) : ¬ GenMoves r p m :=
+  fun h ↦ h (word_still hf hW hl)
+
+/-- **Thread 0's opening moves the generation at most once** (OPEN, internal; each site's obligation): of thread 0's
+steps from `s` to `e` (its opening, up to its call of `drain`), at most one moves the generation.
+`QuietOpen` does not give this: its `quiet` lets each step of the opening's walk be an atomic access to the
+generation (`(reg m .rdi, 8)`) any number of times, `μ` bounding only the walk's length; and without it a worker
+could join again after each move, so the entry word's count would have no bound (`GenSite.once`). A site discharges
+it from its code: the opening's tail has one `lock incq` on the pool (`openingTail`, `all_openings`) and no other
+instruction of its walk from the opening to `drain`'s call is an atomic access to the generation (at `replicate`:
+`repl_lockGen`). -/
+def OpenOnceGen (r : Run (arch lib Call Spawn)) (p : BitVec 64) (s e : Nat) : Prop :=
+  ∀ m m', s ≤ m → m < m' → m' < e → IS r 0 m → IS r 0 m' → GenMoves r p m → GenMoves r p m' → False
+
+/-- **`GenSite.once` at a horizon `N`, from the window's pieces** (`site_feet`, at a moment `a` before the window
+opens): below `a` the previous window's `GenSite` (`hpre`); at `a` the entry word closed (`hca`); from `a` on the
+generation moves only at thread 0's steps in its opening `[s, e)` (`hmv`), and there at most once (`OpenOnceGen`).
+Two moves on either side of `a` have `a` between them. -/
+theorem genOnce_of {r : Run (arch lib Call Spawn)} {p : BitVec 64} {a s e N : Nat} (hpre : GenSite r p a)
+    (hca : Closed (wordsAt (r.s a).mem p).entry)
+    (hmv : ∀ m, a ≤ m → m < N → GenMoves r p m → IS r 0 m ∧ s ≤ m ∧ m < e) (hone : OpenOnceGen r p s e) :
+    ∀ s₁ s₂, s₁ < s₂ → s₂ < N → GenMoves r p s₁ → GenMoves r p s₂ →
+      ∃ c, s₁ < c ∧ c ≤ s₂ ∧ Closed (wordsAt (r.s c).mem p).entry := by
+  intro s₁ s₂ h12 h2N g1 g2
+  by_cases h2a : s₂ < a
+  · exact hpre.once s₁ s₂ h12 h2a g1 g2
+  by_cases h1a : s₁ < a
+  · exact ⟨a, h1a, by omega, hca⟩
+  obtain ⟨i1, l1, -⟩ := hmv s₁ (by omega) (by omega) g1
+  obtain ⟨i2, -, u2⟩ := hmv s₂ (by omega) h2N g2
+  exact (hone s₁ s₂ l1 h12 u2 i1 i2 g1 g2).elim
+
+omit [Host] in
+/-- The generation is apart from the pool's two words. -/
+theorem gen_not_word {p q : BitVec 64} (h : GenByte p q) : ¬ WordByte p q := by
+  unfold GenByte WordByte InRange entryAt exitedAt at *
+  rintro (h' | h') <;> bv_omega
+
+/-- **The generation is off a worker's loop frame**, the frame in the worker's stack and the stack apart from the
+pool (`ParkLayAt`). -/
+theorem gen_not_wframeL {L : PoolLayout} {rt : Runtime} {j num : Nat} {sp0 : BitVec 64}
+    (Y : ParkLayAt L rt j num sp0) {q : BitVec 64} (hq : GenByte L.p q) :
+    ¬ InRange (wframe (sp0 - 376#64)) 80 q := by
+  unfold ParkLayAt at Y
+  have hs := Y.stack
+  have hp := Y.pool
+  have hnS := Y.nwS
+  have hnP := Y.nwP
+  simp only [StackIn, Apart, NoWrap, InRange, GenByte, poolBytes] at hs hp hnS hnP hq ⊢
+  generalize wframe (sp0 - 376#64) = w at hs ⊢
+  intro h
+  bv_omega
+
+omit [Host] in
+/-- An access off the pool (`AccIn`) is off the generation. -/
+theorem accIn_gen {f : PF} {s : BitVec 64 × Nat} {a : BitVec 64} {n : Nat} (h : AccIn f s a n)
+    (hnw : NoWrap f.p poolBytes) {q : BitVec 64} (hq : GenByte f.p q) : ¬ InRange a n q := by
+  obtain ⟨h1, -, h3⟩ := h
+  simp only [Apart, NoWrap, InRange, GenByte, poolBytes] at h1 h3 hnw hq ⊢
+  intro h'
+  bv_omega
+
+/-- **The parking path's writes are off the generation** (`ParkLayAt`): its accesses are `AccIn`, its stack below
+the frame in the worker's stack, apart from the pool. -/
+theorem parkWr_gen {L : PoolLayout} {rt : Runtime} {j num : Nat} {sp0 : BitVec 64}
+    (Y : ParkLayAt L rt j num sp0) {q : BitVec 64} (hq : GenByte L.p q) :
+    ¬ ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num),
+      0#64⟩ rt (L.record j) L.wp (L.tls j).1 L.errnoOff q := by
+  unfold ParkLayAt at Y
+  rintro (h | h | h | h | h)
+  · exact accIn_gen Y.aFlag Y.nwP hq h
+  · exact accIn_gen Y.aCount Y.nwP hq h
+  · exact accIn_gen Y.aPark Y.nwP hq h
+  · exact accIn_gen Y.aErrno Y.nwP hq h
+  · have hs := Y.stack
+    have hp := Y.pool
+    have hnS := Y.nwS
+    have hnP := Y.nwP
+    simp only [StackIn, Apart, NoWrap, InRange, GenByte, poolBytes] at hs hp hnS hnP hq h
+    have hb : (BitVec.ofNat 64 rt.budget).toNat = rt.budget := by
+      rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+    have hsub : (wframe (sp0 - 376#64) - BitVec.ofNat 64 rt.budget).toNat =
+        (wframe (sp0 - 376#64)).toNat - rt.budget := by
+      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hb]; omega), hb]
+    generalize wframe (sp0 - 376#64) - BitVec.ofNat 64 rt.budget = c at h hsub
+    generalize wframe (sp0 - 376#64) = w at hs hsub
+    bv_omega
+
+/-- **`PoolSetup.bog` at a worker's `PoolBo`**: its parking path's writes by `parkWr_gen`, its start's off the
+generation (`hwS`, the start's layout, as `startWr_offFs`'s `hw` for the words). -/
+theorem poolBo_gen {L : PoolLayout} {rt : Runtime} {j num : Nat} {sp0 box tp : BitVec 64}
+    (Y : ParkLayAt L rt j num sp0) (hwS : ∀ q, Start.StartWr L j box tp L.wp num q → ¬ GenByte L.p q)
+    {q : BitVec 64} (hq : GenByte L.p q) :
+    ¬ PoolBo L j box tp L.wp num ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel),
+      BitVec.ofNat 64 (3 * num), 0#64⟩ rt (L.record j) (L.tls j).1 L.errnoOff q :=
+  fun h ↦ h.elim (fun h ↦ hwS q h hq) (parkWr_gen Y hq)
+
+omit [Host] in
+/-- The pool's two words and the generation lie in the pool's bytes. -/
+theorem fg_pool {p q : BitVec 64} (hnw : NoWrap p poolBytes) (h : FG p q) : InRange p poolBytes q := by
+  unfold FG GenByte WordByte InRange entryAt exitedAt NoWrap poolBytes at *
+  rcases h with (h | h) | h <;> bv_omega
+
+omit [Host] in
+/-- The counter lies in the pool's bytes. -/
+theorem ctr_pool {p q : BitVec 64} (hnw : NoWrap p poolBytes) (h : InRange (p + 128#64) 8 q) :
+    InRange p poolBytes q := by
+  unfold InRange NoWrap poolBytes at *
+  bv_omega
+
+omit [Host] in
+/-- The workers' array word lies in the pool's bytes. -/
+theorem arr_pool {p q : BitVec 64} (hnw : NoWrap p poolBytes) (h : InRange (p + BitVec.ofNat 64 576) 8 q) :
+    InRange p poolBytes q := by
+  unfold InRange NoWrap poolBytes at *
+  bv_omega
+
+/-- **What `drain` may write at a site** (`WrAt` at `siteW`): its own stack and frame (`Own`), the counter, or a
+claim's bytes. -/
+theorem wrAt_in {r : Run (arch lib Call Spawn)} {x : MachineData} {W : Claim → BitVec 64 → Prop} {S wk i n m : Nat}
+    (g : ProverAsm.Runtime.DrainWalk.Geo x) {q : BitVec 64} (h : WrAt r i n x (siteW x W S wk) m q) :
+    Own x S q ∨ InRange (ctrAt x) 8 q ∨ ∃ c, W c q := by
+  rcases h with hf | ⟨hc, -⟩ | ⟨_, _, _, _, -, -, -, -, hs | ho⟩
+  · exact .inl (own_fr g hf)
+  · exact .inr (.inl hc)
+  · exact .inr (.inr ⟨_, hs⟩)
+  · exact .inl ho
+
+omit [Host] in
+/-- The pool's words, the generation and the array word lie in the pool's bytes. -/
+theorem z_pool {p q : BitVec 64} (hnw : NoWrap p poolBytes)
+    (h : FG p q ∨ InRange (p + BitVec.ofNat 64 576) 8 q) : InRange p poolBytes q :=
+  h.elim (fg_pool hnw) (arr_pool hnw)
+
+omit [Host] in
+/-- **The counter, the pool's word at 128, is apart from its words, the generation and the array word.** -/
+theorem ctr_not_z {p q : BitVec 64} (hnw : NoWrap p poolBytes) (hc : InRange (p + 128#64) 8 q) :
+    ¬ (FG p q ∨ InRange (p + BitVec.ofNat 64 576) 8 q) := by
+  unfold FG GenByte WordByte InRange entryAt exitedAt NoWrap poolBytes at *
+  rintro (((h | h) | h) | h) <;> bv_omega
+
+/-- **What POOL's setup gives a site's window at its start** (`site_feet`; each field only the setup, or the
+previous window, can show). The window's run starts at moment `0`: the real run re-based (`Run.after`) at the moment
+`w` the previous site's wait reached `out` after its close, or at the setup's end for the first site; the workers
+may stand at any `WorkerAt` place there (ThreadPool18's re-basing at moment 0: `Walked0`, `ParkStart0`, `StartIn`,
+`site_feet`'s `hPF0`, `hPS0`, `hS`), their buffers naming only their frame and `Bo` (`hb0e`). `s` is the
+moment after this site's opening stores `0` to the entry word:
+- `gs`: the entry word closed or `0` at moment `0`;
+- `P0`: `PoolAt` at moment `0`. At the first window the setup's pool (`PoolThere`); at a later one the previous
+  window's induction at its `out` (`pool_feet_at`'s `hpool`; the previous `DrainEnds`' proof, not its statement);
+- `cw`: the pool closed and quiet at moment `0` (`CW`): at a later window `cw_of_wait` at the previous `out`, from
+  the previous `DrainEnds`' conclusion there (`I`, `Waited`: the entry word closed, `exited` its joins; thread 0's
+  view the memory, so no entry on the words in its buffer) and `PoolAt`; at the first window the setup's (no worker
+  ever joined, the entry word closed since the pool's creation);
+- `tail`: thread 0's steps from moment `0` to `s` (`OpenTail`): up to the opening's store to `exited` they keep the
+  words on thread 0's view, or store `0` to the counter; then the stores to `exited` and the entry word. The three
+  stores and their order are the opening's directives (`opening_prog`, `all_openings`). That the steps before them
+  keep the entry word is `between_jobs`' `Quiet r 0 (IdleW L)` (`IdleBytes` holds the entry word) from the previous
+  `drain`'s return to the opening; that they keep `exited` is proved by nothing yet: `exited` is not in `IdleW` (the
+  opening's store writes it), so it needs `exited` out of what thread 0's code between the sites writes before the
+  opening's tail;
+- `bog`: each worker's `Bo` off the generation. At `Bo := PoolBo` by `poolBo_gen` from `ParkLayAt`, with the start's
+  writes (`StartWr`: the worker's stack and thread-local block, its box, its `Thread`'s block, its record in the
+  workers' array, std's `DTORS` key, its `errno` word) apart from the pool: each is a live block other than the pool
+  (`PoolLive`, `LiveDisjoint`), a thread's own region apart from every live block, or a static. No start premise
+  gives this (`StartWordsApart.reads` is apart from the workers' array word only); it is a fact about the pool's
+  objects, so the setup's. -/
+structure PoolSetup (r : Run (arch lib Call Spawn)) (L : PoolLayout) (Bo : Nat → BitVec 64 → Prop) (s : Nat) :
+    Prop where
+  gs : ¬ Closed (wordsAt (r.s 0).mem L.p).entry → (wordsAt (r.s 0).mem L.p).entry = 0
+  P0 : PoolAt r L.p L.T 0
+  bog : ∀ j q, 1 ≤ j → j < L.T → Bo j q → ¬ GenByte L.p q
+  cw : CW r L.p L.T 0
+  tail : OpenTail r L.p 0 s
+
+/-- **`SomeOn` is `MapInv` at the moment**: the same two clauses. -/
+theorem someOn_of_mapInv {r : Run (arch lib Call Spawn)} {K : BitVec 64 → Prop} {m : Nat} (h : MapInv K (r.s m)) :
+    SomeOn r K m :=
+  ⟨h.1, fun j ↦ h.2 j⟩
+
+/-- **`SomeOn` at every moment of a window** (`site_feet`'s `hJs`, `site0_rely`'s `hSo` and `hSw`): `K` mapped at
+the window's start with no buffered entry unmapping a byte of it (`MapInv`), none of it the library's after any move,
+and the library's contracts: no call unmaps a byte it does not own at its end (`LibContracts.mapsKept`), nor does
+`pthread_create` (`SpawnOk`). -/
+theorem someOn_run {rt : Runtime} {L : PoolLayout} {r : Run (arch lib Call Spawn)} {K : BitVec 64 → Prop}
+    (hMK : MapsKept Call) (hSO : SpawnOk Call Spawn rt L) (h0 : MapInv K (r.s 0))
+    (hown : ∀ m q, K q → ¬ Call.own (r.s (m + 1)).lib q) (m : Nat) : SomeOn r K m :=
+  someOn_of_mapInv (mapInv_run (N := m) h0 (fun m' _ ↦ hown m') (fun m' _ ↦ libKeepsAt_of hMK hSO (hown m')) m
+    (Nat.le_refl m))
+
 /-- **The footprint table at a site's window, as one induction with the site's** (`pool_feet_at` at the site's
 pieces, within the horizon `m < b`, no worker at a stop entry before `b`: `hNS`). The pool's premises are
-`pool_feet_at`'s; the site's are `site_rely_at`'s and `entry_rd`'s (the layout `hl`, the counter `hc0`, `hm0`,
+`pool_feet_at`'s; the site's are `site_rely_at`'s and `entry_rd`'s (the layout `hl`, the counter `0` at `a`, `hz0`,
 `hroom`, the entries `E`, thread 0's phase `Q`, `hAq`, `hBq`, the apartness `hCo`, `hCr`, `hB0`, `hBc`, `hCc`, the
 library `hAC` …), at `Wo`/`Ro` a worker's own footprint and reads (`WorkerOwn`, `RoW`) and thread 0's (`Wo0`, `Ro0`).
 The dispatch's threads are indexed by drain, not by thread: drain `u` is thread `th u`'s, entered at `n u` with
@@ -114,9 +329,27 @@ What a thread out of `drain` writes and reads comes from the table; left are:
 - `hFw`, `hXsp`, `hS200`, `hOwnS`, `hcw`, `hWw`: a worker's `drain` keeps the pool's words (`F`), its loop frame's
   words, `CURRENT` and the count (`FWordByte`, `XB`: its own words, `words_in`, off its claims' stack,
   `words_not_own`, off the counter and the claims' bytes; the library's never, by `ParkFeet`).
+Thread 0's premises on the pool are asked within the window and see the table below: `GenSite` up to the horizon
+`M` is `once` (`genOnce_of` at moment `0`, where the entry word is closed, `PoolSetup.cw`: thread 0's opening
+`[s, e)` moving the generation at most once, `hone`, and the generation moving only at thread 0's steps in
+`[s, e)`, which the table gives: every footprint apart
+from it, thread 0's `Wo0` out of `[s, e)` (`hW0g`), a worker's `Bo` (`PoolSetup.bog`) and `drain`'s writes (off the
+pool: `hDP`), and in `[s, e)` thread 0's buffer off it (`hb0g`, in `hAq`'s form: `site0_gen`), the generation none
+of the library's, the pool being a live block, `hlive`), `PoolSetup.gs` (at the start) and `entry0`,
+which, with `PoolAt` kept (the move `m` included in the table), is asked only of its steps out of `Q` and of `drain`.
+Those keep `PoolAt`: up to `s` along the opening's tail (`tail_keep` from `PoolSetup.cw` and `PoolSetup.tail`);
+from `s` on thread 0 is in `Q` or `drain` (`h0Q`). There `entry0` is shown:
+before `a - 1` the entry word is closed (`OpenWindow`), the move at
+`a - 1` lands the counter's `0` (`hz0`), off the pool (`hDP`), and from `a` on such a step leaves memory (`hmem0`: the
+opening's stores before `s` are buffered). In `drain` its steps are within `drain`'s writes (`Ex`), apart from the
+pool (`hDP`), whose bytes are none of the library's (`hlive`, which gives the workers' `WordsOff` too). In `Q`
+(`hsiteQ`, in `hAq`'s form: `site0_keep`) its step keeps `PoolAt` and the entry word where its rely held below,
+which the table gives (`hBq`).
 The table's pieces are named by their equations (`eDw`, `eW0`, `eRt`, `eR0`, `eEx`, `eWo`, `eRo`). Every thread is
 within the table at every move with `Ex`, the counter does not fall or wrap in the window (`CtrUp`), each thread of
-the dispatch runs `drain` safely up to each `M ≤ b` (`SafeRd`), and each thread in `Q` has its rely. -/
+the dispatch runs `drain` safely up to each `M ≤ b` (`SafeRd`), and each thread in `Q` has its rely. At `b`: the
+pool's invariant up to it, where each worker stands (`WPos`), its parking premises at the horizon `b` (`ParkFeet`)
+and what its paths not walked leave buffered up to `b` (`OffBuf`): the next window's start. -/
 theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} {rt : Runtime} {a b : Nat}
     (hNS : NoStopBefore r L.T b)
     (hp : Placed Closure0Closure1Closure12.code k) (hlibP : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
@@ -157,33 +390,49 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (eRo : Ro = fun j m q ↦ (j = 0 ∧ Ro0 m q) ∨ (1 ≤ j ∧ j < L.T ∧ RoW j m q))
     (h0 : BufsOk (r.s 0))
     (hnone : ∀ j m, L.T ≤ j → ¬ IS r j m ∧ (r.s m).buf j = [])
-    (hmapG : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 0) 8)
-    (hmapE : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
-    (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
+    (hmapG : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 0) 8)
+    (hmapE : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
+    (hmapEm : ∀ m, m ≤ b → Mapped (r.s m).mem (entryAt L.p) 8)
+    (hmapXm : ∀ m, m ≤ b → Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
-    (hT32 : L.T < 2 ^ 32) (hgen : GenSite r L.p) (h0P : PoolAt r L.p L.T 0)
-    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r L.p L.T m') → r.who m = 0 →
-      Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
+    (hT32 : L.T < 2 ^ 32)
+    -- the generation: thread 0's opening `[s, e)` moving it at most once, its buffer there off it
+    {s e : Nat} (PS : PoolSetup r L Bo s) (hone : OpenOnceGen r L.p s e)
+    (hb0g : ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
+        Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
+      ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
+        FootAt r j' m' (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X W S wk B Wo j' m')
+          (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro j' m')) → s ≤ m → m < e →
+        BufIn r 0 m (fun q ↦ ¬ GenByte L.p q))
+    -- from `s` on thread 0 is in its phase `Q` or in its `drain`
+    (h0Q : ∀ m, s ≤ m → m < b → IS r 0 m → Q 0 m ∨ ∃ u, th u = 0 ∧ InD r D th n X AtStop b u m)
+    -- thread 0's steps in the window out of `Q` and of `drain` (the opening's stores before `s`) leave memory
+    (hmem0 : ∀ m, a ≤ m → m < b → ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) →
+      r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → (r.s (m + 1)).mem = (r.s m).mem)
+    -- the generation apart from thread 0's `Wo0` out of its opening
+    (hW0g : ∀ m q, m < b → (m < s ∨ e ≤ m) → Wo0 m q → ¬ GenByte L.p q)
+    (hsiteQ : ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
+        Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
+      ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
+        FootAt r j' m' (WrS r (InD r D th n X AtStop b) (KpD D n b) th n X W S wk B Wo j' m')
+          (RdS r (InD r D th n X AtStop b) th n X job R W S wk Ro j' m')) → Q 0 m → IS r 0 m →
+        Keep0At r L.p L.T m)
     -- the workers at `L`
     (hPF0 : ∀ j, 1 ≤ j → j < L.T →
       ParkFeet Call k r L rt j (num j) 0 (sp0 j) (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0))
     (hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
-      ¬ Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-        (BitVec.ofNat 64 (3 * num j)) j → ParkStart0 k r L rt j (num j) (sp0 j))
-    (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j)
-    (mapF : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
-    (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)))
-    (hb0e : ∀ j, 1 ≤ j → j < L.T → (r.s 0).buf j = [])
-    (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
+      ¬ (Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL r L j 0) → ParkStart0 k r L rt j (num j) (sp0 j))
+    (mapF : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
+    (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)) b)
+    (hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn r j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q)
+    (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, n₀ ≤ b → (r.s n₀).thr j = some t₀ →
       ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
       t₀.mode = .run ∧ t₀.tb = (L.tls j).1)
     (hBo : ∀ j, 1 ≤ j → j < L.T → ∀ q, ParkWr ⟨sp0 j - 376#64, L.p,
       Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num j), 0#64⟩ rt (L.record j) L.wp
       (L.tls j).1 L.errnoOff q → Bo j q)
-    (x0w : ∀ j, 1 ≤ j → j < L.T →
-      Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-        (BitVec.ofNat 64 (3 * num j)) j → XAtL r L j 0)
     (xF : ∀ j, 1 ≤ j → j < L.T →
       ∀ q, XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
         ¬ InRange (wframe (sp0 j - 376#64)) 80 q ∧ ¬ WordByte L.p q)
@@ -191,7 +440,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
     (hS : ∀ j, St j → StartIn k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * num j)) (L.record j) j (OffFs L.p (sp0 j - 376#64) (Bo j))
-      fun m ↦ StartRl (K j) (L.record j) (Kb j m))
+      (fun m ↦ StartRl (K j) (L.record j) (Kb j m)) b)
     (hfK : ∀ j, St j → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q → K j q)
     -- the workers' reads out of `drain`: in a start, at a walked place, on a path not walked, at the exit
     (hRs : ∀ j m, St j → m < b → IS r j m → ∀ t, (r.s m).thr j = some t →
@@ -215,32 +464,41 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (h0U : ∀ i, 1 ≤ i → i < L.T → ∀ m q, m < b →
       InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ W0 m q)
     (hDS : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i → InRange (L.stack i).1 (L.stack i).2 q → ¬ Dw j m q)
-    (hDA : ∀ j m q, m < b → InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Dw j m q)
+    -- what the dispatch's drains may write but the counter (their buffers at entry, stacks and claims' bytes) apart
+    -- from the pool
+    (hDP : ∀ q, (∃ u, D u ∧ (B u q ∨ Own (X u) S q ∨ ∃ c, W c q)) → ¬ InRange L.p poolBytes q)
     (hDC : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i → InRange (L.record i) 8 q → ¬ Dw j m q)
     (hDU : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i →
       InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q)
     (hlib : ∀ i m, St i → m < b → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i m q) ∨ DtorsB q →
       ¬ Call.own (r.s (m + 1)).lib q)
-    (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
-    -- the site: the layout, the counter, the entries
-    (hl : DispLay th X job J R W cell S ctr) (hc0 : wordOf (r.s a).mem ctr 8 ≤ job.tasks)
-    (hm0 : Mapped (r.s a).mem ctr 8) (hJs : ∀ m, a < m → m ≤ b → SomeOn r J m)
+    (hD : ∀ i m, St i → m < b → DtorsOnce r i m) (hmap : ∀ i m, St i → m < b → DtorsMapped r i (m + 1))
+    -- the site: the layout, the counter (`0` from `a`, the move before it landing thread 0's store of it), the
+    -- entries
+    (hl : DispLay th X job J R W cell S ctr) (hctr : ctr = L.p + 128#64)
+    (hz0 : ∃ a₀ e, a = a₀ + 1 ∧ IsZ ctr e ∧ (r.s a).mem = Ent.apply (r.s a₀).mem e)
+    (hJs : ∀ m, a < m → m ≤ b → SomeOn r J m)
     (hDT : ∀ u, D u → th u < L.T)
     -- the dispatch's drains are among the canonical ones (`Drains`: thread 0's, drain `0`, and the workers'
     -- first arrivals at `drain`'s entry after a join), and the workers' joins before `b` fall in one stretch from
     -- `a` over which the entry word stays open
     (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
-      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u)
+      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T (b + 1)
+      u)
     (hnD : ∀ u, D u → n u = drN L.T (n 0) u)
-    (hwin : OpenWindow r L.p a b)
+    (hwin : OpenWindow r L.p a b) (hab : a ≤ b)
     (sh : ∀ u, D u → Shape L.T job Inv J R eff W)
     (hrun : ∀ u, D u → SeqOffLib.Claims lib rt S L.T job (cell u) Inv J eff W (fun _ ↦ R) stop)
     (E : ∀ u, D u → SiteEntry r (th u) (n u) (X u) job Inv J R (cell u) S (wk u) L.T (F u))
     {Bl : G → BitVec 64 → Nat → Prop} {Img Th : BitVec 64 → Prop}
     (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
       ∀ q, Img q → ¬ Call.own g q)
-    (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
-    (hlive : ∀ k q, DispB D X job J R W cell S ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
+    (hok : ∀ k, k ≤ b → Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
+    -- the dispatch's bytes and the pool's live blocks, image or threads' own in the window's states (a later job
+    -- frees the dispatch's)
+    (hlive : ∀ k q, k ≤ b → DispB D X job J R W cell S ctr q →
+      (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
+    (hlivP : ∀ k q, k ≤ b → InRange L.p poolBytes q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
     (hbuf : ∀ u, D u → BufIn r (th u) (n u) (B u)) (ha0 : a ≤ n 0)
     (hrunK : ∀ u m, KpD D n b u m → ∃ t, (r.s m).thr (th u) = some t ∧ t.mode = .run)
     (hQ : ∀ j m, Q j m → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) ∧ a ≤ m ∧ m < b)
@@ -266,12 +524,12 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       ¬ Wo j m q)
     -- a worker's arrival at `drain`'s entry in the window is a drain of the dispatch; `exited` at its exit; thread 0
     -- out of `drain` and `Q`
-    (hent : ∀ j n' t, 1 ≤ j → j < L.T → n' < b → (r.s n').thr j = some t →
+    (hent : ∀ j n' t, 1 ≤ j → j < L.T → n' ≤ b → (r.s n').thr j = some t →
       AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
         FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
           (BitVec.ofNat 64 (3 * num j)) j n' →
       ∃ u, D u ∧ th u = j ∧ n u = n' ∧ X u = (view t.st ((r.s n').view (arch lib Call Spawn) j)).data)
-    (hmX : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (exitedAt L.p) 8)
+    (hmX : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (exitedAt L.p) 8)
     (h0o : ∀ m, m < b → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) → ¬ Q 0 m →
       FootAt r 0 m (fun q ↦ Wo0 m q ∨
         ∃ u, th u = 0 ∧ KpD D n b u m ∧ WrE r 0 (n u) (X u) W S (wk u) (B u) m q) (Ro0 m))
@@ -290,8 +548,70 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (∀ u M, D u → n u ≤ M → M ≤ b →
       SafeRd r (th u) (n u) (F := F u) (X u) job (SiteJ Inv J (cell u) (wk u) (X u) S) AtStop
         (siteW (X u) W S (wk u)) (siteRd (X u) R W S (wk u)) M) ∧
-    ∀ i m, Q i m → ¬ IS r i m →
-      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
+    (∀ i m, Q i m → ¬ IS r i m →
+      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) ∧
+    (∀ m ≤ b, PoolAt r L.p L.T m) ∧
+    (∀ j, 1 ≤ j → j < L.T →
+      WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r L.p (sp0 j - 376#64)
+        (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64)
+        (Bo j) j b) ∧
+    (∀ j, 1 ≤ j → j < L.T →
+      ParkFeet Call k r L rt j (num j) b (sp0 j) (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0)) ∧
+    ∀ j, 1 ≤ j → j < L.T →
+      OffBuf k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) j (Bo j) L.T b := by
+  obtain ⟨hgs, h0P, hBog, hCW, htail⟩ := PS
+  -- the generation's history before the window: none, the window starting at moment `0`
+  have hpre : GenSite r L.p 0 :=
+    ⟨fun _ _ _ h ↦ absurd h (Nat.not_lt_zero _), fun _ h ↦ absurd h (Nat.not_lt_zero _), hgs⟩
+  -- the counter at the window's start: `0`, mapped (`ctr_window_start`)
+  obtain ⟨hc0, hm0⟩ : wordOf (r.s a).mem ctr 8 ≤ job.tasks ∧ Mapped (r.s a).mem ctr 8 := by
+    obtain ⟨a₀, e, rfl, hz, hm⟩ := hz0
+    exact ctr_window_start hz hm job.tasks
+  -- the pool's words and the generation are none of the library's: the pool is a live block in the window's states
+  have hlP : ∀ m q, m ≤ b → InRange L.p poolBytes q → ¬ Call.own (r.s m).lib q :=
+    notOwn_of hAC hok hTh (Z := fun q ↦ InRange L.p poolBytes q) hlivP
+  have hlF : ∀ m q, m ≤ b → FG L.p q → ¬ Call.own (r.s m).lib q := fun m q hm h ↦ hlP m q hm (fg_pool hnw h)
+  -- what a drain of the dispatch writes is off the pool's words, the generation and the array word: its stack and
+  -- claims' bytes and its buffer at entry off the pool (`hDP`), the counter the pool's word at 128
+  have wrDZ : ∀ u m q, D u → WrD r (th u) (n u) (X u) W S (wk u) (B u) m q →
+      ¬ (FG L.p q ∨ InRange (L.p + BitVec.ofNat 64 576) 8 q) := by
+    intro u m q hD h hz
+    rcases h with hb | hw | ⟨_, -, -, hw, -⟩
+    · exact hDP q ⟨u, hD, .inl hb⟩ (z_pool hnw hz)
+    all_goals
+      rcases wrAt_in (hl.geo u) hw with ho | hc | hc
+      · exact hDP q ⟨u, hD, .inr (.inl ho)⟩ (z_pool hnw hz)
+      · rw [hl.ctrX u, hctr] at hc; exact ctr_not_z hnw hc hz
+      · exact hDP q ⟨u, hD, .inr (.inr hc)⟩ (z_pool hnw hz)
+  have hDwF : ∀ u m q, D u → WrD r (th u) (n u) (X u) W S (wk u) (B u) m q → ¬ FG L.p q :=
+    fun u m q hD h hF ↦ wrDZ u m q hD h (.inl hF)
+  have hDA : ∀ j m q, m < b → InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Dw j m q := by
+    intro j m q _ hq hd
+    subst eDw
+    obtain ⟨u, rfl, ⟨hi, hw⟩ | ⟨hk, hw⟩⟩ := hd
+    · exact wrDZ u m q hi.1 hw (.inr hq)
+    · exact wrDZ u m q hk.1 (Or.imp_right Or.inr hw) (.inr hq)
+  -- thread 0's step in the window out of `Q` and `drain` changes the entry word only to a closed one: before `a - 1`
+  -- it is closed (`OpenWindow`), at `a - 1` the move lands the counter's `0`, off the entry word, and from `a` on it
+  -- leaves memory (`hmem0`)
+  have hent0 : ∀ m, m < b → ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) →
+      r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → Entry0At r L.p m := by
+    intro m hmb hq hd hw hst he
+    by_cases ham : a ≤ m
+    · exact (he (by rw [hmem0 m ham (by omega) hq hd hw hst])).elim
+    by_cases hm1 : m + 1 < a
+    · obtain ⟨o, hao, hw⟩ := hwin
+      exact Classical.byContradiction fun hcl ↦ absurd (hw (m + 1) (by omega) hcl).1 (by omega)
+    obtain ⟨a₀, e, rfl, hz, hm⟩ := hz0
+    obtain rfl : m = a₀ := by omega
+    refine (he ?_).elim
+    show wordOf _ (L.p + 256#64) 8 = wordOf _ (L.p + 256#64) 8
+    rw [hm]
+    exact wordOf_tr fun i hi ↦ apply_get _ _ _ fun x hx hxq ↦ by
+      have hc := (hz.bytes x hx).1
+      rw [hctr, hxq] at hc
+      exact ctr_not_z hnw hc (.inl (.inl (.inl (in_lt hi (by decide)))))
   -- the table's pieces, by their equations
   have dwD : ∀ u j m q, th u = j → InD r D th n X AtStop b u m → WrD r j (n u) (X u) W S (wk u) (B u) m q →
       Dw j m q := by
@@ -397,22 +717,33 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   -- the site's pieces: none of the dispatch's bytes the library's
   have hroom' : job.tasks + 4096 ≤ 2 ^ 64 :=
     Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
-  have hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q := notOwn_of hAC hok hTh hlive
-  have hLg : ∀ u, D u → ∀ k, siteLg Call (X u) job J R (cell u) S (r.s k).lib := fun u hD k q hq ↦
-    hlo k q (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨u, hD, h⟩)))
+  have hlo : ∀ k q, k ≤ b → DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q := fun k q hk h ↦ by
+    rcases hlive k q hk h with h | h | h
+    · exact ownOff_of hAC (hok k hk) (.inl h)
+    · exact ownOff_of hAC (hok k hk) (.inr h)
+    · exact hTh _ q h
+  have hLg : ∀ u, D u → ∀ k, k ≤ b → siteLg Call (X u) job J R (cell u) S (r.s k).lib := fun u hD k hk q hq ↦
+    hlo k q hk (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨u, hD, h⟩)))
       fun h ↦ .inr (.inr (.inl (hl.ctrX u ▸ h))))
   have hlb : ∀ i m, KpD D n b i m → r.who m ≠ th i → ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q →
       ¬ Call.own (r.s (m + 1)).lib q := fun i m hi _ q hq ↦
-    hlo (m + 1) q (hq.elim (fun h ↦ .inr (.inr (.inr ⟨i, hi.1, h⟩)))
+    hlo (m + 1) q hi.2.2 (hq.elim (fun h ↦ .inr (.inr (.inr ⟨i, hi.1, h⟩)))
       fun ⟨_, _, _, _, _, _, _, _, h⟩ ↦ .inr (.inl ⟨_, h⟩))
-  have hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q := fun m q h ↦
-    hlo (m + 1) q (.inr (.inr (.inl h)))
+  have hlc : ∀ m q, m < b → InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q := fun m q hm h ↦
+    hlP (m + 1) q hm (ctr_pool hnw (hctr ▸ h))
   have hInKp : ∀ u m, InD r D th n X AtStop b u m → KpD D n b u m := fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
+  -- a drain entered before `b` is among the canonical ones up to `b`
+  have hDsb : ∀ u, D u → n u < b → Drains k r L.p (fun j ↦ sp0 j - 376#64)
+      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u :=
+    fun u hD hub ↦ by
+      have h := drains_le (n0 := n 0) (m := b - 1) (hDs u hD) (by rw [← hnD u hD]; omega)
+      rwa [show b - 1 + 1 = b by omega] at h
   -- a drain is entered from `a` on: a worker's after its join, where the entry word is open (`drains_start`)
   have hKp : ∀ m, JoinsUpTo r L.p L.T m → ∀ u m', m' ≤ m → KpD D n b u m' → a ≤ n u ∧ n u ≤ m' ∧ m' < b :=
     fun m hFJ u m' hm' h ↦ ⟨by
       rw [hnD u h.1]
-      exact drains_start (n0 := n 0) hFJ hwin ha0 (hDs u h.1) (by rw [← hnD u h.1]; have := h.2.1; omega), h.2⟩
+      exact drains_start (n0 := n 0) hFJ hwin ha0 (hDsb u h.1 (by have := h.2; omega))
+        (by rw [← hnD u h.1]; have := h.2.1; omega), h.2⟩
   -- the drains entered by `m` lie in the canonical set up to `m + 1`, of at most `2^48` where the workers' joins
   -- below `m` are counted (`JoinsUpTo`)
   let Um : Nat → Finset Nat := fun m ↦ drainsSet k r L.p (fun j ↦ sp0 j - 376#64)
@@ -455,7 +786,8 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     have hR := fun m (h1 : n u ≤ m) (h2 : m < M) (hIS : ¬ IS r (th u) m) ↦
       hRl u m (fun j' m' h ↦ hg j' m' (by omega)) (hFJ m h2) ⟨hD, h1, by omega⟩ hIS fun _ ↦ hg _ m h2
     entry_rd hC0 hLA hlibM hspM hpD hlibP hT0 hT4 hroom' htn hst DrainWalk.noMem_atStop hsys hsp (sh u hD) (hrun u hD)
-      (E u hD) (hLg u hD) hnM (fun m h1 h2 hIS ↦ ⟨(hR m h1 h2 hIS).1, (hR m h1 h2 hIS).2.1⟩)
+      (E u hD) hnM (fun k hk ↦ hLg u hD k (hk.trans hMb))
+      (fun m h1 h2 hIS ↦ ⟨(hR m h1 h2 hIS).1, (hR m h1 h2 hIS).2.1⟩)
       (fun m h1 h2 hIS ↦ (hR m h1 h2 hIS).2.2)
   -- a drain running at `m`, with its rely at its moves before `M > m`, is within `drain`'s footprint
   have hAd : ∀ u M, (∀ m, m < M → InD r D th n X AtStop b u m → ¬ IS r (th u) m →
@@ -473,57 +805,142 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       ⟨hD, h1, by omega, fun n' h1' h2' ↦ hne n' h1' (by omega)⟩
     refine rd_foot (fun _ _ hw hq ↦ wrAt_ctr hl hw hq)
       (entry_rd hC0 hLA hlibM hspM hpD hlibP hT0 hT4 hroom' htn hst DrainWalk.noMem_atStop hsys hsp (sh u hD)
-        (hrun u hD) (E u hD) (hLg u hD) (by omega)
+        (hrun u hD) (E u hD) (by omega) (fun k hk ↦ hLg u hD k (by omega))
         (fun m' h1 h2 hIS ↦ ⟨(hk m' (by omega) (hin m' h1 h2) hIS).1, (hk m' (by omega) (hin m' h1 h2) hIS).2.1⟩)
         (fun m' h1 h2 hIS ↦ (hk m' (by omega) (hin m' h1 h2) hIS).2.2)) hne (hbuf u hD) hnm
+  -- thread 0's step in `Q` (its rely from the table below, `hBq`) and in its `drain` (within `Ex`)
+  have hk0Q : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → Q 0 m →
+      IS r 0 m → Keep0At r L.p L.T m := fun m hg hq hIS ↦ by
+    have hmb := (hQ 0 m hq).2.2
+    exact hsiteQ (m + 1) (fun m' hm' hq' hn ↦ hBq 0 m' hq' hn fun _ ↦
+        hcv _ m' (hQ 0 m' hq').2.2 (hg _ m' hm')) m (Nat.lt_succ_self m)
+      (fun j' m' _ h2 ↦ hcv j' m' (by omega) (hg j' m' (by omega))) hq hIS
+  have hk0D : ∀ m u, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → th u = 0 →
+      InD r D th n X AtStop b u m → IS r 0 m → Keep0At r L.p L.T m := fun m u hg hu hin hIS ↦
+    keep0_foot hIS (exE 0 m (hg 0 m (Nat.lt_succ_self m)).2 u hu hin).1
+      (fun q h hw ↦ hDwF u m q hin.1 (by rw [hu]; exact h) (.inl hw)) fun q h ↦ hlF (m + 1) q hin.2.2.1 (.inl h)
+  -- what the dispatch's drains write is off the generation
+  have dwG : ∀ j m q, Dw j m q → ¬ GenByte L.p q := by
+    subst eDw
+    rintro j m q ⟨u, rfl, ⟨hi, hw⟩ | ⟨hk, hw⟩⟩ hq
+    · exact hDwF u m q hi.1 hw (.inr hq)
+    · exact hDwF u m q hk.1 (Or.imp_right Or.inr hw) (.inr hq)
+  -- the generation moves only at thread 0's steps in its opening: every other move is within a footprint off it
+  -- (`gen_still`): thread 0's flush in the opening by `hb0g`, the others' by the table
+  have hmvM : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M ≤ b →
+      ∀ m, 0 ≤ m → m < M → GenMoves r L.p m → IS r 0 m ∧ s ≤ m ∧ m < e := by
+    intro M hg hM m _ hmM hmv
+    have hlg : ∀ q, GenByte L.p q → ¬ Call.own (r.s (m + 1)).lib q := fun q h ↦ hlF (m + 1) q (by omega) (.inr h)
+    -- a mover other than thread 0 in its opening is within the table, off the generation
+    have htab : ¬ (r.who m = 0 ∧ s ≤ m ∧ m < e) → ¬ GenMoves r L.p m := fun hn ↦
+      gen_still (hg (r.who m) m hmM).1 (fun q hw hq ↦ by
+        rcases hw with hM' | ⟨h0, hw⟩ | ⟨h1, h2, hw⟩
+        · exact hM' (by omega)
+        · subst eW0
+          rcases hw with hw | hw
+          · refine hW0g m q (by omega) ?_ hw hq
+            exact (Nat.lt_or_ge m s).imp_right fun h ↦ Nat.le_of_not_lt fun h' ↦ hn ⟨h0, h, h'⟩
+          · exact dwG 0 m q hw hq
+        · rcases hw with hf | hb | he | hx | hd
+          · exact gen_not_wframeL (hPF0 _ h1 h2).hY hq hf
+          · exact hBog _ q h1 h2 hb hq
+          · exact gen_not_word hq (.inl he)
+          · exact gen_not_word hq (.inr hx)
+          · exact dwG _ m q hd hq) hlg
+    by_cases hop : r.who m = 0 ∧ s ≤ m ∧ m < e
+    · by_cases hIS : IS r 0 m
+      · exact ⟨hIS, hop.2⟩
+      -- thread 0's flush or idle move in its opening: its buffer is off the generation
+      have hb : BufIn r 0 m (fun q ↦ ¬ GenByte L.p q) :=
+        hb0g (m + 1) (fun m' hm' hq' hn ↦ hBq 0 m' hq' hn fun _ ↦
+            hcv _ m' (hQ 0 m' hq').2.2 (hg _ m' (by omega))) m (Nat.lt_succ_self m)
+          (fun j' m' _ h2 ↦ hcv j' m' (by omega) (hg j' m' (by omega))) hop.2.1 hop.2.2
+      have hf : FootAt r (r.who m) m (fun q ↦ ¬ GenByte L.p q) (fun _ ↦ True) := by
+        rw [hop.1]; exact ⟨fun h ↦ absurd h hIS, fun h ↦ absurd h hIS, hb⟩
+      exact (gen_still hf (fun _ h ↦ h) hlg hmv).elim
+    · exact (htab hop hmv).elim
+  -- `GenSite` at each horizon: `entry0` by thread 0's phase
+  have hgen : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M ≤ b →
+      GenSite r L.p M := fun M hg hM ↦
+    { once := genOnce_of hpre hCW.2.2.1 (hmvM M hg hM) hone
+      entry0 := fun s hs hw hst ↦ by
+        have hg' : FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (s + 1) :=
+          fun j m' h ↦ hg j m' (by omega)
+        by_cases hq : Q 0 s
+        · exact (hk0Q s hg' hq ⟨hw, hst⟩).2
+        by_cases hd : ∃ u, th u = 0 ∧ InD r D th n X AtStop b u s
+        · obtain ⟨u, hu, hin⟩ := hd
+          exact (hk0D s u hg' hu hin ⟨hw, hst⟩).2
+        · exact hent0 s (by omega) hq (fun u hu h ↦ hd ⟨u, hu, h⟩) hw hst
+      start := hgs }
+  -- `drain`'s clauses for a worker at each horizon `M ≤ b`: its arrivals up to `M` are drains of the dispatch
+  have hDrL : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M ≤ b →
+      (∀ m, m < M → JoinsUpTo r L.p L.T m) → ∀ j, 1 ≤ j → j < L.T →
+      DrainHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j M := by
+    intro M hg hM hFJ j hj hjT
+    have hsf := fun M' (hM' : M' ≤ M) ↦ hsafe M' (by omega) (fun j' m' h ↦ hg j' m' (by omega))
+      fun m hm ↦ hFJ m (by omega)
+    -- `drain` keeps the loop frame's words and `CURRENT` and the count at each of its steps below `M`
+    have hkeep : ∀ n' t, (r.s n').thr j = some t →
+        AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
+        FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+          (BitVec.ofNat 64 (3 * num j)) j n' →
+        ∀ m, n' ≤ m → m < M →
+        (∀ n'', n' ≤ n'' → n'' ≤ m →
+          ¬ Ended r j (view t.st ((r.s n').view (arch lib Call Spawn) j)).data AtStop n'') → IS r j m →
+        Lift.Keeps (fun q ↦ FWordByte (sp0 j - 376#64) q ∨
+            XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q)
+          ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) := by
+      intro n' t ht hat har m h1 h2 hne hIS
+      obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
+      rw [← hX] at hne
+      exact keep_of_safeRd (hsf (m + 1) (by omega) u hD (by omega)) h1 hne hIS
+        (fun q hq ↦ have hk := hKd u hD hj hjT q hq
+          not_wrAt_of hk.1 (by rw [hl.ctrX u]; exact hk.2.1) (fun _ _ h ↦ h.elim (hk.2.2.2 _) hk.2.2.1) m)
+        (hKl (th u) hj hjT (m + 1))
+    refine ⟨fun n' t ht _ hat har _ _ M' h1 h2 _ _ _ ↦ ?_, fun n' t ht _ hat har _ _ m h1 h2 hne hIS q hq ↦
+      hkeep n' t ht hat har m h1 h2 hne hIS q (.inl hq), fun n' t ht _ hat har _ _ m h1 h2 hne hIS q hq ↦
+      hkeep n' t ht hat har m h1 h2 hne hIS q (.inr hq)⟩
+    obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
+    rw [← hX]
+    have h := hsf M' h2 u hD h1
+    rw [hFw u hD hj hjT] at h
+    exact ⟨_, safe_of_foot r (th u) (n u) (foot_of_rd r (th u) (n u) h)⟩
   -- the table, one induction with the site's
-  obtain ⟨hF, hFJb⟩ := pool_feet_at (r := r) (k := k) (L := L) (rt := rt) (Hz := (· < b)) (sp0 := sp0) (num := num)
+  obtain ⟨hF, hFJb, hPb⟩ := pool_feet_at (r := r) (k := k) (L := L) (rt := rt) (Hz := (· < b)) (sp0 := sp0)
+    (num := num)
     (Bo := Bo)
     (K := K) (Kb := Kb) (Dw := Dw) (W0 := W0) (St := St) (Ro := Rt) (R0 := R0) (Ex := Ex) (box := box)
     (In' := fun j m ↦ (∃ u, th u = j ∧ InD r D th n X AtStop b u m) ∨ Q j m)
     (Rl' := fun i m d d' ↦ (∀ u, th u = i → InD r D th n X AtStop b u m →
       Lift.Keeps (KC r i (n u) (X u) job R W (cell u) S (wk u) m) d d' ∧ NoRd r i (n u) (X u) W S (wk u) m ∧
         RelyRest (X u) J S d d') ∧ (Q i m → Rq i m d d'))
-    (hHz := fun m (hm : m < b) x hx ↦ hNS x (by omega)) (hHd := fun _ h ↦ Nat.lt_of_succ_lt h) (hp := hp) (hlibP := hlibP)
+    (hHz := fun m (hm : m < b) x hx ↦ hNS x (by omega)) (hHd := fun _ h ↦ Nat.lt_of_succ_lt h)
+    (hHzN := fun _ h ↦ h) (hp := hp) (hlibP := hlibP)
     (hl201 := hl201) (hl205 := hl205) (hsys := hsys) (hsp := hsp) (hst0 := hst0) (hnw := hnw) (h0 := h0)
     (hnone := hnone) (hmapG := hmapG) (hmapE := hmapE) (hmapEm := hmapEm) (hmapXm := hmapXm) (hT := hT)
-    (hT32 := hT32) (hgen := hgen) (h0P := h0P) (hsite := hsite) (hPF0 := hPF0) (hPS0 := hPS0) (hlw := hlw)
-    (mapF := mapF) (refused := refused) (hb0e := hb0e) (hpk := hpk) (hBo := hBo) (x0w := x0w) (xF := xF)
+    (hT32 := hT32) (hgen := fun M hg (hM : M < b) ↦ hgen M hg hM.le) (h0P := h0P) (hPF0 := hPF0) (hPS0 := hPS0)
+    (hlw := fun _ _ _ m q hm h ↦ hlF m q hm (.inl h))
+    (hsite := fun m hg (hmb : m < b) hpool hwk hw hs ↦ by
+      by_cases hq : Q 0 m
+      · exact (hk0Q m hg hq ⟨hw, hs⟩).1 (hpool m (Nat.le_refl m))
+      by_cases hd : ∃ u, th u = 0 ∧ InD r D th n X AtStop b u m
+      · obtain ⟨u, hu, hin⟩ := hd
+        exact (hk0D m u hg hu hin ⟨hw, hs⟩).1 (hpool m (Nat.le_refl m))
+      -- up to `s` the opening's tail; from `s` on thread 0 is in `Q` or `drain`
+      rcases Nat.lt_or_ge m s with hms | hms
+      · exact tail_keep hsys hsp hp hl201 hnw hmapEm hT (fun m q hm h ↦ hlF m q hm (.inl h)) hCW htail (Nat.zero_le m)
+          hms hmb hpool hwk ⟨hw, hs⟩
+      · exact ((h0Q m hms hmb ⟨hw, hs⟩).elim hq fun h ↦ hd h).elim)
+    (mapF := mapF) (refused := refused) (hb0e := hb0e) (hpk := hpk) (hBo := hBo) (xF := xF)
     (hSt := hSt) (hthr := hthr) (hS := hS) (hfK := hfK)
     (hRs := fun j m hs hm hIS t ht q h ↦ by subst eRt; exact .inr (hRs j m hs hm hIS t ht q h))
     (hRw := fun j m hj hjT hm q h ↦ by subst eRt; exact .inr (hRw j m hj hjT hm q h))
     (hrd := fun j m hj hjT hm hoff hIS t ht q h ↦ by subst eRt; exact .inr (hrd j m hj hjT hm hoff hIS t ht q h))
     (hap0 := hap0) (hPA := hPA) (hKb := hKb) (hDw := hDw) (h0S := h0S) (h0A := h0A) (h0C := h0C) (h0U := h0U)
     (hDS := hDS) (hDA := hDA) (hDC := hDC) (hDU := hDU) (hlib := hlib) (hD := hD) (hmap := hmap)
-    (hDr := fun M hg (hM : M < b) hFJ j hj hjT ↦ by
-      have hsf := fun M' (hM' : M' ≤ M) ↦ hsafe M' (by omega) (fun j' m' h ↦ hg j' m' (by omega))
-        fun m hm ↦ hFJ m (by omega)
-      -- `drain` keeps the loop frame's words and `CURRENT` and the count at each of its steps below `M`
-      have hkeep : ∀ n' t, (r.s n').thr j = some t →
-          AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
-          FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
-            (BitVec.ofNat 64 (3 * num j)) j n' →
-          ∀ m, n' ≤ m → m < M →
-          (∀ n'', n' ≤ n'' → n'' ≤ m →
-            ¬ Ended r j (view t.st ((r.s n').view (arch lib Call Spawn) j)).data AtStop n'') → IS r j m →
-          Lift.Keeps (fun q ↦ FWordByte (sp0 j - 376#64) q ∨
-              XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q)
-            ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) := by
-        intro n' t ht hat har m h1 h2 hne hIS
-        obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
-        rw [← hX] at hne
-        exact keep_of_safeRd (hsf (m + 1) (by omega) u hD (by omega)) h1 hne hIS
-          (fun q hq ↦ have hk := hKd u hD hj hjT q hq
-            not_wrAt_of hk.1 (by rw [hl.ctrX u]; exact hk.2.1) (fun _ _ h ↦ h.elim (hk.2.2.2 _) hk.2.2.1) m)
-          (hKl (th u) hj hjT (m + 1))
-      refine ⟨fun n' t ht _ hat har _ _ M' h1 h2 _ _ _ ↦ ?_, fun n' t ht _ hat har _ _ m h1 h2 hne hIS q hq ↦
-        hkeep n' t ht hat har m h1 h2 hne hIS q (.inl hq), fun n' t ht _ hat har _ _ m h1 h2 hne hIS q hq ↦
-        hkeep n' t ht hat har m h1 h2 hne hIS q (.inr hq)⟩
-      obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
-      rw [← hX]
-      have h := hsf M' h2 u hD h1
-      rw [hFw u hD hj hjT] at h
-      exact ⟨_, safe_of_foot r (th u) (n u) (foot_of_rd r (th u) (n u) h)⟩)
+    (hDr := fun M hg (hM : M < b) hFJ ↦ hDrL M hg hM.le hFJ)
     (hdr := fun j m hj hjT (hmb : m < b) ⟨n', t₀, hnm, ht₀, hat, har, hne⟩ ↦ by
       obtain ⟨u, hD, hu, rfl, hX⟩ := hent j n' t₀ hj hjT (by omega) ht₀ hat har
       rw [← hX] at hne
@@ -541,7 +958,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
             (fun q hq ↦ by rw [hl.ctrX u]; exact hBc u q hq) (fun q hw hq ↦ wrAt_ctr hl hw hq) (by omega)
           rwa [show e - 1 + 1 = e by omega] at hb
       exact (ret_foot hsys hsp hp hl205 hnw (Wo := fun _ _ q ↦ InRange (exitedAt L.p) 8 q) hD hne hem hmb hb hstill
-        ht hr hw (hmX (th u) m hj hjT) fun _ h ↦ h).mono
+        ht hr hw (hmX (th u) m hj hjT hmb.le) fun _ h ↦ h).mono
         (fun q h ↦ h.elim .inl fun h ↦ .inr (dwE u _ m q rfl h.1 h.2)) fun q h ↦ by
           subst eRt; exact .inr (hXR (th u) m hj hjT hmb q h))
     (h0F := fun m (hmb : m < b) _ hn ↦
@@ -576,8 +993,11 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
         subst hu
         exact hRl u m hg (hFJ hIn.2.2.1) (hInKp u m hIn) hn hmv, fun hq ↦
         hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hmv hw)⟩)
+  -- the pool's invariant, each worker's place and parking premises at `b`, one move past the horizon
+  have hgb : FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex b := fun j m _ ↦ hF j m
   refine ⟨hF, ?_, fun u M hD h1 h2 ↦ hsafe M h2 (fun j' m _ ↦ hF j' m) (fun m hm ↦ hFJb m (by omega)) u hD h1,
-    fun i m hq hn ↦ hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hF _ m)⟩
+    fun i m hq hn ↦ hBq i m hq hn fun hw ↦ hcv _ m (hQ i m hq).2.2 (hF _ m),
+    hPb b (fun _ h ↦ h) hNS (hgen b hgb le_rfl) (hDrL b hgb le_rfl fun m hm ↦ hFJb m hm)⟩
   -- the drains entered before `b`: in the set up to `b`, the joins below `b - 1` counted
   have hFb : JoinsUpTo r L.p L.T (b - 1) := by
     rcases Nat.eq_zero_or_pos b with h | h
