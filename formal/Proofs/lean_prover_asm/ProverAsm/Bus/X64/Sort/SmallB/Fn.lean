@@ -65,8 +65,8 @@ open ProverX64V3Clmul.Bus.LeafLeafBlockClosure05
 /-- The label of `quicksort<&LeafBlock>`. -/
 def qsLabel : Kraken.Label := "_RINvNtNtNtNtCskADBYZwJmSU_4core5slice4sort6stable9quicksort9quicksortRNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul4leaf9LeafBlockNCINvMNtCsgFX3jaOk65H_5alloc5sliceSB15_11sort_by_keyjNCNCNvB18_12build_leavess3_0s_0E0EB1a_"
 
-/-- **`quicksort`'s arguments.** -/
-structure QArgs [Host] (Y : Ctx) (K : BitVec 64 → BitVec 64) (A : Abs) (lo n N L : Nat) : Prop where
+/-- **`quicksort`'s arguments**, but the ancestor's pivot. -/
+structure QArg (Y : Ctx) (K : BitVec 64 → BitVec 64) (A : Abs) (lo n N L : Nat) : Prop where
   hn : n ≤ N
   hN : n ≤ 256
   hv : lo + n ≤ Y.N
@@ -79,6 +79,9 @@ structure QArgs [Host] (Y : Ctx) (K : BitVec 64 → BitVec 64) (A : Abs) (lo n N
   rdx : A.r .rdx = Y.b
   rcx : A.r .rcx = BitVec.ofNat 64 Y.NB
   lim : ∃ e ≤ L, uop .trunc .W32 (A.r .r8) = BitVec.ofNat 64 e
+
+/-- **`quicksort`'s arguments.** -/
+structure QArgs (Y : Ctx) (K : BitVec 64 → BitVec 64) (A : Abs) (lo n N L : Nat) : Prop extends QArg Y K A lo n N L where
   anc : A.r .r9 = 0#64 ∨ Y.hasAn = true ∧ A.r .r9 = Y.an ∧ A.r .r9 ≠ 0#64 ∧ A.M .a ∈ Y.P ∧ ∀ i < n, (K (A.M .a)).toNat ≤ (K (A.M (.v (lo + i)))).toNat
 
 /-- **The words sorted** in the slice, the rest of the slice as before. -/
@@ -196,8 +199,33 @@ theorem qs_small (hp : Placed code k) (hp8 : Placed ProverX64V3Clmul.Bus.LeafLea
       rw [p1 i hi, g.others (.v i) hi (fun t ht ↦ by simp only [ne_eq, Loc.v.injEq]; omega) (by simp) (by simp) (by simp), e.v i hi]
   · have := a.hn; omega
 
+set_option maxHeartbeats 1000000 in
+/-- **A call of `quicksort`**, `x` the address of the ancestor's pivot, if any. -/
+theorem callQ {F Sc : Nat} {Z : Ctx} {R : BitVec 64} (hq : QsAt rt Sc N L) (hb : Body rt S F Z R m) (hS : Sc + F ≤ S) (hF : F % 16 = 0) (h8 : 8 ≤ Z.q) (h1 : 8 ≤ Z.h1 ∨ Z.h2 = 0) {st : MachineState} (hR : Rel Z B m st.data) (hpc : st.pc = Kraken.label! qsLabel)
+    (hsp : B.r .rsp = Z.fb) (hg : B.M .g = (Kraken.label! "memcpy").toBitVec) (a : QArg Z K B lo n N L) (x : Option (BitVec 64))
+    (hx : ∀ a, x = some a → ∃ l, Z.OkR l 1 ∧ l.sz = 8 ∧ Z.addr l = a ∧ Z.fb.toNat + 8 ≤ a.toNat ∧ a.toNat + 8 ≤ R.toNat + 8 ∧ Apart Z.v (8 * Z.N) a 8 ∧ Apart Z.b (8 * Z.NB) a 8)
+    (ha : B.r .r9 = 0#64 ∨ ∃ l, x = some (Z.addr l) ∧ Z.OkR l 1 ∧ l.sz = 8 ∧ B.r .r9 = Z.addr l ∧ Z.addr l ≠ 0#64 ∧ B.M l ∈ Z.P ∧ ∀ i < n, (K (B.M l)).toNat ≤ (K (B.M (.v (lo + i)))).toNat)
+    (cont : ∀ D st', Rel Z D m st'.data → st'.pc = retOf st.data → D.r .rsp = Z.fb + 8#64 → (∀ r, calleeSaved r = true → D.r r = B.r r) → Sd Z K B D lo n → (∀ l, Z.OkR l 1 → (∀ i, l ≠ .v i) → (∀ i, l ≠ .b i) → l ≠ .f 0 → D.M l = B.M l) →
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+  obtain ⟨C, h1', h2, h3, h4, h5, h5a, h6⟩ := hb.call hR hsp hg (Sc := Sc) hS hF x hx
+  have hv := a.hv
+  have cs : seg C.M .v lo n = seg B.M .v lo n := seg_congr fun i hi ↦ h3 _ (by omega)
+  have cv : ∀ i < n, C.M (.v (lo + i)) = B.M (.v (lo + i)) := fun i hi ↦ h3 _ (by omega)
+  refine hq _ C K lo n st Q h1' ⟨⟨a.hn, a.hN, a.hv, a.hb, fun i hi ↦ by rw [cv i hi]; exact a.hP i hi, fun p hp ↦ (h5 p hp).trans (a.hK p hp), by rw [cs]; exact a.hst, (h2 _).trans a.rdi, (h2 _).trans a.rsi, (h2 _).trans a.rdx, (h2 _).trans a.rcx, by rw [h2]; exact a.lim⟩, ?_⟩ hpc fun A' st' p sd ↦ ?_
+  · rcases ha with ha | ⟨l, e1, e2, e3, e4, e5, e6, e7⟩
+    · exact .inl ((h2 _).trans ha)
+    · subst e1
+      have ea := h5a l e2 e3 rfl
+      exact .inr ⟨rfl, (h2 _).trans e4, by rw [h2, e4]; exact e5, by rw [ea]; exact e6, fun i hi ↦ by rw [ea, cv i hi]; exact e7 i hi⟩
+  · obtain ⟨q1, D, q2, q3, q4, q5, q6⟩ := h6 A' st' p
+    have ds : seg D.M .v lo n = seg A'.M .v lo n := seg_congr fun i hi ↦ q4 _ (by omega)
+    refine cont D st' q2 q1 (by rw [q3, p.rsp, h2, hsp]) (fun r hr ↦ by rw [q3, p.saved r hr, h2]) ⟨by rw [ds]; exact sd.srt, by rw [ds, ← cs]; exact sd.perm, fun i hi h ↦ by rw [q4 i hi, sd.out i hi h, h3 i hi]⟩ fun l hl n1 n2 n3 ↦ q6 l hl n1 n2 n3 (fun i hi he ↦ ?_) fun i hi he ↦ ?_
+    · subst he; have := hl.2.1; omega
+    · subst he; have h9 := hl.1; have h10 := hl.2; omega
+
 end
 
 #guard_axioms qs_small
+#guard_axioms callQ
 
 end ProverAsm.Bus.X64.Sort.SmallB

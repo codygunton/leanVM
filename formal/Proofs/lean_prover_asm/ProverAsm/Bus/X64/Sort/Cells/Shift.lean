@@ -63,9 +63,48 @@ theorem and_neg (n j : Nat) (hj : j < 64) : BitVec.ofNat 64 n &&& BitVec.ofNat 6
   · simp [h, Nat.not_le.mpr h]
   · simp [h, Nat.le_of_not_lt h]
 
+private theorem and1 (z : BitVec 8) : z &&& 1#8 = 0#8 ↔ z.getLsbD 0 = false := by revert z; decide +kernel
+
+private theorem bit0 (w : Nat) : (BitVec.ofNat 64 w).getLsbD 0 = false ↔ w % 2 = 0 := by
+  rw [BitVec.getLsbD_ofNat]
+  simp only [Nat.zero_lt_succ, decide_true, Bool.true_and, Nat.testBit_zero, decide_eq_false_iff_not]
+  omega
+
+/-- The test of a number's lowest bit. -/
+theorem even8 (w : Nat) : cop .eq .W8 (bop .and .W8 (BitVec.ofNat 64 w) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = decide (w % 2 = 0) := by
+  show decide (low .W8 (ext .W8 (low .W8 (BitVec.ofNat 64 w) &&& low .W8 (BitVec.ofNat 64 1))) = low .W8 (BitVec.ofNat 64 0)) = _
+  refine decide_eq_decide.mpr (Iff.trans ?_ (bit0 w))
+  have e : low .W8 (ext .W8 (low .W8 (BitVec.ofNat 64 w) &&& low .W8 (BitVec.ofNat 64 1))) = (BitVec.ofNat 64 w).setWidth 8 &&& 1#8 := by
+    apply BitVec.eq_of_toNat_eq; simp [low, ext, Width.bits]
+  rw [e]
+  refine (and1 _).trans ?_
+  rw [BitVec.getLsbD_setWidth]
+  simp
+
+/-- The test of the lowest bits of two numbers at once. -/
+theorem even_or (w c : Nat) : cop .eq .W8 (bop .and .W8 (bop .or .W32 (uop .trunc .W32 (BitVec.ofNat 64 w)) (BitVec.ofNat 64 c)) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = decide (w % 2 = 0 ∧ c % 2 = 0) := by
+  show decide (low .W8 (ext .W8 (low .W8 (ext .W32 (low .W32 (ext .W32 (low .W32 (BitVec.ofNat 64 w))) ||| low .W32 (BitVec.ofNat 64 c))) &&& low .W8 (BitVec.ofNat 64 1))) = low .W8 (BitVec.ofNat 64 0)) = _
+  have e : low .W8 (ext .W8 (low .W8 (ext .W32 (low .W32 (ext .W32 (low .W32 (BitVec.ofNat 64 w))) ||| low .W32 (BitVec.ofNat 64 c))) &&& low .W8 (BitVec.ofNat 64 1))) = ((BitVec.ofNat 64 w ||| BitVec.ofNat 64 c).setWidth 8 &&& 1#8) := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    have hi : i < 8 := hi
+    simp only [low, ext, Width.bits, BitVec.getLsbD_setWidth, BitVec.getLsbD_and, BitVec.getLsbD_or]
+    simp [hi, show i < 32 by omega, show i < 64 by omega]
+  refine decide_eq_decide.mpr ?_
+  rw [e]
+  refine (and1 _).trans ?_
+  rw [BitVec.getLsbD_setWidth, BitVec.getLsbD_or, ← bit0 w, ← bit0 c]
+  simp only [Nat.zero_lt_succ, decide_true, Bool.true_and, Bool.or_eq_false_iff]
+
+/-- The limit that a caller computes for `n ≤ 256` words. -/
+theorem lim_le {n : Nat} (hn : n ≤ 256) : ∃ e ≤ 16, uop .trunc .W32 (bop .xor .W32 (bop .add .W32 (uop .clz .W64 (BitVec.ofNat 64 n ||| BitVec.ofNat 64 1)) (uop .clz .W64 (BitVec.ofNat 64 n ||| BitVec.ofNat 64 1))) (BitVec.ofNat 64 126)) = BitVec.ofNat 64 e := by
+  have h : ∀ n < 257, (uop .trunc .W32 (bop .xor .W32 (bop .add .W32 (uop .clz .W64 (BitVec.ofNat 64 n ||| BitVec.ofNat 64 1)) (uop .clz .W64 (BitVec.ofNat 64 n ||| BitVec.ofNat 64 1))) (BitVec.ofNat 64 126))).toNat ≤ 16 := by decide +kernel
+  exact ⟨_, h n (by omega), by simp⟩
+
 end
 
 #guard_axioms and_neg
+#guard_axioms lim_le
 #guard_axioms shr_nat
 
 end ProverAsm.Bus.X64.Sort.Cells
