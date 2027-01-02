@@ -35,7 +35,7 @@ theorem entry {stc st : MachineState} (A : BusCall cd x rt S σ cold T pool wp t
     (B : BalanceBack rt (S - 2944) σ' T' pool' wp' tb cell sc' a stc.data st) (hI : ∃ unit R buf cap, CallImage proveImageAll σ tb offS S unit R buf cap mx) (hS : 3056 ≤ S) :
     ∃ σ'' lines ownB s sp bytes pv b, Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' pool' wp' { sc' with lines := lines } (own.filter (· ∉ a.ps.proofBlock) ++ ownB) 0 st.data ∧ st.pc = Host.addrOf (cd + (balanceCall + 1)) ∧
       reg st.data .rbx = b.spans ∧ transcriptRun (busAt a.L a.colsA 3) a.ps.sponge = some (s, sp, bytes) ∧ sp.ground = none ∧
-      TranscriptTier.ProverStateAt σ'' st.data.dmem (xf mx 960) sp (a.ps.proof ++ bytes) a.ps.openings { a.ps.heap with proof := pv } ∧ (∀ c ∈ pv.block 1, c ∈ ownB) ∧ (∀ c ∈ a.ps.heap.blocks, c ∉ a.ps.proofBlock → c ∈ own.filter (· ∉ a.ps.proofBlock)) ∧
+      TranscriptTier.ProverStateAt σ'' st.data.dmem (xf mx 960) sp (a.ps.proof ++ bytes) a.ps.openings { a.ps.heap with proof := pv } ∧ (∀ c ∈ pv.block 1, c ∈ ownB) ∧ (∀ c ∈ ownB, ¬ (c.1 = q ∨ c.1 = zb)) ∧ (∀ c ∈ a.ps.heap.blocks, c ∉ a.ps.proofBlock → c ∈ own.filter (· ∉ a.ps.proofBlock)) ∧
       BusNow (own.filter (· ∉ a.ps.proofBlock) ++ ownB) ownB { a.ps.heap with proof := pv } b T' x W z mx a s q stack bufs zb st.data := by
   obtain ⟨σ'', ownB, s, sp, bytes, back, run, ⟨hg, pv, hps, hpv⟩, hcl, hpt, hfo, hdr⟩ := B
   obtain ⟨t1, t2, t3, t4, t5⟩ := A.transcript
@@ -131,26 +131,26 @@ theorem entry {stc st : MachineState} (A : BusCall cd x rt S σ cold T pool wp t
   have r0 : ∀ d : DataMem, OwnSame ownB d d := fun _ _ _ _ _ ↦ rfl
   have e24 : off (xf mx 480) 24 = xf mx 504 := (xf_add mx 480 24).symm
   rw [e24] at hpt
-  refine ⟨σ'', lines, ownB, s, sp, bytes, pv, b, C1, back.pc.trans A.ret, (back.saved .rbx rfl).trans hrbx, run, hg, hps, hpv, fun c hc hn ↦ List.mem_filter.mpr ⟨t5 c hc, by simpa using hn⟩,
+  have none_B : ∀ c ∈ ownB, ¬ (c.1 = q ∨ c.1 = zb) := fun c hc h ↦ by
+    have one : ∃ c' ∈ own, (c'.1 = q ∨ c'.1 = zb) ∧ c'.1 = c.1 := by
+      rcases h with h | h
+      · obtain ⟨c', h1, h2, -⟩ := A.commitment.2.2.1.resolve_left (by have := (stack_pos hwit).2; have := A.commitment.2.2.2.2.2.2.2; omega)
+        exact ⟨c', h1, .inl h2, h2.trans h.symm⟩
+      · obtain ⟨c', h1, h2, -⟩ := A.commitment.2.2.2.2.1.resolve_left (by have := point_pos A.start; omega)
+        exact ⟨c', h1, .inr h2, h2.trans h.symm⟩
+    obtain ⟨c', h1, h2, e⟩ := one
+    have h3 := (keep c' h1 (later c' h1 (.inr h2))).1
+    have L := fun c hc ↦ own_live C1.start (b := c) hc
+    have : c' = c := ProverAsm.Bus.X64.BodyKit.live_eq C1.kept.rt.2.1 (C1.kept.own.live _ h3) (C1.kept.own.live _ (subB c hc)) (ProverAsm.Runtime.inRange_self (a := c'.1) (L c' h3).2.2.2.2.1)
+      (by rw [e]; exact ProverAsm.Runtime.inRange_self (a := c.1) (L c (subB c hc)).2.2.2.2.1)
+    subst this
+    exact notB c' h1 (fun h ↦ later c' h1 (.inr h2) (hpb c' h)) hc
+  refine ⟨σ'', lines, ownB, s, sp, bytes, pv, b, C1, back.pc.trans A.ret, (back.saved .rbx rfl).trans hrbx, run, hg, hps, hpv, none_B, fun c hc hn ↦ List.mem_filter.mpr ⟨t5 c hc, by simpa using hn⟩,
     ⟨⟨A.data, views1, fun i hi ↦ ?_, cm, claimsHeld_keep hcl (r0 _) subB fun _ _ ↦ rfl, vecHeld_keep hpt (r0 _) subB fun _ _ ↦ rfl⟩, ?_, ⟨hcl, hpt, fun l hl ↦ ?_, hdr⟩, fun c hc ↦ ⟨subB c hc, fun h ↦ notB c (ha c h) (fun h' ↦ all_keep c h (hpb c h')) hc⟩⟩⟩
   · rw [List.getD_eq_getElem?_getD (l := a.cols), List.getElem?_eq_getElem hi, Option.getD_some]
     exact cols1 i hi
   · -- the blocks that the opening takes
     have filt : (own.filter (· ∉ a.ps.proofBlock) ++ ownB).filter (fun c ↦ c.1 = q ∨ c.1 = zb) = own.filter fun c ↦ c.1 = q ∨ c.1 = zb := by
-      have none_B : ∀ c ∈ ownB, ¬ (c.1 = q ∨ c.1 = zb) := fun c hc h ↦ by
-        have one : ∃ c' ∈ own, (c'.1 = q ∨ c'.1 = zb) ∧ c'.1 = c.1 := by
-          rcases h with h | h
-          · obtain ⟨c', h1, h2, -⟩ := A.commitment.2.2.1.resolve_left (by have := (stack_pos hwit).2; have := A.commitment.2.2.2.2.2.2.2; omega)
-            exact ⟨c', h1, .inl h2, h2.trans h.symm⟩
-          · obtain ⟨c', h1, h2, -⟩ := A.commitment.2.2.2.2.1.resolve_left (by have := point_pos A.start; omega)
-            exact ⟨c', h1, .inr h2, h2.trans h.symm⟩
-        obtain ⟨c', h1, h2, e⟩ := one
-        have h3 := (keep c' h1 (later c' h1 (.inr h2))).1
-        have L := fun c hc ↦ own_live C1.start (b := c) hc
-        have : c' = c := ProverAsm.Bus.X64.BodyKit.live_eq C1.kept.rt.2.1 (C1.kept.own.live _ h3) (C1.kept.own.live _ (subB c hc)) (ProverAsm.Runtime.inRange_self (a := c'.1) (L c' h3).2.2.2.2.1)
-          (by rw [e]; exact ProverAsm.Runtime.inRange_self (a := c.1) (L c (subB c hc)).2.2.2.2.1)
-        subst this
-        exact notB c' h1 (fun h ↦ later c' h1 (.inr h2) (hpb c' h)) hc
       rw [List.filter_append, List.filter_filter, (List.filter_eq_nil_iff (l := ownB)).mpr (fun c hc ↦ by simpa using none_B c hc), List.append_nil]
       refine List.filter_congr fun c hc ↦ ?_
       by_cases hP : c.1 = q ∨ c.1 = zb

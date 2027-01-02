@@ -193,7 +193,7 @@ def LiveBlocks.all (b : LiveBlocks) (n : Nat) : List (BitVec 64 × Nat) := (b.sp
 open ProverX64V3Clmul.DropGlue (vecFree vecVecFree vecVecReads VecOk) in
 /-- **The words of the frame that the code from the bus to the return still reads**, and that no other clause of a cut names, for the call entered at `mx`:
 
-- `spans`, `slices`: the tables' spans, the slices of the columns, and their number;
+- `spans`, `slices`, `aligned`: the tables' spans, the slices of the columns, whose array is aligned, and their number;
 - `owners`, `columns`, `layout`: the three owners' `Vec`s, the two `Vec`s of virtual columns and the `Layout`, each with the blocks that its drop frees. The `Layout` is the witness's;
 - `virtual`: a column that is not committed has a block of its own among `columns`;
 - `shape`: the three numbers that `Witness::from_committed` takes;
@@ -202,6 +202,7 @@ open ProverX64V3Clmul.DropGlue (vecFree vecVecFree vecVecReads VecOk) in
 structure LiveWords [Kraken.Labels] (own others : List (BitVec 64 × Nat)) (x : ProverAsm.Statement.Input) (W : Witness) (a : BalanceArgs) (mx : MachineData) (b : LiveBlocks) (m : MachineData) : Prop where
   spans : WordAt m.dmem (xf mx 96) 8 b.spans.toNat ∧ PairsAt m.dmem b.spans ProverAsm.Model.Bus.Balance.tableSpans
   slices : WordAt m.dmem (xf mx 120) 8 b.slices.toNat ∧ WordAt m.dmem (xf mx 144) 8 a.cols.length ∧ ColsAt m.dmem b.slices a.colBufs a.cols
+  aligned : b.slices.toNat % 8 = 0
   owners : b.owners.map (·.1) = (List.range 3).flatMap fun s ↦ vecFree m.dmem (xf mx (1264 + 24 * s))
   columns : b.columns.map (·.1) = vecVecFree m.dmem (xf mx 1848) ++ vecVecFree m.dmem (xf mx 1872) ∧ VecOk m.dmem (xf mx 1848) ∧ VecOk m.dmem (xf mx 1872) ∧
     ∀ r ∈ vecVecReads m.dmem (xf mx 1848) ++ vecVecReads m.dmem (xf mx 1872), ∃ c ∈ b.columns, Shim.Drop.Within r.1 r.2 c.1 c.2
