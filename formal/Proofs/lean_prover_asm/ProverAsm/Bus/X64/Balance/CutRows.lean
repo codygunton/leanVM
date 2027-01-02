@@ -160,14 +160,22 @@ theorem AtClaims.row [Kraken.Labels] {c : Call} (hE : AtEntry c) {F : Fix} {z : 
     rw [e] at hf
     exact hf.row fun _ hb ↦ List.mem_append_left _ (List.mem_append_right _ (formBlocks_mem hl _ hb))
 
+/-- The claims' `Vec` holds its whole block. -/
+theorem ClaimsAt.own {d : DataMem} {p : BitVec 64} {B : ClaimBufs} {cs : List ColumnClaim} {own : List (BitVec 64 × Nat)} (h : ClaimsAt d p B cs) (ho : ∀ b ∈ vb 56 B.buf, b ∈ own) : VecOwn own d 56 p := by
+  obtain ⟨⟨⟨_, -, h8, -⟩, h0⟩, -⟩ := h
+  refine ⟨B.buf.1, B.buf.2, h0, h8, ?_⟩
+  by_cases hz : B.buf.2 = 0
+  · exact .inl hz
+  · exact .inr (ho _ (by rw [vb, ite_eq_right hz]; exact List.mem_singleton_self _))
+
 /-- **The state at the return is C8.07's cut.** -/
 theorem AtReturn.row [Kraken.Labels] {c : Call} {z : BitVec 64 × Nat} {Fs : Nat → FormBufs} {Cs : ClaimBufs} {pv : VecHdr} {s : BusState} {sp : Sponge} {bytes : List UInt8} {σ' : RtState} {st : MachineState}
     (h : AtReturn c z Fs Cs pv s sp bytes σ' st) :
     ∃ σ' own s sp bytes, Back c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) c.m0 σ' own st ∧
       transcriptRun (busAt c.a.L c.a.colsA 3) c.a.ps.sponge = some (s, sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (balancePs c.m0) c.a.ps sp bytes ∧
       ClaimsHeld own st.data.dmem (reg c.m0 .rdi) (busProofOf c.a s).claims ∧ VecHeld own st.data.dmem (off (reg c.m0 .rdi) 24) s.point ∧
-      ∀ l < 3, FormsHeld own st.data.dmem (off (reg c.m0 .rdi) (48 + 24 * l)) (sideForms c.a s l) := by
-  refine ⟨σ', _, s, sp, bytes, h.back, h.walked, h.sent.row fun _ hb ↦ ?_, h.claims.row fun _ hb ↦ ?_, ⟨z.1, ⟨h.point.1.1, h.point.2⟩, held_vb (fun _ hb ↦ ?_) h.point.1.le⟩, fun l hl ↦ (h.forms l hl).row fun _ hb ↦ ?_⟩
+      (∀ l < 3, FormsHeld own st.data.dmem (off (reg c.m0 .rdi) (48 + 24 * l)) (sideForms c.a s l)) ∧ VecOwn own st.data.dmem 56 (reg c.m0 .rdi) := by
+  refine ⟨σ', _, s, sp, bytes, h.back, h.walked, h.sent.row fun _ hb ↦ ?_, h.claims.row fun _ hb ↦ ?_, ⟨z.1, ⟨h.point.1.1, h.point.2⟩, held_vb (fun _ hb ↦ ?_) h.point.1.le⟩, fun l hl ↦ (h.forms l hl).row fun _ hb ↦ ?_, h.claims.own fun _ hb ↦ List.mem_append_right _ (List.mem_append_left _ hb)⟩
   · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hb))
   · exact List.mem_append_right _ hb
   · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))

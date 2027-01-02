@@ -74,9 +74,9 @@ def balanceCallK : List Premise := [
   .notChecked "BalanceCall.inputsGot" "no check yet",
   .notChecked "BalanceCall.vtablesOff" "no check yet",
   .notChecked "BalanceCall.bytecode" "no check yet",
-  atHost "entry" "BalanceCall.bytecodeRo" (fun h s ↦ letI : Host := h; sepB [(argP s 4, 8 * argW s 5)]
+  atHost "entry" "BalanceCall.inputsRo" (fun h s ↦ letI : Host := h; sepB [(argP s 4, 8 * argW s 5)]
       (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++ threadRoRanges))
-    (fun _ s ↦ s!"the bytecode's slice: {argW s 5} words at {argW s 4}") "a.L.bytecode.length := stackArg 5",
+    (fun _ s ↦ s!"the bytecode's slice: {argW s 5} words at {argW s 4}") "of the inputs only the bytecode; a.L.bytecode.length := stackArg 5",
   .notChecked "BalanceCall.hole" "no check yet",
   .notChecked "BalanceCall.rcOff" "no check yet"]
 
