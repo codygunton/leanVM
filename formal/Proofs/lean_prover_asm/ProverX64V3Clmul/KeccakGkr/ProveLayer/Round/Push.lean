@@ -48,7 +48,7 @@ def stayK (a : LayerArgs) (P : Ptrs3) : List Region := stayBl P a.claim.point.le
 /-- At `6723`, where `L` challenges waited. -/
 def toPU (L : Nat) : To where
   stop := .at 6723
-  regs := [(.rbx, .lit L), (.rdx, .lit (L + 1)), (.r12, .reg .r12), (.r13, .reg .r13), (.r14, .reg .r14), (.r15, .reg .r15)]
+  regs := [(.rbx, .lit L), (.rdx, .lit (L + 1)), (.rsi, .ptr 1 0), (.r12, .reg .r12), (.r13, .reg .r13), (.r14, .reg .r14), (.r15, .reg .r15)]
   words := [(0, 712, .lit (L + 1)), (1, 24 * L, fL 1680), (1, 24 * L + 8, fL 1688), (1, 24 * L + 16, fL 1696)]
   fr := [(712, 720)]
   hp := [(1, [(24 * L, 24 * L + 24)])]
@@ -59,7 +59,7 @@ def puW (L : Nat) : List Write := [⟨0, 712, 8, .lit L⟩, ⟨0, 696, 8, .lit 2
 /-- A state with the registers of `TurnCut`. -/
 def toTR (j : Nat) (cs : List (SBool × Bool)) : To where
   stop := .at j
-  regs := [(.rbx, .reg .rbx), (.rdx, .reg .rdx), (.r12, .reg .r12), (.r13, .reg .r13), (.r14, .reg .r14), (.r15, .reg .r15)]
+  regs := [(.rbx, .reg .rbx), (.rdx, .reg .rdx), (.rsi, .reg .rsi), (.r12, .reg .r12), (.r13, .reg .r13), (.r14, .reg .r14), (.r15, .reg .r15)]
   conds := cs
 
 /-- The next round has no coordinate. -/
@@ -241,7 +241,7 @@ theorem RoundCut.push (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call r
     have S1 : Same (FrB m0 (quadR ++ [(384, 392), (96, 104), (1680, 1704)])) st.data.dmem st'.data.dmem := hE.fr (c := a.call rt S m0) (by decide)
     refine .done _ ⟨W.stop, p1, H.range, H1.setB hE (by decide) ?_ hels (by rw [hlen]; omega), H.quad.congr fun q hq ↦ S1 q (hq.mem fun _ h ↦ List.mem_append_left _ h),
       ⟨(kr _ (by simp)).trans H.r12, fun q hq ↦ (kr _ (by simp)).trans (H.r13 q hq), (kr _ (by simp)).trans H.r14, (kr _ (by simp)).trans H.r15⟩,
-      (W.regs (.rbx, .lit L) (by simp [toPU])).trans (by rw [hL]; rfl), (W.regs (.rdx, .lit (L + 1)) (by simp [toPU])).trans (by rw [hL]; rfl),
+      (W.regs (.rbx, .lit L) (by simp [toPU])).trans (by rw [hL]; rfl), (W.regs (.rdx, .lit (L + 1)) (by simp [toPU])).trans (by rw [hL]; rfl), (W.regs (.rsi, .ptr 1 0) (by simp [toPU])).trans ((BitVec.add_zero _).trans hb1),
       ⟨fwSame S1 (by decide) H.round.1, fwSame S1 (by decide) H.round.2⟩, H.challenge.congr S1 (by decide), hc, H.drive⟩
     rw [hlen]
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at wn
@@ -253,13 +253,13 @@ theorem RoundCut.push (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call r
 /-- `TurnCut` holds after a walk that keeps its registers and writes nothing. -/
 theorem TurnCut.same {st st' : MachineState} (H : TurnCut rt S a d i m0 lines P h x ch base tw ts padsW pads sp pf pv σ st.data)
     (p : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 st'.data) (hE : Eff (a.call rt S m0) (stayK a P ++ [(P.bound, 48)]) [(0, 16)] st.data.dmem st'.data.dmem)
-    (kr : ∀ r ∈ [Reg64.rbx, .rdx, .r12, .r13, .r14, .r15], reg st'.data r = reg st.data r) : TurnCut rt S a d i m0 lines P h x ch base tw ts padsW pads sp pf pv σ st'.data := by
+    (kr : ∀ r ∈ [Reg64.rbx, .rdx, .rsi, .r12, .r13, .r14, .r15], reg st'.data r = reg st.data r) : TurnCut rt S a d i m0 lines P h x ch base tw ts padsW pads sp pf pv σ st'.data := by
   have S1 : Same (FrB m0 (quadR ++ [(384, 392), (96, 104), (1680, 1704), (696, 704)])) st.data.dmem st'.data.dmem := hE.fr (c := a.call rt S m0) (by decide)
   have hB := hE.blk (b := (P.bound, 48)) (by simp)
   exact ⟨p, H.range, H.held.setB (W := [(0, 16)]) (hE.mono (fun _ h ↦ List.mem_append_left _ h) (by decide)) (by decide) (fwSame S1 (by decide) H.held.bound.1)
       (elemsSame hB H.held.bound.2 fun j hj ↦ inRange_of_lt _ (by have := H.held.lenB; omega)) H.held.lenB, H.quad.congr fun q hq ↦ S1 q (hq.mem fun _ h ↦ List.mem_append_left _ h),
     ⟨(kr _ (by simp)).trans H.regs.r12, fun q hq ↦ (kr _ (by simp)).trans (H.regs.r13 q hq), (kr _ (by simp)).trans H.regs.r14, (kr _ (by simp)).trans H.regs.r15⟩,
-    (kr _ (by simp)).trans H.rbx, (kr _ (by simp)).trans H.rdx, ⟨fwSame S1 (by decide) H.round.1, fwSame S1 (by decide) H.round.2⟩, H.challenge.congr S1 (by decide), H.core, H.drive⟩
+    (kr _ (by simp)).trans H.rbx, (kr _ (by simp)).trans H.rdx, (kr _ (by simp)).trans H.rsi, ⟨fwSame S1 (by decide) H.round.1, fwSame S1 (by decide) H.round.2⟩, H.challenge.congr S1 (by decide), H.core, H.drive⟩
 
 /-- **By the quad or by a fold.** -/
 theorem TurnCut.split (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt S m0)) {st : MachineState} (H : TurnCut rt S a d i m0 lines P h x ch base tw ts padsW pads sp pf pv σ st.data)
@@ -277,7 +277,7 @@ theorem TurnCut.split (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call r
     obtain rfl := List.mem_singleton.mp hT
     refine .done _ ⟨.inr W.stop, TurnCut.same H p1 (walk_eff he H.pt.run L1 hK fun _ h ↦ absurd h List.not_mem_nil) fun r hr ↦ ?_⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> exact W.keptS (by simp [toTR])
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact W.keptS (by simp [toTR])
   | some q =>
     have hf := H.quad.flag
     rw [hq] at hf
@@ -303,7 +303,7 @@ theorem TurnCut.split (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call r
       subst hTe
       refine TurnCut.same H p1 (walk_eff he H.pt.run L1 hK fun _ h ↦ absurd h List.not_mem_nil) fun r hr ↦ ?_
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> exact W.keptS (by simp [toTR])
+      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact W.keptS (by simp [toTR])
     have hne : ∀ {v : F192}, f = v → v ≠ ⟨0, 0, 0⟩ → a.claim.point.getD (i + 1) 0 ≠ 0 := fun e hv e0 ↦ hv (by rw [← e, hfd, e0]; rfl)
     simp only [spT, List.mem_cons, List.not_mem_nil, or_false] at hT
     rcases hT with rfl | rfl | rfl | rfl

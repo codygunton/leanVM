@@ -65,7 +65,7 @@ structure CoefCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i 
   coefs : ElemsAt m.dmem (lf m0 1312) 3 fun j ↦ (coefsW a i x.s tw padsW (x.value a.claim)).getD j 0
   model : RdModel a d i x base tw ts padsW pads sp pf
 
-/-- **The challenge is pushed** (`6723`): the specification's state is the one after round `i`, the table's still the one before. RBX has the number of challenges that the table did not have, RDX one more. Conditions not shown together. -/
+/-- **The challenge is pushed** (`6723`): the specification's state is the one after round `i`, the table's still the one before. RBX has the number of challenges that the table did not have, RDX one more, RSI their list. Conditions not shown together. -/
 structure TurnCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m
@@ -75,6 +75,7 @@ structure TurnCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i 
   regs : LoopRegs a m0 tw (i + 1) m
   rbx : reg m .rbx = BitVec.ofNat 64 tw.bound.length
   rdx : reg m .rdx = BitVec.ofNat 64 (tw.bound.length + 1)
+  rsi : reg m .rsi = P.bound
   round : FW m0 m 384 i ∧ FW m0 m 96 (3 * (i + 1))
   challenge : ElemAt m.dmem (lf m0 1680) ch
   core : RdCore a i x base tw ts padsW pads
