@@ -102,7 +102,7 @@ theorem WrdR.keep {L : Lay} {rb wv stp fo : BitVec 64} {task : Nat} {m m' : Mach
 /-- **A bit with a source** has its value. -/
 theorem bit_of_srcR [Kraken.Labels] {env : Env} {S : SState} {r o c r' o' c' : Nat} (hc : c < 64) (h : srcR S r o c = some (r', o', c')) :
     ((loadSym S.mem r o 8).eval env).getLsbD c = ((Sym.load r' o' 8).eval env).getLsbD c' := by
-  unfold srcR at h
+  unfold srcR srcT at h
   split at h
   · rename_i r1 o1 n1 c1 he
     split at h
@@ -113,9 +113,21 @@ theorem bit_of_srcR [Kraken.Labels] {env : Env} {S : SState} {r o c r' o' c' : N
     · cases h
   · cases h
 
+theorem rowOk_get {bs : List Nat} {z : Nat} : ∀ {n c : Nat} {B : Bits}, rowOk bs z n c B = true → ∀ i < n, srcT (B.at i) = some (0, 1280 + 8 * (permW bs z (c + i)).1, (permW bs z (c + i)).2)
+  | 0, _, _, _, i, hi => absurd hi (Nat.not_lt_zero i)
+  | _ + 1, _, [], h, _, _ => nomatch h
+  | n + 1, c, b :: B, h, i, hi => by
+    simp only [rowOk, Bool.and_eq_true, ProverAsm.Witness.X64.Transpose.atLit_eq] at h
+    cases i with
+    | zero => exact eq_of_beq h.1
+    | succ i =>
+      have := rowOk_get h.2 i (Nat.lt_of_succ_lt_succ hi)
+      rwa [Nat.add_assoc, Nat.add_comm 1 i] at this
+
 theorem permOk_get {S : SState} {r base : Nat} {bs : List Nat} (h : PermOk S r base bs = true) {z c : Nat} (hz : z < 64) (hc : c < 64) :
-    srcR S r (base + 8 * z) c = some (0, 1280 + 8 * (permW bs z c).1, (permW bs z c).2) :=
-  eq_of_beq (List.all_eq_true.1 (List.all_eq_true.1 h z (List.mem_range.2 hz)) c (List.mem_range.2 hc))
+    srcR S r (base + 8 * z) c = some (0, 1280 + 8 * (permW bs z c).1, (permW bs z c).2) := by
+  have := rowOk_get (List.all_eq_true.1 h z (List.mem_range.2 hz)) c hc
+  rwa [Nat.zero_add] at this
 
 /-- **The stages give the columns.** -/
 theorem col_of_src {R : ℕ → Part} {m k t : Nat} (ht : t < 64) {v : BitVec 64}

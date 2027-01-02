@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Layer.Buckets
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.ProverPartClosure1
 open ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd
 open ProverAsm.Witness.X64
-open ProverAsm.Witness.X64.Transpose (permW)
+open ProverAsm.Witness.X64.Transpose (permW atLit)
 
 @[expose] public section
 
@@ -83,17 +83,24 @@ sym_walk wPrd := runZ code jumps [1814, 1951, 1343, 1863] 0 1814 prdT.tpl.S
 
 @[expose] public section
 
-/-- The source of bit `c` of the word at `o` of region `r`: a bit of a word at the start. -/
-def srcR (S : SState) (r o c : Nat) : Option (Nat × Nat × Nat) :=
-  match (bitsOf (loadSym S.mem r o 8)).at c with
+/-- The source of a bit with the form `b`: a bit of a word at the start. -/
+def srcT (b : List Term) : Option (Nat × Nat × Nat) :=
+  match b with
   | [(.load r' o' n, c')] => if n = 8 then some (r', o', c') else none
   | _ => none
 
-/-- **The stage permutes the bits of the `64` words** from `1280`, into those from `base` of region `r`: bit `k` of the index `64 z + c` goes to `bs[k]`. -/
+/-- The source of bit `c` of the word at `o` of region `r`. -/
+def srcR (S : SState) (r o c : Nat) : Option (Nat × Nat × Nat) := srcT ((bitsOf (loadSym S.mem r o 8)).at c)
+
+/-- The bits `B` of word `z`, `n` of them from bit `c`, come from where the map `bs` says. -/
+def rowOk (bs : List Nat) (z : Nat) : Nat → Nat → Bits → Bool
+  | 0, _, _ => true
+  | _ + 1, _, [] => false
+  | n + 1, c, b :: B => (let p := permW bs z c; srcT b == some (0, 1280 + 8 * p.1, p.2)) && atLit (c + 1) fun c ↦ rowOk bs z n c B
+
+/-- **The stage permutes the bits of the `64` words** from `1280`, into those from `base` of region `r`: bit `k` of the index `64 z + c` goes to `bs[k]`. The bits of a word are made once. -/
 def PermOk (S : SState) (r base : Nat) (bs : List Nat) : Bool :=
-  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
-    let p := permW bs z c
-    srcR S r (base + 8 * z) c == some (0, 1280 + 8 * p.1, p.2)
+  (List.range 64).all fun z ↦ rowOk bs z 64 0 (bitsOf (loadSym S.mem r (base + 8 * z) 8))
 
 /-- The stages' maps, the last first. -/
 def bsL : List (List Nat) :=
