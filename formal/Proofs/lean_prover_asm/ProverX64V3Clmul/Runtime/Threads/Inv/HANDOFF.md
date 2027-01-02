@@ -102,8 +102,7 @@ x86 side:
      `stepAt_mem` for MemCalls).
    - Step (1) of Main's ask (confirm in Lean that the old claimsRun fails on one tls job) not done: by reading,
      at `__tls_get_addr@PLT` RunStepOff's step1In jumps into the library, where no RunStepOff step exists.
-4. `claims_of` (ClaimRun.lean) is restated for the ghost fields (hstart, hcs, hsp, hwt, hph, hnq, hend, hpost) over
-   the OLD ClaimProg; redo it over ClaimGo (3), after the ghost `Hb` (4a).
+4. (Done: the old-form `claims_of` is gone; `claimsB_of` is the one reduction, Open 4b.)
 4a. **The held-bytes ghost `Hb` (landed).** `Gen` parameter `Lo : G → BitVec 64 → Prop` (the library's bytes; x86
    `Call.own`); `InvW .. Hb Lo ..` adds `HeldOk` (`Inv.lean`): held sets apart; off `Trk`, every `pv`, every `own` and
    the new `Cls.ro` (the read-only bytes any thread may read); off `Lo S.lib`; no other buffer names one; each
@@ -154,13 +153,24 @@ x86 side:
    - `Gen.Claims.start` gives `Prog .. H` for EVERY `H`: so `Prog` can only ask `InWords bs ⊆ H` (not `=`).
    - `ClaimsGo`'s `End` is the claim's RETURN to the trampoline; `Prog` must go on to `take` (the trampoline's return
      and `drain`'s steps back to `take`): an `End → Eventually StepA .. Qtake` tail is owed (as the old `Qc`).
-   - The flag (short's cause in the invariant) is not in `InvW` yet: `Prog` must carry `∃ short, (short → fl) ∧
-     ClaimGo short ..` with `fl` a ghost of `InvW` set by a claimer's move with `NullAt` (or the dtor's LibAbort) and
-     kept; `Prog`'s arity has no room for `fl` today (add it to `Prog`'s arguments, or to `HStep`).
-   Next: discharge `claimsB_of`'s `hcallRun`/`hcallH` per `ClaimCall` case (`Qc .. bs` := the segment end of
-   `ClaimGo`; the run from `claimSteps_stepA` with `Rel bs := Agree (Xc ∪ pv tb ∪ AllocRd bs)`): glue for
-   tls/dtor/free/realloc/calloc/memalign as `go_malloc`, the PLT jump before `moves_tls`; then the `End → take` tail,
-   the flag, `hpost`, and `WinInst.claims := claimsB_of ..`.
+   **The flag (landed, PoolInv9).** `Gen.Cls.nul s l` (a move refused the thread's request; x86: `NullAt` or the
+   dtor's `LibAbort`); `Prog`'s last argument `fl : Prop`; `InvW .. Hb fl ..` (ghost, `False` at `inv_start`);
+   `Claims.mono` (Prog grows with the flag), `Claims.start` for every `fl`, `Claims.step` gives `Prog .. (fl ∨ C.nul s
+   l)`; `inv_move_w` returns `InvK .. (NulMove C S S' i)`: the new flag implies the old or thread `i`'s refused move
+   (the pin, for DrainStop's `short → Host.refuses`). `Gen.HStep.union`. On x86 `claimsB_of` now proves
+   `Gen.Claims .. (ProgF ..)`: `ProgF c tb k l m H fl := ProgS .. True .. ∧ (¬ fl → ProgS .. False ..)`, `ProgS` the
+   old `∃ bs, InWords bs ⊆ H ∧ ClaimProg .. (Qc .. short bs)`; every one-step hypothesis takes `short`, `hcallRun`
+   gets `C.nul s l → short`; at a step the two runs' held bytes are joined. So a stop in the true run is `stop True`
+   with the flag up, in the false run `stop False`: `stop short` with `short → fl` either way.
+   **Glue (landed):** `moves_calloc`/`go_calloc`, `moves_memalign`/`go_memalign` (new named premise `hnz`: a block
+   handed out is not at `0`, `Handed` does not say it; no source), `callBack_of` over any named writes (`Wn`, `X`).
+   `WinInst` has the field `live : Gen.LiveCls A C Prog Lg Bk` (new parameter `Bk`, the allocator's `B`), owed: not
+   one step (every library call at a phase: `AllocCallIn.others`, `LiveKept`, the futex and start calls).
+   Next: `moves_free`/`moves_realloc` (need premises: the freed block live, `B g b.1 b.2`, from `others_keep_live`;
+   the held blocks apart, for `CallBack .. (bs.erase b)`); the PLT jump before `moves_tls`; a stop state has no move
+   (`abort`'s contract) for `hcallRun` at `stop short`; the `End → take` tail; the concrete `Qc`/`Rel` and the claim
+   numbering (`Gen.Site`'s `c` vs `Claim`), then `hcallRun`/`hcallH` per `ClaimCall` case, `hpost`, and
+   `WinInst.claims := claimsB_of ..`.
    Lane B (DRAIN-CAUSE, `DrainStop`): Main approved the ghost FLAG (`WinInst.claims` is fixed before the run, so a
    run-defined `short` would make it depend on the run).
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
@@ -182,8 +192,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | X64Inst.ok | owed by: `Site.Ok` from the layout and the claims' bytes |
 | X64Inst.cls (ev, own, now, spawn, wr, nowPv, td) | owed by: the per-instruction cases (Classify.lean has 5) |
 | X64Inst.out, freeSafe, sleep; WinInst.dec (Dec and DecC), avoidC | owed by: the concrete Cls, the walks, the loops' bounds |
-| WinInst.claims | reduced: `ClaimRun.claimsB_of` (proved, over ClaimGo's segments) from its one-step hypotheses; the call cases: `ClaimCallStep` (tls, malloc, dtor moves; Open 4b) |
-| Gen.LiveCls (for `others_keep_live`) | owed by: `AllocCallIn.others`, the other calls' `LiveKept`; not yet a field of X64Inst/WinInst |
+| WinInst.claims | reduced: `ClaimRun.claimsB_of` (proved, over ClaimGo's segments, with the flag: `ProgF`) from its one-step hypotheses; the call cases: `ClaimCallStep` (tls, malloc, calloc, memalign, dtor moves; free, realloc owed; Open 4b) |
+| WinInst.live (`Gen.LiveCls`, for `others_keep_live`) | owed by: `AllocCallIn.others`, the other calls' `LiveKept` (not one step) |
 | WinInst.inv0, modes0 | owed by: `legal0`, `arrive`, `buf0`, `fenced`, the layout at S0 |
 | WinInst.atom (reads, wr, others; creads, cwr, cothers in a claim) | owed by: the claims' footprints (ClaimGo), the walks |
 | WinInst.libf (off, coff in a claim), lg0 | owed by: `Call.ok` along moves at phases, OwnApart, AllocCalls |
@@ -202,4 +212,4 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## Measured
 
-`Inv/`: 8,710 lines (after step 2's first part); `ClaimCallStep.lean` about 260, `ClaimRun.lean` about 175.
+`Inv/`: 9,047 lines (after the flag and the calloc/memalign glue); `ClaimCallStep.lean` 516, `ClaimRun.lean` 223.

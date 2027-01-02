@@ -14,7 +14,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- Two multiples of `b`, the one below the other, are `b` apart at least. -/
 theorem mul_step {b c c' : Nat} (h : c % b = 0) (h' : c' % b = 0) (hlt : c < c') : c + b ≤ c' := by
@@ -25,7 +25,7 @@ theorem mul_step {b c c' : Nat} (h : c % b = 0) (h' : c' % b = 0) (hlt : c < c')
 
 section
 variable (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat → Ph}
-  {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat} (hi : i < P.T)
+  {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat} (hi : i < P.T)
   {l : L} {g : G} {es : List B} (hsd : SD A S S' i (ls i) g es) (hpv : PvK A R C P Hb S S' i)
   (hd : A.direct (ls i))
 include hL hC hok hP hi hsd hpv hd
@@ -39,7 +39,7 @@ private theorem word_common {a : BitVec 64} (ha : ∀ x, In8 a x → P.Wd x) {v 
     (∀ b, (∀ x, In8 b x → P.Trk x ∧ ¬ In8 a x) → W R S' b = W R S b) ∧ W R S' a = v ∧
     Agree R P.rd S'.mem V ∧ Agree R P.X S'.mem S.mem ∧ ∀ (p' : Ph) c, ¬ p'.holds c → ¬ (ps i).holds c →
       (P.Cl c → (W R S P.ctr ≤ c → W R S' P.ctr ≤ c) → (c < W R S P.ctr → c < W R S' P.ctr) →
-        ClaimSt A R P V Prog Post Hb S' (upd ps i p') (upd ls i l) c) := by
+        ClaimSt A R P V Prog Post Hb fl S' (upd ps i p') (upd ls i l) c) := by
   obtain ⟨hb, hbuf, hmem, hview, hW⟩ := sd_word hL hsd hd hs
   have hxa : ∀ x, P.X x → ¬ In8 a x := fun x hx ha' ↦ hok.wX x (ha x ha') hx
   refine ⟨by simp [Sys.view, hb, Arch.view], hbuf, fun b hb' ↦ W_congr fun x hx ↦ hmem x (hb' x hx).1 (hb' x hx).2,
@@ -49,12 +49,12 @@ private theorem word_common {a : BitVec 64} (ha : ∀ x, In8 a x → P.Wd x) {v 
       (fun j hj ↦ upd_ne ls l hj) (fun h ↦ absurd h (by rw [upd_same]; exact fun h ↦ h.elim hpi hp'))
       (fun x hx ↦ hmem x (Site.trk_wr hc hx) (hxa x (.inr ⟨c, hc, hx⟩)))
       (fun j _ x hx ↦ hview j x (Site.trk_xc hc hx) (hxa x (hx.elim .inl fun h ↦ .inr ⟨c, hc, h⟩)))
-      (fun j _ hn ↦ by unfold NoW; rw [hbuf j]; exact hn) hu hd' fun _ _ ↦ rfl⟩
+      (fun j _ hn ↦ by unfold NoW; rw [hbuf j]; exact hn) hu hd' (fun _ _ ↦ rfl) id⟩
 
 /-- **A worker's join**: the entry word one more, the worker joined, one more ghost join. -/
 theorem pub_join (hp : ps i = .gated) (hk : Keep C (ls i) l) (hnc : ¬ Closed (wd (R.byte (S.view A i)) P.ent))
     (hs : Sets A R P (S.view A i) es P.ent (wd (R.byte (S.view A i)) P.ent + 1)) :
-    Pub A R C P V Prog Post Hb S' (upd ps i .take) (upd ls i l) (upd jc i (jc i + 1)) := by
+    Pub A R C P V Prog Post Hb fl S' (upd ps i .take) (upd ls i l) (upd jc i (jc i + 1)) := by
   obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hpv hd (fun x ↦ Site.wd_ent) hs
   rw [hv] at hnc hW
   change ¬ Closed (W R S P.ent) at hnc
@@ -99,7 +99,7 @@ theorem pub_join (hp : ps i = .gated) (hk : Keep C (ls i) l) (hnc : ¬ Closed (w
 /-- **A ticket drawn**: the counter `b` more (no wrap: `Site.Ok.room`), the claim of the ticket held. -/
 theorem pub_xadd (hp : ps i = .take) (hk : Keep C (ls i) l)
     (hs : Sets A R P (S.view A i) es P.ctr ((wd (R.byte (S.view A i)) P.ctr + P.b) % 2 ^ 64)) :
-    Pub A R C P V Prog Post Hb S' (upd ps i (.got (W R S P.ctr))) (upd ls i l) jc := by
+    Pub A R C P V Prog Post Hb fl S' (upd ps i (.got (W R S P.ctr))) (upd ls i l) jc := by
   obtain ⟨hv, hbuf, hw, hW, hrd, hX, hcl⟩ := word_common (l := l) hL hC hok hP hsd hpv hd (fun x ↦ Site.wd_ctr) hs
   rw [hv] at hW
   change W R S' P.ctr = (W R S P.ctr + P.b) % 2 ^ 64 at hW
@@ -176,7 +176,7 @@ theorem pub_xadd (hp : ps i = .take) (hk : Keep C (ls i) l)
 /-- **A worker's exit**: `exited` one more, the worker no longer joined. -/
 theorem pub_exit (hp : ps i = .exit) (hk : Keep C (ls i) l)
     (hs : Sets A R P (S.view A i) es P.exi ((wd (R.byte (S.view A i)) P.exi + 1) % 2 ^ 64)) :
-    Pub A R C P V Prog Post Hb S' (upd ps i .idle) (upd ls i l) jc := by
+    Pub A R C P V Prog Post Hb fl S' (upd ps i .idle) (upd ls i l) jc := by
   obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hpv hd (fun x ↦ Site.wd_exi) hs
   rw [hv] at hW
   change W R S' P.exi = (W R S P.exi + 1) % 2 ^ 64 at hW
@@ -215,7 +215,7 @@ theorem pub_exit (hp : ps i = .exit) (hk : Keep C (ls i) l)
 /-- **Thread 0's bump of the generation**: `G0 + 1`. -/
 theorem pub_bump (hp : ps i = .bump) (hk : Keep C (ls i) l)
     (hs : Sets A R P (S.view A i) es P.gen ((wd (R.byte (S.view A i)) P.gen + 1) % 2 ^ 64)) :
-    Pub A R C P V Prog Post Hb S' (upd ps i .wake) (upd ls i l) jc := by
+    Pub A R C P V Prog Post Hb fl S' (upd ps i .wake) (upd ls i l) jc := by
   obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hpv hd (fun x ↦ Site.wd_gen) hs
   rw [hv] at hW
   change W R S' P.gen = (W R S P.gen + 1) % 2 ^ 64 at hW
@@ -249,7 +249,7 @@ theorem pub_bump (hp : ps i = .bump) (hk : Keep C (ls i) l)
 /-- **Thread 0's close**: the entry word's closed bit set, the joins frozen in its hand. -/
 theorem pub_close (hp : ps i = .close) (hk : Keep C (ls i) l)
     (hs : Sets A R P (S.view A i) es P.ent (wd (R.byte (S.view A i)) P.ent ||| closedBit)) :
-    Pub A R C P V Prog Post Hb S' (upd ps i (.wait (W R S P.ent))) (upd ls i l) jc := by
+    Pub A R C P V Prog Post Hb fl S' (upd ps i (.wait (W R S P.ent))) (upd ls i l) jc := by
   obtain ⟨hv, hbuf, hw, hW, hrd, -, hcl⟩ := word_common (l := l) hL hC hok hP hsd hpv hd (fun x ↦ Site.wd_ent) hs
   rw [hv] at hW
   change W R S' P.ent = W R S P.ent ||| closedBit at hW

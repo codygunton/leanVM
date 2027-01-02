@@ -37,11 +37,13 @@ of its view (`atOut`); and no thread at a phase stands at a place of `A` (`avoid
 state of `Lg` is in order and owns no byte of `IdleW L` (`lgIdle`); a free worker's move from a state in order that
 owns none keeps that (`keepIdle`: the allocator keeps live blocks, `AllocCalls`, and the pool's blocks are live), and
 its steps off the library there touch no byte the library owns (`freeOff`); no byte a free worker may write is one of
-the read-only words only the threads' code reads, and none of those is the entry word's (`ro`). -/
+the read-only words only the threads' code reads, and none of those is the entry word's (`ro`); the moves keep the
+live blocks `Bk` (the allocator's, `AllocCalls`' `B`) but those the claimer holds (`live`, for
+`Gen.others_keep_live`). -/
 structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64) (I : MachineState → Prop)
     (Post : DataMem → Prop) (As : List Int64) (C : Gen.Cls MachineState) (P : Gen.Site)
-    (Prog : Nat → BitVec 64 → MachineState → MachineState → DataMem → (BitVec 64 → Prop) → Prop) (PostC : Nat → DataMem → Prop) (Lg : G → Prop) :
-    Prop where
+    (Prog : Nat → BitVec 64 → MachineState → MachineState → DataMem → (BitVec 64 → Prop) → Prop → Prop)
+    (PostC : Nat → DataMem → Prop) (Lg : G → Prop) (Bk : G → BitVec 64 → Nat → Prop) : Prop where
   claims : Gen.Claims A x64Rd C P (S0.view A 0) Prog PostC Lg Call.own
   inv0 : Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC Call.own S0
   modes0 : Gen.Modes C S0
@@ -65,9 +67,12 @@ structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : 
     I (view t.st (S.view A 0)) ∧ (∃ j < entryClosed, Waited L.p j (S.view A 0)) ∧ Post (S.view A 0)
   avoid : ∀ l p, C.ph l = some p → l.pc ∉ As
   /-- No state of a claim stands at a place of `As`. -/
-  avoidC : ∀ c tb k s m H, Prog c tb k s m H → s.pc ∉ As
+  avoidC : ∀ c tb k s m H fl, Prog c tb k s m H fl → s.pc ∉ As
   /-- A measure falls at each move that stays at a phase (`Gen.Dec`) and at each claim's step (`Gen.DecC`). -/
   dec : ∃ μ, Gen.Dec A x64Rd C P μ ∧ Gen.DecC A C Prog μ
+  /-- A move at a phase keeps every live block; a claimer's move every one whose first byte it does not hold
+  (owed by `AllocCallIn`'s `others` and the other calls' `LiveKept`). -/
+  live : Gen.LiveCls A C Prog Lg Bk
 
 end
 
@@ -76,8 +81,9 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {out : Int64} {I : MachineState → Prop}
   {Post : DataMem → Prop} {As : List Int64} {C : Gen.Cls MachineState} {P : Gen.Site}
-  {Prog : Nat → BitVec 64 → MachineState → MachineState → DataMem → (BitVec 64 → Prop) → Prop} {PostC : Nat → DataMem → Prop} {Lg : G → Prop}
-  (hX : X64Inst lib Call Spawn L C P out) (hW : WinInst lib Call Spawn L S0 out I Post As C P Prog PostC Lg)
+  {Prog : Nat → BitVec 64 → MachineState → MachineState → DataMem → (BitVec 64 → Prop) → Prop → Prop} {PostC : Nat → DataMem → Prop} {Lg : G → Prop}
+  {Bk : G → BitVec 64 → Nat → Prop}
+  (hX : X64Inst lib Call Spawn L C P out) (hW : WinInst lib Call Spawn L S0 out I Post As C P Prog PostC Lg Bk)
   {r : Run (arch lib Call Spawn)} (h0 : r.s 0 = S0)
 include hX hW h0
 
@@ -134,9 +140,9 @@ theorem win_atOut {n : Nat} {t : Thr MachineState} (hn : NotOut lib Call Spawn r
 /-- **`avoid`**: up to the first arrival at `out`, thread 0 is at no place of `As`. -/
 theorem win_avoid {k : Nat} {t : Thr MachineState} (hn : NotOut lib Call Spawn r out 0 k)
     (ht : (r.s k).thr 0 = some t) : t.st.pc ∉ As := by
-  obtain ⟨Hb, ls, ms, ps, jc, hthr, -, hph, hms, hbody, -⟩ := win_inv hX hW h0 hn k le_rfl
+  obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, hph, hms, hbody, -⟩ := win_inv hX hW h0 hn k le_rfl
   rcases Gen.thr_cases hthr hph hms hbody (Gen.thr_ls hthr ht).1 ht with ⟨c, -, -, hprog⟩ | ⟨-, hp, -⟩
-  · exact hW.avoidC _ _ _ _ _ _ hprog
+  · exact hW.avoidC _ _ _ _ _ _ _ hprog
   · exact hW.avoid _ _ hp
 
 /-- **`live`**: in a fair run thread 0 reaches `out` or a thread ends the process. -/

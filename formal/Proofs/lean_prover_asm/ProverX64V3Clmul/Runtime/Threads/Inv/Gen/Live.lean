@@ -165,7 +165,7 @@ theorem modes_flush {S S' : Sys L M B G} {i : Nat} (hm : Modes C S) (h : Flush A
 /-! ## After the publication the counter does not fall -/
 
 section
-variable {V : M} {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop}
+variable {V : M} {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop}
 
 /-- A step whose entries name no byte of `X` keeps memory on `X`. -/
 theorem sd_off (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {es : List B} {X : BitVec 64 → Prop}
@@ -176,7 +176,7 @@ theorem sd_off (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {e
 
 /-- **A ticket drawn after the publication**: the counter `b` more (no wrap: `Site.Ok.room`). -/
 theorem ctr_take (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
-    {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat} {s : L} {g : G} {es : List B}
+    {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat} {s : L} {g : G} {es : List B}
     (hsd : SD A S S' i s g es) (hd : A.direct s)
     (hs : Sets A R P (S.view A i) es P.ctr ((wd (R.byte (S.view A i)) P.ctr + P.b) % 2 ^ 64)) :
     W R S' P.ctr = W R S P.ctr + P.b ∧ W R S P.ctr + P.b < P.n + P.b * (3 * P.T + 3) := by
@@ -196,7 +196,7 @@ theorem ctr_take (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat →
 
 /-- **Every move of a thread at a phase, after the publication, keeps the counter or draws a ticket.** -/
 theorem ctr_sd (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {S S' : Sys L M B G} {ps : Nat → Ph}
-    {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat} (hi : i < P.T) {s : L}
+    {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat} (hi : i < P.T) {s : L}
     (hph : C.ph s = some (ps i)) {tb : BitVec 64} {g0 g : G} {l : L} {es : List B}
     (hsd : SD A S S' i s g es) (hmv : Moves A tb g0 (s, S.view A i) g (l, es)) (hno : ps i ≠ .out) :
     W R S P.ctr ≤ W R S' P.ctr := by
@@ -242,7 +242,7 @@ theorem ctr_sd (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {S S' : 
 
 /-- **A flush after the publication keeps the counter**: no buffer holds an entry on it. -/
 theorem ctr_flush (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
-    {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat} (hi : i < P.T) (h : Flush A i S S') :
+    {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat} (hi : i < P.T) (h : Flush A i S S') :
     W R S' P.ctr = W R S P.ctr := by
   obtain ⟨-, -, -, ⟨c, -, -, hm⟩ | ⟨b, g1, e, g2, c, hb, -, hm, -⟩⟩ := flush_shape h
   · unfold W; rw [hm]
@@ -259,7 +259,7 @@ theorem ctr_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {Lc : G 
     (hC : Claims A R C P V Prog Post Lc Lo) {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb S ps ls jc)
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
     (hlc : Lc S.lib) {i : Nat} (hi : i < P.T) {t : Thr L} (ht : S.thr i = some t) (hno : C.ph t.st ≠ some .out)
     {g : G} {l : L} {es : List B} (hsd : SD A S S' i t.st g es) (hmv : Moves A t.tb S.lib (t.st, S.view A i) g (l, es)) :
     W R S P.ctr ≤ W R S' P.ctr := by
@@ -271,10 +271,10 @@ theorem ctr_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {Lc : G 
     rw [ht] at ht0; cases ht0
     rw [tbOf_some ht] at hprog
     by_cases htk : C.ph t.st = some .take
-    · obtain ⟨hk, hpost⟩ := hC.done c _ _ _ _ _ hprog htk
+    · obtain ⟨hk, hpost⟩ := hC.done c _ _ _ _ _ _ hprog htk
       exact ctr_sd hL hok hcls (pub_settle hC hP hi hp hk hpost) hi (by rw [upd_same]; exact htk) hsd hmv
         (by rw [upd_same]; simp)
-    · obtain ⟨⟨-, hwr, -⟩, -⟩ := hC.step c t.tb (ls i) S.lib t.st (S.view A i) g l es _ hprog htk hmv hlc
+    · obtain ⟨⟨-, hwr, -⟩, -⟩ := hC.step c t.tb (ls i) S.lib t.st (S.view A i) g l es _ _ hprog htk hmv hlc
       exact Nat.le_of_eq (W_congr fun x hx ↦ sd_off hL hsd (X := In8 P.ctr) (fun e he x hn hx ↦
         hok.wX x (Site.wd_ctr hx) (.inr ⟨c, hc, hwr e he x hn (Site.trk_ctr hx)⟩)) x hx).symm
   · have hnc : ∀ c, ps i ≠ .claim c := fun c h ↦ hcl ⟨c, h⟩
@@ -286,7 +286,7 @@ theorem ctr_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {Lc : 
     (hC : Claims A R C P V Prog Post Lc Lo) {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb S ps ls jc)
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
     (hlc : Lc S.lib) {i : Nat}
     (h : Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
     W R S P.ctr ≤ W R S' P.ctr := by

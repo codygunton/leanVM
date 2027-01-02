@@ -176,7 +176,9 @@ end Site
 generation it remembers, whether it is a worker; and `own tb`, the bytes a free worker whose thread pointer is `tb`
 may write: its own (its stack, its thread-locals) and those of the pool's that an idle worker writes, the same for
 every site; and `pv tb`, the thread's private bytes (its stack, its thread-locals), which no other thread writes;
-and `ro`, the bytes any thread may read that no thread takes from the library (the image's read-only data). -/
+and `ro`, the bytes any thread may read that no thread takes from the library (the image's read-only data); `nul s l`,
+the move from `s` to `l` is a library call that refused the thread's request (on x86: the allocator's null answer,
+`__cxa_thread_atexit_impl`'s fatal end), which sets the invariant's ghost flag when a claimer makes it. -/
 structure Cls (L : Type) where
   ph : L → Option Ph
   rem : L → Nat
@@ -184,6 +186,7 @@ structure Cls (L : Type) where
   own : BitVec 64 → BitVec 64 → Prop
   pv : BitVec 64 → BitVec 64 → Prop
   ro : BitVec 64 → Prop
+  nul : L → L → Prop
 
 variable {L M B G : Type}
 
@@ -295,30 +298,51 @@ def HStep (Lo : G → BitVec 64 → Prop) (tb : BitVec 64) (s : L) (g g' : G) (e
   (∀ x, Lo g' x → Lo g x ∨ H x) ∧ (∀ e ∈ A.held s g' es, ∀ x, R.Names e x → ¬ Lo g' x) ∧
   (∀ e ∈ es, A.now s g' e = true → ∀ x, R.Names e x → ¬ H' x) ∧ TD R H' (A.held s g' es)
 
+variable {A R C P} in
+/-- **`HStep` holds of the union of two held sets** of each of which it holds. -/
+theorem HStep.union {Lo : G → BitVec 64 → Prop} {tb : BitVec 64} {s : L} {g g' : G} {es : List B}
+    {H H1 H2 : BitVec 64 → Prop} (h1 : HStep A R C P Lo tb s g g' es H H1)
+    (h2 : HStep A R C P Lo tb s g g' es H H2) : HStep A R C P Lo tb s g g' es H fun x ↦ H1 x ∨ H2 x := by
+  obtain ⟨a1, b1, c1, d1, e1, f1, g1⟩ := h1
+  obtain ⟨-, b2, c2, -, -, f2, g2⟩ := h2
+  refine ⟨fun e he x hn ↦ ?_, fun x hx ↦ hx.elim (b1 x) (b2 x), fun x hx ↦ hx.elim (c1 x) (c2 x), d1, e1,
+    fun e he hnow x hn hx ↦ hx.elim (f1 e he hnow x hn) (f2 e he hnow x hn),
+    (g1.and g2).imp fun ⟨h1, h2⟩ x hx ↦ hx.elim (h1 x) (h2 x)⟩
+  rcases a1 e he x hn with h | h | h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr (.inl (.inl h))))
+  · exact .inr (.inr (.inr (.inr (.inl h))))
+  · exact .inr (.inr (.inr (.inr (.inr h))))
+
 /-- **The claims' sequential facts**, for the state `V` thread 0 published and the library's states `Lc` in which the
-claims' calls hold (kept by every move of a thread at a phase: `keep`). `Prog c tb k s m`: the claimer, its thread
-pointer `tb`, at the call `k` (its protocol state, ghost), stands in claim `c` at `s` with the view `m`. It is stable
-off the claim's bytes and the claimer's private bytes, started by the claim's call (the move from `got c` to no
-phase) from a view agreeing with `V`; while the claimer is not back in `drain` (`take`) each move is a claim's step
-(`CStep`), keeps `Lc`, goes to no phase or `take`, keeps `Prog` with the bytes the claimer holds after it when
-they were `HOk` before (`HStep`), and spawns nothing; back in `drain`, the claimer has the generation and kind of
-its call, and its view `Post c`, itself stable off the claim's bytes. -/
-structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop) (Post : Nat → M → Prop)
+claims' calls hold (kept by every move of a thread at a phase: `keep`). `Prog c tb k s m H fl`: the claimer, its thread
+pointer `tb`, at the call `k` (its protocol state, ghost), stands in claim `c` at `s` with the view `m`, holding `H`,
+the ghost flag `fl` ("a claimer's request was refused") as it is. It is stable off the claim's bytes and the
+claimer's private bytes, and as the flag grows (`mono`: another claimer may set it), started by the claim's call (the
+move from `got c` to no phase) from a view agreeing with `V`, whatever the flag; while the claimer is not back in
+`drain` (`take`) each move is a claim's step (`CStep`), keeps `Lc`, goes to no phase or `take`, keeps `Prog` with the
+bytes the claimer holds after it when they were `HOk` before (`HStep`), the flag set if the move was refused
+(`Cls.nul`), and spawns nothing; back in `drain`, the claimer has the generation and kind of its call, and its view
+`Post c`, itself stable off the claim's bytes. -/
+structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop) (Post : Nat → M → Prop)
     (Lc : G → Prop) (Lo : G → BitVec 64 → Prop) : Prop where
-  frame : ∀ c tb k l m m' H, Prog c tb k l m H → Agree R (P.Xc c) m m' → Agree R (C.pv tb) m m' → Agree R H m m' →
-    Prog c tb k l m' H
+  frame : ∀ c tb k l m m' H fl, Prog c tb k l m H fl → Agree R (P.Xc c) m m' → Agree R (C.pv tb) m m' →
+    Agree R H m m' → Prog c tb k l m' H fl
+  mono : ∀ c tb k l m H (fl fl' : Prop), Prog c tb k l m H fl → (fl → fl') → Prog c tb k l m H fl'
   postFrame : ∀ c m m', Post c m → Agree R (P.Xc c) m m' → Post c m'
   keep : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lc g → Lc g'
-  start : ∀ c tb g s m g' l es H, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l = none → Agree R (P.Xc c) m V → Lc g → Prog c tb s l (A.view m es) H
-  step : ∀ c tb k g s m g' l es H, Prog c tb k s m H → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lc g →
-    CStep A R C P c tb s g' es ∧ Lc g' ∧ (C.ph l = none ∨ C.ph l = some .take) ∧
-      (HOk C P Lo g H → ∃ H', Prog c tb k l (A.view m es) H' ∧ HStep A R C P Lo tb s g g' es H H')
-  spawn : ∀ c tb k s m H, Prog c tb k s m H → C.ph s ≠ some .take → ∀ g d g' l m' o,
+  start : ∀ c tb g s m g' l es H fl, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
+    C.ph l = none → Agree R (P.Xc c) m V → Lc g → Prog c tb s l (A.view m es) H fl
+  step : ∀ c tb k g s m g' l es H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) →
+    Lc g → CStep A R C P c tb s g' es ∧ Lc g' ∧ (C.ph l = none ∨ C.ph l = some .take) ∧
+      (HOk C P Lo g H → ∃ H', Prog c tb k l (A.view m es) H' (fl ∨ C.nul s l) ∧ HStep A R C P Lo tb s g g' es H H')
+  spawn : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → ∀ g d g' l m' o,
     ¬ A.spawn tb g (s, d) g' (l, m') o
-  done : ∀ c tb k s m H, Prog c tb k s m H → C.ph s = some .take → Keep C k s ∧ Post c m
-  noPh : ∀ c tb k s m H, Prog c tb k s m H → C.ph s = none ∨ C.ph s = some .take
-  wait : ∀ c tb k s m H, Prog c tb k s m H → C.ph s ≠ some .take → A.wait s = none
+  done : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s = some .take → Keep C k s ∧ Post c m
+  noPh : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s = none ∨ C.ph s = some .take
+  wait : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → A.wait s = none
 
 /-- **The moves at a phase, as the held bytes need them** (`Lo` the library's bytes): a move of a thread at a phase
 names only tracked bytes, its own private bytes, the bytes a free worker may write, and the library's bytes before or
@@ -334,18 +358,18 @@ structure HeldCls (Lo : G → BitVec 64 → Prop) : Prop where
 /-- **The moves keep the live blocks** (`Bk g q n`: the library's state `g` has a live block of `n` bytes at `q`):
 a move of a thread at a phase keeps every live block; a claimer's move keeps every live block whose first byte it
 does not hold (`H`): only the thread that holds a block frees or resizes it. -/
-structure LiveCls (Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop) (Lc : G → Prop)
+structure LiveCls (Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop) (Lc : G → Prop)
     (Bk : G → BitVec 64 → Nat → Prop) : Prop where
   ph : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lc g → ∀ q n, Bk g q n → Bk g' q n
-  claim : ∀ c tb k g s m g' l es H, Prog c tb k s m H → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) →
+  claim : ∀ c tb k g s m g' l es H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) →
     Lc g → ∀ q n, Bk g q n → ¬ H q → Bk g' q n
 
 variable {A R C P} in
-theorem Claims.not_out {V : M} {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop}
+theorem Claims.not_out {V : M} {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop}
     {Post : Nat → M → Prop} {Lc : G → Prop} {Lo : G → BitVec 64 → Prop}
     (hC : Claims A R C P V Prog Post Lc Lo) {c : Nat} {tb : BitVec 64} {k s : L} {m : M} {H : BitVec 64 → Prop}
-    (h : Prog c tb k s m H) : C.ph s ≠ some .out := fun ho ↦ by
-  rcases hC.noPh _ _ _ _ _ _ h with h' | h' <;> rw [ho] at h' <;> cases h'
+    {fl : Prop} (h : Prog c tb k s m H fl) : C.ph s ≠ some .out := fun ho ↦ by
+  rcases hC.noPh _ _ _ _ _ _ _ h with h' | h' <;> rw [ho] at h' <;> cases h'
 
 end
 

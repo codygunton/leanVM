@@ -18,7 +18,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- **The tracked bytes a move at phase `p` may change**: the words, and the output of the claim it runs. -/
 def Touch (P : Site) (p : Ph) (x : BitVec 64) : Prop := P.Wd x ∨ ∃ c, p = .claim c ∧ P.wr c x
@@ -77,9 +77,9 @@ theorem tbOf_modes {S S' : Sys L M B G} {i : Nat} (hs : Step A i S S')
 
 /-- Thread `j` in claim `c` at a state of the invariant: it is after the publication and `c` is a claim. -/
 theorem inv_claim {S : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
-    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb S ps ls jc) {j c : Nat}
-    (hj : j < P.T) (hp : ps j = .claim c) : Pub A R C P V Prog Post Hb S ps ls jc ∧ P.Cl c := by
-  have hP : Pub A R C P V Prog Post Hb S ps ls jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hj c hp
+    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) {j c : Nat}
+    (hj : j < P.T) (hp : ps j = .claim c) : Pub A R C P V Prog Post Hb fl S ps ls jc ∧ P.Cl c := by
+  have hP : Pub A R C P V Prog Post Hb fl S ps ls jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hj c hp
   exact ⟨hP, hP.tcl j c hj hp, (hP.tick j c hj (by rw [hp]; rfl)).1⟩
 
 /-- **Another thread's step leaves thread `j`'s view of its private bytes, and of its claim's bytes when it runs
@@ -91,7 +91,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
     (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
-    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb S ps ls jc) (hpr : Priv R C P S)
+    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hpr : Priv R C P S)
     (hh : HeldOk A R C P Hb Lo S) (hlc : Lc S.lib) (hs : Step A i S S') (hno : ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)
     (hj : j < P.T) (hji : j ≠ i) :
     tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j) ∧
@@ -125,7 +125,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
           fun e he x hn k hk _ ↦ hh.phase_names hHC htk hmv e he x hn k hk⟩
       · subst hm
         obtain ⟨⟨-, hwr, hwp, htdp, hnow⟩, -, -, hnext⟩ :=
-          hC.step ci t.tb (ls i) S.lib t.st (S.view A i) g l es _ hprog htk hmv hlc
+          hC.step ci t.tb (ls i) S.lib t.st (S.view A i) g l es _ _ hprog htk hmv hlc
         obtain ⟨_, -, hhs⟩ := hnext (hh.hok hi)
         refine ⟨hwp, htdp, hnow, fun c hpj x hx ↦ ?_, hh.claim_names hi hhs⟩
         have hci : P.Cl ci := (inv_claim hbody hi hpi).2
@@ -175,7 +175,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
 of the invariant with its witnesses. -/
 theorem flush_keep (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {i j : Nat} {ls : Nat → L} {ps : Nat → Ph}
     {jc : Nat → Nat} (hbT : ∀ j, P.T ≤ j → S.buf j = [])
-    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb S ps ls jc) (hpr : Priv R C P S)
+    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hpr : Priv R C P S)
     (hh : HeldOk A R C P Hb Lo S) (hf : Flush A i S S') (hj : j < P.T) :
     tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j) ∧
       (∀ c, ps j = .claim c → Agree R (P.Xc c) (S'.view A j) (S.view A j)) ∧

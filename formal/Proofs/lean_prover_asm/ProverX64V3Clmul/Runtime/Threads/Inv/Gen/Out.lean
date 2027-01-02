@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 theorem sumTo_eq_zero {f : Nat → Nat} : ∀ {T : Nat}, sumTo f T = 0 → ∀ i < T, f i = 0
   | 0, _, _, hi => absurd hi (Nat.not_lt_zero _)
@@ -54,7 +54,7 @@ theorem own_legal {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
 /-- **At `out`**: the pool legal, thread 0's buffer off the tracked bytes, `exited` the joins, every claim's
 `Post` on thread 0's view. -/
 theorem pub_out (hC : Claims A R C P V Prog Post Lc Lo) (hL : Laws A R) {S : Sys L M B G}
-    {ps : Nat → Ph} {ls ms : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb S ps ls jc)
+    {ps : Nat → Ph} {ls ms : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hown : OwnBuf R C P S ps)
     (hT : 0 < P.T) (h0 : ps 0 = .out) :
     Legal R C P S ps ls ∧ Off R P.Trk (S.buf 0).flatten ∧ W R S P.ent = W R S P.exi + closedBit ∧
@@ -93,14 +93,14 @@ theorem pub_out (hC : Claims A R C P V Prog Post Lc Lo) (hL : Laws A R) {S : Sys
 /-- No worker stands at `out` (in a claim by `Claims.out`). -/
 theorem inv_no_out (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} (hI : Inv A R C P V Prog Post Lo S)
     {i : Nat} {t : Thr L} (hi0 : i ≠ 0) (ht : S.thr i = some t) : C.ph t.st ≠ some .out := fun ho ↦ by
-  obtain ⟨Hb, ls, ms, ps, jc, hthr, -, hph, hms, hb, -⟩ := hI
+  obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, hph, hms, hb, -⟩ := hI
   have := hthr i
   rw [ht] at this
   by_cases hi : i < P.T
   · simp only [Option.map_some, hi, ↓reduceIte, Option.some.injEq] at this
     by_cases hcl : ∃ c, ps i = .claim c
     · obtain ⟨c, hp⟩ := hcl
-      have hP : Pub A R C P V Prog Post Hb S ps ls jc := hb.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
+      have hP : Pub A R C P V Prog Post Hb fl S ps ls jc := hb.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
       have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
       obtain ⟨⟨t0, ht0, hprog⟩, -⟩ := pub_claimR hP hi hp hc
       rw [ht] at ht0; cases ht0
@@ -137,7 +137,7 @@ theorem inv_out (hC : Claims A R C P V Prog Post Lc Lo) (hL : Laws A R) {S : Sys
       (∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0)) ∧ ps 0 = .out ∧
       Legal R C P S ps ls ∧ Off R P.Trk (S.buf 0).flatten ∧ W R S P.ent = W R S P.exi + closedBit ∧
       ∀ c, P.Cl c → Post c (S.view A 0) := by
-  obtain ⟨Hb, ls, ms, ps, jc, hthr, -, hph, hms, hb, hown, -⟩ := hI
+  obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, hph, hms, hb, hown, -⟩ := hI
   have h0 := hthr 0
   rw [ht] at h0
   have hT : 0 < P.T := Classical.byContradiction fun h ↦ by simp [h] at h0
@@ -145,7 +145,7 @@ theorem inv_out (hC : Claims A R C P V Prog Post Lc Lo) (hL : Laws A R) {S : Sys
   have hp0 : ps 0 = .out := by
     by_cases hcl : ∃ c, ps 0 = .claim c
     · obtain ⟨c, hp⟩ := hcl
-      have hP : Pub A R C P V Prog Post Hb S ps ls jc := hb.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hT c hp
+      have hP : Pub A R C P V Prog Post Hb fl S ps ls jc := hb.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hT c hp
       have hc : P.Cl c := ⟨hP.tcl 0 c hT hp, (hP.tick 0 c hT (by rw [hp]; rfl)).1⟩
       obtain ⟨⟨t0, ht0, hprog⟩, -⟩ := pub_claimR hP hT hp hc
       rw [ht] at ht0; cases ht0
@@ -175,7 +175,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- **The invariant at a site's state**: the pool legal, the private bytes kept, thread 0 before the opening's first store, its buffer
 fenced and off the entry word and the generation, `V` its view, `G0` the generation. -/
@@ -192,7 +192,7 @@ theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     by_cases h0' : i = 0
     · subst h0'; rw [h0] at h; cases h
     · have := hlg.free i (by omega) hi; rw [h] at this; cases this
-  ⟨fun _ _ ↦ False, ls, ls, ps, fun _ ↦ 0, hthr, hbT, fun i hi ↦ by rw [Ph.pre_of (hnc i hi)]; exact hph i hi,
+  ⟨fun _ _ ↦ False, False, ls, ls, ps, fun _ ↦ 0, hthr, hbT, fun i hi ↦ by rw [Ph.pre_of (hnc i hi)]; exact hph i hi,
     fun _ _ _ ↦ rfl, .inl ⟨{
     p0 := .inl ⟨0, by omega, h0⟩
     pw := hlg.free

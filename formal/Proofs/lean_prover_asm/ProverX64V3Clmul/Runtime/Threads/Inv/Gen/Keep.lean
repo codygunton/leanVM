@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- Every move of a thread at a phase but `out` keeps its kind. -/
 theorem ev_wk {p : Ph} {s : L} {m : M} {l : L} {es : List B} (h : Ev A R C P p s m l es) (hp : p ≠ .out) :
@@ -30,9 +30,9 @@ theorem ev_wk {p : Ph} {s : L} {m : M} {l : L} {es : List B} (h : Ev A R C P p s
 /-- `Pre` and `Pub` read memory and the buffers only (and the threads through `ls`). -/
 theorem body_same {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hm : S'.mem = S.mem)
     (hb : S'.buf = S.buf) (ht : ∀ j, tbOf S' j = tbOf S j) (hs : ∀ j, (S'.thr j).map Thr.st = (S.thr j).map Thr.st)
-    (h : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb S ps ls jc) :
-    (Pre A R C P V S' ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb S' ps ls jc := by
-  have hcl := fun c (h : ClaimSt A R P V Prog Post Hb S ps ls c) ↦ claimSt_congr hm hb ht hs h
+    (h : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) :
+    (Pre A R C P V S' ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S' ps ls jc := by
+  have hcl := fun c (h : ClaimSt A R P V Prog Post Hb fl S ps ls c) ↦ claimSt_congr hm hb ht hs h
   obtain ⟨m, t, b, g⟩ := S
   obtain ⟨m', t', b', g'⟩ := S'
   simp only at hm hb
@@ -224,14 +224,14 @@ theorem thr_cases {S : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : 
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
     (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
-    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat}
+    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat}
     (hi : i < P.T) {t : Thr L} (ht : S.thr i = some t) :
-    (∃ c, ps i = .claim c ∧ Pub A R C P V Prog Post Hb S ps ls jc ∧ Prog c t.tb (ls i) t.st (S.view A i) (Hb i)) ∨
+    (∃ c, ps i = .claim c ∧ Pub A R C P V Prog Post Hb fl S ps ls jc ∧ Prog c t.tb (ls i) t.st (S.view A i) (Hb i) fl) ∨
       ((∀ c, ps i ≠ .claim c) ∧ C.ph t.st = some (ps i) ∧ t.st = ls i) := by
   have hti : t.st = ms i := by have := hthr i; rw [ht] at this; simpa [hi] using this
   by_cases hcl : ∃ c, ps i = .claim c
   · obtain ⟨c, hp⟩ := hcl
-    have hP : Pub A R C P V Prog Post Hb S ps ls jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
+    have hP : Pub A R C P V Prog Post Hb fl S ps ls jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
     exact .inl ⟨c, hp, hP, claim_prog hP hi hp ht⟩
   · have hnc : ∀ c, ps i ≠ .claim c := fun c h ↦ hcl ⟨c, h⟩
     have hls : t.st = ls i := hti.trans (hms i hi hnc)
@@ -244,14 +244,14 @@ theorem thr_moves (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
     (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
-    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb S ps ls jc) (hlc : Lc S.lib)
+    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hlc : Lc S.lib)
     {i : Nat} (hi : i < P.T) {t : Thr L} (ht : S.thr i = some t) :
     (∀ g l es, Moves A t.tb S.lib (t.st, S.view A i) g (l, es) → Lc g) ∧
       ∀ d g l m o, ¬ A.spawn t.tb S.lib (t.st, d) g (l, m) o := by
   have hti : t.st = ms i := by have := hthr i; rw [ht] at this; simpa [hi] using this
   by_cases hcl : ∃ c, ps i = .claim c
   · obtain ⟨c, hp⟩ := hcl
-    have hP : Pub A R C P V Prog Post Hb S ps ls jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
+    have hP : Pub A R C P V Prog Post Hb fl S ps ls jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
     by_cases htk : C.ph t.st = some .take
     · exact ⟨fun g l es hmv ↦ hC.keep _ _ _ _ _ _ _ _ htk hmv hlc,
         fun d g l m o hsp ↦ absurd (hcls.spawn _ _ _ _ _ _ _ _ hsp) (by rw [htk]; simp)⟩
@@ -259,18 +259,30 @@ theorem thr_moves (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R
       obtain ⟨⟨t0, ht0, hprog⟩, -⟩ := pub_claimR hP hi hp hc
       rw [ht] at ht0; cases ht0
       rw [tbOf_some ht] at hprog
-      exact ⟨fun g l es hmv ↦ (hC.step c t.tb (ls i) S.lib t.st _ g l es _ hprog htk hmv hlc).2.1,
-        hC.spawn c t.tb (ls i) t.st _ _ hprog htk S.lib⟩
+      exact ⟨fun g l es hmv ↦ (hC.step c t.tb (ls i) S.lib t.st _ g l es _ _ hprog htk hmv hlc).2.1,
+        hC.spawn c t.tb (ls i) t.st _ _ _ hprog htk S.lib⟩
   · have hp : C.ph t.st = some (ps i) := by
       rw [hti, hms i hi fun c h ↦ hcl ⟨c, h⟩, (hph i hi).1, Ph.pre_of fun c h ↦ hcl ⟨c, h⟩]
     exact ⟨fun g l es hmv ↦ hC.keep _ _ _ _ _ _ _ _ hp hmv hlc,
       fun d g l m o hsp ↦ absurd (hcls.spawn _ _ _ _ _ _ _ _ hsp) (by rw [hp]; simp)⟩
 
-variable (A R C P V Prog Hb Lo Post) in
-/-- **The invariant after a move of thread `i`, the others' phases, protocol states and held bytes kept**. -/
-abbrev InvK (S' : Sys L M B G) (i : Nat) (ls : Nat → L) (ps : Nat → Ph) : Prop :=
-  ∃ (Hb' : Nat → BitVec 64 → Prop) (ls' ms' : Nat → L) (ps' : Nat → Ph) (jc' : Nat → Nat),
-    InvW A R C P V Prog Post Hb' Lo S' ls' ms' ps' jc' ∧ ∀ j, j ≠ i → ps' j = ps j ∧ ls' j = ls j ∧ Hb' j = Hb j
+variable (C) in
+/-- **Thread `i`'s move from `S` to `S'` refused its request** (`Cls.nul` of its states before and after). -/
+def NulMove (S S' : Sys L M B G) (i : Nat) : Prop :=
+  ∃ t t', S.thr i = some t ∧ S'.thr i = some t' ∧ C.nul t.st t'.st
+
+variable (A R C P V Prog Hb fl Lo Post) in
+/-- **The invariant after a move of thread `i`, the others' phases, protocol states and held bytes kept**, the flag
+set only if `X` (the move refused a claimer's request). -/
+abbrev InvK (X : Prop) (S' : Sys L M B G) (i : Nat) (ls : Nat → L) (ps : Nat → Ph) : Prop :=
+  ∃ (Hb' : Nat → BitVec 64 → Prop) (fl' : Prop) (ls' ms' : Nat → L) (ps' : Nat → Ph) (jc' : Nat → Nat),
+    InvW A R C P V Prog Post Hb' fl' Lo S' ls' ms' ps' jc' ∧ (fl' → fl ∨ X) ∧
+      ∀ j, j ≠ i → ps' j = ps j ∧ ls' j = ls j ∧ Hb' j = Hb j
+
+theorem invK_mono {X Y : Prop} (hXY : X → Y) {S' : Sys L M B G} {i : Nat} {ls : Nat → L} {ps : Nat → Ph}
+    (h : InvK A R C P V Prog Hb fl Lo Post X S' i ls ps) : InvK A R C P V Prog Hb fl Lo Post Y S' i ls ps :=
+  let ⟨hb, f, a, b, c, d, hw, hf, hk⟩ := h
+  ⟨hb, f, a, b, c, d, hw, fun h ↦ (hf h).imp_right hXY, hk⟩
 
 /-- A moving step of thread `i`, at a phase outside a claim but thread 0's `out`, keeps the invariant, the held
 bytes as they were (`held_phase`). -/
@@ -279,15 +291,15 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
     (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
-    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb S ps ls jc)
+    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc)
     (hown : OwnBuf R C P S ps) (hpr : Priv R C P S) (hh : HeldOk A R C P Hb Lo S) {i : Nat} (hi : i < P.T)
     (hnc : ∀ c, ps i ≠ .claim c) (hno : ps i ≠ .out) {t : Thr L}
     (ht : S.thr i = some t) {l : L} {es : List B} (hsd : SD A S S' i (ls i) S'.lib es)
     (hmv : Moves A t.tb S.lib (ls i, S.view A i) S'.lib (l, es)) (hlc : Lc S.lib)
     (hli : (S'.thr i).map Thr.st = some l) (hlj : ∀ j, j ≠ i → (S'.thr j).map Thr.st = (S.thr j).map Thr.st)
     (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb)
-    (hrun : ∀ j < P.T, ∀ t, S'.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none) :
-    InvK A R C P V Prog Hb Lo Post S' i ls ps := by
+    (hrun : ∀ j < P.T, ∀ t, S'.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none) {X : Prop} :
+    InvK A R C P V Prog Hb fl Lo Post X S' i ls ps := by
   have hphi : C.ph (ls i) = some (ps i) := by rw [(hph i hi).1, Ph.pre_of hnc]
   have hwk : C.wk l = decide (i ≠ 0) := by
     rw [ev_wk (hcls.ev _ _ _ _ _ _ _ _ hphi hmv) hno]; exact (hph i hi).2
@@ -310,8 +322,9 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
     own_sd hcls (fun j _ hj ↦ thr_some (s := ms j) (by rw [hthr j]; simp [hj])) hphi hown hno ht hsd hmv htb hl
   have hfin : ∀ p' jc', C.ph l = some p' →
       ((Pre A R C P V S' (upd ps i p') (upd ls i l) ∧ ∀ i, jc' i = 0) ∨
-        Pub A R C P V Prog Post Hb S' (upd ps i p') (upd ls i l) jc') → InvK A R C P V Prog Hb Lo Post S' i ls ps :=
-    fun p' jc' hl hb ↦ ⟨Hb, upd ls i l, upd ms i l, upd ps i p', jc', ⟨hthr', hbT',
+        Pub A R C P V Prog Post Hb fl S' (upd ps i p') (upd ls i l) jc') →
+        InvK A R C P V Prog Hb fl Lo Post X S' i ls ps :=
+    fun p' jc' hl hb ↦ ⟨Hb, fl, upd ls i l, upd ms i l, upd ps i p', jc', ⟨hthr', hbT',
       fun j hj ↦ by
         by_cases hji : j = i
         · subst hji; simp [hl, hwk, Ph.pre_of fun c h ↦ hcls.noClaim l c (h ▸ hl)]
@@ -320,16 +333,16 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
         by_cases hji : j = i
         · subst hji; simp
         · rw [upd_ne ms l hji, upd_ne ls l hji]; exact hms j hj (by rwa [upd_ne ps p' hji] at hnc'),
-      hb, hown' p' fun _ ↦ hl, hpr', hh'⟩, fun j hj ↦ ⟨upd_ne ps p' hj, upd_ne ls l hj, rfl⟩⟩
+      hb, hown' p' fun _ ↦ hl, hpr', hh'⟩, .inl, fun j hj ↦ ⟨upd_ne ps p' hj, upd_ne ls l hj, rfl⟩⟩
   rcases hbody with ⟨hpre, hz⟩ | hP
-  · obtain ⟨p', hl, h | h⟩ := pre_move (Prog := Prog) (Post := Post) (Hb := Hb) hL hok hcls hpre hi hphi hsd hmv
+  · obtain ⟨p', hl, h | h⟩ := pre_move (Prog := Prog) (Post := Post) (Hb := Hb) (fl := fl) hL hok hcls hpre hi hphi hsd hmv
     · exact hfin p' jc hl (.inl ⟨h, hz⟩)
     · exact hfin p' _ hl (.inr h)
   · rcases pub_move hL hC hok hcls hP hi hphi (hph i hi).2 hsd hmv hlc hno hli hpv
       ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩ hownH with ⟨p', jc', hl, h⟩ | ⟨c, hpc, -, h⟩
     · exact hfin p' jc' hl (.inr h)
-    · refine ⟨Hb, ls, upd ms i l, upd ps i (.claim c), jc, ⟨hthr', hbT', fun j hj ↦ ?_, fun j hj hnc' ↦ ?_, .inr h,
-        hown' _ (fun hf ↦ by cases hf), hpr', hh'⟩, fun j hj ↦ ⟨upd_ne ps _ hj, rfl, rfl⟩⟩
+    · refine ⟨Hb, fl, ls, upd ms i l, upd ps i (.claim c), jc, ⟨hthr', hbT', fun j hj ↦ ?_, fun j hj hnc' ↦ ?_,
+        .inr h, hown' _ (fun hf ↦ by cases hf), hpr', hh'⟩, .inl, fun j hj ↦ ⟨upd_ne ps _ hj, rfl, rfl⟩⟩
       · by_cases hji : j = i
         · subst hji; rw [upd_same]; exact ⟨by rw [(hph j hj).1, hpc]; rfl, (hph j hj).2⟩
         · rw [upd_ne ps _ hji]; exact hph j hj
@@ -338,14 +351,15 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
         · rw [upd_ne ms l hji]; exact hms j hj (by rwa [upd_ne ps _ hji] at hnc')
 
 /-- **A claim's step keeps the invariant**: the claimer, in claim `c` and not back in `drain`, steps as the claim's
-run does (`Claims.step`), holding the bytes `H'` after it (`held_claim`); its phase and protocol state stay. It is
-running (`HeldOk.run`: a claim never waits, `Claims.wait`), so the step is not a woken thread's return. -/
+run does (`Claims.step`), holding the bytes `H'` after it (`held_claim`), the flag set if the move was refused; its
+phase and protocol state stay. It is running (`HeldOk.run`: a claim never waits, `Claims.wait`), so the step is not a
+woken thread's return. -/
 theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok)
     {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
     (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
-    (hP : Pub A R C P V Prog Post Hb S ps ls jc) (hown : OwnBuf R C P S ps) (hpr : Priv R C P S)
+    (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) (hown : OwnBuf R C P S ps) (hpr : Priv R C P S)
     (hh : HeldOk A R C P Hb Lo S) {i c : Nat}
     (hi : i < P.T) (hp : ps i = .claim c) {t : Thr L} (ht : S.thr i = some t) (htk : C.ph t.st ≠ some .take)
     {l : L} {es : List B} (hsd : SD A S S' i t.st S'.lib es)
@@ -355,17 +369,17 @@ theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
     (hgv : t.mode = .run → ¬ A.direct t.st → A.wake t.st = none →
       ∀ j, j ≠ i → ∀ e ∈ (S.buf j).flatten, ¬ A.gives S.lib S'.lib e)
     (hrun : ∀ j < P.T, ∀ t, S'.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none) :
-    InvK A R C P V Prog Hb Lo Post S' i ls ps := by
+    InvK A R C P V Prog Hb fl Lo Post (C.nul t.st l) S' i ls ps := by
   have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
   obtain ⟨⟨t0, ht0, hprog⟩, -⟩ := pub_claimR hP hi hp hc
   rw [ht] at ht0; cases ht0
   have htS : tbOf S i = t.tb := tbOf_some ht
   rw [htS] at hprog
   obtain ⟨⟨htd, hwr, hwp, htdp, hnow⟩, -, -, hnext⟩ :=
-    hC.step c t.tb (ls i) S.lib t.st (S.view A i) S'.lib l es (Hb i) hprog htk hmv hlc
+    hC.step c t.tb (ls i) S.lib t.st (S.view A i) S'.lib l es (Hb i) fl hprog htk hmv hlc
   obtain ⟨H', hprog', hhs⟩ := hnext (hh.hok hi)
   have hmode : t.mode = .run := Classical.byContradiction fun hm ↦
-    hh.run i hi t ht hm (hC.wait _ _ _ _ _ _ hprog htk)
+    hh.run i hi t ht hm (hC.wait _ _ _ _ _ _ _ hprog htk)
   obtain ⟨hh', hnm⟩ := held_claim hh hi hsd hhs (hgv hmode) hrun
   have hex : ∀ j < P.T, ∃ tj, S.thr j = some tj := fun j hj ↦ thr_some (s := ms j) (by rw [hthr j]; simp [hj])
   obtain ⟨hpr', hpv, hti, hag⟩ := priv_sd (Hb := Hb) hL hpr hi hex htb hsd hlj
@@ -373,10 +387,11 @@ theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
     (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnm
   obtain ⟨t', ht'⟩ := thr_some hli
   have hst : t'.st = l := by rw [ht'] at hli; exact Option.some.inj hli
-  refine ⟨upd Hb i H', ls, upd ms i l, ps, jc, ⟨fun j ↦ ?_, fun j hj ↦ by rw [hsd.1 j (by omega)]; exact hbT j hj,
-    hph, fun j hj hnc ↦ ?_, .inr (pub_claim hL hC hok hP hi hsd hpv ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩
-      (fun e he hn x hx hne ↦ (hnow e he hn x hne).1 hx) hp ⟨t', ht', hst⟩ hprog' hhs.2.2.2.2.2.1 htd hwr), ?_,
-    hpr', hh'⟩, fun j hj ↦ ⟨rfl, rfl, upd_ne Hb H' hj⟩⟩
+  refine ⟨upd Hb i H', fl ∨ C.nul t.st l, ls, upd ms i l, ps, jc, ⟨fun j ↦ ?_,
+    fun j hj ↦ by rw [hsd.1 j (by omega)]; exact hbT j hj, hph, fun j hj hnc ↦ ?_,
+    .inr (pub_claim hL hC hok hP hi hsd hpv ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩
+      (fun e he hn x hx hne ↦ (hnow e he hn x hne).1 hx) hp ⟨t', ht', hst⟩ .inl hprog' hhs.2.2.2.2.2.1 htd hwr), ?_,
+    hpr', hh'⟩, id, fun j hj ↦ ⟨rfl, rfl, upd_ne Hb H' hj⟩⟩
   · by_cases hji : j = i
     · subst hji; rw [hli]; simp [hi]
     · rw [hlj j hji, hthr j, upd_ne ms l hji]
@@ -397,17 +412,17 @@ theorem inv_settle (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} {ls
     {jc : Nat → Nat} (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
     (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
-    (hP : Pub A R C P V Prog Post Hb S ps ls jc) (hown : OwnBuf R C P S ps) {i c : Nat} (hi : i < P.T)
+    (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) (hown : OwnBuf R C P S ps) {i c : Nat} (hi : i < P.T)
     (hp : ps i = .claim c) (htk : C.ph (ms i) = some .take) :
     (∀ j < P.T, C.ph (upd ls i (ms i) j) = some (upd ps i .take j).pre ∧
       C.wk (upd ls i (ms i) j) = decide (j ≠ 0)) ∧
     (∀ j < P.T, (∀ c, upd ps i .take j ≠ .claim c) → ms j = upd ls i (ms i) j) ∧
-    Pub A R C P V Prog Post Hb S (upd ps i .take) (upd ls i (ms i)) jc ∧ OwnBuf R C P S (upd ps i .take) := by
+    Pub A R C P V Prog Post Hb fl S (upd ps i .take) (upd ls i (ms i)) jc ∧ OwnBuf R C P S (upd ps i .take) := by
   have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
   obtain ⟨⟨t, ht, hprog⟩, -⟩ := pub_claimR hP hi hp hc
   have hst : t.st = ms i := by have := hthr i; rw [ht] at this; simpa [hi] using this
   rw [hst] at hprog
-  obtain ⟨hk, hpost⟩ := hC.done c _ _ _ _ _ hprog htk
+  obtain ⟨hk, hpost⟩ := hC.done c _ _ _ _ _ _ hprog htk
   refine ⟨fun j hj ↦ ?_, fun j hj hnc ↦ ?_, pub_settle hC hP hi hp hk hpost, ?_⟩
   · by_cases hji : j = i
     · subst hji; rw [upd_same, upd_same]; exact ⟨htk, by rw [hk.2]; exact (hph j hj).2⟩
@@ -423,8 +438,8 @@ theorem inv_settle (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} {ls
 /-- **Every flush keeps the pool's invariant, with its witnesses.** -/
 theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok)
     {S S' : Sys L M B G} {i : Nat} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
-    (hI : InvW A R C P V Prog Post Hb Lo S ls ms ps jc) (hf : Flush A i S S') :
-    InvW A R C P V Prog Post Hb Lo S' ls ms ps jc := by
+    (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc) (hf : Flush A i S S') :
+    InvW A R C P V Prog Post Hb fl Lo S' ls ms ps jc := by
   obtain ⟨hthr, hbT, hph, hms, hbody, hown, hpr, hh⟩ := hI
   obtain ⟨hthr', -, hbj, -⟩ := flush_shape hf
   have hi : i < P.T := Classical.byContradiction fun h ↦ by
@@ -438,20 +453,21 @@ theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok
     hph, hms, ?_, fun j t h1 hj ht hfr e he ↦ hown j t h1 hj (by rw [← hthr']; exact ht) hfr e (flush_sub hf j e he),
     hpr', hh'⟩
   rcases hbody with ⟨hpre, hz⟩ | hP
-  · rcases pre_flush (Prog := Prog) (Post := Post) (Hb := Hb) hL hok hpre hi hf with h | h
+  · rcases pre_flush (Prog := Prog) (Post := Post) (Hb := Hb) (fl := fl) hL hok hpre hi hf with h | h
     · exact .inl ⟨h, hz⟩
     · exact .inr (by rw [show jc = fun _ ↦ 0 from funext hz]; exact h)
   · exact .inr (pub_flush hL hC hok hP hi hf hpvf hvh)
 
 /-- **Every flush, and every step but thread 0's from `out`, keeps the pool's invariant**, with every other thread's
-phase, protocol state and held bytes as they were (a thread that does not move keeps its ghost claim). -/
+phase, protocol state and held bytes as they were (a thread that does not move keeps its ghost claim), the flag set
+only by a refused move (`NulMove`). -/
 theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
     (hHC : HeldCls A R C P Lo) {S S' : Sys L M B G} {i : Nat} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
-    (hI : InvW A R C P V Prog Post Hb Lo S ls ms ps jc) (hlc : Lc S.lib)
+    (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc) (hlc : Lc S.lib)
     (h : Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
-    InvK A R C P V Prog Hb Lo Post S' i ls ps := by
+    InvK A R C P V Prog Hb fl Lo Post (NulMove C S S' i) S' i ls ps := by
   rcases h with hf | ⟨hs, hno⟩
-  · exact ⟨Hb, ls, ms, ps, jc, inv_flush_w hL hC hok hI hf, fun _ _ ↦ ⟨rfl, rfl, rfl⟩⟩
+  · exact ⟨Hb, fl, ls, ms, ps, jc, inv_flush_w hL hC hok hI hf, .inl, fun _ _ ↦ ⟨rfl, rfl, rfl⟩⟩
   obtain ⟨hthr, hbT, hph, hms, hbody, hown, hpr, hh⟩ := hI
   · obtain ⟨t, ht⟩ := step_thr hs
     have hti := hthr i
@@ -464,20 +480,26 @@ theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok 
     obtain ⟨ls₁, ps₁, hph, hms, hbody, hown, hset, hsame⟩ : ∃ (ls' : Nat → L) (ps' : Nat → Ph),
         (∀ i < P.T, C.ph (ls' i) = some (ps' i).pre ∧ C.wk (ls' i) = decide (i ≠ 0)) ∧
         (∀ i < P.T, (∀ c, ps' i ≠ .claim c) → ms i = ls' i) ∧
-        ((Pre A R C P V S ps' ls' ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb S ps' ls' jc) ∧
+        ((Pre A R C P V S ps' ls' ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps' ls' jc) ∧
         OwnBuf R C P S ps' ∧ (∀ c, ps' i = .claim c → C.ph t.st ≠ some .take) ∧
         ∀ j, j ≠ i → ps' j = ps j ∧ ls' j = ls j := by
       by_cases hset : ∃ c, ps i = .claim c ∧ C.ph t.st = some .take
       · obtain ⟨c, hp, htk⟩ := hset
-        have hP : Pub A R C P V Prog Post Hb S ps ls jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
+        have hP : Pub A R C P V Prog Post Hb fl S ps ls jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
         obtain ⟨h1, h2, h3, h4⟩ := inv_settle hC hthr hph hms hP hown hi hp (hti ▸ htk)
         exact ⟨_, _, h1, h2, .inr h3, h4, (fun c' h ↦ by rw [upd_same] at h; cases h),
           fun j hj ↦ ⟨upd_ne ps _ hj, upd_ne ls _ hj⟩⟩
       · exact ⟨ls, ps, hph, hms, hbody, hown, fun c hp htk ↦ hset ⟨c, hp, htk⟩, fun _ _ ↦ ⟨rfl, rfl⟩⟩
     -- the move's witnesses, the others' as after the settling
-    have hback : InvK A R C P V Prog Hb Lo Post S' i ls₁ ps₁ → InvK A R C P V Prog Hb Lo Post S' i ls ps :=
-      fun ⟨hb, a, b, c, d, hw, hk⟩ ↦ ⟨hb, a, b, c, d, hw, fun j hj ↦
+    have hback : InvK A R C P V Prog Hb fl Lo Post (NulMove C S S' i) S' i ls₁ ps₁ →
+        InvK A R C P V Prog Hb fl Lo Post (NulMove C S S' i) S' i ls ps :=
+      fun ⟨hb, f, a, b, c, d, hw, hf, hk⟩ ↦ ⟨hb, f, a, b, c, d, hw, hf, fun j hj ↦
         ⟨(hk j hj).1.trans (hsame j hj).1, (hk j hj).2.1.trans (hsame j hj).2, (hk j hj).2.2⟩⟩
+    -- a claim's step refuses only as `NulMove` says
+    have hnul : ∀ l, (S'.thr i).map Thr.st = some l → C.nul t.st l → NulMove C S S' i := fun l hli hn ↦ by
+      obtain ⟨t', ht'⟩ := thr_some hli
+      rw [ht'] at hli
+      exact ⟨t, t', ht, ht', by rw [Option.some.inj hli]; exact hn⟩
     have hmvs := thr_moves hC hcls hthr hph hms hbody hlc hi ht
     rcases step_shape_lib hs ht with ⟨hm, hb, hth, hlb⟩ | ⟨g, l, es, hd, hmv, hm, hb, hbj, hli, hlj, hlb, hgv⟩ |
         ⟨g, l, es, hb0, hmv, hm, hb, hbj, hli, hlj, hlb, h3⟩ | ⟨g, l, m, o, hsp⟩
@@ -494,9 +516,9 @@ theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok 
         ⟨hh.apart, hh.off, fun j hj x hx ↦ by rw [hlb]; exact hh.lib j hj x hx,
           fun j hj e he ↦ by rw [hb] at he; exact hh.buf j hj e he,
           fun j hj g' hg' ↦ by rw [hlb]; rw [hb] at hg'; exact hh.td j hj g' hg', hrun⟩
-      refine hback ⟨Hb, ls₁, ms, ps₁, jc, ⟨fun j ↦ by rw [hth]; exact hthr j, fun j hj ↦ by rw [hb]; exact hbT j hj,
+      refine hback ⟨Hb, fl, ls₁, ms, ps₁, jc, ⟨fun j ↦ by rw [hth]; exact hthr j, fun j hj ↦ by rw [hb]; exact hbT j hj,
         hph, hms, body_same hm hb htj hth hbody, ⟨fun j t' h1 hj ht' hfr e he ↦ ?_, priv_same hb htj hpr, hh'⟩⟩,
-        fun _ _ ↦ ⟨rfl, rfl, rfl⟩⟩
+        .inl, fun _ _ ↦ ⟨rfl, rfl, rfl⟩⟩
       obtain ⟨t0, ht0⟩ := thr_some (by rw [← hth j, ht']; rfl)
       rw [tb_eq (fun _ _ ↦ step_tb hs) ht0 ht']
       rw [hb] at he
@@ -507,9 +529,9 @@ theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok 
     all_goals refine hback ?_
     all_goals by_cases hcl : ∃ c, ps₁ i = .claim c
     · obtain ⟨c, hp⟩ := hcl
-      have hP : Pub A R C P V Prog Post Hb S ps₁ ls₁ jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
-      exact inv_cstep hL hC hok hthr hbT hph hms hP hown hpr hh hi hp ht (hset c hp) ⟨hbj, .inl ⟨hd, hm, hb⟩⟩ hmv
-        hlc hli hlj (fun _ _ ↦ step_tb hs) (fun _ _ _ ↦ hgv) hrun
+      have hP : Pub A R C P V Prog Post Hb fl S ps₁ ls₁ jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
+      exact invK_mono (hnul _ hli) (inv_cstep hL hC hok hthr hbT hph hms hP hown hpr hh hi hp ht (hset c hp)
+        ⟨hbj, .inl ⟨hd, hm, hb⟩⟩ hmv hlc hli hlj (fun _ _ ↦ step_tb hs) (fun _ _ _ ↦ hgv) hrun)
     · have hnc : ∀ c, ps₁ i ≠ .claim c := fun c h ↦ hcl ⟨c, h⟩
       have hls : t.st = ls₁ i := hti.trans (hms i hi hnc)
       have hph' : C.ph t.st = some (ps₁ i) := by rw [hls, (hph i hi).1, Ph.pre_of hnc]
@@ -518,16 +540,16 @@ theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok 
       exact inv_sd hL hC hok hcls hHC hthr hbT hph hms hbody hown hpr hh hi hnc hno' ht ⟨hbj, .inl ⟨hd, hm, hb⟩⟩ hmv
         hlc hli hlj (fun _ _ ↦ step_tb hs) hrun
     · obtain ⟨c, hp⟩ := hcl
-      have hP : Pub A R C P V Prog Post Hb S ps₁ ls₁ jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
+      have hP : Pub A R C P V Prog Post Hb fl S ps₁ ls₁ jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
       have hv : S.view A i = S.mem := by simp [Sys.view, hb0, Arch.view]
       rw [← hv] at hmv
-      exact inv_cstep hL hC hok hthr hbT hph hms hP hown hpr hh hi hp ht (hset c hp) ⟨hbj, .inr ⟨hb0, hm, hb⟩⟩ hmv
-        hlc hli hlj (fun _ _ ↦ step_tb hs)
+      exact invK_mono (hnul _ hli) (inv_cstep hL hC hok hthr hbT hph hms hP hown hpr hh hi hp ht (hset c hp)
+        ⟨hbj, .inr ⟨hb0, hm, hb⟩⟩ hmv hlc hli hlj (fun _ _ ↦ step_tb hs)
         (fun hr hd hw ↦ by
           rcases h3 with h | h | h
           · exact absurd h hd
           · exact absurd hw h
-          · rw [hr] at h; cases h) hrun
+          · rw [hr] at h; cases h) hrun)
     · have hnc : ∀ c, ps₁ i ≠ .claim c := fun c h ↦ hcl ⟨c, h⟩
       have hls : t.st = ls₁ i := hti.trans (hms i hi hnc)
       have hph' : C.ph t.st = some (ps₁ i) := by rw [hls, (hph i hi).1, Ph.pre_of hnc]
@@ -542,15 +564,15 @@ theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
     (hHC : HeldCls A R C P Lo) {S S' : Sys L M B G} {i : Nat} (hI : Inv A R C P V Prog Post Lo S) (hlc : Lc S.lib)
     (h : Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
     Inv A R C P V Prog Post Lo S' :=
-  let ⟨_, _, _, _, _, hw⟩ := hI
-  let ⟨a, b, c, d, e, hw', _⟩ := inv_move_w hL hC hok hcls hHC hw hlc h
-  ⟨a, b, c, d, e, hw'⟩
+  let ⟨_, _, _, _, _, _, hw⟩ := hI
+  let ⟨a, f, b, c, d, e, hw', _⟩ := inv_move_w hL hC hok hcls hHC hw hlc h
+  ⟨a, f, b, c, d, e, hw'⟩
 
 /-- **Every move from a state of the invariant keeps the library's state in `Lc`** (`thr_moves`). -/
 theorem lc_move (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P) {S S' : Sys L M B G} {i : Nat}
     (hI : Inv A R C P V Prog Post Lo S) (hlc : Lc S.lib) (h : Step A i S S' ∨ Flush A i S S') : Lc S'.lib := by
   rcases h with hs | hf
-  · obtain ⟨_, ls, ms, ps, jc, hthr, -, hph, hms, hbody, -⟩ := hI
+  · obtain ⟨_, _, ls, ms, ps, jc, hthr, -, hph, hms, hbody, -⟩ := hI
     obtain ⟨t, ht⟩ := step_thr hs
     have hti := hthr i
     rw [ht] at hti
@@ -572,7 +594,7 @@ at a phase by `HeldCls.lo`; in a claim by `HStep` (the library takes back only t
 a mode change or a flush leaves the library's state. -/
 theorem others_free_apart (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P)
     (hHC : HeldCls A R C P Lo) {S S' : Sys L M B G} {i k : Nat} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
-    (hI : InvW A R C P V Prog Post Hb Lo S ls ms ps jc) (hlc : Lc S.lib) (hk : k < P.T) (hik : i ≠ k)
+    (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc) (hlc : Lc S.lib) (hk : k < P.T) (hik : i ≠ k)
     (h : Step A i S S' ∨ Flush A i S S') : ∀ x, Hb k x → Lo S'.lib x → Lo S.lib x := by
   intro x hx hl
   rcases h with hs | hf
@@ -589,7 +611,7 @@ theorem others_free_apart (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classi
       rcases thr_cases hthr hph hms hbody hi ht with ⟨c, hp, hP, hprog⟩ | ⟨-, hp, -⟩
       · by_cases htk : C.ph t.st = some .take
         · exact hHC.lo _ _ _ _ _ _ _ _ htk hmv x hl
-        · obtain ⟨-, -, -, hnext⟩ := hC.step c t.tb (ls i) S.lib t.st _ S'.lib l es _ hprog htk hmv hlc
+        · obtain ⟨-, -, -, hnext⟩ := hC.step c t.tb (ls i) S.lib t.st _ S'.lib l es _ _ hprog htk hmv hlc
           obtain ⟨H', -, hhs⟩ := hnext (hh.hok hi)
           exact (hhs.2.2.2.1 x hl).resolve_right fun h ↦ hh.apart i k hi hk hik x h hx
       · exact hHC.lo _ _ _ _ _ _ _ _ hp hmv x hl
@@ -606,7 +628,7 @@ theorem others_free_apart (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classi
 being `k`'s and so not the claimer's (`HeldOk.apart`); a mode change or a flush leaves the library's state. -/
 theorem others_keep_live {Bk : G → BitVec 64 → Nat → Prop} (hC : Claims A R C P V Prog Post Lc Lo)
     (hcls : Classified A R C P) (hLv : LiveCls A C Prog Lc Bk) {S S' : Sys L M B G} {i k : Nat} {ls ms : Nat → L}
-    {ps : Nat → Ph} {jc : Nat → Nat} (hI : InvW A R C P V Prog Post Hb Lo S ls ms ps jc) (hlc : Lc S.lib)
+    {ps : Nat → Ph} {jc : Nat → Nat} (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc) (hlc : Lc S.lib)
     (hk : k < P.T) (hik : i ≠ k) (h : Step A i S S' ∨ Flush A i S S') :
     ∀ q n, Hb k q → Bk S.lib q n → Bk S'.lib q n := by
   intro q n hq hb
@@ -623,7 +645,7 @@ theorem others_keep_live {Bk : G → BitVec 64 → Nat → Prop} (hC : Claims A 
       rcases thr_cases hthr hph hms hbody hi ht with ⟨c, -, -, hprog⟩ | ⟨-, hp, -⟩
       · by_cases htk : C.ph t.st = some .take
         · exact hLv.ph _ _ _ _ _ _ _ _ htk hmv hlc q n hb
-        · exact hLv.claim c t.tb (ls i) S.lib t.st _ S'.lib l es _ hprog htk hmv hlc q n hb
+        · exact hLv.claim c t.tb (ls i) S.lib t.st _ S'.lib l es _ _ hprog htk hmv hlc q n hb
             fun h ↦ hh.apart i k hi hk hik q h hq
       · exact hLv.ph _ _ _ _ _ _ _ _ hp hmv hlc q n hb
     rcases step_shape_lib hs ht with ⟨-, -, -, hlb⟩ | ⟨g, l, es, -, hm, -, -, -, -, -, hlb, -⟩ |
