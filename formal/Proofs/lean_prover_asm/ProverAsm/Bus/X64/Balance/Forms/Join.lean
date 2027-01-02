@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Balance.ReenterCut
 public import ProverAsm.Bus.X64.Balance.Forms.Run
+public import ProverAsm.Bus.X64.Balance.Decompose.Empty
 import ProverAsm.Bus.X64.Balance.Steps.Base
 import ProverAsm.Runtime.X64.RustAlloc
 import ProverAsm.Runtime.Mono
@@ -24,8 +25,8 @@ open ProverAsm.Model.Bus.Stages ProverAsm.Bus.X64.Stages ProverAsm.Model.Bus.Bal
 open ProverAsm.Contract.Bus (transcriptRun_bind)
 open ProverAsm.Whir.Rec.Kit
 open ProverAsm.Statement.TranscriptTier (VecHdr)
-open ProverAsm.Bus.X64.Balance.Forms (XGhost Below XFacts cS fBaseW inW wd TablesP FormOk CoefOk coefL sidesL InBlk)
-open ProverAsm.Bus.X64.Balance.Decompose (forms0 sidesRun)
+open ProverAsm.Bus.X64.Balance.Forms (XGhost Below XFacts fBaseW inW wd TablesP FormOk CoefOk coefL sidesL InBlk)
+open ProverAsm.Bus.X64.Balance.Decompose (forms0 forms0_get sidesRun flatMap_zero zero_toBytes bytes_zero24)
 open LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover
 
 @[expose] public section
@@ -49,32 +50,14 @@ public section
 
 /-! ## The forms in memory -/
 
-theorem forms0_at {t : Nat} (ht : t < forms0.size) : t < 6 ∧ forms0[t] = BusForm.new (wd t) := by
-  have h6 : t < 6 := ht
-  exact ⟨h6, by interval_cases t <;> rfl⟩
-
-theorem zeros_bytes (n : Nat) : (List.replicate n (0 : E)).flatMap E.toBytes = List.replicate (24 * n) 0 := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [List.replicate_succ, List.flatMap_cons, ih, show (0 : E).toBytes = List.replicate 24 0 by decide, show 24 * (n + 1) = 24 + 24 * n by omega, List.replicate_add]
-
-theorem zero_words {d : DataMem} {a : BitVec 64} (h : ∀ j < 3, UsizeAt d (off a (8 * j)) 0) : BytesAt d a (0 : E).toBytes := by
-  rw [show (0 : E).toBytes = List.replicate 24 0 by decide]
-  intro i hi
-  rw [List.length_replicate] at hi
-  have hb := ProverAsm.Bus.X64.bytes_of_usizeAt (h (i / 8) (by omega)) (i % 8) (by omega)
-  rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at hb
-  rw [hb, List.getElem_replicate]
-  simp [Sym.byteOf]
-
 theorem wd_range {t : Nat} (ht : t < 6) : 0 < wd t ∧ wd t ≤ 137 := by interval_cases t <;> decide
 
 /-- **A finished side is the six empty forms.** -/
 theorem formsAt_new {d : DataMem} {L : List (BitVec 64 × Nat)} {a b : BitVec 64} {p : Nat → BitVec 64} (hnw : ∀ x ∈ L, NoWrap x.1 x.2) (hb : (b, 432) ∈ L) (h16 : b.toNat % 16 = 0) (hb0 : b ≠ 0)
     (ht : TablesP d L b p 6) (h0 : UsizeAt d a 6) (h1 : UsizeAt d (off a 8) b.toNat) (h2 : UsizeAt d (off a 16) 6) : FormsAt d a (doneBufs b p) forms0 := by
   refine ⟨⟨⟨6, h0, h1, h2, le_rfl, by decide, hb0, by show b.toNat % 8 = 0; omega⟩, h0⟩, hnw _ hb, rfl, fun t h ↦ ?_⟩
-  obtain ⟨h6, he⟩ := forms0_at h
+  have h6 : t < 6 := h
+  have he := forms0_get h
   obtain ⟨⟨hpL, hp0, hp8, hpb⟩, f0, f8, f16, f24, f32, f40⟩ := ht t h6
   obtain ⟨-, hw⟩ := wd_range h6
   have e : ∀ x k, off (off b x) k = off b (x + k) := fun x k ↦ by rw [off, off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -85,13 +68,15 @@ theorem formsAt_new {d : DataMem} {L : List (BitVec 64 × Nat)} {a b : BitVec 64
   · rw [hsz]
     exact ⟨⟨wd t, f0, by rw [show (doneBufs b p).buf = b from rfl, e]; exact f8, by rw [show (doneBufs b p).buf = b from rfl, e]; exact f16, le_rfl, by omega, hp0, hp8⟩, f0⟩
   · rw [hls]
-    exact ⟨by rw [List.length_replicate]; exact hnw _ hpL, by rw [zeros_bytes]; exact hpb⟩
+    exact ⟨by rw [List.length_replicate]; exact hnw _ hpL, by rw [flatMap_zero]; exact hpb⟩
   · refine ⟨⟨0, ?_, ?_, ?_, le_rfl, by decide, by show (8 : BitVec 64) ≠ 0; decide, by show (8 : BitVec 64).toNat % 8 = 0; decide⟩, ?_⟩ <;> rw [show (doneBufs b p).buf = b from rfl]
     · rw [e]; exact f24
     · rw [e, e]; exact f32
     · rw [e, e]; exact f40 0 (by decide)
     · rw [e]; exact f24
-  · refine zero_words fun j hj ↦ ?_
+  · show BytesAt d _ (0 : E).toBytes
+    rw [zero_toBytes]
+    refine bytes_zero24 fun j hj ↦ ?_
     rw [show (doneBufs b p).buf = b from rfl, e, e, show 72 * t + 48 + 8 * j = 72 * t + 40 + 8 * (j + 1) by omega]
     exact f40 (j + 1) (by omega)
 
@@ -148,28 +133,28 @@ theorem fw_of_known {A : Cut2} {m1 : MachineData} {Out : BitVec 64 → Prop} {H 
   exact h
 
 omit [Host] in
-theorem cS_rs : cS.rs = rsF := rfl
+theorem cS_rs : Forms.cS.rs = rsF := rfl
 
 omit [Host] in
-theorem cS_labels : cS.labels = labsF := rfl
+theorem cS_labels : Forms.cS.labels = labsF := rfl
 
 omit [Host] in
-theorem cS_regs : cS.regs = [(.rsp, .ptr 0 8)] := rfl
+theorem cS_regs : Forms.cS.regs = [(.rsp, .ptr 0 8)] := rfl
 
 omit [Host] in
-theorem cS_words : cS.words = baseW ++ inW := rfl
+theorem cS_words : Forms.cS.words = baseW ++ inW := rfl
 
 omit [Host] in
-theorem cS_born : cS.born = [] := rfl
+theorem cS_born : Forms.cS.born = [] := rfl
 
 omit [Host] in
-theorem cS_aliases : cS.aliases = [] := rfl
+theorem cS_aliases : Forms.cS.aliases = [] := rfl
 
 omit [Host] in
-theorem cS_vregs : cS.vregs = [] := rfl
+theorem cS_vregs : Forms.cS.vregs = [] := rfl
 
 omit [Host] in
-theorem cS_bounds : cS.bounds = [] := rfl
+theorem cS_bounds : Forms.cS.bounds = [] := rfl
 
 omit [Host] in
 theorem inW_framed : framed inW = true := by decide +kernel
@@ -224,20 +209,20 @@ theorem start_ps [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {a : Ba
   exact ⟨hdf, fun _ _ ↦ by rw [hd], cutG_args inW_framed, σ, hrt, ⟨fun _ _ ↦ rfl, rfl, rfl⟩, hf⟩
 
 omit [Host] in
-theorem cS_i : cS.i = 3467 := rfl
+theorem cS_i : Forms.cS.i = 3467 := rfl
 
 /-- `inW_bytes` at the start's ghosts. -/
 theorem AtPoint.ptrs (h : AtPoint c F z pv s sp bytes σ' lines st.data) : ∀ w ∈ inW, (∀ j, w.v ≠ .var j) → ∀ i < 8, st.data.dmem.get? (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (w.off + i)) =
-    some (Sym.byteOf (w.v.eval (cS.envAt k (cutG inW (here c.m0 st.data)) st.data)) i) := fun _ hw hv _ hi ↦ by
+    some (Sym.byteOf (w.v.eval (Forms.cS.envAt k (cutG inW (here c.m0 st.data)) st.data)) i) := fun _ hw hv _ hi ↦ by
   have h17 : cutG inW (here c.m0 st.data) 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := cutG_base inW_framed
   have h5 : cutG inW (here c.m0 st.data) 5 = reg c.m0 .rdi := cutG_result inW_framed
   exact inW_bytes h.words0.out (fun l hl ↦ (h.sides.layout l hl).1) cS_rs h17 h5 hw hv hi
 
 /-- **The cut at 3467 is the start of the forms' part**, over the present memory. -/
-theorem AtPoint.start (hE : AtEntry c) (hS : fsz ≤ c.S) (h : AtPoint c F z pv s sp bytes σ' lines st.data) (hpc : st.pc = Host.addrOf (k + cS.i)) (hown : ∀ b ∈ psBlocks c pv, b ∈ psBlocks c pv ++ F.blocks c.a ++ vb 24 z)
+theorem AtPoint.start (hE : AtEntry c) (hS : fsz ≤ c.S) (h : AtPoint c F z pv s sp bytes σ' lines st.data) (hpc : st.pc = Host.addrOf (k + Forms.cS.i)) (hown : ∀ b ∈ psBlocks c pv, b ∈ psBlocks c pv ++ F.blocks c.a ++ vb 24 z)
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (cutG inW (here c.m0 st.data)) st.data) :
-    At2 k (here c.m0 st.data) fsz (Quiet σ' c.S (sentArgs c.a pv sp bytes) (here c.m0 st.data)) (Hp σ' (here c.m0 st.data)) cS P (cutG inW (here c.m0 st.data)) st (rtRel σ'.own) := by
-  refine h.body.at2 hE h.sent hown hS inW_framed hpc cS_rs cS_labels cS_regs cS_words cS_born cS_aliases cS_vregs ?_ h.ptrs hP
+    At2 k (here c.m0 st.data) fsz (Quiet σ' c.S (sentArgs c.a pv sp bytes) (here c.m0 st.data)) (Hp σ' (here c.m0 st.data)) Forms.cS P (cutG inW (here c.m0 st.data)) st (rtRel σ'.own) := by
+  refine h.body.at2 hE h.sent (.self hown h.body) hS inW_framed hpc cS_rs cS_labels cS_regs cS_words cS_born cS_aliases cS_vregs ?_ h.ptrs hP
   intro q hq
   rw [cS_bounds] at hq
   cases hq
@@ -291,7 +276,7 @@ theorem sidesAt_zero {a : BalanceArgs} {sp0 : Sponge} (h : transcriptRun (busAt 
 
 /-- **The end of the forms' part is the cut at 4805.** -/
 theorem AtPoint.finish (hE : AtEntry c) (hS : fsz ≤ c.S) (h : AtPoint c F z pv s sp bytes σ' lines st.data) {a1 : BalanceArgs} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st' : MachineState} (hA : At2 k (here c.m0 st.data) fsz Out H cS P g st (rtRel σ'.own))
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st' : MachineState} (hA : At2 k (here c.m0 st.data) fsz Out H Forms.cS P g st (rtRel σ'.own))
     (hD : At2 k (here c.m0 st.data) fsz Out H (cD 0) (Forms.PD c.rt c.S σ' (here c.m0 st.data) a1 (since g σ' st.data.dmem)) g' st' (rtRel σ'.own)) :
     ∃ Fs σ'', AtSide c 0 F z Fs ⟨(8, 0), fun _ ↦ 0⟩ pv s [] [] sp bytes σ'' lines st'.data := by
   obtain ⟨hdf, -, σ'', Lc, L, ⟨hrt, hk, ⟨σS, dS, gS, ⟨hX1, rfl, rfl⟩, hgS, hl, -, -, hc, hLs⟩, hBl, -, hfh⟩, ⟨p, hperm, hside⟩, rfl, h34, h35, h36⟩ := hD.p
@@ -339,7 +324,8 @@ theorem AtPoint.finish (hE : AtEntry c) (hS : fsz ≤ c.S) (h : AtPoint c F z pv
     obtain ⟨hb, h16, ht⟩ := hside i hi
     obtain ⟨m0, m1, m2⟩ := w6 i hi
     exact formsAt_new hnw hb h16 (hrt.2.1.1.2.2 _ (hBl.2 _ hb).2.2).2.2.1 ht m0 (by rw [bf_off]; exact m1) (by rw [bf_off]; exact m2)
-  exact ⟨fun l ↦ doneBufs (g' (78 + l)) (p l), σ'', ⟨(List.append_nil _).symm ▸ body, s1, sidesAt_zero h.walked, s2, s3, s4, s5, s6, s7, s8⟩, by decide, ProverAsm.Bus.X64.wordAt_of_usizeAt w1, ProverAsm.Bus.X64.wordAt_of_usizeAt w2⟩
+  exact ⟨fun l ↦ doneBufs (g' (78 + l)) (p l), σ'', ⟨(List.append_nil _).symm ▸ body, s1, sidesAt_zero h.walked, s2, s3, s4, s5, s6, s7, s8⟩, by decide, ProverAsm.Bus.X64.wordAt_of_usizeAt w1, ProverAsm.Bus.X64.wordAt_of_usizeAt w2, fun _ ↦ rfl,
+    fun i hi _ ↦ ⟨(hside i hi).2.1, fun t ht ↦ ⟨rfl, by rw [forms0_get ht]; simp [doneBufs, BusForm.new]⟩⟩⟩
 
 /-- `__rust_alloc` on a stack of 16 bytes more than the library's. -/
 theorem rust_alloc {rt : Runtime} {S0 Sw : Nat} {tb cell : BitVec 64} {offS : Nat} (hB : BusCalls rt S0 Sw tb cell offS) : RustAllocSpec rt (S0 + 16) := by

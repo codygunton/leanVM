@@ -22,7 +22,7 @@ thread and the library of the thread model can hold on one host only after the s
 
 The result is at `0x20201000`, the `ProverState` at `0x20202000`, with a sponge of zeros, an empty proof and no opening. It is no state that a run is shown to reach.
 
-`bytecode_ro` is the clause `bytecodeRo` of `BalanceCall`: the bytecode is in none of the constants, vtables and indexes that `mle_eval_par` and the threads read.
+`inputs_ro` is the clause `inputsRo` of `BalanceCall`: the inputs are in none of the constants, vtables and indexes that `mle_eval_par` and the threads read.
 -/
 
 namespace ProverAsm.Witness.BusTwo
@@ -431,11 +431,10 @@ theorem At.off {p : BitVec 64 → Prop} (hp : ∀ q, p q → ¬ Busy q ∧ q.toN
   rw [he] at h2
   omega
 
-/-- The bytecode's slice is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
-theorem bytecode_ro : ∀ q, InRange (BitVec.ofNat 64 (stackArg (mB d W) 4)) (8 * (argsB W).L.bytecode.length) q →
+/-- **Each byte of the inputs**, the committed columns' too, is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
+theorem inputs_ro : ∀ q, (argsB W).inputs q →
     ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q := fun q hq ↦ by
-  rw [args_word A.data 4 0x2021A000 (by decide) rfl (by decide), show (argsB W).L.bytecode.length = 32 from A.honest.code_length] at hq
-  have hq := rgN (A := 0x2021A000) (n := 8 * 32) hq (by decide)
+  have hq := in_area hq
   refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, free_ro A.facts (.inl ⟨by omega, by omega⟩)⟩
   have st : Read r := by
     rcases List.mem_append.mp hr with hr | hr
@@ -474,7 +473,7 @@ theorem balance_call_two (hS : S ≤ 0x100000) : BalanceCall rt S σ 2 pE wE tbP
       have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
       omega⟩
     bytecode := by rw [args_word A.data 4 0x2021A000 (by decide) rfl (by decide)]; decide
-    bytecodeRo := bytecode_ro A
+    inputsRo := inputs_ro A
     hole := fun q hq ↦ by
       have hq : 2 ^ 62 ≤ q.toNat := hq.1
       rw [show (mB d W).dmem.get? q = none from A.grown.none (by omega)]
@@ -538,6 +537,7 @@ theorem bus_rows_say {Cut : (k S : Nat) → (σ : RtState) → (T : Nat) → (po
 end
 
 #guard_axioms balance_call_two
+#guard_axioms inputs_ro
 #guard_axioms bus_rows_two
 #guard_axioms bus_rows_say
 
