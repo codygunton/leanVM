@@ -42,7 +42,7 @@ def site54 : SiteC where
   fin := 406
   pR := .rbp
   slots := []
-  regs := []
+  regs := [(.r13, .kept)]
   lk := some .r12
   lslot := none
   frW := [(128, 4)]

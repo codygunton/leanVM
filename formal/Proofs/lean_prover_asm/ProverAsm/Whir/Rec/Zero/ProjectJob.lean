@@ -158,13 +158,13 @@ theorem project_pool (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : C
     (hp : Placed recCode k) (Ro : SiteRo S σ T pool wp tb cell sc blocks ps m0 site54.vt (Kraken.label! projectLabel)) (hro : RoAt S σ T pool wp tb cell sc blocks ps m0 ts) (L : Lead m0 recFrame tb m1 st.data)
     (hS : Sd + drainFrame + 8 + recFrame ≤ S) (hT : 2 ≤ T) (hbud : rt.budget ≤ Sd + drainFrame) (hdr : DrainSpecMachine rt Sd cell sc.off) (hhole : HoleOff rt)
     (B : BlocksBody site54 rt T sc.tbs cell m0 recFrame Sd own ts (projectJob y) J (fun _ ↦ y.Rd) (outW y) (rowsQ y) ends (ClaimNull (projCalls kp)) (InRange y.buf (24 * y.n)) st.data) (hpc : st.pc = Host.addrOf (k + 272)) :
-    Eventually (step1 Host.exe) (fun e ↦ ClaimNull (projCalls kp) e ∨ e.pc = Host.addrOf (k + 406) ∧
+    Eventually (step1 Host.exe) (fun e ↦ ClaimNull (projCalls kp) e ∨ e.pc = Host.addrOf (k + 406) ∧ reg e.data .r13 = reg st.data .r13 ∧
       DispatchedTo rt S σ T pool wp tb cell sc blocks ps m0 own recFrame 8 site54 J (fun _ _ _ _ ↦ True) (Hole Sd T σ' lines' (LateFree σ' wp T sc.tbs)) (InRange y.buf (24 * y.n)) st.data e.data ∧
       ∃ (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat), ∀ e' : MachineData, rspOf e' = rspOf e.data → e'.df = false → Kept e.data.dmem e'.dmem →
         (∀ q, q ≠ itAt tb → e'.dmem.get? q = e.data.dmem.get? q) → e'.dmem.get? (itAt tb) = some 0 →
           ∃ pn : Nat → BitVec 64, CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ2 l2 (taskBlocks y pn 0 y.n ++ own) e' ∧ ∀ t < y.n, RowAt e'.dmem (y.outA t) (pn t) (y.row t)) st := by
   refine (disp_blocks H h hAr site54_ok hp Ro hro L (by decide) (by decide) hS hT (by decide) (by decide) (fun _ hx ↦ (nomatch hx)) hbud hdr hhole (claimNull_ok (proj_exits kp)) B hpc).mono fun e hx ↦
-    hx.imp_right fun ⟨a1, _, D, σ2, l2, cs, gs, ht, hk⟩ ↦ ⟨a1, D, σ2, l2, fun e' r1 r2 r3 r4 r5 ↦ ?_⟩
+    hx.imp_right fun ⟨a1, a2, D, σ2, l2, cs, gs, ht, hk⟩ ↦ ⟨a1, a2 (.r13, .kept) (List.mem_singleton_self _), D, σ2, l2, fun e' r1 r2 r3 r4 r5 ↦ ?_⟩
   obtain ⟨hk, hQ⟩ := hk e' r1 r2 r3 r4 r5
   obtain ⟨pn, hpm, hr⟩ := rows_join ht hQ
   have hpm := hpm.append_right own
