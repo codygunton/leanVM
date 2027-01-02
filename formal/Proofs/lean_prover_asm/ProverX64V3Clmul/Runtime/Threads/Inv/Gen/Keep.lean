@@ -181,7 +181,7 @@ theorem priv_sd (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {
     (hwr : ∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ tbOf S i → ¬ C.pv tb' x) (htd : TD R (C.pv (tbOf S i)) es)
     (hnow : ∀ e ∈ es, A.now s g e = true → ∀ x, R.Names e x → ¬ C.pv (tbOf S i) x)
     (hwh : ∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, j ≠ i → ¬ Hb j x) :
-    Priv R C P S' ∧ PvK A R C P Hb S S' i ∧ tbOf S' i = tbOf S i ∧
+    Priv R C P S' ∧ PvK0 A R C P Hb S S' i ∧ tbOf S' i = tbOf S i ∧
       Agree R (C.pv (tbOf S i)) (S'.view A i) (A.view (S.view A i) es) := by
   have hT : ∀ j < P.T, tbOf S' j = tbOf S j := fun j hj ↦ let ⟨_, h⟩ := hex j hj; tbOf_eq htb h
   have hbi : ∀ e ∈ (S'.buf i).flatten, e ∈ (S.buf i).flatten ∨ e ∈ es := fun e he ↦ by
@@ -305,12 +305,13 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
     rw [ev_wk (hcls.ev _ _ _ _ _ _ _ _ hphi hmv) hno]; exact (hph i hi).2
   have hex : ∀ j < P.T, ∃ tj, S.thr j = some tj := fun j hj ↦ thr_some (s := ms j) (by rw [hthr j]; simp [hj])
   have htS : tbOf S i = t.tb := tbOf_some ht
-  obtain ⟨hh', hnm⟩ := held_phase hh hHC hi hphi hmv hsd hrun
+  obtain ⟨hh', hnm, hshm, hshi⟩ := held_phase hh hL hC.sh hHC hi hphi hmv hsd hrun
   obtain ⟨hpr', hpv, hti, hag⟩ := priv_sd (s := ls i) (Hb := Hb) hL hpr hi hex htb hsd hlj
     (fun e he x hn tb' hne ↦ hcls.wr _ _ _ _ _ _ _ _ hphi hmv e he x hn tb' (htS ▸ hne))
     (htS ▸ hcls.td _ _ _ _ _ _ _ _ hphi hmv)
     (fun e _ hn x hne ↦ hcls.nowPv (ls i) S'.lib e x _ (by rw [hphi]; simp) hn hne)
     (fun e he x hn j hj _ ↦ hnm e he x hn j hj)
+  replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
   have hownH : Agree R (Hb i) (S'.view A i) (A.view (S.view A i) es) := fun x hx ↦ by
     rw [sd_viewX hL (fun e he _ hne ↦ hnm e he x hne i hi hx) hsd, byte_view hL]
   have hthr' : ∀ j, (S'.thr j).map Thr.st = if j < P.T then some (upd ms i l j) else none := fun j ↦ by
@@ -339,7 +340,7 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
     · exact hfin p' jc hl (.inl ⟨h, hz⟩)
     · exact hfin p' _ hl (.inr h)
   · rcases pub_move hL hC hok hcls hP hi hphi (hph i hi).2 hsd hmv hlc hno hli hpv
-      ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩ hownH with ⟨p', jc', hl, h⟩ | ⟨c, hpc, -, h⟩
+      ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩ hownH hshi with ⟨p', jc', hl, h⟩ | ⟨c, hpc, -, h⟩
     · exact hfin p' jc' hl (.inr h)
     · refine ⟨Hb, fl, ls, upd ms i l, upd ps i (.claim c), jc, ⟨hthr', hbT', fun j hj ↦ ?_, fun j hj hnc' ↦ ?_,
         .inr h, hown' _ (fun hf ↦ by cases hf), hpr', hh'⟩, .inl, fun j hj ↦ ⟨upd_ne ps _ hj, rfl, rfl⟩⟩
@@ -380,17 +381,19 @@ theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
   obtain ⟨H', hprog', hhs⟩ := hnext (hh.hok hi)
   have hmode : t.mode = .run := Classical.byContradiction fun hm ↦
     hh.run i hi t ht hm (hC.wait _ _ _ _ _ _ _ hprog htk)
-  obtain ⟨hh', hnm⟩ := held_claim hh hi hsd hhs (hgv hmode) hrun
+  obtain ⟨hh', hnm, hshm, hshi⟩ := held_claim hh hL hC.sh hi hsd hhs (hgv hmode) hrun
   have hex : ∀ j < P.T, ∃ tj, S.thr j = some tj := fun j hj ↦ thr_some (s := ms j) (by rw [hthr j]; simp [hj])
   obtain ⟨hpr', hpv, hti, hag⟩ := priv_sd (Hb := Hb) hL hpr hi hex htb hsd hlj
     (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
     (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnm
+  replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
   obtain ⟨t', ht'⟩ := thr_some hli
   have hst : t'.st = l := by rw [ht'] at hli; exact Option.some.inj hli
   refine ⟨upd Hb i H', fl ∨ C.nul t.st l, ls, upd ms i l, ps, jc, ⟨fun j ↦ ?_,
     fun j hj ↦ by rw [hsd.1 j (by omega)]; exact hbT j hj, hph, fun j hj hnc ↦ ?_,
     .inr (pub_claim hL hC hok hP hi hsd hpv ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩
-      (fun e he hn x hx hne ↦ (hnow e he hn x hne).1 hx) hp ⟨t', ht', hst⟩ .inl hprog' hhs.2.2.2.2.2.1 htd hwr), ?_,
+      (fun e he hn x hx hne ↦ (hnow e he hn x hne).1 hx) hp ⟨t', ht', hst⟩ .inl hprog' hhs.2.2.2.2.2.1 htd hwr
+      hshi), ?_,
     hpr', hh'⟩, id, fun j hj ↦ ⟨rfl, rfl, upd_ne Hb H' hj⟩⟩
   · by_cases hji : j = i
     · subst hji; rw [hli]; simp [hi]
@@ -448,7 +451,7 @@ theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok
     | head hne => exact hne hb
     | pass k _ hk => rw [hb] at hk; cases hk
   obtain ⟨hpr', hpvf⟩ := priv_flush hL hpr hi hf
-  obtain ⟨hh', hvh⟩ := held_flush hh hL hi hf
+  obtain ⟨hh', hvh, hshm⟩ := held_flush hh hL hC.sh hi hf
   refine ⟨fun j ↦ by rw [hthr']; exact hthr j, fun j hj ↦ by rw [hbj j (by omega)]; exact hbT j hj,
     hph, hms, ?_, fun j t h1 hj ht hfr e he ↦ hown j t h1 hj (by rw [← hthr']; exact ht) hfr e (flush_sub hf j e he),
     hpr', hh'⟩
@@ -456,7 +459,7 @@ theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok
   · rcases pre_flush (Prog := Prog) (Post := Post) (Hb := Hb) (fl := fl) hL hok hpre hi hf with h | h
     · exact .inl ⟨h, hz⟩
     · exact .inr (by rw [show jc = fun _ ↦ 0 from funext hz]; exact h)
-  · exact .inr (pub_flush hL hC hok hP hi hf hpvf hvh)
+  · exact .inr (pub_flush hL hC hok hP hi hf hpvf hvh fun k hk ↦ hh.shr_view hL hC.sh hh' hshm hk)
 
 /-- **Every flush, and every step but thread 0's from `out`, keeps the pool's invariant**, with every other thread's
 phase, protocol state and held bytes as they were (a thread that does not move keeps its ghost claim), the flag set
@@ -512,10 +515,16 @@ theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok 
           cases hj' : S'.thr j with
           | some _ => rw [hj'] at this; cases this
           | none => simp [tbOf, hj, hj']
+      have hfr : ∀ x, Free R P Hb Lo S x → Free R P Hb Lo S' x := fun x h ↦ by
+        unfold Free; rw [hlb, hb]; exact h
       have hh' : HeldOk A R C P Hb Lo S' :=
         ⟨hh.apart, hh.off, fun j hj x hx ↦ by rw [hlb]; exact hh.lib j hj x hx,
           fun j hj e he ↦ by rw [hb] at he; exact hh.buf j hj e he,
-          fun j hj g' hg' ↦ by rw [hlb]; rw [hb] at hg'; exact hh.td j hj g' hg', hrun⟩
+          fun j hj g' hg' ↦ by rw [hlb]; rw [hb] at hg'; exact hh.td j hj g' hg', hrun,
+          fun x hx ↦ hfr x (hh.sw x hx), fun k hk h x hx ↦ by rw [wv, hm] at h; exact hfr x (hh.inc k hk h x hx),
+          fun k hk h x hx ↦ by
+            rw [wv, hm] at h; rw [hm] at hx
+            obtain ⟨h1, h2⟩ := hh.done k hk h x hx; exact ⟨hfr x h1, h2⟩⟩
       refine hback ⟨Hb, fl, ls₁, ms, ps₁, jc, ⟨fun j ↦ by rw [hth]; exact hthr j, fun j hj ↦ by rw [hb]; exact hbT j hj,
         hph, hms, body_same hm hb htj hth hbody, ⟨fun j t' h1 hj ht' hfr e he ↦ ?_, priv_same hb htj hpr, hh'⟩⟩,
         .inl, fun _ _ ↦ ⟨rfl, rfl, rfl⟩⟩

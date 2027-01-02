@@ -178,7 +178,8 @@ variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
   {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- **The invariant at a site's state**: the pool legal, the private bytes kept, thread 0 before the opening's first store, its buffer
-fenced and off the entry word and the generation, `V` its view, `G0` the generation. -/
+fenced and off the entry word and the generation, `V` its view, `G0` the generation; the shared words' bytes, the
+guarded bytes of a word not begun and what a complete word published not the library's and named by no buffer. -/
 theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -186,7 +187,11 @@ theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     (hoe : Off R (In8 P.ent) (S.buf 0).flatten) (hog : Off R (In8 P.gen) (S.buf 0).flatten)
     (htd : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g) (hpr : Priv R C P S)
     (hlt : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (Lo S.lib) g)
-    (hrun : ∀ i < P.T, ∀ t, S.thr i = some t → t.mode ≠ .run → A.wait t.st ≠ none) :
+    (hrun : ∀ i < P.T, ∀ t, S.thr i = some t → t.mode ≠ .run → A.wait t.st ≠ none)
+    (hsw : ∀ x, P.Sw x → Free R P (fun _ _ ↦ False) Lo S x)
+    (hinc : ∀ k < P.ns, (P.sh k).inc (wv R P S k) → ∀ x, (P.sh k).g x → Free R P (fun _ _ ↦ False) Lo S x)
+    (hdone : ∀ k < P.ns, (P.sh k).done (wv R P S k) → ∀ x, (P.sh k).pub (R.byte S.mem) x →
+      Free R P (fun _ _ ↦ False) Lo S x ∧ ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ P.Sw x) :
     Inv A R C P (S.view A 0) Prog Post Lo S :=
   have hnc : ∀ i < P.T, ∀ c, ps i ≠ .claim c := fun i hi c h ↦ by
     by_cases h0' : i = 0
@@ -208,7 +213,7 @@ theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     b1 := fun h ↦ by rw [h0] at h; cases h
     td := htd }, fun _ ↦ rfl⟩, hlg.ownBuf, hpr,
     ⟨fun _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ h ↦ h.elim, fun _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ _ _ _ h ↦ h,
-      fun i hi g hg ↦ td_mono (hlt i hi g hg) fun _ _ _ _ hx ↦ hx.resolve_left id, hrun⟩⟩
+      fun i hi g hg ↦ td_mono (hlt i hi g hg) fun _ _ _ _ hx ↦ hx.resolve_left id, hrun, hsw, hinc, hdone⟩⟩
 
 end ProverAsm.Threads.Inv.Gen
 

@@ -208,12 +208,23 @@ structure Priv (S : Sys L M B G) : Prop where
   buf : ∀ i < P.T, ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → ∀ j < P.T, j ≠ i → ¬ C.pv (tbOf S j) x
   td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (C.pv (tbOf S i)) g
 
+/-- The value of the shared word `k` in memory. -/
+abbrev wv (S : Sys L M B G) (k : Nat) : Nat := (P.sh k).v (R.byte S.mem)
+
+variable (Lo : G → BitVec 64 → Prop) in
+/-- **A byte no thread holds**, not the library's, named by no buffer. -/
+def Free (S : Sys L M B G) (x : BitVec 64) : Prop :=
+  ¬ Lo S.lib x ∧ (∀ i < P.T, ¬ Hb i x) ∧ ∀ j < P.T, ∀ e ∈ (S.buf j).flatten, ¬ R.Names e x
+
 variable (Lo : G → BitVec 64 → Prop) in
 /-- **The bytes the threads hold** (`Hb i`, ghost: the blocks thread `i` took from the library in its claims, `Lo`
 the library's bytes): apart from each other, off the tracked bytes, every thread's private bytes, the bytes a free
 worker may write and the read-only bytes, none the library's; no other thread's buffer names one; no group of a thread's buffer has two entries on
 one byte it holds or of the library (so a block it takes back has no such pair); a thread that is not running is at
-a futex wait (so a claimer, which never waits, is running and no `resume` moves it). -/
+a futex wait (so a claimer, which never waits, is running and no `resume` moves it). The shared words' bytes, the
+guarded bytes of a word not begun and the bytes a complete word published are no thread's, not the library's, and no
+buffer names one (a word is written by locked steps only; what it guards is its winner's while it runs); the
+published bytes are off the tracked, private and free workers' bytes and off the words (they were the winner's). -/
 structure HeldOk (S : Sys L M B G) : Prop where
   apart : ∀ i j, i < P.T → j < P.T → i ≠ j → ∀ x, Hb i x → ¬ Hb j x
   off : ∀ i < P.T, ∀ x, Hb i x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ C.ro x
@@ -221,6 +232,10 @@ structure HeldOk (S : Sys L M B G) : Prop where
   buf : ∀ j < P.T, ∀ e ∈ (S.buf j).flatten, ∀ x, R.Names e x → ∀ i < P.T, i ≠ j → ¬ Hb i x
   td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (fun x ↦ Hb i x ∨ Lo S.lib x) g
   run : ∀ i < P.T, ∀ t, S.thr i = some t → t.mode ≠ .run → A.wait t.st ≠ none
+  sw : ∀ x, P.Sw x → Free R P Hb Lo S x
+  inc : ∀ k < P.ns, (P.sh k).inc (wv R P S k) → ∀ x, (P.sh k).g x → Free R P Hb Lo S x
+  done : ∀ k < P.ns, (P.sh k).done (wv R P S k) → ∀ x, (P.sh k).pub (R.byte S.mem) x →
+    Free R P Hb Lo S x ∧ ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ P.Sw x
 
 /-- **The site's invariant**: the threads `0 .. T-1` and no other, at the states `ms`, each at a phase `ps i`
 read off its protocol state `ls i` (`Ph.pre`), which is its state but in a claim, thread 0 the dispatcher, and

@@ -98,6 +98,35 @@ theorem Ph.pre_of {p : Ph} (h : ∀ c, p ≠ .claim c) : p.pre = p := by
   | claim c => exact absurd rfl (h c)
   | _ => rfl
 
+/-- **A shared word** (the third class: a `Once`, a racy atomic): its bytes `b`, its value `v` read off them, the moves
+its protocol allows `mv` (written only by locked steps along it: `Once` INCOMPLETE → RUNNING → (QUEUED →) COMPLETE),
+the values at which it is not begun (`inc`: a locked step leaving them takes the guarded bytes) and complete (`done`),
+the static bytes it guards `g` (held by the winner while it runs), and the bytes a complete word publishes, read off
+memory (`pub`: the guarded bytes and the blocks the winner took), read-only for all from then on. -/
+structure ShW where
+  b : BitVec 64 → Prop
+  v : (BitVec 64 → Option UInt8) → Nat
+  mv : Nat → Nat → Prop
+  inc : Nat → Prop
+  done : Nat → Prop
+  g : BitVec 64 → Prop
+  pub : (BitVec 64 → Option UInt8) → BitVec 64 → Prop
+
+/-- The moves of a shared word's protocol, any number of them. -/
+inductive ShW.Rl (w : ShW) : Nat → Nat → Prop
+  | refl (a : Nat) : w.Rl a a
+  | tail {a b c : Nat} : w.Rl a b → w.mv b c → w.Rl a c
+
+theorem ShW.Rl.trans {w : ShW} {a b : Nat} (h : w.Rl a b) : ∀ {c}, w.Rl b c → w.Rl a c
+  | _, .refl _ => h
+  | _, .tail h' hm => .tail (h.trans h') hm
+
+/-- A property the protocol's moves keep holds along any number of them. -/
+theorem ShW.Rl.keep {w : ShW} {p : Nat → Prop} (hp : ∀ a a', p a → w.mv a a' → p a') {a b : Nat} :
+    w.Rl a b → p a → p b
+  | .refl _, h => h
+  | .tail h' hm, h => hp _ _ (h'.keep hp h) hm
+
 /-- **The pool's site.** -/
 structure Site where
   T : Nat
@@ -110,6 +139,9 @@ structure Site where
   G0 : Nat
   rd : BitVec 64 → Prop
   wr : Nat → BitVec 64 → Prop
+  /-- The shared words `sh 0 .. sh (ns - 1)` (none at a pure site). -/
+  ns : Nat
+  sh : Nat → ShW
 
 namespace Site
 variable (P : Site)
@@ -128,6 +160,9 @@ def Xc (c : Nat) (x : BitVec 64) : Prop := P.rd x ∨ P.wr c x
 
 /-- **The tracked bytes**: the claims' and the words'. -/
 def Trk (x : BitVec 64) : Prop := P.X x ∨ P.Wd x
+
+/-- The shared words' bytes. -/
+def Sw (x : BitVec 64) : Prop := ∃ k < P.ns, (P.sh k).b x
 
 /-- The word the opening's plain store `k` writes: the counter, `exited`, the entry word. -/
 def stw : Nat → BitVec 64
@@ -277,6 +312,41 @@ def CStep (c : Nat) (tb : BitVec 64) (s : L) (g : G) (es : List B) : Prop :=
     (∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ tb → ¬ C.pv tb' x) ∧ TD R (C.pv tb) es ∧
     ∀ e ∈ es, A.now s g e = true → ∀ x, R.Names e x → ¬ P.Trk x ∧ ∀ tb', ¬ C.pv tb' x
 
+/-- **The shared words' static facts**: the value reads the word's bytes only, the published bytes are read off
+themselves; a complete word stays complete and a begun one begun (the protocol is monotone); a word's bytes and its
+guarded bytes are off the tracked bytes, every private byte and every byte a free worker may write, the guarded bytes
+off the read-only ones and the word's; another word's guarded bytes are off a word's and off what it publishes. -/
+structure ShOk : Prop where
+  vc : ∀ k < P.ns, ∀ f f' : BitVec 64 → Option UInt8, (∀ x, (P.sh k).b x → f x = f' x) → (P.sh k).v f = (P.sh k).v f'
+  pc : ∀ k < P.ns, ∀ f f' : BitVec 64 → Option UInt8, (∀ x, (P.sh k).pub f x → f x = f' x) →
+    (P.sh k).pub f = (P.sh k).pub f'
+  done : ∀ k < P.ns, ∀ a a', (P.sh k).done a → (P.sh k).mv a a' → (P.sh k).done a'
+  inc : ∀ k < P.ns, ∀ a a', ¬ (P.sh k).inc a → (P.sh k).mv a a' → ¬ (P.sh k).inc a'
+  di : ∀ k < P.ns, ∀ a, (P.sh k).done a → ¬ (P.sh k).inc a
+  off : ∀ k < P.ns, ∀ x, (P.sh k).b x ∨ (P.sh k).g x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x)
+  gro : ∀ k < P.ns, ∀ x, (P.sh k).g x → ¬ C.ro x ∧ ¬ P.Sw x
+  gg : ∀ k < P.ns, ∀ k' < P.ns, k ≠ k' → ∀ x, (P.sh k).g x → ¬ (P.sh k').g x
+  pg : ∀ k < P.ns, ∀ k' < P.ns, k ≠ k' → ∀ f x, (P.sh k).pub f x → ¬ (P.sh k').g x
+
+/-- **The shared words' rely** from `m` to `m'`: each word moved along its protocol, and the bytes a complete word
+published kept. -/
+def ShR (m m' : M) : Prop :=
+  ∀ k < P.ns, (P.sh k).Rl ((P.sh k).v (R.byte m)) ((P.sh k).v (R.byte m')) ∧
+    ((P.sh k).done ((P.sh k).v (R.byte m)) → Agree R ((P.sh k).pub (R.byte m)) m m')
+
+variable {A R C P} in
+/-- **The rely from a memory agreeing with `m` on the words' bytes and on what a complete word published in `m`** is
+the rely from `m`. -/
+theorem ShR.agree_left (hso : ShOk C P) {m₁ m m' : M} (hb : ∀ x, P.Sw x → R.byte m₁ x = R.byte m x)
+    (hp : ∀ k < P.ns, (P.sh k).done ((P.sh k).v (R.byte m)) → ∀ x, (P.sh k).pub (R.byte m) x →
+      R.byte m₁ x = R.byte m x)
+    (h : ShR R P m m') : ShR R P m₁ m' := fun k hk ↦ by
+  have hv : (P.sh k).v (R.byte m₁) = (P.sh k).v (R.byte m) := hso.vc k hk _ _ fun x hx ↦ hb x ⟨k, hk, hx⟩
+  rw [hv]
+  refine ⟨(h k hk).1, fun hd x hx ↦ ?_⟩
+  rw [← hso.pc k hk (R.byte m) (R.byte m₁) fun x hx ↦ (hp k hk hd x hx).symm] at hx
+  exact (hp k hk hd x hx).trans ((h k hk).2 hd x hx)
+
 /-- **Bytes a thread may hold at the library's state `g`**: none the library's, none tracked, private, a free
 worker's or read-only (`HeldOk`'s facts of one thread's held bytes). -/
 def HOk (Lo : G → BitVec 64 → Prop) (g : G) (H : BitVec 64 → Prop) : Prop :=
@@ -288,33 +358,44 @@ newly holds was the library's, taken by a call (not a direct step, not a futex w
 it, and is off the library after, off the tracked bytes, every private byte, every byte a free worker may write and
 the read-only bytes;
 the library takes back only bytes it held; the entries that join the buffer name no byte of the library after the
-step and no two of them one held byte; those that land at once name no held byte. -/
-def HStep (Lo : G → BitVec 64 → Prop) (tb : BitVec 64) (s : L) (g g' : G) (es : List B)
+step and no two of them one held byte; those that land at once name no held byte. With the shared words (the view
+`m` it reads): it names a word's byte only by a locked step on memory, which moves each word along its protocol; it
+newly holds a word's guarded bytes only by the locked step that begins it; the step that completes a word is locked,
+and the bytes the word publishes were the claimer's, are no longer, and are not the library's. -/
+def HStep (Lo : G → BitVec 64 → Prop) (tb : BitVec 64) (s : L) (m : M) (g g' : G) (es : List B)
     (H H' : BitVec 64 → Prop) : Prop :=
-  (∀ e ∈ es, ∀ x, R.Names e x → P.Trk x ∨ C.pv tb x ∨ H x ∨ H' x ∨ Lo g x ∨ Lo g' x) ∧
+  (∀ e ∈ es, ∀ x, R.Names e x → P.Trk x ∨ C.pv tb x ∨ H x ∨ H' x ∨ Lo g x ∨ Lo g' x ∨ (A.direct s ∧ P.Sw x)) ∧
   (∀ x, H' x → H x ∨ (Lo g x ∧ ¬ A.direct s ∧ A.wake s = none ∧
-    ∀ e, R.Names e x → A.gives g g' e)) ∧
+    ∀ e, R.Names e x → A.gives g g' e) ∨
+    ∃ k < P.ns, (P.sh k).g x ∧ A.direct s ∧ (P.sh k).inc ((P.sh k).v (R.byte m)) ∧
+      ¬ (P.sh k).inc ((P.sh k).v (R.byte (A.view m es)))) ∧
   (∀ x, H' x → ¬ Lo g' x ∧ ¬ P.Trk x ∧ (∀ tb', ¬ C.pv tb' x) ∧ (∀ tb', ¬ C.own tb' x) ∧ ¬ C.ro x) ∧
   (∀ x, Lo g' x → Lo g x ∨ H x) ∧ (∀ e ∈ A.held s g' es, ∀ x, R.Names e x → ¬ Lo g' x) ∧
-  (∀ e ∈ es, A.now s g' e = true → ∀ x, R.Names e x → ¬ H' x) ∧ TD R H' (A.held s g' es)
+  (∀ e ∈ es, A.now s g' e = true → ∀ x, R.Names e x → ¬ H' x) ∧ TD R H' (A.held s g' es) ∧
+  (∀ k < P.ns, (P.sh k).Rl ((P.sh k).v (R.byte m)) ((P.sh k).v (R.byte (A.view m es)))) ∧
+  ∀ k < P.ns, ¬ (P.sh k).done ((P.sh k).v (R.byte m)) → (P.sh k).done ((P.sh k).v (R.byte (A.view m es))) →
+    A.direct s ∧ ∀ x, (P.sh k).pub (R.byte (A.view m es)) x → H x ∧ ¬ H' x ∧ ¬ Lo g' x
 
 variable {A R C P} in
 /-- **`HStep` holds of the union of two held sets** of each of which it holds. -/
-theorem HStep.union {Lo : G → BitVec 64 → Prop} {tb : BitVec 64} {s : L} {g g' : G} {es : List B}
-    {H H1 H2 : BitVec 64 → Prop} (h1 : HStep A R C P Lo tb s g g' es H H1)
-    (h2 : HStep A R C P Lo tb s g g' es H H2) : HStep A R C P Lo tb s g g' es H fun x ↦ H1 x ∨ H2 x := by
-  obtain ⟨a1, b1, c1, d1, e1, f1, g1⟩ := h1
-  obtain ⟨-, b2, c2, -, -, f2, g2⟩ := h2
+theorem HStep.union {Lo : G → BitVec 64 → Prop} {tb : BitVec 64} {s : L} {m : M} {g g' : G} {es : List B}
+    {H H1 H2 : BitVec 64 → Prop} (h1 : HStep A R C P Lo tb s m g g' es H H1)
+    (h2 : HStep A R C P Lo tb s m g g' es H H2) : HStep A R C P Lo tb s m g g' es H fun x ↦ H1 x ∨ H2 x := by
+  obtain ⟨a1, b1, c1, d1, e1, f1, g1, r1, p1⟩ := h1
+  obtain ⟨-, b2, c2, -, -, f2, g2, -, p2⟩ := h2
   refine ⟨fun e he x hn ↦ ?_, fun x hx ↦ hx.elim (b1 x) (b2 x), fun x hx ↦ hx.elim (c1 x) (c2 x), d1, e1,
     fun e he hnow x hn hx ↦ hx.elim (f1 e he hnow x hn) (f2 e he hnow x hn),
-    (g1.and g2).imp fun ⟨h1, h2⟩ x hx ↦ hx.elim (h1 x) (h2 x)⟩
-  rcases a1 e he x hn with h | h | h | h | h | h
+    (g1.and g2).imp fun ⟨h1, h2⟩ x hx ↦ hx.elim (h1 x) (h2 x), r1, fun k hk hn hd ↦
+      ⟨(p1 k hk hn hd).1, fun x hx ↦ ⟨(p1 k hk hn hd).2 x hx |>.1,
+        fun h ↦ h.elim ((p1 k hk hn hd).2 x hx).2.1 ((p2 k hk hn hd).2 x hx).2.1, ((p1 k hk hn hd).2 x hx).2.2⟩⟩⟩
+  rcases a1 e he x hn with h | h | h | h | h | h | h
   · exact .inl h
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr (.inl (.inl h))))
   · exact .inr (.inr (.inr (.inr (.inl h))))
-  · exact .inr (.inr (.inr (.inr (.inr h))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inl h)))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr h)))))
 
 /-- **The claims' sequential facts**, for the state `V` thread 0 published and the library's states `Lc` in which the
 claims' calls hold (kept by every move of a thread at a phase: `keep`). `Prog c tb k s m H fl`: the claimer, its thread
@@ -329,7 +410,7 @@ bytes the claimer holds after it when they were `HOk` before (`HStep`), the flag
 structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop) (Post : Nat → M → Prop)
     (Lc : G → Prop) (Lo : G → BitVec 64 → Prop) : Prop where
   frame : ∀ c tb k l m m' H fl, Prog c tb k l m H fl → Agree R (P.Xc c) m m' → Agree R (C.pv tb) m m' →
-    Agree R H m m' → Prog c tb k l m' H fl
+    Agree R H m m' → ShR R P m m' → Prog c tb k l m' H fl
   mono : ∀ c tb k l m H (fl fl' : Prop), Prog c tb k l m H fl → (fl → fl') → Prog c tb k l m H fl'
   postFrame : ∀ c m m', Post c m → Agree R (P.Xc c) m m' → Post c m'
   keep : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lc g → Lc g'
@@ -337,12 +418,14 @@ structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → (BitVec
     C.ph l = none → Agree R (P.Xc c) m V → Lc g → Prog c tb s l (A.view m es) H fl
   step : ∀ c tb k g s m g' l es H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) →
     Lc g → CStep A R C P c tb s g' es ∧ Lc g' ∧ (C.ph l = none ∨ C.ph l = some .take) ∧
-      (HOk C P Lo g H → ∃ H', Prog c tb k l (A.view m es) H' (fl ∨ C.nul s l) ∧ HStep A R C P Lo tb s g g' es H H')
+      (HOk C P Lo g H → ∃ H', Prog c tb k l (A.view m es) H' (fl ∨ C.nul s l) ∧ HStep A R C P Lo tb s m g g' es H H')
   spawn : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → ∀ g d g' l m' o,
     ¬ A.spawn tb g (s, d) g' (l, m') o
   done : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s = some .take → Keep C k s ∧ Post c m
   noPh : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s = none ∨ C.ph s = some .take
   wait : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → A.wait s = none
+  /-- The shared words' static facts (the protocol the claims' steps follow). -/
+  sh : ShOk C P
 
 /-- **The moves at a phase, as the held bytes need them** (`Lo` the library's bytes): a move of a thread at a phase
 names only tracked bytes, its own private bytes, the bytes a free worker may write, and the library's bytes before or
