@@ -48,6 +48,7 @@ structure NextHead [Kraken.Labels] (c : OCall) (r : Nat) (lines : Nat → BitVec
   rbp : reg m .rbp = BitVec.ofNat 64 ef
   sum : pe + ef = c.X.T
   al : sl.toNat % 128 = 0
+  nz : rwN ≠ 0
   words : RoundWords c P x.gamma (r + 1) m
   view : FW c m 256 sl.toNat ∧ FW c m 264 1 ∧ FW c m 272 c.X.T ∧ FW c m 400 (c.of 256).toNat ∧ FW c m 408 (c.of 176).toNat
   wrap : FW c m 192 (c.of 424).toNat ∧ FW c m 424 (c.of 616).toNat ∧ FW c m 432 (c.of 496).toNat
@@ -231,6 +232,7 @@ theorem DrawnCut.toHead (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (
       rbp := (k5 _ (by simp)).trans bp4
       sum := hsum
       al := hal
+      nz := hne
       words := H.words.keep YY (by decide)
       view := ⟨f5 (v := .reg .rdi) (by simp [toNc]) di4, f5 (v := .lit 1) (y := 1#64) (by simp [toNc]) rfl, v3, f5 (v := .ptr 0 272) (by simp [toNc]) ((ev_ptrV 272).trans (of_eq c 256).symm), f5 (v := .ptr 0 192) (by simp [toNc]) ((ev_ptrV 192).trans (of_eq c 176).symm)⟩
       wrap := ⟨t3 rfl rfl b1, t3 rfl rfl b3, t3 rfl rfl b2⟩
