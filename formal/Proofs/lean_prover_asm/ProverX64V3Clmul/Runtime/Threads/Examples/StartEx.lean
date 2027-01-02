@@ -5,7 +5,7 @@ import ProverX64V3Clmul.Runtime.Threads.Start.Statement
 # `StartSafe`'s premises at one state: the pieces (threads, the examples)
 
 Example (a1) of the start (C12.09): `StartSafe`'s premises together at one state with two threads. This file gives
-the pieces over any host; the plan is in `Threads/HANDOFF.md` ("Worker ThreadStart31").
+the pieces over any host.
 
 - `exR`, `exR_hyp`: a rely that `StartHyp` asks (`R`): the kept bytes as they were, a nonzero `DTORS` still nonzero,
   `DTORS` and the handle's count still mapped. It is one for any library states `Lg` that own none of those bytes.

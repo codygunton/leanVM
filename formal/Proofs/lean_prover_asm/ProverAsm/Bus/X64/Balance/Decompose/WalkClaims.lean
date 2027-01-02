@@ -28,23 +28,23 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w_cK0 := run code jumpTargets cutsB (cK 0).i (cK 0).S
+sym_walk w_cK0 := run code jumpTargets cutsK (cK 0).i (cK 0).S
 
-sym_walk w_cK1 := run code jumpTargets cutsB (cK 1).i (cK 1).S
+sym_walk w_cK1 := run code jumpTargets cutsK (cK 1).i (cK 1).S
 
-sym_walk w_cK2 := run code jumpTargets cutsB (cK 2).i (cK 2).S
+sym_walk w_cK2 := run code jumpTargets cutsK (cK 2).i (cK 2).S
 
-sym_walk w_cKs0 := run code jumpTargets cutsB (cKs 0).i (cKs 0).S
+sym_walk w_cKs0 := run code jumpTargets cutsK (cKs 0).i (cKs 0).S
 
-sym_walk w_cKs1 := run code jumpTargets cutsB (cKs 1).i (cKs 1).S
+sym_walk w_cKs1 := run code jumpTargets cutsK (cKs 1).i (cKs 1).S
 
-sym_walk w_cKs2 := run code jumpTargets cutsB (cKs 2).i (cKs 2).S
+sym_walk w_cKs2 := run code jumpTargets cutsK (cKs 2).i (cKs 2).S
 
 /-- The coordinate's address (ghost 94) as region 8's base, which `cK s` holds it as. -/
 def σK : List (Nat × Sym) := [(94, .ptr 8 0)]
 
 /-- The next coordinate's address, 32 bytes on. -/
-def σKs : List (Nat × Sym) := [(94, addS (.lit 32) (.var 94))]
+def σKs : List (Nat × Sym) := [(94, adS (.lit 32) (.var 94))]
 
 /-- `cK s`'s walk: the loop's step (`S0`, a tag not `1` or `2`), `cKv s` (the same state, a tag `1` or `2`). -/
 def cKChk (s : Nat) (S : SState) : Bool := quietChk σK (cK s) (cKs s) 8 S && quietChk [] (cK s) (cKv s) 8 S
@@ -64,11 +64,11 @@ theorem w_cKs1_ok : cKsChk 1 w_cKs1.S0 = true := by heavy_decide
 
 theorem w_cKs2_ok : cKsChk 2 w_cKs2.S0 = true := by heavy_decide
 
-sym_walk w_cKv0 := run code jumpTargets cutsB (cKv 0).i (cKv 0).S
+sym_walk w_cKv0 := run code jumpTargets cutsK (cKv 0).i (cKv 0).S
 
-sym_walk w_cKv1 := run code jumpTargets cutsB (cKv 1).i (cKv 1).S
+sym_walk w_cKv1 := run code jumpTargets cutsK (cKv 1).i (cKv 1).S
 
-sym_walk w_cKv2 := run code jumpTargets cutsB (cKv 2).i (cKv 2).S
+sym_walk w_cKv2 := run code jumpTargets cutsK (cKv 2).i (cKv 2).S
 
 /-- Ghost 94 the coordinate's address (region 8's base), 96 its column. -/
 def σKv : List (Nat × Sym) := [(94, .ptr 8 0), (96, .load 8 8 8)]
@@ -113,56 +113,56 @@ def cQ0hChk (s : Nat) (S0 S1 : SState) : Bool := quietChk σJh (cQ0h s) (cJh s) 
 def cJChk (s : Nat) (S0 S1 : SState) : Bool :=
   quietChk σJn (cJ s) (cJh s) 8 S0 && quietChk σJn (cJ s) (cJh s) 8 S1 && quietChk [] (cJ s) (cKs s) 8 S1
 
-sym_walk w_cQ00 := run code jumpTargets cutsB (cQ0 0).i (cQ0 0).S
+sym_walk w_cQ00 := run code jumpTargets cutsK (cQ0 0).i (cQ0 0).S
 
-sym_walk w_cQ01 := run code jumpTargets cutsB (cQ0 1).i (cQ0 1).S
+sym_walk w_cQ01 := run code jumpTargets cutsK (cQ0 1).i (cQ0 1).S
 
-sym_walk w_cQ02 := run code jumpTargets cutsB (cQ0 2).i (cQ0 2).S
+sym_walk w_cQ02 := run code jumpTargets cutsK (cQ0 2).i (cQ0 2).S
 
-sym_walk w_cQ0h0 := run code jumpTargets cutsB (cQ0h 0).i (cQ0h 0).S
+sym_walk w_cQ0h0 := run code jumpTargets cutsK (cQ0h 0).i (cQ0h 0).S
 
-sym_walk w_cQ0h1 := run code jumpTargets cutsB (cQ0h 1).i (cQ0h 1).S
+sym_walk w_cQ0h1 := run code jumpTargets cutsK (cQ0h 1).i (cQ0h 1).S
 
-sym_walk w_cQ0h2 := run code jumpTargets cutsB (cQ0h 2).i (cQ0h 2).S
+sym_walk w_cQ0h2 := run code jumpTargets cutsK (cQ0h 2).i (cQ0h 2).S
 
-sym_walk w_cQ0 := run code jumpTargets cutsB (cQ 0).i (cQ 0).S
+sym_walk w_cQ0 := run code jumpTargets cutsK (cQ 0).i (cQ 0).S
 
-sym_walk w_cQ1 := run code jumpTargets cutsB (cQ 1).i (cQ 1).S
+sym_walk w_cQ1 := run code jumpTargets cutsK (cQ 1).i (cQ 1).S
 
-sym_walk w_cQ2 := run code jumpTargets cutsB (cQ 2).i (cQ 2).S
+sym_walk w_cQ2 := run code jumpTargets cutsK (cQ 2).i (cQ 2).S
 
-sym_walk w_cQh0 := run code jumpTargets cutsB (cQh 0).i (cQh 0).S
+sym_walk w_cQh0 := run code jumpTargets cutsK (cQh 0).i (cQh 0).S
 
-sym_walk w_cQh1 := run code jumpTargets cutsB (cQh 1).i (cQh 1).S
+sym_walk w_cQh1 := run code jumpTargets cutsK (cQh 1).i (cQh 1).S
 
-sym_walk w_cQh2 := run code jumpTargets cutsB (cQh 2).i (cQh 2).S
+sym_walk w_cQh2 := run code jumpTargets cutsK (cQh 2).i (cQh 2).S
 
-sym_walk w_cPt0 := run code jumpTargets cutsB (cPt 0).i (cPt 0).S
+sym_walk w_cPt0 := run code jumpTargets cutsK (cPt 0).i (cPt 0).S
 
-sym_walk w_cPt1 := run code jumpTargets cutsB (cPt 1).i (cPt 1).S
+sym_walk w_cPt1 := run code jumpTargets cutsK (cPt 1).i (cPt 1).S
 
-sym_walk w_cPt2 := run code jumpTargets cutsB (cPt 2).i (cPt 2).S
+sym_walk w_cPt2 := run code jumpTargets cutsK (cPt 2).i (cPt 2).S
 
-sym_walk w_cJ0 := run code jumpTargets cutsB (cJ 0).i (cJ 0).S
+sym_walk w_cJ0 := run code jumpTargets cutsK (cJ 0).i (cJ 0).S
 
-sym_walk w_cJ1 := run code jumpTargets cutsB (cJ 1).i (cJ 1).S
+sym_walk w_cJ1 := run code jumpTargets cutsK (cJ 1).i (cJ 1).S
 
-sym_walk w_cJ2 := run code jumpTargets cutsB (cJ 2).i (cJ 2).S
+sym_walk w_cJ2 := run code jumpTargets cutsK (cJ 2).i (cJ 2).S
 
-sym_walk w_cN0 := run code jumpTargets cutsB (cN 0).i (cN 0).S
+sym_walk w_cN0 := run code jumpTargets cutsK (cN 0).i (cN 0).S
 
-sym_walk w_cN1 := run code jumpTargets cutsB (cN 1).i (cN 1).S
+sym_walk w_cN1 := run code jumpTargets cutsK (cN 1).i (cN 1).S
 
-sym_walk w_cN2 := run code jumpTargets cutsB (cN 2).i (cN 2).S
+sym_walk w_cN2 := run code jumpTargets cutsK (cN 2).i (cN 2).S
 
-sym_walk w_cKc0 := run code jumpTargets cutsB (cKc 0).i (cKc 0).S
+sym_walk w_cKc0 := run code jumpTargets cutsK (cKc 0).i (cKc 0).S
 
-sym_walk w_cKc1 := run code jumpTargets cutsB (cKc 1).i (cKc 1).S
+sym_walk w_cKc1 := run code jumpTargets cutsK (cKc 1).i (cKc 1).S
 
-sym_walk w_cKc2 := run code jumpTargets cutsB (cKc 2).i (cKc 2).S
+sym_walk w_cKc2 := run code jumpTargets cutsK (cKc 2).i (cKc 2).S
 
 /-- The jobs' length one more, at the new job. -/
-def σNn : List (Nat × Sym) := [(83, addS (.var 83) (.lit 1))]
+def σNn : List (Nat × Sym) := [(83, adS (.var 83) (.lit 1))]
 
 /-- The writes of the new job's leaf: the frame below the pushes, the job's slot (region 8). -/
 def limN : List (Nat × Nat × Nat) := limO ++ [(8, 0, 16)]
@@ -209,10 +209,10 @@ def σPt0 : List (Nat × Sym) :=
 
 /-- The point's next coordinate: RDX (ghost 127) and both regions 24 bytes on, one coordinate fewer left (130). -/
 def σPtn : List (Nat × Sym) :=
-  [(127, addS (.lit 24) (.var 127)), (128, .ptr 8 24), (129, .ptr 9 24), (130, .bin .sub .W64 (.var 130) (.lit 1))]
+  [(127, adS (.lit 24) (.var 127)), (128, .ptr 8 24), (129, .ptr 9 24), (130, .bin .sub .W64 (.var 130) (.lit 1))]
 
 /-- The next claim at `κ > 0`: its address (ghost 125), 56 bytes on. -/
-def σQn : List (Nat × Sym) := [(125, addS (.lit 56) (.var 125))]
+def σQn : List (Nat × Sym) := [(125, adS (.lit 56) (.var 125))]
 
 /-- `cQ s`'s walk: the scan's head (a claim not a match on its column or its point's length, `S0` and `S1`) or its
 point's first coordinate (`S2`). -/

@@ -87,6 +87,12 @@ structure Shape where
   cntOf : Bool → Sym → Sym
   /-- `sz n`, `n` ghost 21, as the partition's start computes it. -/
   nSz : Sym
+  /-- The turns' counters, `sz (n - 3)` and `sz (n - 2)`, as the partition's start computes them. -/
+  c34 : Sym := .bin .add .W64 (.lit (2 ^ 64 - 3 * sz)) nSz
+  c35 : Sym := .bin .add .W64 (.lit (2 ^ 64 - 2 * sz)) nSz
+  /-- The right part's start and length after the equal partition, as its swap back computes them. -/
+  feV : Sym := .bin .add .W64 (.lit sz) cntA
+  feN : Sym := .bin .add .W64 (.un .not .W64 (.var 30)) (.var 21)
   bounds : List (Sym × Nat)
   iLp : Nat
   iM3 : Nat

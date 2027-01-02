@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Values
+import ProverX64V3Clmul.Shim.ProveJoin.Rows.InputModel
 import ProverX64V3Clmul.Shim.ProveJoin.ManyThreads
 import ProverAsm.Commit.X64.Rows.Backing
 import ProverAsm.Contract.Bus.Rows.Balance
@@ -12,6 +13,7 @@ import ProverAsm.Model.OrchA.Pcs
 import ProverAsm.Commit.X64.Keep.CommitNamed
 import ProverX64V3Clmul.Runtime.SetupStopIn
 import ProverX64V3Clmul.Runtime.OwnEnd
+import ProverAsm.Runtime.X64.HoleOff
 import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 import ProverAsm.Heavy
 
@@ -68,10 +70,14 @@ theorem runJob_allocs : regCalls ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.
 /-- `prove_execution` calls each allocation by its name. -/
 theorem exec_namesAllocs : NamesAllocs execCode := by decide +kernel
 
-/-- **The ends of a run of `prove_execution` from `s0` before directive `hi`**, `jobs` the lists of its claims' allocations: a refused allocation of the function, of a function that it calls, or of a claim;
+/-- **A refused allocation in a table's `padding` function**, which a run from `s0` entered: the build calls it through the table's vtable (directive 2075), so `stageOf` does not name it. -/
+def PaddingRefused [Host] (s0 st : MachineState) : Prop :=
+  ∃ v ∈ ProverAsm.Statement.Build.X64.tableVtables, ∃ c, Reaches s0 c ∧ c.pc = Kraken.label! v.padding ∧ Reaches c st ∧ ProverX64V3Clmul.Runtime.AllocAbort st
+
+/-- **The ends of a run of `prove_execution` from `s0` before directive `hi`**, `jobs` the lists of its claims' allocations: a refused allocation of the function, of a function that it calls by its name or through a table's vtable (`PaddingRefused`), or of a claim;
 or, where the process has no pool yet, an end of a setup of the pool that the execution `r` itself calls (`TopoOwn`, `PoolOwn`). -/
 def ExecRefused [Host] (jobs : List LibSite → Prop) (cd hi : Nat) (cold : Option Nat) (r : Nat → MachineState) (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
-  (∃ calls, jobs calls ∧ StageStop { stageOf execCode cd 0 hi with disps := [⟨Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel, calls⟩] } s0 st) ∨ (cold.isSome ∧ (ProverX64V3Clmul.DispKit.TopoOwn r rt tb st ∨ ProverX64V3Clmul.DispKit.PoolOwn r rt tb off st))
+  (∃ calls, jobs calls ∧ (StageStop { stageOf execCode cd 0 hi with disps := [⟨Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel, calls⟩] } s0 st ∨ PaddingRefused s0 st)) ∨ (cold.isSome ∧ (ProverX64V3Clmul.DispKit.TopoOwn r rt tb st ∨ ProverX64V3Clmul.DispKit.PoolOwn r rt tb off st))
 
 /-! ## The state at a cut -/
 
@@ -82,11 +88,10 @@ def xf (mx : MachineData) (o : Nat) : BitVec 64 := rspOf mx - 2936#64 + BitVec.o
 def poolOf (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) : PoolSt := if cold.isSome then .cold (sc.lines 0) else .warm T pool wp sc
 
 /-- **The whole stack of the call entered at `mx`**, `S` bytes below its RSP with its return address, at a state `m` of the body: it is data memory, and none of it is the runtime's, in a live heap block, or a GOT
-slot. The body and its callees write their frames there. RSP is as at the entry, `8` modulo `16`; the stack begins above address `8`, which is the buffer's address in an empty `Vec`. -/
+slot. The body and its callees write their frames there. RSP is as at the entry, `8` modulo `16`. -/
 structure FrameKept [Host] (S : Nat) (mx : MachineData) (σ' : RtState) (m : MachineData) : Prop where
   rule : (rspOf mx).toNat % 16 = 8
   stack : StackOk {m with regs := mx.regs} S
-  low : S + 8 ≤ (rspOf mx).toNat
   own : ∀ q, scratchRet mx S q → ¬ σ'.own q
   live : ∀ b ∈ σ'.live, OffStack mx S b.1 b.2
   got : GotOffStack mx S
@@ -252,13 +257,15 @@ structure BusCall [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtim
 
 /-- **A row of `prove_execution`**, on each execution `r` that is at its entry at the place `i`: for each call that `cpu::prove` makes after a run of the executor (`AtProveExecution`), the run comes to `Cut`; or it ends before its build with an error of the
 input (`FrontErr`: a read of an unwritten cell, or a witness too large); or an allocation was refused; or std ended the process for its threads (`ManyThreads`: `mle_eval_par` runs before the bus). The premises are those of `prove_execution_ends`,
-that all the prover's functions are placed, since the run goes on past the code that `RunCode` names, and that a worker has the stack for the largest job of the leaves (`buildLeaves_sufficient`). -/
+that all the prover's functions are placed, since the run goes on past the code that `RunCode` names, that a worker has the stack for the largest job of the leaves (`buildLeaves_sufficient`), and that the library's model has the hole unmapped (`HoleOff`).
+
+`hi` bounds the calls of the ends by their place in the text, and not in the run: the compiler puts the calls that let a `Vec` grow at the end of the code, so a row whose run can make one takes `execCode.length`. -/
 def FromExecution [Host] (jobs : List LibSite → Prop) (hi : Nat)
     (Cut : (cd : Nat) → (x : ProverAsm.Statement.Input) → (rt : Runtime) → (S : Nat) → (σ : RtState) → (cold : Option Nat) → (T : Nat) → (pool wp tb cell : BitVec 64) → (off : Nat) → (sc : Scratches) →
       (ebl kbl : List HeapBlock) → (mx : MachineData) → MachineState → Prop) : Prop :=
   ∀ {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Statement.Input) (tb cell : BitVec 64) (off : Nat)
     (Hm : DataMem → BitVec 64 → Prop) szs secs sp sq sv (Sw So cd : Nat), ProverAsm.Contract.Prove.PlacedCode.RunCode cd → ListPlaced → MorePlaced → ProveLink → LayoutSecs szs secs sp sq sv →
-    ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68736 ≤ Sw → ProveModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
+    ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68848 ≤ Sw → HoleOff b.rt → InputModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
     AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc →
     ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → (r 0).data.fsBase = Host.tp → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧ (Cut cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨
       FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused jobs cd hi cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j)
@@ -286,19 +293,19 @@ are as the opening will take them.
 The ends are the cut, a return with an error of the input before the build, a refused allocation, an end for the count of threads, and, only where the process has no pool yet, an end of the pool's setup. The call is made once, so the run comes to
 the cut once. -/
 def BusCallInputs [Host] : Prop :=
-  FromExecution execJobAllocs balanceCall fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
+  FromExecution execJobAllocs execCode.length fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
     ∃ W z ps σ' T' pool' wp' sc' own a q stack bufs zb, BusCall cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx W z ps σ' T' pool' wp' sc' own a q stack bufs zb st
 
 /-- **C7.09, the columns' views**: the same run to the same call, and of it the columns alone: each committed column of the specification's witness lies in the stack at its placement, each virtual one in a held
 block, and the call's blocks, owners and spans are the layout's (`InputsAt`). `BusCallInputs` gives it (`viewHandoff_of`), so the two rows have one proof. -/
 def ViewHandoff [Host] : Prop :=
-  FromExecution execJobAllocs balanceCall fun _ x _ _ _ _ _ _ _ _ _ _ _ _ _ mx st ↦ st.pc = Kraken.label! proveBalanceLabel ∧
+  FromExecution execJobAllocs execCode.length fun _ x _ _ _ _ _ _ _ _ _ _ _ _ _ mx st ↦ st.pc = Kraken.label! proveBalanceLabel ∧
     ∃ (t : LeanVM.Semantics.Execution x.prog) (W : Witness) (own : List (BitVec 64 × Nat)) (a : BalanceArgs) (q : BitVec 64) (stack : List K), x.execution = .ok t ∧ witness? x.prog x.input t = some W ∧
       a.L = W.layout ∧ a.colsA = W.cols ∧ Views own W q a ∧ VecKAt st.data.dmem (xf mx 1824) q stack ∧ ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog ∧ a.InputsAt st.data st.data.dmem
 
 theorem viewHandoff_of [Host] (h : BusCallInputs) : ViewHandoff := by
-  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi
-  refine (h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi).imp fun j h ↦ h.imp_right fun h ↦ h.imp_left ?_
+  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw hh h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi
+  refine (h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw hh h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi).imp fun j h ↦ h.imp_right fun h ↦ h.imp_left ?_
   rintro ⟨W, z, ps, σ', T', pool', wp', sc', own, a, q, stack, bufs, zb, h⟩
   obtain ⟨⟨t, ht, hW⟩, -⟩ := h.start
   exact ⟨h.pc, t, W, own, a, q, stack, ht, hW, h.data.1, h.data.2, h.views, h.commitment.2.1, h.commitment.1, h.call.inputs.inputsAt⟩

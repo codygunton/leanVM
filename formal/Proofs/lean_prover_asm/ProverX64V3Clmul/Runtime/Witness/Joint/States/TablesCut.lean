@@ -55,6 +55,9 @@ def takT : List (BitVec 64 × Nat) := [(aPf, 0x100000), (aEv, 528), (aTb, 67584)
 
 theorem takT_ok : takT.Nodup ∧ (∀ c ∈ takT, c ∈ busB ∨ c ∈ takP) ∧ ∀ c ∈ busB, 0x11245990 ≤ c.1.toNat := by decide +kernel
 
+/-- Of the bus's blocks the opening takes only the proof's. -/
+theorem takT_bus : ∀ c ∈ busB, c ∈ takT → c = (aPf, 0x100000) := by decide +kernel
+
 section
 variable [Host] [End] {G C : Label → Nat} {σ : RtState} {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp sp1 : Sponge} {q : List K} {s : BusState} {xi : E} {bytes : List UInt8} {ret : Nat}
 
@@ -124,7 +127,7 @@ theorem Now.after {own : List (BitVec 64 × Nat)} (h1 : ∀ c ∈ ownD, c ∈ ow
 theorem Now.busHeld : BusHeld busB (mxC (dxC G C W)) aM s mM := by
   have h := P.vals.base.honest
   have ho : ∀ b ∈ busB, b ∈ busB := fun _ h ↦ h
-  refine ⟨by rw [xf_eq]; exact claims_in P.inBus P.vals.point ho, by rw [xf_eq]; exact ⟨_, (point_in P.inBus P.vals.point ho).1, (point_in P.inBus P.vals.point ho).2.1⟩, fun l hl ↦ by rw [xf_eq]; exact forms_in P.inBus h rfl P.vals.point ho hl, ?_⟩
+  refine ⟨by rw [xf_eq]; exact claims_in P.inBus P.vals.point ho, by rw [xf_eq]; exact ⟨_, (point_in P.inBus P.vals.point ho).1, (point_in P.inBus P.vals.point ho).2.1⟩, fun l hl ↦ by rw [xf_eq]; exact forms_in P.inBus h rfl P.vals.point ho hl, ?_, by rw [xf_eq]; exact claims_own P.inBus⟩
   rw [xf_eq, xf_eq, show (mM).dmem = dM from rfl, free_in P.inBus h rfl P.vals.point]
   have hp : proofFree dM (fA 960) = [aPf] := by
     have hw : ∀ {i o v : Nat}, (trE sp1 0x100000 aPf (ps.proof ++ bytes).length)[i]? = some (fA o, 8, w v) → v < 2 ^ 64 → WordAt dM (fA o) 8 v := fun hi hv ↦
@@ -143,7 +146,10 @@ theorem Now.now : BusNow restB busB (psT sp1 (ps.proof ++ bytes)).heap (liveE dM
     rw [show (aM).cols.length = 210 from (colsP_ok P.vals.base.honest).1] at hx
     have h1 := takT_ok.2.2 c hc
     have h2 := (live_le P.inMem c hx).2
-    omega⟩
+    omega, fun hx ↦ by
+    rw [P.taken] at hx
+    rw [takT_bus c hc hx]
+    exact List.mem_singleton_self _⟩
 
 theorem Now.values : BusValues W aM s where
   honest := ⟨_, _, _, P.vals.base.honest.witness⟩
@@ -169,6 +175,7 @@ theorem Now.call : TableCall ProverAsm.Witness.States.holeLib (sC - 2944) (held 
   have hq : ∀ c ∈ busB, c.1 ≠ aQ := by decide +kernel
   refine table_call P.cut P.values P.now xi (P := fun _ ↦ 0) (pow := 0) (arr := aIn) (by rw [widP]; rfl) P.done (by rw [xf_eq]; exact P.psPre.1) P.vals.good.1 (Nat.lt_of_le_of_lt P.proof_le (by decide)) (by unfold FewThreads; decide) (fun c hc ↦ ?_)
     (fun c hc hn ↦ absurd hc hn) hq (by rw [xf_eq]; rfl) rfl ?_ (by rw [P.vals.point]; rfl) (by rw [xf_eq]; rfl)
+      (fun q hq ↦ ProverAsm.Witness.States.holeOff_lib _ _ P.cut.kept.rt.1 q hq)
   · rw [hb] at hc
     obtain rfl := List.mem_singleton.1 hc
     exact List.mem_append_right _ List.mem_cons_self

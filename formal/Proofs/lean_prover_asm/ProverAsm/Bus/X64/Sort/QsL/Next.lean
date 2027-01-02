@@ -151,8 +151,8 @@ theorem fe_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
       ∃ σc pre p Lp R, RtNow s.sz rt S σ xs m0 σc st'.data ∧
         ElemsAt E.At s.sz st'.data.dmem (reg m0 .rdi) ((pre ++ Lp ++ [p]) ++ R) ∧
         ((pre ++ Lp ++ [p]) ++ R).Perm xs ∧ Model.Sort.Done E.Le (pre ++ Lp ++ [p]) R ∧
-        (nextV s).eval E0 = off (reg m0 .rdi) (s.sz * (pre ++ Lp ++ [p]).length) ∧
-        restN.eval E0 = BitVec.ofNat 64 R.length ∧ R.length < (g 21).toNat ∧ Lim L g ∧ st'.data.df = false ∧
+        s.feV.eval E0 = off (reg m0 .rdi) (s.sz * (pre ++ Lp ++ [p]).length) ∧
+        s.feN.eval E0 = BitVec.ofNat 64 R.length ∧ R.length < (g 21).toNat ∧ Lim L g ∧ st'.data.df = false ∧
         LimOk s.sz 96 xs m0 (fe s zero) g (limOf (fe s zero)) := by
     intro hw' hW
     obtain ⟨σc, pre, p, ys, Lp, R, hrt, hv, hperm, hdone, -, hc, hL, hR, hlow, e20, e21, h30, hlim, hdf, -, hLR, hl⟩ :=
@@ -163,8 +163,10 @@ theorem fe_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
     have hn : ys.length + 1 < 2 ^ 64 := by omega
     refine ⟨σc, pre, p, Lp, R, hrt, by simpa using hv, hp', hd', ?_, ?_, ?_,
       ⟨hlim.2.1, by have := hlim.2.2; omega⟩, hdf, hl⟩
-    · rw [ev_nextV hs h30 hk60 e20]; simp; ring_nf
-    · rw [ev_restN h30 e21 (by omega) hn]; congr 1; omega
+    · rw [show s.feV.eval E0 = (nextV s).eval E0 from (hs.hfeV _ _ h30 hk60).trans (ev_add (.lit s.sz) s.cntA).symm,
+        ev_nextV hs h30 hk60 e20]; simp; ring_nf
+    · rw [show s.feN.eval E0 = restN.eval E0 from (hs.hfeN _).trans (ev_add (.un .not .W64 (.var 30)) (.var 21)).symm,
+        ev_restN h30 e21 (by omega) hn]; congr 1; omega
     · rw [e21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]; omega
   cases hst : lf.stop with
   | out l =>

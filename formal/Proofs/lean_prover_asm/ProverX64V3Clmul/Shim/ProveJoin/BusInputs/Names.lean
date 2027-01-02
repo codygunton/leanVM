@@ -39,7 +39,7 @@ theorem colsT_eq {t : Nat} (h : t < tablesRs.length) : colsT t = tablesRs[t].col
 
 /-- The words of the frame while the names are read, and after. -/
 abbrev midWs (tp : BitVec 64) (tc t : Nat) (s : TableShape) : List (Nat × Nat) :=
-  [(120, t + 2), (144, aB (t + 1)), (192, rowV t s 1), (1728, aB (t + 1))] ++ rowW t s ++ [(112, (tp + BitVec.ofNat 64 (104 * (t + 1))).toNat)] ++ [(336, aC t)] ++ loopW tp tc
+  [(120, t + 2), (144, aB (t + 1)), (192, rowV t s 1), (1728, aB (t + 1))] ++ rowW t s ++ [(112, (tp + BitVec.ofNat 64 (104 * (t + 1))).toNat), (160, rowV t s 0), (1280, aB (t + 1))] ++ [(336, aC t)] ++ loopW tp tc
 
 theorem bytes_eq {d : DataMem} {p : BitVec 64} {bs : List UInt8} {n : Nat} (h : BytesAt d p bs) (hn : bs.length = n) : NativeRustcX64.bytesOf d p n = bs := by
   subst hn
