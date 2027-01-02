@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Shim.ProveJoin.Pieces
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Return
+import ProverX64V3Clmul.Shim.ProveJoin.BusTables.Whole
 import ProverX64V3Clmul.Shim.Drop.Prog.Spec
 import ProverX64V3Clmul.Runtime.AllocAbortOf
 import ProverAsm.Heavy
@@ -113,7 +114,7 @@ theorem ErrorWay.outcome (h : ErrorWay r b tb x n) : ProveOutcome x b.outp b.buf
 
 /-- **The return of `leanvm_prover_prove`, from its pieces.** Before the execution has left the call it comes to an end of the end statement, or it ends for its threads, or it comes to a right return. -/
 theorem prove_return (h1 : ToExecution)
-    (c1 : ∀ [Host], BusCallInputs) (c2 : ∀ [Host], ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (c3 : ∀ [Host], BusToTables) (c4 : ∀ [Host], ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off)
+    (c1 : ∀ [Host], BusCallInputs) (c2 : ∀ [Host], ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (c4 : ∀ [Host], ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off)
     (c5 : ∀ [Host], TablesToRebuild) (c6 : ∀ [Host], RebuildToReduction) (c7 : ∀ [Host], ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (c8 : ∀ [Host], ReductionToOpening)
     (c9 : ∀ [Host], ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cell off) (c10 : ∀ [Host], OpeningToReturn) (v1 : OpeningAccepted) (v2 : RunIsProof)
     (h3 : FromExecutionReturn) (h4 : CauseOfRefusal) (h5 : CauseOfStatus4) (h6 : SetupStopNamed) (h7 : SetupStopInExecution) (h8 : RandomStopNamed)
@@ -139,7 +140,7 @@ theorem prove_return (h1 : ToExecution)
     obtain ⟨n', ho, hr⟩ := core_proof_returns P B.call B.taken (let ⟨⟨ex, _, hx, _⟩, _⟩ := hd; ⟨ex, hx⟩) hf
     exact good n' ho hr
   obtain ⟨szs, secs, sp, sq, sv, hsec⟩ := P.sections
-  obtain ⟨j, hj, h | h | h | ⟨hc, h⟩ | h⟩ := execution_return c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 v1 v2 (ProverAsm.Contract.Prove.PlacedCode.runCode P.listed P.more P.execution) P.listed P.more H.link hsec P.library H.worker H.hole E.model E.entry P.valid B.taken P.trace E.here
+  obtain ⟨j, hj, h | h | h | ⟨hc, h⟩ | h⟩ := execution_return c1 c2 BusTables.busToTables c4 c5 c6 c7 c8 c9 c10 v1 v2 (ProverAsm.Contract.Prove.PlacedCode.runCode P.listed P.more P.execution) P.listed P.more H.link hsec P.library H.worker H.hole E.model E.entry P.valid B.taken P.trace E.here
   · exact .inr (.inr (done j hj h))
   · exact absurd h (E.clean j hj)
   · exact .inl (abort j h)
