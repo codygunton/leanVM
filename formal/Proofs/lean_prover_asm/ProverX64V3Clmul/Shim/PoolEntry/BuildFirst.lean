@@ -136,7 +136,7 @@ private theorem lib_of (A : LibraryAt rt rt.budget tb) (hbc : BcmpSpecDf rt.budg
     tls := D.tls
     plt := D.plt
     drain := hd.withBudget (by omega)
-    lone := ⟨⟨B.memcpy, B.memmove, B.memset, hbc.up (by omega)⟩, B.plt, B.tls, B.cxa, B.memalign, B.malloc, B.calloc, B.free, B.realloc⟩
+    lone := ⟨⟨B.memcpy, B.memmove, B.memset, hbc.up (show rt.budget ≤ S by omega)⟩, B.plt, B.tls, B.cxa, B.memalign, B.malloc, B.calloc, B.free, B.realloc⟩
     alloc := rustAllocSpec_up (ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec p6 B.malloc A.memalign (by omega)) h1
     free := D.free
     reserve := hRes.up h1
@@ -309,7 +309,7 @@ theorem p05_buildProgress_first [H : Host] {rt : Runtime} {S Sw Sbuild : Nat} {t
   have go := fun {e n i : Nat} {G : MachineState → Prop} hn hx ↦ stretch (e := e) (n := n) (i := i) (G := G) hr hbase hb C L hpk hn (hstub n hx)
   -- what a stretch gets at a host
   have world : ∀ H', BackWorld H H' BuildRun rt S Sw tb cell sc.off → SameLabels H H' ∧ @StopOk H' St a ∧ @BuildPreHeld (@instLabelsOfHost H') rt Sbuild σ T p wp cell tb sc proveBuildLoc a m ∧ @Lib H' St (rt.withBudget S) Sr Ss Sd tb cell sc.off := fun H' W ↦ by
-    have hst' : @StopOk H' St a := by rw [StopOk.hostSame W.same]; exact hst
+    have hst' : @StopOk H' St a := by rw [StopOk.hostSame _ _ W.same]; exact hst
     exact ⟨⟨W.same.labels, fun k ↦ congrFun W.same.addr k⟩, hst', by rw [W.same.labels]; exact h, lib_of W.library W.bcmp (W.drain Sd h3 h4) hst'.fail W.code hS hSs2 h1 h2 hSbl⟩
   have e1 := go (i := i) (e := 1856) (n := 1856) (G := fun s ↦ X18 (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m s ∨ St s) (by simp) (by simp) fun H' W hp ↦ by
     obtain ⟨hs', hst', h', L'⟩ := world H' W
@@ -328,7 +328,7 @@ theorem p05_buildProgress_first [H : Host] {rt : Runtime} {S Sw Sbuild : Nat} {t
     obtain ⟨hs', hst', h', L'⟩ := world H' W
     obtain ⟨_, _, _, _, _, _, _, hc⟩ := code_of hp W.code
     have run := to2656 (Stp := St) hc hk L' (W.library.memcpy.up hSm) (fills_of hp W.library W.bcmp (W.drain SdFill hD1 hD2) hrt W.code L' hk.lib hSp hSf hD1 hF1 hF3 hcs hSp2) h' (by rw [W.same.labels]; exact hP) hτ (s := r i2) (e := r i) (by rw [x20_same hs']; exact hX)
-    rw [BuildKept.hostSame W.same, hs'.addr] at run
+    rw [BuildKept.hostSame _ _ W.same, hs'.addr] at run
     exact run
   obtain ⟨i2, p2, q2, n2⟩ := e1
   refine ⟨i2, p2, ?_, n2⟩

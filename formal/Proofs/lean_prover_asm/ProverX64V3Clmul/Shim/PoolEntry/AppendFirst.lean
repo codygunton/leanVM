@@ -44,7 +44,7 @@ def P05AppendReturnFirst [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64
 
 end
 
-host_same AllocAbort AppendCallSite Body.AppendRetOff
+host_same AllocAbort Body.AppendRetOff
 
 private theorem bodies_apart : (AppendBodies.all fun F ↦ apart F ProverX64V3Clmul.Pool.ParallelDrain.code) = true := by heavy_decide
 
@@ -54,7 +54,7 @@ public section
 theorem p05_appendReturn_first [H : Host] {rt : Runtime} {S Sw : Nat} {tb cell : BitVec 64} {off : Nat} : P05AppendReturnFirst rt S Sw tb cell off := by
   intro hb C L Sa Sd G ht hc ho h1 h2 h3 h4 r hr hbase i m hi hm hO hs
   refine firstBack hr hbase hb bodies_apart C L hO hs fun H' W ↦ ?_
-  have hm' : @AppendCallSite H' rt Sa Sw Sd G m := by rw [AppendCallSite.hostSame W.same]; exact hm
+  have hm' : @AppendCallSite (@instLabelsOfHost H') rt Sa Sw Sd G m := by rw [W.same.labels]; exact hm
   have pl : ∀ {c}, c ∈ AppendBodies → ∃ k, @Placed H' c k := fun hc ↦ W.code _ hc
   have hbud : rt.budget ≤ S := C.1.1.1
   have e : drainFrame = 128 := rfl
@@ -72,8 +72,8 @@ theorem p05_appendReturn_first [H : Host] {rt : Runtime} {S Sw : Nat} {tb cell :
   rw [← hc, ← ho] at hd
   have run := @Body.append_whole_in H' (@AllocAbort H') _ rt Sa Sw Sd _ _ _ _ G (r i) p1 p2 p3 p4 (@DrainSpecMachine.claims H' _ _ _ _ hd) (@ProverX64V3Clmul.Runtime.GrowOneAbortFor.stop H' _ _ _ _ _ (ProverX64V3Clmul.Runtime.event_abort p5 p7 X.malloc X.realloc (by omega)))
     (MallocSpec.up X.malloc (by omega)) (ProverX64V3Clmul.Runtime.reserve_core_few p6 p7 X.malloc X.realloc (by omega) (by decide) (by decide) (by decide) (by decide)) (ht ▸ TlsGetAddrSpec.up X.tls (by omega)) X.plt (FreeSpec.up X.free (by omega)) h4 (by omega) (by rw [hi]; exact hm') (by rw [hi, hl])
-  rw [AllocAbort.hostSame W.same] at run
-  simp only [Body.AppendRetOff.hostSame W.same, hi] at run ⊢
+  rw [AllocAbort.hostSame _ _ W.same] at run
+  simp only [Body.AppendRetOff.hostSame _ _ W.same, hi] at run ⊢
   exact run
 
 end

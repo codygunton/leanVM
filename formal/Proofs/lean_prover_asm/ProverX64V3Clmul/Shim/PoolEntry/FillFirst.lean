@@ -70,7 +70,7 @@ private theorem fill_run [Host] {rt : Runtime} {S Sf Sd off : Nat} {cell tb : Bi
   have b2 : BodiesPlaced FillBodiesMore := fun c hc ↦ hb c (List.mem_append_right _ hc)
   have run := fun {Stp} hst hok ↦ ProverX64V3Clmul.Shim.PoolEntry.fillReturn_of_clause
     (ProverX64V3Clmul.Shim.PoolEntry.fillClause_of b1 hbS hd (L.memcpy.up hbS) (L.tls.up hbS) L.plt h1 h3 h4 ⟨L.memcpy, L.memmove, L.memset, hbc⟩ hk
-      ((ProverAsm.Layout.TableFill.fillClaimS_placed b1 (b2 _ (List.mem_singleton_self _)) hs.1 hs.2 kind).claimAt Stp)) σ T p wp sc a ho hst hok m h
+      ((fillClaimS_placed b1 (b2 _ (List.mem_singleton_self _)) hs.1 hs.2 kind).claimAt Stp)) σ T p wp sc a ho hst hok m h
   by_cases hO : OpsFit a.trace a.prog
   · exact (run (hO.stop fun _ ↦ False) ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩).mono fun _ h ↦ h.imp_right False.elim
   · exact (run (Stp := AtStop) inferInstance ProverAsm.Layout.TableFill.stopsOk_atStop).mono fun _ h ↦ h.imp_right (⟨·, hO⟩)
@@ -80,8 +80,8 @@ theorem p05_tableFillReturn_first [H : Host] {rt : Runtime} {S Sw Sf Sd : Nat} {
   intro hb C L h1 h2 h3 h4 hs v kind hk σ T p wp sc a _ ho r hr hbase i m hi hm hO hS
   refine firstBack hr hbase hb bodies_apart C L hO hS fun H' W ↦ ?_
   have hl : @Kraken.label! (@instLabelsOfHost H) v.fill = @Kraken.label! (@instLabelsOfHost H') v.fill := by rw [W.same.labels]
-  have run := @fill_run H' rt S Sf Sd off cell tb W.code C.1.1.1 W.library W.bcmp (W.drain Sd h1 h2) h1 h3 h4 hs v kind hk σ T p wp sc a ho m (by rw [FillCallAt.hostSame W.same]; exact hm)
-  rw [FillResult.hostSame W.same, W.same.labels] at run
+  have run := @fill_run H' rt S Sf Sd off cell tb W.code C.1.1.1 W.library W.bcmp (W.drain Sd h1 h2) h1 h3 h4 hs v kind hk σ T p wp sc a ho m (by rw [FillCallAt.hostSame _ _ W.same]; exact hm)
+  rw [FillResult.hostSame _ _ W.same, W.same.labels] at run
   rw [hi]
   exact run
 

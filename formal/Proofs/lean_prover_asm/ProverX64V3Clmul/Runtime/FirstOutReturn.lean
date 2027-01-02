@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Runtime.FirstOutLibrary
 public import ProverX64V3Clmul.Runtime.HostSame
 public import ProverX64V3Clmul.Runtime.CutHost
 public import Bridge.ProverX64V3Clmul.Code.Pool.ParallelDrain
+public meta import Bridge.ProverX64V3Clmul.Code.Pool.ParallelDrain
 public meta import ProverAsm.Runtime.X64.MaskedCall
 public meta import ProverX64V3Clmul.Runtime.BodyOff
 import ProverX64V3Clmul.Execute.ExecOnce.ExitUnmask
@@ -118,7 +119,7 @@ theorem firstBack [H : Host] {run : List (List Directive)} {rt : Runtime} {S Sw 
 theorem standHost_but [H : Host] {F : List Directive} {k kd n c : Nat} {i : Instr} {r : Nat → MachineState} {p l : Nat} (hkd : Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd) (h : Placed F k) (hi : F[c]? = some (.instr i)) (ha : Host.addrOf (k + c) = Host.addrOf (k + n))
     (hd : apart F ProverX64V3Clmul.Pool.ParallelDrain.code = true) : @Sym.PlacedBut (standHost H (· = Host.addrOf (k + n)) (Kraken.label! drainLabel) r p l) c F k := by
   have hlen : c < F.length := (List.getElem?_eq_some_iff.1 hi).1
-  have hz : 0 < Host.layout.size (k + c) := instr_size_pos (((List.isInfixAt_iff_getElem?.1 h.1 c hlen).trans (List.getElem?_eq_getElem hlen).symm).trans hi)
+  have hz : 0 < Host.layout.size (k + c) := Sym.instr_size_pos (((List.isInfixAt_iff_getElem?.1 h.1 c hlen).trans (List.getElem?_eq_getElem hlen).symm).trans hi)
   refine placedBut_masked (M := AtBad fun q ↦ q = Host.addrOf (k + n) ∨ q = Kraken.label! drainLabel) h hi (.inl ha) fun j hj hne hz' he ↦ ?_
   rcases he with he | he
   · exact hne (Nat.add_left_cancel (addr_unique hz' hz (Eq.trans he ha.symm)))

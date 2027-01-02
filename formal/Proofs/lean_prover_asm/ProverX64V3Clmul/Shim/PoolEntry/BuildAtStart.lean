@@ -16,7 +16,7 @@ namespace Frozen.P05
 open NativeRustcX64
 open ProverAsm.Statement ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove.Handoff
-open ProverAsm.Contract.Prove.EntryImage (BuildRest MemSafe proveImageAll ReadyState)
+open ProverAsm.Contract.Prove.EntryImage (BuildRest MemSafe proveImageAll)
 open ProverAsm.Contract.Prove.PlacedCode (RunCode ListPlaced)
 open ProverX64V3Clmul.DispKit ProverX64V3Clmul.Execute.ExecOnce
 
@@ -39,7 +39,7 @@ def P05BuildAtStartFirst [Host] (rt : Runtime) (Sw : Nat) (tb : BitVec 64) (off 
   ∀ k S, RunCode k → ListPlaced → RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off → LibDf rt rt.budget tb off → LibraryAnswers rt rt.budget tb → PassesNoCut k rt tb off →
     rt.budget + 124488 ≤ S → rt.budget + 51888 ≤ Sw →
   ∀ σ x pi κ (img : LeanVM.Semantics.MemoryImage κ) (steps : Array LeanVM.Prover.Step) hold a M (m : MachineData),
-    Entry rt S σ tb off x pi img steps hold a m → ProgramPowersAt σ m.dmem → BuildRest S σ tb off a m → ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) off M m.dmem → MemSafe proveImageAll σ M →
+    Entry rt S σ tb off x pi img steps hold a m → ProgramPowersAt σ m.dmem → BuildRest S σ tb off a m → ProverAsm.Contract.Prove.EntryImage.ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) off M m.dmem → MemSafe proveImageAll σ M →
     ∀ r : Nat → MachineState, Trace r → (r 0).data.fsBase = Host.tp → ∀ i, r i = ⟨m, Host.addrOf (k + 118)⟩ →
       OutCuts r (Host.addrOf (k + 1856)) (Host.addrOf (k + 2009)) (Host.addrOf (k + 2656)) (InDispatch rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off r) (BuildStopOf (OrOff (PoolOwn r rt tb off) r) rt k tb off m)
         (fun s ↦ ∃ σw, WindowAt rt S σ σw tb off a m s.data) (fun s e ↦ KsAt e.data.dmem (stateBase s.data) (keccakInputsOf a.blocks (shape a).n).toList) (fun s st ↦ RetainedCut rt S k σ M tb off x pi hold a m s.data st) i
