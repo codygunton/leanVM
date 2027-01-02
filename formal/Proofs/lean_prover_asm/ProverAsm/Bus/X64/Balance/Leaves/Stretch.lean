@@ -196,7 +196,7 @@ theorem to_filled (hp : Placed code k) (hE : AtEntry c) (hpc : st.pc = Host.addr
     have O' : Begun (Sd + 136) 2456 c.tb c.m0 st1.data st2.data := (opened_more O (by omega)).begun
     have hhu : HoleUnmapped st1.data.dmem := fun q hq ↦ b.hole q hq (hE.call.hole q hq)
     refine (site_done site_ok hp H hk0 (taskOff_entry hE) (by omega) O' (by decide) (by decide) rfl hT (roAt_entry hE) vt_region hOk U (by decide) (by decide) hhu rfl rfl
-      (vt_slot hE) (by rw [show reg st2.data site.tk = reg st1.data .r12 from O.r12]; exact hA1.r12.symm) hd hN (claimNull_ok hex) hbud hpc2 O.rsp O.df).bind fun st3 h3 ↦ h3.elim (fun h ↦ .done _ (.inl h)) fun ⟨σ2, l2, p1, p2, p3, p4, D⟩ ↦
+      (vt_slot hE) (by rw [show site.tkVal st2.data _ = reg st1.data .r12 from O.r12]; exact hA1.r12.symm) hd hN (claimNull_ok hex) hbud hpc2 O.rsp O.df).bind fun st3 h3 ↦ h3.elim (fun h ↦ .done _ (.inl h)) fun ⟨σ2, l2, p1, p2, p3, p4, D⟩ ↦
         fin (Sr := Sd + 136) (by omega) ⟨p1, O', D, p2, ?_, p3⟩
     exact (p4 (.r14, .kept) (by simp [site])).trans O.r14
 
