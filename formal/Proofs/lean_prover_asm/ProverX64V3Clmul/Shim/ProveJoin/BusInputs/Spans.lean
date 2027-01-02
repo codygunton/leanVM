@@ -216,9 +216,9 @@ theorem Made.spans (hpl : Placed peCode k) (F : Libs rt S Sr) (E : Ends s0 k R) 
   refine go H hpl N.kept okSpA [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, gotAddr "malloc"] 0 rfl rfl hpc (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact got_seen H N.kept (by decide)) (List.pairwise_singleton _ _) (.inl rfl) N.reach trivial ⟨got_word H N.kept (by decide), trivial⟩ rfl ⟨rfl, trivial⟩ trivial trivial ⟨rfl, trivial⟩ rfl ⟨fun st1 G k1 ↦ ?_, trivial⟩
   obtain ⟨N1, O1⟩ := N.walk H G k1 rfl rfl
   have M1 := M.keep H [] (ws' := vecs1344 q0 q1 q2) N1 (fun _ h ↦ h) O1 (G.frame.mono rfl) (fun _ h ↦ h) rfl
-  refine N1.malloc H (n := 96) F.malloc hSr G.pc.1 (congrArg BitVec.toNat G.regs.1) (by omega) (fun st2 hz A2 σ2 K2 ↦ ?_) fun st2 σ2 own2 hz hal N2 A2 O2 ↦ ?_
+  refine N1.malloc H (n := 96) F.malloc hSr G.pc.1 (congrArg BitVec.toNat G.regs.1) (by omega) (fun st2 hz why A2 σ2 K2 ↦ ?_) fun st2 σ2 own2 hz hal N2 A2 O2 ↦ ?_
   · refine go H hpl K2 okSpN [reg st2.data .rax] 0 rfl rfl (A2.pc.trans G.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) (s0 := st2) (.refl _) ⟨rfl, trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl
-      ⟨fun st3 G3 _ ↦ E.refused (c := ("malloc", 4570)) (by simp) A2 G.pc.2 hz G3.reach (.inl ⟨G3.pc.1, by rw [G3.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0)⟩), fun st3 G3 _ ↦ absurd ((isZ_iff G3.conds.1).mpr hz) (by decide), trivial⟩
+      ⟨fun st3 G3 _ ↦ E.refused (c := ("malloc", 4570)) (by simp) A2 G.pc.2 hz G3.reach (.inl ⟨G3.pc.1, by rw [G3.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0), why⟩), fun st3 G3 _ ↦ absurd ((isZ_iff G3.conds.1).mpr hz) (by decide), trivial⟩
   have M2 := M1.keep H [] (ws' := vecs1344 q0 q1 q2) N2 (fun _ h ↦ List.mem_cons_of_mem _ h) O2 (A2.frame.mono rfl) (fun _ h ↦ h) rfl
   refine go H hpl N2.kept okSpN [reg st2.data .rax] 0 rfl rfl (A2.pc.trans G.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) N2.reach ⟨rfl, trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl
     ⟨fun st3 G3 _ ↦ absurd ((isZ_iff G3.conds.1).mp rfl) hz, fun st3 G3 k3 ↦ ?_, trivial⟩

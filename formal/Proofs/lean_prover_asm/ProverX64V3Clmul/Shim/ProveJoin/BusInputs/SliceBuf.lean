@@ -81,7 +81,7 @@ theorem Made.slices (hpl : Placed peCode k) (F : Libs rt S Sr) (E : Ends s0 k R)
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at h
     have hf : FrSame m0 [(144, 152), (1264, 1336)] st.data.dmem st1.data.dmem := G.frame.mono rfl
     rcases h with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> exact hf.word rfl (by omega) h0
-  refine N1.malloc H (n := 3360) F.malloc hSr G.pc.1 (congrArg BitVec.toNat a2) (by omega) (fun st2 hz2 A2 σ2 K2 ↦ ?_) fun st2 σ2 own2 hz2 hal N2 A2 O2 ↦ ?_
+  refine N1.malloc H (n := 3360) F.malloc hSr G.pc.1 (congrArg BitVec.toNat a2) (by omega) (fun st2 hz2 why A2 σ2 K2 ↦ ?_) fun st2 σ2 own2 hz2 hal N2 A2 O2 ↦ ?_
   all_goals
     have s1 := (A2.regs .rbx rfl).trans a1
     have s2 := (A2.regs .r12 rfl).trans a3
@@ -90,7 +90,7 @@ theorem Made.slices (hpl : Placed peCode k) (F : Libs rt S Sr) (E : Ends s0 k R)
     have t1 := A2.frame.word (o := 1832) (n := 8) rfl (by omega) (f1 (o := 1832) (v := q.toNat) (by simp))
     have t2 := word_ofNat (A2.frame.word (o := 1840) (n := 8) rfl (by omega) (f1 (o := 1840) (v := len) (by simp)))
   · refine go H hpl K2 okSlN [reg st2.data .rax, pl, q, BitVec.ofNat 64 len, 0, 0, 0, 0, 0, 0, 0, 0, BitVec.ofNat 64 qk, BitVec.ofNat 64 tau] 0 rfl rfl (A2.pc.trans G.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) (s0 := st2) (.refl _) ⟨rfl, s1, s2, s3, s4, trivial⟩ ⟨t1, t2, trivial⟩ rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl
-      ⟨fun st3 G3 _ ↦ E.refused (c := ("malloc", 4599)) (by simp) A2 G.pc.2 hz2 G3.reach (.inl ⟨G3.pc.1, by rw [G3.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0)⟩), fun st3 G3 _ ↦ absurd ((isZ_iff G3.conds.1).mpr hz2) (by decide), trivial⟩
+      ⟨fun st3 G3 _ ↦ E.refused (c := ("malloc", 4599)) (by simp) A2 G.pc.2 hz2 G3.reach (.inl ⟨G3.pc.1, by rw [G3.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0), why⟩), fun st3 G3 _ ↦ absurd ((isZ_iff G3.conds.1).mpr hz2) (by decide), trivial⟩
   generalize hq : reg st2.data .rax = sl at *
   refine go H hpl N2.kept okSlN [sl, pl, q, BitVec.ofNat 64 len, 0, 0, 0, 0, 0, 0, 0, 0, BitVec.ofNat 64 qk, BitVec.ofNat 64 tau] 0 rfl rfl (A2.pc.trans G.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) N2.reach ⟨hq, s1, s2, s3, s4, trivial⟩ ⟨t1, t2, trivial⟩ rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl
     ⟨fun st3 G3 _ ↦ absurd ((isZ_iff G3.conds.1).mp rfl) hz2, fun st3 G3 k3 ↦ ?_, trivial⟩

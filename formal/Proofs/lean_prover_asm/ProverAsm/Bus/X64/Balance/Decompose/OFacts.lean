@@ -53,7 +53,8 @@ def SelQ (s b n : Nat) (acc : List E × E × List E → List ColumnClaim → Arr
 def HiQ (s b : Nat) (r : List E × E × List E) (g : Nat → BitVec 64) : Prop := ∀ l < 3, g (105 + l) = lw (eqHi a r s b) l
 
 /-- **After the allocation of the selector's bits** (`cA s`): refused (ghost 100 zero), or the buffer among the written blocks. -/
-def PA (s b : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop := g 100 = 0 ∨ PSide rt S σ0 m0 a o s (oW a s b) (OwQ m0 a s b (acc0 a s b)) g d
+def PA (s b : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  (g 100 = 0 ∧ Host.refuses) ∨ g 100 ≠ 0 ∧ PSide rt S σ0 m0 a o s (oW a s b) (OwQ m0 a s b (acc0 a s b)) g d
 
 /-- **The selector's first `n` bits written.** -/
 def PSel (s b n : Nat) : (Nat → BitVec 64) → MachineData → Prop := PSide rt S σ0 m0 a o s (oW a s b) (SelQ m0 a s b n (acc0 a s b))

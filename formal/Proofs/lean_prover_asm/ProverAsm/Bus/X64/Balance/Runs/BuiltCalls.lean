@@ -98,9 +98,8 @@ theorem Body.memcpyTo {o : Nat} {x y : BitVec 64 × Nat} (hcpy : MemcpySpec c.rt
 /-- The address is in one of the ranges `L` of the frame. -/
 @[expose] def InFr (c : Call) (L : List (Nat × Nat)) (q : BitVec 64) : Prop := ∃ r ∈ L, InRange (bf c.m0 r.1) (r.2 - r.1) q
 
-omit [Host] in
 /-- **The body after a call** that writes the ranges `L` of the frame and has the buffer `tb'` of a `Vec` in the place of `tb`. -/
-theorem Body.swapVec [Kraken.Labels] {size : Nat} {tb tb' : BitVec 64 × Nat} {L : List (Nat × Nat)} (hE : AtEntry c) (hb : Body c σ' lines (vb size tb ++ R') 8 m) (hS : Sr + 2464 ≤ c.S) (hL : ∀ r ∈ L, r.1 < r.2 ∧ r.2 ≤ 2408)
+theorem Body.swapVec {size : Nat} {tb tb' : BitVec 64 × Nat} {L : List (Nat × Nat)} (hE : AtEntry c) (hb : Body c σ' lines (vb size tb ++ R') 8 m) (hS : Sr + 2464 ≤ c.S) (hL : ∀ r ∈ L, r.1 < r.2 ∧ r.2 ≤ 2408)
     (hr : RtPostRel c.rt Sr σ' σ'' (fun q ↦ InFr c L q ∨ InRegions (vb size tb) q) (InRegions (vb size tb)) m m') (hh : HoleKept m m') (hdf : m'.df = false) (hl : σ''.live.Perm (vb size tb' ++ (vb size tb).foldl List.erase σ'.live))
     (hmv : ProverAsm.Statement.TranscriptTier.Moved Sr σ' σ'' m m' (vb size tb) (vb size tb')) (hno : ∀ q, InFr c L q → ¬ σ''.own q) (hsp : rspOf m' = rspOf m + 8#64) :
     Body c σ'' lines (vb size tb' ++ R') 0 m' ∧ Stay c L ((balancePs c.m0, 288) :: R') m m' := by

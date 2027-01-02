@@ -275,13 +275,13 @@ public theorem used_lin (F : Callees X Sm Sr) (C : GroupsDone X σ' v e gv rv gs
   have hpc2 : st2.pc = Host.addrOf (X.k + 287) := a2.pc.trans hl.2.2.2
   have q := fun {r x} (hc : calleeSaved r = true) (h : reg st1.data r = x) ↦ (a2.regs r hc).trans h
   have P2 := fun {tmp} (k : KeptC X.c (depth X.c.m0) σ2 X.lines (X.own (tmp ++ grpBlocks v e gv rv)) st2.data) ↦ P.step (tmp' := tmp) G s2 k (parts_sub (tmp := [])) a2.reach
-  rcases hown with ⟨h0, rfl⟩ | ⟨h0, hal, rfl⟩
+  rcases hown with ⟨h0, rfl, why⟩ | ⟨h0, hal, rfl⟩
   · refine form_walk (A := usedGotT) (vs := [0, BitVec.ofNat 64 (linOf X.t.coeffs).length, gv.ptr, BitVec.ofNat 64 gs.length, 0, v.ptr]) (rs := []) (bs := []) G k2 b2 wUsedGot rfl trivial trivial hpc2 rfl ⟨q rfl r2, q rfl r3, q rfl r4, h0, trivial⟩ ⟨frame_in G.H rfl (.of (P2 (tmp := []) k2).lin.ptr rfl), trivial⟩ trivial
       trivial (fun _ h ↦ by cases h) rfl rfl ⟨rfl, trivial, trivial, trivial, trivial, trivial⟩ (Reaches.refl _)
       ⟨⟨0, [], depth X.c.m0 + 8, by omega, .inl ⟨by decide +kernel, fun st3 hl3 hr3 k3 s3 ↦ ?_⟩⟩, ⟨8, [], depth X.c.m0, by omega, .inl ⟨by decide +kernel, fun st3 hl3 hr3 k3 s3 ↦ ?_⟩⟩, ⟨8, [], depth X.c.m0, by omega, .inl ⟨by decide +kernel, fun st3 hl3 hr3 k3 s3 ↦ ?_⟩⟩,
         ⟨8, [], depth X.c.m0, by omega, .inl ⟨by decide +kernel, fun st3 hl3 hr3 k3 s3 ↦ ?_⟩⟩, ⟨8, [], depth X.c.m0, by omega, .inl ⟨by decide +kernel, fun st3 hl3 hr3 k3 s3 ↦ ?_⟩⟩, trivial⟩
     · obtain ⟨q1, -⟩ := leaf_regs hl3 (l := [(.rdi, .lit 8)]) (by decide +kernel)
-      have hx : RefusedExit st3 := refused_raw hl3.2.2.1 (by rw [show reg st3.data .rdi = 8#64 from q1]; decide)
+      have hx : RefusedExit st3 := refused_raw hl3.2.2.1 (by rw [show reg st3.data .rdi = 8#64 from q1]; decide) why
       exact .done _ (.inr (refused_of (form_sites _ (.tail _ (.head _))) rfl hx (hl.2.2.2 ▸ a2.answered (· = 0) h0 st3 hr3)))
     · have c := hl3.2.1.2.1
       ev at c

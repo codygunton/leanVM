@@ -117,7 +117,7 @@ theorem cJa_copy (h : BalanceInputs rt S σ0 a m0) (hSm : Sm + fsz ≤ S) (hcpy 
   have hrsp1 := call_rsp hA h0 hm hrsp
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hw : writesWithin lf.S [(0, 0, fsz)] = true := by unfold writesWithin; rw [hws]; decide
-  have hP0 := hA.p.resolve_left h147
+  have hP0 := (hA.p.resolve_left fun h => h147 h.1).2
   have hP1 : PSideG rt S σ0 m0 a o s (fun r => jobsRun a r s j) claimsW jpW (sentJ a s j) (JaF m0 a s j) g st1.data :=
     PSideG.leaf (C := claimsW) (W := jpW) (Q := JaF m0 a s j) h hS (s := s) (by omega)
       (fun _ _ _ _ _ _ hnw hk hq => JaF.frame hnw hk hq) hA hP0 h0 hm hw

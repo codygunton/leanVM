@@ -251,7 +251,7 @@ theorem PSideG.same {s : Nat} {R : List E × E × List E → Script (List (Array
   simp only at hm hdf
   subst hm hdf
   exact ⟨h1, h2, h3, σ, hrt, h4.same rfl, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
-    h11, h12, h13, hQ _ _ _ _ ⟨r0, z0, st0, df, dm⟩ _ rfl hq⟩
+    h11, h12, h13, hQ _ _ _ _ ⟨r0, z0, st0, df, dm, fb0⟩ _ rfl hq⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PDec` reads nothing else. -/
 theorem PDec.same {s : Nat} {g : Nat → BitVec 64} {d d' : MachineData} (h : PDec rt S σ0 m0 a o s g d)

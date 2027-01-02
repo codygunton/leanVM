@@ -69,9 +69,9 @@ theorem first_a (hpl : Placed peCode k) (F : Libs rt S Sr) (E : Ends s0 k R) (N 
   obtain ⟨N1, -⟩ := N.walk H G1 k1 rfl rfl
   obtain ⟨a1, a2, a3, -⟩ := G1.regs
   obtain ⟨x1, x2, -⟩ := G1.words
-  refine N1.malloc H (n := 48) F.malloc hSr G1.pc.1 (congrArg BitVec.toNat a3) (by omega) (fun st2 hz A2 σ2 K2 ↦ ?_) fun st2 σ2 own2 hz hal N2 A2 _ ↦ ?_
+  refine N1.malloc H (n := 48) F.malloc hSr G1.pc.1 (congrArg BitVec.toNat a3) (by omega) (fun st2 hz why A2 σ2 K2 ↦ ?_) fun st2 σ2 own2 hz hal N2 A2 _ ↦ ?_
   · refine go H hpl K2 okNul1 [reg st2.data .rbp, reg st2.data .rax] 0 rfl rfl (A2.pc.trans G1.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) (s0 := st2) (.refl _) ⟨rfl, (A2.regs .rbx rfl).trans a1, rfl, trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl
-      ⟨fun st3 G3 _ ↦ E.refused (c := ("malloc", 3756)) (by simp) A2 G1.pc.2 hz G3.reach (.inr G3.pc.1), fun st3 G3 _ ↦ ?_, trivial⟩
+      ⟨fun st3 G3 _ ↦ E.refused (c := ("malloc", 3756)) (by simp) A2 G1.pc.2 hz G3.reach (.inr ⟨G3.pc.1, why⟩), fun st3 G3 _ ↦ ?_, trivial⟩
     exact absurd ((isZ_iff G3.conds.1).mpr hz) (by decide)
   refine go H hpl N2.kept okNul1 [reg st2.data .rbp, reg st2.data .rax] 0 rfl rfl (A2.pc.trans G1.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) N2.reach ⟨rfl, (A2.regs .rbx rfl).trans a1, rfl, trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl
     ⟨fun st3 G3 _ ↦ absurd ((isZ_iff G3.conds.1).mp rfl) hz, fun st3 G3 k3 ↦ ?_, trivial⟩
@@ -106,9 +106,9 @@ theorem first_b (hpl : Placed peCode k) (F : Libs rt S Sr) (E : Ends s0 k R) {ow
   have f4 : FrSame m0 [(1264, 1288)] st3.data.dmem st4.data.dmem := G4.frame.mono rfl
   obtain ⟨c1, c2, c3, -⟩ := G4.regs
   obtain ⟨y1, y2, y3, y4, -, y5, -, y6, -⟩ := G4.words
-  refine N4.malloc H (n := 48) F.malloc hSr G4.pc.1 (congrArg BitVec.toNat c2) (by omega) (fun st5 hz5 A5 σ5 K5 ↦ ?_) fun st5 σ5 own5 hz5 hal5 N5 A5 O5 ↦ ?_
+  refine N4.malloc H (n := 48) F.malloc hSr G4.pc.1 (congrArg BitVec.toNat c2) (by omega) (fun st5 hz5 why A5 σ5 K5 ↦ ?_) fun st5 σ5 own5 hz5 hal5 N5 A5 O5 ↦ ?_
   · refine go H hpl K5 okNul2 [0, reg st5.data .rax, reg st5.data .r13] 0 rfl rfl (A5.pc.trans G4.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) (s0 := st5) (.refl _) ⟨rfl, (A5.regs .rbx rfl).trans c1, rfl, trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl
-      ⟨fun st6 G6 _ ↦ E.refused (c := ("malloc", 3769)) (by simp) A5 G4.pc.2 hz5 G6.reach (.inl ⟨G6.pc.1, by rw [G6.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0)⟩), fun st6 G6 _ ↦ ?_, trivial⟩
+      ⟨fun st6 G6 _ ↦ E.refused (c := ("malloc", 3769)) (by simp) A5 G4.pc.2 hz5 G6.reach (.inl ⟨G6.pc.1, by rw [G6.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0), why⟩), fun st6 G6 _ ↦ ?_, trivial⟩
     exact absurd ((isZ_iff G6.conds.1).mpr hz5) (by decide)
   have c3' : reg st5.data .r13 = p1 := (A5.regs .r13 rfl).trans (c3.trans (by exact ((ptr_eval (p := p1) _ 1 0 rfl).trans (BitVec.add_zero _))))
   refine go H hpl N5.kept okNul2 [0, reg st5.data .rax, p1] 0 rfl rfl (A5.pc.trans G4.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) N5.reach ⟨c3', (A5.regs .rbx rfl).trans c1, rfl, trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl

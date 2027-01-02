@@ -73,14 +73,14 @@ def xeq : Nat → Sym → Sym → Bool
   | n + 1, s, t => (symd (teq (xeq n)) (ats s (ats t [])) []).isEmpty
 
 /-- The sum of a list. -/
-def xsum (env : Env) [Kraken.Labels] (l : List Sym) : BitVec 64 := l.foldr (fun s x ↦ s.eval env ^^^ x) 0#64
+def xsum (env : Env) [Host] (l : List Sym) : BitVec 64 := l.foldr (fun s x ↦ s.eval env ^^^ x) 0#64
 
 end
 
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {eq : Sym → Sym → Bool}
+variable [Host] {env : Env} {eq : Sym → Sym → Bool}
 
 /-- The word from its halves. -/
 theorem halves_eval (x : Sym) : (Sym.bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x (.lit 32)) (.lit 32))).eval env = x.eval env := by
@@ -293,7 +293,7 @@ end
 
 public section
 
-theorem twoX_of [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {n : Nat} {r : RegMm} {a b : Sym} (h : twoX n S r a b = true) : V2 m r (a.eval env) (b.eval env) := fun j hj ↦ by
+theorem twoX_of [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {n : Nat} {r : RegMm} {a b : Sym} (h : twoX n S r a b = true) : V2 m r (a.eval env) (b.eval env) := fun j hj ↦ by
   unfold twoX at h
   split at h
   · rename_i ls hl
@@ -310,14 +310,14 @@ theorem twoX_of [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm :
       · cases h3
   · cases h
 
-theorem regX_of [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {n : Nat} {r : Reg64} {a : Sym} (h : regX n S r a = true) : reg m r = a.eval env := by
+theorem regX_of [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {n : Nat} {r : Reg64} {a : Sym} (h : regX n S r a = true) : reg m r = a.eval env := by
   unfold regX at h
   split at h
   · rename_i s hs
     exact (hm.regs r s hs).trans (xeq_eval _ _ _ h)
   · cases h
 
-theorem V2.vecOk [Kraken.Labels] {env : Env} {a b : Sym} {m : MachineData} {r : RegMm} {x y : BitVec 64} (h : V2 m r x y) (ha : a.eval env = x) (hb : b.eval env = y) : VecOk env [a, b] (m.zmms.get512 r) := fun j hj ↦ by
+theorem V2.vecOk [Host] {env : Env} {a b : Sym} {m : MachineData} {r : RegMm} {x y : BitVec 64} (h : V2 m r x y) (ha : a.eval env = x) (hb : b.eval env = y) : VecOk env [a, b] (m.zmms.get512 r) := fun j hj ↦ by
   rw [h j hj]
   match j with
   | 0 => exact ha.symm

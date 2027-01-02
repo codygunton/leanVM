@@ -301,7 +301,7 @@ theorem sel_alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral
   have hab := bCut_ab h hS (B := cA s) (extra := []) (al := []) (g' := g') (k := k) (d := st2.data) rfl rfl rfl ((gn' 17 (by decide)).trans ((gne 17 (by decide)).trans (base17 hA))) h140 (fun _ hq => nomatch hq)
   refine ⟨hcall, fun q hq => by simp [cbSa] at hq, fresh2_none (by show ((cD s).rs ++ [(140, 16)]).length ≤ 8; rw [List.length_append, show (cD s).rs = c0.rs from rfl, c0_rs]; decide), hab.1, hab.2, ?_, g100⟩
   by_cases hz0 : reg st2.data .rax = 0
-  · exact .inl (g100.trans hz0)
+  · exact .inl ⟨g100.trans hz0, (hres.resolve_right fun h => h.1 hz0).2.2⟩
   rcases hres with ⟨hz', -⟩ | ⟨-, hhd, -, hlive⟩
   · exact absurd hz' hz0
   rw [hrdi] at hhd hlive
@@ -311,10 +311,10 @@ theorem sel_alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, L1, -, -, -, hB1, -⟩ := id hPI
   have hsrc0 := (hhd.2.2 0 hpos).1
   rw [BitVec.add_zero] at hsrc0
-  refine .inr (PSideG.call h hSr (by omega) hPI hin1 hag1 hdf2 hrsp1 hpost hh (X := []) (W' := oW a s b) (C' := claimsW)
+  refine .inr ⟨by rw [g100]; exact hz0, PSideG.call h hSr (by omega) hPI hin1 hag1 hdf2 hrsp1 hpost hh (X := []) (W' := oW a s b) (C' := claimsW)
     (fun _ hx => nomatch hx) (fun _ hq => hq.elim) (fun _ hq => hq.elim)
     (fun x hx _ => by rw [hlive]; exact List.mem_cons_of_mem _ hx) (fun x hx => ?_) ?_ ?_ (fun i hi _ _ _ => gn' i (by omega)) ?_
-    (fun cs L hB hLk hC hE => hE.stay hB hLk (fun _ _ => not_inBlk_nil) hC (fun _ _ => gn' _ (by omega)) (gn' 35 (by decide))) ?_)
+    (fun cs L hB hLk hC hE => hE.stay hB hLk (fun _ _ => not_inBlk_nil) hC (fun _ _ => gn' _ (by omega)) (gn' 35 (by decide))) ?_⟩
   · rw [hlive] at hx
     rcases List.mem_cons.mp hx with rfl | hx
     · exact .inr fun i hi => (hhd.2.2 i hi).1.imp_right fun hc => hc.imp_right False.elim
@@ -354,7 +354,7 @@ theorem cA_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
       rw [← he]; show _ = !(SBool.eval _ _); rw [test0_eval]; rfl
     refine At2.walkReach hp hA hw ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc', hpc⟩ _ => .done _ (.inl ?_), fun st' ⟨hm, hc', hpc⟩ hr1 => ?_, trivial⟩
     · have hne : g 100 ≠ 0 := by simpa using hz hc'.1
-      have hP := hA.p.resolve_left hne
+      have hP := (hA.p.resolve_left fun h => hne h.1).2
       have hws := leafOk_edge_ws cS
       have hw : writesWithin S0 limO = true := by unfold writesWithin; rw [hws]; decide
       have gne : ∀ j, j ≠ 102 → gOf [(102, selN)] ((cA s).envAt k g st.data) j = g j := fun j hj => gOf_ne (by simpa using hj)
@@ -379,7 +379,7 @@ theorem cA_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
         have ht' : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7 := by omega
         refine Eq.trans ?_ hk
         rcases ht' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-      exact (refused_at hp hA wStop5357 (.inr ⟨wStop5357_rdi, h8⟩) rfl hm hrsp hpc).mono fun _ h => .inr ⟨h.1, hr1.trans h.2, h0⟩
+      exact (refused_at hp hA wStop5357 (.inr ⟨wStop5357_rdi, h8⟩) rfl hm hrsp hpc (hA.p.resolve_right fun h => h.1 h0).2).mono fun _ h => .inr ⟨h.1, hr1.trans h.2, h0⟩
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · exact go w_cA0 w_cA0_ok
   · exact go w_cA1 w_cA1_ok

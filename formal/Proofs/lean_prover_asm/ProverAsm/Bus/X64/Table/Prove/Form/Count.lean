@@ -302,7 +302,7 @@ public theorem count_part (F : Callees X Sm Sr) (C : TurnCut X σ' v e gv rv gs 
   obtain ⟨r1, r2, r3, d1, d2, -⟩ := leaf_regs hl (l := [(.r15, .var 21), (.rbx, .var 22), (.r12, .var 23), (.rdi, .bin .mul .W64 (.var 22) (.lit 8)), (.rsi, .lit 1)]) (by decide +kernel)
   ev at r1 r2 r3 d1 d2
   rw [← BitVec.ofNat_mul] at d1
-  refine calloc_step G.H F.calloc F.libc k1 hl.2.2.1 (n := 8 * X.n) (by rw [d1, d2, ofNat_word (by omega)]; show X.n * 8 * 1 = _; omega) (by omega) hr1 (fun st2 σ2 hax k2 a2 ↦ ?_) fun st2 σ2 hax hal hz k2 a2 ↦ ?_
+  refine calloc_step G.H F.calloc F.libc k1 hl.2.2.1 (n := 8 * X.n) (by rw [d1, d2, ofNat_word (by omega)]; show X.n * 8 * 1 = _; omega) (by omega) hr1 (fun st2 σ2 hax why k2 a2 ↦ ?_) fun st2 σ2 hax hal hz k2 a2 ↦ ?_
   all_goals
     have s2 := s1.trans (Stay.after a2) fun _ h ↦ h
     have z1 := (a2.regs .r15 rfl).trans r1
@@ -313,7 +313,7 @@ public theorem count_part (F : Callees X Sm Sr) (C : TurnCut X σ' v e gv rv gs 
       ⟨z1, z2, z3, rfl, trivial⟩ ⟨frame_in G.H rfl (.of hE rfl), trivial⟩ trivial trivial (fun _ h ↦ by cases h) rfl rfl ⟨rfl, trivial, trivial⟩ (Reaches.refl _)
       ⟨⟨0, [(192, 200)], depth X.c.m0 + 8, by omega, .inl ⟨by decide +kernel, fun st3 hl3 hr3 k3 s3 ↦ ?_⟩⟩, ⟨8, [(192, 200), (224, 232)], depth X.c.m0, by omega, .inl ⟨by decide +kernel, fun st3 hl3 hr3 k3 s3 ↦ ?_⟩⟩, trivial⟩
     · obtain ⟨q1, -⟩ := leaf_regs hl3 (l := [(.rdi, .lit 8)]) (by decide +kernel)
-      have hx : RefusedExit st3 := refused_raw hl3.2.2.1 (by rw [show reg st3.data .rdi = 8#64 from q1]; decide)
+      have hx : RefusedExit st3 := refused_raw hl3.2.2.1 (by rw [show reg st3.data .rdi = 8#64 from q1]; decide) why
       exact .done _ (.inr (refused_of (form_sites (382, "calloc@GOTPCREL") (by decide)) rfl hx (hl.2.2.2 ▸ a2.answered (· = 0) hax st3 hr3)))
     · obtain ⟨c1, -⟩ := hl3.2.1
       ev at c1

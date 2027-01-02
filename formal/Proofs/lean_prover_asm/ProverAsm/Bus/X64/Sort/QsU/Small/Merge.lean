@@ -297,23 +297,20 @@ theorem elems_one {d : DataMem} {a : BitVec 64} {x : Nat} (h : UsizeAt d a x) : 
     obtain rfl : j = 0 := by simp at hj; omega
     simpa [off] using h
 
-omit [Host] in
 /-- A word a leaf stored at byte `0` of region `r`: its value's. -/
-theorem stored [Kraken.Labels] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r : Nat} {b : BitVec 64}
+theorem stored {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r : Nat} {b : BitVec 64}
     (hr : E.regions[r]? = some (b, 8)) {v : Sym} (hf : stW Sy r v = true) {x : Nat} (hx : v.eval E = BitVec.ofNat 64 x)
     (hx64 : x < 2 ^ 64) : UsizeAt d.dmem b x := by
   have := usize_write hm.mem hr (o := 0) (by decide) (stW_spec hf)
   rwa [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx64, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
-omit [Host] in
 /-- A word through a region at an element. -/
-theorem ld [Kraken.Labels] {E : Env} {r : Nat} {b : BitVec 64} {n x : Nat} (hb : E.regions[r]? = some (b, n))
+theorem ld {E : Env} {r : Nat} {b : BitVec 64} {n x : Nat} (hb : E.regions[r]? = some (b, n))
     (h : UsizeAt E.mem0 b x) : E.load r 0 8 = BitVec.ofNat 64 x :=
   Coarsen.load_usize hb (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact h)
 
-omit [Host] in
 /-- A byte none of `lim`'s ranges covers. -/
-theorem not_inLim [Kraken.Labels] {E : Env} {lim : List (Nat × Nat × Nat)} {a : BitVec 64}
+theorem not_inLim {E : Env} {lim : List (Nat × Nat × Nat)} {a : BitVec 64}
     (h : ∀ q ∈ lim, ∀ b n, E.regions[q.1]? = some (b, n) → a.toNat < b.toNat + q.2.1 ∨ b.toNat + q.2.2 ≤ a.toNat) :
     ¬InLim E lim a := fun ⟨q, hq, b, n, hb, h1, h2⟩ => by rcases h q hq b n hb with h | h <;> omega
 

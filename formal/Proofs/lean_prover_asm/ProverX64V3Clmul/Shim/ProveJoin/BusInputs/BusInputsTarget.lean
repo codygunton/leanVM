@@ -66,12 +66,12 @@ def BusInputsReached [Host] : Prop :=
     ∃ W z ps σ' T' pool' wp' sc' own a q stack bufs zb, BusCall cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx W z ps σ' T' pool' wp' sc' own a q stack bufs zb st
 
 theorem BusInputsReached_holds [Host] : BusInputsReached := by
-  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hM L E B hw hh X σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i hr hi
-  obtain ⟨j, hj, h | h⟩ := fromCommit C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hM L E B hw hh X σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i hr hi
+  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hM L E B hw hh X σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i hr hbase hi
+  obtain ⟨j, hj, h | h⟩ := fromCommit C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hM L E B hw hh X σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i hr hbase hi
   swap
   · exact ⟨j, hj, .inr h⟩
   obtain ⟨j', hj', h | h⟩ := commitToBus cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx r i
-    ⟨Block, C, Rel, b, Hm, Sw, So, σ0, program, bl, m, e, ks, ⟨rfl, rfl⟩, K, hl, hM, L, ⟨_, _, _, _, _, E⟩, B, hw, hh, X, A, hr, hi⟩ j hj h
+    ⟨Block, C, Rel, b, Hm, Sw, So, σ0, program, bl, m, e, ks, ⟨rfl, rfl⟩, K, hl, hM, L, ⟨_, _, _, _, _, E⟩, B, hw, hh, X, A, hr, hbase, hi⟩ j hj h
   · exact ⟨j', hj.trans hj', .inl h⟩
   obtain ⟨_, _, kR, _, _, _, _, _, _, _, _, hcb, -⟩ := K.build
   have hC := ProverAsm.Commit.X64.Keep.CommitCode.of_placed K.commit

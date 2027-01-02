@@ -122,14 +122,14 @@ theorem Srcs.start (hpl : Placed peCode k) (F : Libs rt S Sr) (E : Ends s0 k R) 
     · exact f1.word rfl (by omega) (V (72, 59) (by simp))
     · exact f1.word rfl (by omega) (V (88, 59) (by simp))
     · exact f1.word rfl (by omega) (V (136, 49) (by simp))
-  refine N1.malloc H (n := 2672) F.malloc hSr G.pc.1 (congrArg BitVec.toNat a3) (by omega) (fun st2 hz A2 σ2 K2 ↦ ?_) fun st2 σ2 own2 hz hal N2 A2 O2 ↦ ?_
+  refine N1.malloc H (n := 2672) F.malloc hSr G.pc.1 (congrArg BitVec.toNat a3) (by omega) (fun st2 hz why A2 σ2 K2 ↦ ?_) fun st2 σ2 own2 hz hal N2 A2 O2 ↦ ?_
   · have V2 := V1.keep (L := []) (A2.frame.mono rfl) rfl
     refine go H hpl K2 okCpy1 [vP.cap, vP.ptr, vQ.cap, vQ.ptr, vC.cap, vC.ptr, reg st2.data .rax, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, gotAddr "memcpy"] 0 rfl rfl (A2.pc.trans G.pc.2) (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact got_seen H K2 (by decide)) (List.pairwise_singleton _ _) (.inl rfl) (s0 := st2) (.refl _)
       ⟨(A2.regs .rbp rfl).trans a2, (A2.regs .rbx rfl).trans a1, (A2.regs .r12 rfl).trans a4, (A2.regs .r15 rfl).trans a5, rfl, trivial⟩
       ⟨V2 (160, vP.cap.toNat) (by simp), V2 (96, vP.ptr.toNat) (by simp), V2 (112, vQ.cap.toNat) (by simp), V2 (104, vQ.ptr.toNat) (by simp), V2 (192, vC.cap.toNat) (by simp), V2 (120, vC.ptr.toNat) (by simp), V2 (144, 59) (by simp), got_word H K2 (by decide), trivial⟩ rfl ⟨rfl, trivial⟩ trivial trivial ⟨rfl, trivial, trivial⟩ rfl
       ⟨fun st3 G3 _ ↦ absurd hz ((nz_iff G3.conds.1).mp rfl), fun st3 G3 k3 ↦ ?_, trivial⟩
     refine go H hpl k3 okErr [] 0 rfl rfl G3.pc (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) G3.reach ⟨G3.regs.1, trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial⟩ rfl
-      ⟨fun st4 G4 _ ↦ E.refused (c := ("malloc", 4271)) (by simp) A2 G.pc.2 hz G4.reach (.inl ⟨G4.pc.1, by rw [G4.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0)⟩), trivial⟩
+      ⟨fun st4 G4 _ ↦ E.refused (c := ("malloc", 4271)) (by simp) A2 G.pc.2 hz G4.reach (.inl ⟨G4.pc.1, by rw [G4.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0), why⟩), trivial⟩
   have O : ∀ v, lb v ∈ [lb vP, lb vQ, lb vC] → OwnSame [lb v] st.data.dmem st2.data.dmem := fun v hv b hb q hq ↦ by
     rw [List.mem_singleton.mp hb] at hq
     exact (O2 _ (List.mem_append_left _ hv) q hq).trans (O1 _ (List.mem_append_left _ hv) q hq)

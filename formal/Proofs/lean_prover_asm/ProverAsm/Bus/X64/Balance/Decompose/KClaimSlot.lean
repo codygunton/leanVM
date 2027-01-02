@@ -291,7 +291,7 @@ theorem refused_at (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 �
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel (widen a σ0).own)) {d d' : Nat} {S0 : SState} (hw : run code jumpTargets [] d (init [fsz + 72] [(.rsp, .ptr 0 8)]) = some [⟨[], S0, .call rawVecHandleErrorLabel d'⟩])
     (hrdi : S0.reg .rdi = some (.lit 8) ∨ S0.reg .rdi = some (.load 0 168 8) ∧ ∀ t < 8, st'.data.dmem.get? (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (168 + t)) = some (Sym.byteOf 8#64 t))
     (h0 : A.rs[0]? = some (17, fsz + 72)) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hrsp : Sy.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) (fun st'' => RefusedExit st'' ∧ Reaches st' st'') st' := by
+    (hrsp : Sy.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + d)) (why : Host.refuses) : Eventually (step1 Host.exe) (fun st'' => RefusedExit st'' ∧ Reaches st' st'') st' := by
   have hb := Balance.region0 hA h0 (d := st.data)
   have hr : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 fsz + 8#64 := by
     rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp]
@@ -301,7 +301,7 @@ theorem refused_at (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 �
   refine eventually_reaches (stop_frameQ hp hw (fun lf hlf => by obtain rfl := List.mem_singleton.1 hlf; exact ⟨_, rfl⟩) (fun lf hlf st'' hm' hok => ?_) hpc (hA.wf.noWrap 0 _ _ hb)
     (fun i hi => hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ hb i hi)) hr)
   obtain rfl := List.mem_singleton.1 hlf
-  refine .inl ⟨hok.1, ?_⟩
+  refine .inl ⟨hok.1, ?_, why⟩
   rcases hrdi with hrdi | ⟨hrdi, h8⟩
   · rw [show reg st''.data .rdi = _ from hm'.regs .rdi _ hrdi]
     exact (by decide : (BitVec.ofNat 64 8) ≠ 0)
@@ -313,8 +313,8 @@ theorem refused_at (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 �
 /-- **A leaf at the refused allocation's block** (5430). -/
 theorem refused_box (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel (widen a σ0).own)) (h0 : A.rs[0]? = some (17, fsz + 72)) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hrsp : Sy.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + 5430)) : Eventually (step1 Host.exe) (fun st'' => RefusedExit st'' ∧ Reaches st' st'') st' :=
-  refused_at hp hA wStop5430 (.inl wStop5430_rdi) h0 hm hrsp hpc
+    (hrsp : Sy.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + 5430)) (why : Host.refuses) : Eventually (step1 Host.exe) (fun st'' => RefusedExit st'' ∧ Reaches st' st'') st' :=
+  refused_at hp hA wStop5430 (.inl wStop5430_rdi) h0 hm hrsp hpc why
 
 /-- **`cJa s`'s walk**: a null result, `handle_alloc_error`, an allocation failure, a stop; else `memcpy` of the point
 (`cJp s`). -/
@@ -338,7 +338,7 @@ theorem cJa_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hSr : S
         simp only [Bool.and_eq_true, beq_iff_eq] at cEnd
         exact cEnd.2
       exact At2.walkReach hp hA hw ⟨trivial, rfl, trivial⟩
-        ⟨fun _ ⟨hm, hc', hpc⟩ hr1 => (refused_box hp hA rfl hm hrsp hpc).mono fun _ h => .inr ⟨h.1, hr1.trans h.2, of_decide_eq_true (test0_eval.symm.trans hc'.1)⟩,
+        ⟨fun _ ⟨hm, hc', hpc⟩ hr1 => (refused_box hp hA rfl hm hrsp hpc (hA.p.resolve_right fun h => h.1 (of_decide_eq_true (test0_eval.symm.trans hc'.1))).2).mono fun _ h => .inr ⟨h.1, hr1.trans h.2, of_decide_eq_true (test0_eval.symm.trans hc'.1)⟩,
          fun st1 hl _ => (cJa_copy h hSr hcpy hs hA (leafOk_callTo_conds.trans cM) hl rfl
           (fun h0 => absurd (test0_eval.symm.trans hl.2.1.1) (by rw [show ((cJa s).envAt k g st.data).vars 147 = 0 from h0]; decide))).mono fun _ h => .inl h,
          trivial⟩

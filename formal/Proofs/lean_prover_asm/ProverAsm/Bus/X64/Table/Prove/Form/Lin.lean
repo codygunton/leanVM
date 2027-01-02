@@ -254,11 +254,11 @@ theorem zero_turn (G : Good X) (F : Callees X Sm Sr) (C : LinStart X t σ' st) :
     have s2 := s1.trans (Stay.after a2) fun _ h ↦ h
     have b2 := s2.rbp.trans B.body.rbp
     have hpc2 : st2.pc = Host.addrOf (X.k + 122) := a2.pc.trans hl.2.2.2
-    rcases hown with ⟨h0, rfl⟩ | ⟨h0, hal, rfl⟩
+    rcases hown with ⟨h0, rfl, why⟩ | ⟨h0, hal, rfl⟩
     · refine form_walk (A := linNullT) (vs := []) (rs := []) (bs := []) G k2 b2 wLinNull rfl trivial trivial hpc2 rfl ⟨h0, trivial⟩ trivial trivial trivial (fun _ h ↦ by cases h) rfl rfl ⟨rfl, trivial⟩ (Reaches.refl _)
         ⟨⟨0, [], depth X.c.m0 + 8, by omega, .inl ⟨by decide +kernel, fun st3 hl3 hr3 k3 s3 ↦ ?_⟩⟩, trivial⟩
       obtain ⟨q1, -⟩ := leaf_regs hl3 (l := [(.rdi, .lit 8)]) (by decide +kernel)
-      have hx : RefusedExit st3 := refused_raw hl3.2.2.1 (by rw [show reg st3.data .rdi = 8#64 from q1]; decide)
+      have hx : RefusedExit st3 := refused_raw hl3.2.2.1 (by rw [show reg st3.data .rdi = 8#64 from q1]; decide) why
       exact .done _ (.inr (refused_of (form_sites _ (.head _)) rfl hx (hl.2.2.2 ▸ a2.answered (· = 0) h0 st3 hr3)))
     · have hk2 : KeptC X.c (depth X.c.m0) σ2 X.lines ((⟨4, reg st2.data .rax⟩ : VecHdr).block 32 ++ X.P.tabs ++ X.pv.block 1) st2.data := k2
       have hbm : (reg st2.data .rax, 128) ∈ (⟨4, reg st2.data .rax⟩ : VecHdr).block 32 := .head _

@@ -54,10 +54,10 @@ theorem Hold.keep {bp : BitVec 64} {os : List (BitVec 64 × Nat × Nat)} (L : Li
 /-- **The buffer of a side's owners**: a refused allocation, or the buffer. -/
 theorem Hold.buf (F : Libs rt S Sr) {bp : BitVec 64} {os : List (BitVec 64 × Nat × Nat)} {n : Nat} (h : Hd bp Xs os ws 2944 σ' own st) (hpc : st.pc = Kraken.label! allocL) (hdi : reg st.data .rdi = BitVec.ofNat 64 n) (hsi : reg st.data .rsi = 8#64) (h0 : 0 < n) (hn : n < 2 ^ 64)
     (hc : ((ws.map (·.1)).all fun o ↦ clear [] o 8 && Nat.ble (o + 8) 2888) = true)
-    (cont : ∀ st' σ'' own'', After m0 rw s0 st allocL [] own st' → (reg st'.data .rax = 0 ∧ KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ'' lines' own'' st'.data ∧ Ws m0 st'.data.dmem ws ∨ reg st'.data .rax ≠ 0 ∧ (reg st'.data .rax).toNat % 8 = 0 ∧
+    (cont : ∀ st' σ'' own'', After m0 rw s0 st allocL [] own st' → (reg st'.data .rax = 0 ∧ Host.refuses ∧ KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ'' lines' own'' st'.data ∧ Ws m0 st'.data.dmem ws ∨ reg st'.data .rax ≠ 0 ∧ (reg st'.data .rax).toNat % 8 = 0 ∧
       Now 2936 ((reg st'.data .rax, n) :: (bp, 2672) :: Xs) σ'' own'' st' ∧ PList st'.data.dmem (allV bp) 167 srcAll ∧ (∀ t ∈ os, (t.1, 24 * t.2.2) ∈ Xs ∧ OwnL st'.data.dmem t.1 t.2.1 t.2.2) ∧ Ws m0 st'.data.dmem ws) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hSr : Sr + 2888 + 112 ≤ S := by have := F.room; omega
-  refine h.now.alloc H F.alloc F.hole hSr hpc (by rw [hdi]; exact ofNat_lt hn) (by rw [hsi]; rfl) h0 (fun st' hz A σ2 K ↦ cont st' σ2 own A (.inl ⟨hz, K, h.ws.keep A.frame hc⟩)) fun st' σ2 own2 hz hal N A o ↦ cont st' σ2 own2 A (.inr ⟨hz, hal, N, ?_, ?_, h.ws.keep A.frame hc⟩)
+  refine h.now.alloc H F.alloc F.hole hSr hpc (by rw [hdi]; exact ofNat_lt hn) (by rw [hsi]; rfl) h0 (fun st' hz why A σ2 K ↦ cont st' σ2 own A (.inl ⟨hz, why, K, h.ws.keep A.frame hc⟩)) fun st' σ2 own2 hz hal N A o ↦ cont st' σ2 own2 A (.inr ⟨hz, hal, N, ?_, ?_, h.ws.keep A.frame hc⟩)
   · exact h.all.keep fun b hb ↦ by rw [show VecHdr.block (allV bp) 16 = [(bp, 2672)] from rfl] at hb; rw [List.mem_singleton.mp hb]; exact o _ (by simp)
   · exact owns_keep h.mine (fun _ h ↦ h) fun b hb ↦ o b (List.mem_append_left _ (List.mem_cons_of_mem _ hb))
 
@@ -88,9 +88,9 @@ theorem Hold.one (hpl : Placed peCode k) (F : Libs rt S Sr) (E : Ends s0 k R) (R
   have s4 := (A2.regs .r13 rfl).trans a6'
   have s5 := (A2.regs .r14 rfl).trans a7'
   have s6 := (A2.regs .r15 rfl).trans a8
-  rcases hh with ⟨hz, K, V⟩ | ⟨hz, hal, N2, PA, OM, V⟩
+  rcases hh with ⟨hz, why, K, V⟩ | ⟨hz, hal, N2, PA, OM, V⟩
   · refine go H hpl K okOwn1' [reg st2.data .rax, bp, bp + BitVec.ofNat 64 2672] 0 rfl rfl (A2.pc.trans G.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) (s0 := st2) (.refl _) ⟨rfl, s1, s6, s3, s5, s2, s4, trivial⟩ ⟨word_ofNat (V (72, 59) (by simp)), trivial⟩ rfl trivial trivial trivial ⟨trivial, rfl, trivial⟩ rfl
-      ⟨fun st3 G3 _ ↦ absurd hz ((nz_iff G3.conds.1).mp rfl), fun st3 G3 _ ↦ E.refused (c := (allocL, 4371)) (by simp) A2 G.pc.2 hz G3.reach (.inl ⟨G3.pc.1, by rw [G3.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0)⟩), trivial⟩
+      ⟨fun st3 G3 _ ↦ absurd hz ((nz_iff G3.conds.1).mp rfl), fun st3 G3 _ ↦ E.refused (c := (allocL, 4371)) (by simp) A2 G.pc.2 hz G3.reach (.inl ⟨G3.pc.1, by rw [G3.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0), why⟩), trivial⟩
   generalize hq : reg st2.data .rax = q0 at *
   refine go H hpl N2.kept okOwn1' [q0, bp, bp + BitVec.ofNat 64 2672] 0 rfl rfl (A2.pc.trans G.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) N2.reach ⟨hq, s1, s6, s3, s5, s2, s4, trivial⟩ ⟨word_ofNat (V (72, 59) (by simp)), trivial⟩ rfl trivial trivial trivial ⟨trivial, rfl, trivial⟩ rfl
     ⟨fun st3 G3 k3 ↦ ?_, fun st3 G3 _ ↦ absurd ((nz_iff G3.conds.1).mpr hz) (by decide), trivial⟩
@@ -119,9 +119,9 @@ theorem Hold.two (hpl : Placed peCode k) (F : Libs rt S Sr) (E : Ends s0 k R) (R
   have s4 := (A2.regs .r13 rfl).trans a6'
   have s5 := (A2.regs .r14 rfl).trans a7'
   have s6 := (A2.regs .r15 rfl).trans a8
-  rcases hh with ⟨hz, K, V⟩ | ⟨hz, hal, N2, PA, OM, V⟩
+  rcases hh with ⟨hz, why, K, V⟩ | ⟨hz, hal, N2, PA, OM, V⟩
   · refine go H hpl K okOwn2' [reg st2.data .rax, bp + BitVec.ofNat 64 2672, bp + BitVec.ofNat 64 944] 0 rfl rfl (A2.pc.trans G.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) (s0 := st2) (.refl _) ⟨rfl, s1, s2, s3, s4, s5, s6, trivial⟩ trivial rfl trivial trivial trivial ⟨trivial, rfl, trivial⟩ rfl
-      ⟨fun st3 G3 _ ↦ absurd hz ((nz_iff G3.conds.1).mp rfl), fun st3 G3 _ ↦ E.refused (c := (allocL, 4439)) (by simp) A2 G.pc.2 hz G3.reach (.inl ⟨G3.pc.1, by rw [G3.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0)⟩), trivial⟩
+      ⟨fun st3 G3 _ ↦ absurd hz ((nz_iff G3.conds.1).mp rfl), fun st3 G3 _ ↦ E.refused (c := (allocL, 4439)) (by simp) A2 G.pc.2 hz G3.reach (.inl ⟨G3.pc.1, by rw [G3.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0), why⟩), trivial⟩
   generalize hq : reg st2.data .rax = q1 at *
   refine go H hpl N2.kept okOwn2' [q1, bp + BitVec.ofNat 64 2672, bp + BitVec.ofNat 64 944] 0 rfl rfl (A2.pc.trans G.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) N2.reach ⟨hq, s1, s2, s3, s4, s5, s6, trivial⟩ trivial rfl trivial trivial trivial ⟨trivial, rfl, trivial⟩ rfl
     ⟨fun st3 G3 k3 ↦ ?_, fun st3 G3 _ ↦ absurd ((nz_iff G3.conds.1).mpr hz) (by decide), trivial⟩
@@ -151,9 +151,9 @@ theorem Hold.three (hpl : Placed peCode k) (F : Libs rt S Sr) (E : Ends s0 k R) 
   have s4 := (A2.regs .r13 rfl).trans a6'
   have s5 := (A2.regs .r14 rfl).trans a7'
   have s6 := (A2.regs .r15 rfl).trans a8
-  rcases hh with ⟨hz, K, V⟩ | ⟨hz, hal, N2, PA, OM, V⟩
+  rcases hh with ⟨hz, why, K, V⟩ | ⟨hz, hal, N2, PA, OM, V⟩
   · refine go H hpl K okOwn3' [reg st2.data .rax, bp + BitVec.ofNat 64 2672, bp + BitVec.ofNat 64 1888] 0 rfl rfl (A2.pc.trans G.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) (s0 := st2) (.refl _) ⟨rfl, s1, s2, s3, s4, s5, s6, trivial⟩ trivial rfl trivial trivial trivial ⟨trivial, rfl, trivial⟩ rfl
-      ⟨fun st3 G3 _ ↦ absurd hz ((nz_iff G3.conds.1).mp rfl), fun st3 G3 _ ↦ E.refused (c := (allocL, 4503)) (by simp) A2 G.pc.2 hz G3.reach (.inl ⟨G3.pc.1, by rw [G3.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0)⟩), trivial⟩
+      ⟨fun st3 G3 _ ↦ absurd hz ((nz_iff G3.conds.1).mp rfl), fun st3 G3 _ ↦ E.refused (c := (allocL, 4503)) (by simp) A2 G.pc.2 hz G3.reach (.inl ⟨G3.pc.1, by rw [G3.regs.1]; exact (by decide : (8#64 : BitVec 64) ≠ 0), why⟩), trivial⟩
   generalize hq : reg st2.data .rax = q2 at *
   refine go H hpl N2.kept okOwn3' [q2, bp + BitVec.ofNat 64 2672, bp + BitVec.ofNat 64 1888] 0 rfl rfl (A2.pc.trans G.pc.2) (fun _ hr ↦ absurd hr List.not_mem_nil) List.Pairwise.nil (.inl rfl) N2.reach ⟨hq, s1, s2, s3, s4, s5, s6, trivial⟩ trivial rfl trivial trivial trivial ⟨trivial, rfl, trivial⟩ rfl
     ⟨fun st3 G3 k3 ↦ ?_, fun st3 G3 _ ↦ absurd ((nz_iff G3.conds.1).mpr hz) (by decide), trivial⟩

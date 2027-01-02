@@ -51,7 +51,7 @@ def PacketReached (cd : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Opt
 
 /-- **From the entry of `prove_execution` to 3748**, on each execution. There the executor's run is the one of the specification's executor. -/
 theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : ProverAsm.Contract.Prove.EntryImage.LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {Rel : OnceRel RunTrace Block} (X : InputModel C Rel x)
-    (A : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc) {r : Nat → MachineState} {i : Nat} (ht : Trace r) (hi : r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩) :
+    (A : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc) {r : Nat → MachineState} {i : Nat} (ht : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hi : r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩) :
     ∃ j, i ≤ j ∧ ((∃ t, x.execution = .ok t ∧ ∃ R : ProverAsm.Model.End.ReplayFacts x.prog x.input t, RunKnownAt x.prog t.memory R.steps e program ks ∧ PacketReached cd b.rt (execStack b + 8) σ cold T pool wp tb cell off sc e program ks (fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList) (publicInputDigest x.input) x.prog t.memory R.steps ebl kbl mx (r j)) ∨
       FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused execJobAllocs cd execCode.length cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j) := by
   have pick : ∀ {f : String × Program}, f ∈ ProverAsm.Statement.X64.proverFunctions → ∃ k, Placed f.2 k := fun hf ↦ hl _ hf
@@ -103,12 +103,12 @@ theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : 
   obtain ⟨hT, hpre', hpl, hPl⟩ := entry_named he' A.prove.shared.image A.prove.shared.writes A.prove.shared.hole L.path htop W A.given
   obtain ⟨_, hp2⟩ := K.dropTrace
   have hdrop := ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_nostop hp2 hlib.2.2.2.2.2.2.2.2.1 (Nat.le_refl _)
-  have hEp := (setupsEnd_own ht B.df).hole B.df (Nat.le_add_right _ 8) (pool_at_build B)
+  have hEp := (setupsEnd_own ht hbase B.df).hole B.df (Nat.le_add_right _ 8) (pool_at_build B)
   by_cases hur : e.unconstrainedReads = []
   swap
   · have h := prove_head K.main hp2 (S := execStack b) (Sf := b.rt.budget) (by omega) hlib.2.2.2.2.2.2.2.2.1 C (headRepr_run Block) hpre'.1
     rw [← he0] at h
-    obtain ⟨j, l, h | h⟩ := h.along_trace ht hi
+    obtain ⟨j, l, h | h⟩ := h.along_trace ht hbase hi
     · exact absurd h.1 hur
     · exact ⟨j, l, .inr (.inl (.inl h))⟩
   obtain ⟨tx, hex, Rp, -, hrun, hspan⟩ := X.run program e ks A.prove.made A.ran hur
@@ -116,7 +116,7 @@ theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : 
   -- the entry to 2656
   have first := (eventually_reaches (front_run_alloc (C := C) W hT hpre'.1.1.1.2.2.1 K.main hp2 (Sf := b.rt.budget) (by omega) hlib.2.2.2.2.2.2.2.2.1 (headRepr_run Block) hlo hpre' hL hM fun _ hA ↦ powLens_of hrun hpre'.1 hL hA))
   rw [← he0] at first
-  obtain ⟨j1, l1, h, r1⟩ := first.along_trace ht hi
+  obtain ⟨j1, l1, h, r1⟩ := first.along_trace ht hbase hi
   rw [← hi] at r1
   rcases h with ⟨hpc, d, σ1, h118⟩ | h | ⟨d, hd, -, h⟩
   rotate_left
@@ -125,7 +125,7 @@ theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : 
   obtain ⟨_, _, hR, -⟩ := entry_at118 W hPl hpl A.given hT A.tables L.build L.path hpre' hstk hL hM hCa (x := x) hrun hspan h118 (A.prove.made.stacked hx) rfl
     (he'.coldCaller A.prove.shared.image A.prove.shared.writes fun r hr q hq ↦ ((image_stack W rfl r hr).2 q hq).2.1).late
   obtain ⟨M, t, hMr, -⟩ := he'.table118 A.prove.shared.image A.prove.shared.writes h118 hR.image
-  obtain ⟨j2, l2, h, r2⟩ := (eventually_reaches (to_built_named hEp K hka hkR W hPl hpl A.given hT A.tables L.build L.path hB L.claim hpre' hstk hL hM hCa hrun hspan h118 hMr.ready)).along_trace ht (by rw [← hpc])
+  obtain ⟨j2, l2, h, r2⟩ := (eventually_reaches (to_built_named hEp K hka hkR W hPl hpl A.given hT A.tables L.build L.path hB L.claim hpre' hstk hL hM hCa hrun hspan h118 hMr.ready)).along_trace ht hbase (by rw [← hpc])
   rw [← hpc] at h r2
   rcases h with (h | ⟨hc, h⟩) | ⟨hpc2, a, σ', T', pool', wp', sc', W', Q, hst, hF, hsty, hfr⟩
   · exact ⟨j2, l1.trans l2, .inr (.inr (.inl (.inl ⟨_, hjobs, build_end exec_calls hj1 r1 hs0 h⟩)))⟩
@@ -163,7 +163,7 @@ theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : 
         PacketEnd b.rt (execStack b + 8) σ' T' pool' wp' (tb + addrOf workerIdDtpoffLabel) sc' W'.q.toList (fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList) (publicInputDigest x.input) (r j2).data (r j3).data) := fun M Eo hEo hmle ↦ by
     have hx := run_to_packet (m := (r j2).data) (Eo := fun root st ↦ Reaches (r i) root → Eo st) hEo hP K.main hkn hkS hkf hkg hkc hkv hkh (sc := sc') (by rw [htb, hof]; exact B.contracts) rfl B.df.bcmp (by omega) (by omega) hdrop (by omega) (by rw [htb, hof]; exact hmle) hbu.at2656 hF.image h4
     rw [← hpc2] at hx
-    obtain ⟨j3, l3, h⟩ := hx.along_trace ht rfl
+    obtain ⟨j3, l3, h⟩ := hx.along_trace ht hbase rfl
     exact ⟨j3, l3, h.imp_left fun h ↦ run_end exec_calls hj2 hs0 (r1.trans r2) h⟩
   by_cases hfew : FewThreads T'
   · obtain ⟨j3, l3, (h | h) | ⟨hpc3, h⟩⟩ := run _ (fun st ↦ StageStop (toPacketStage execCode cd (ProverAsm.Contract.Prove.Cut.regAllocsOf ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR ++ transformCalls kg kc)) (r i) st) (fun _ _ h h0 ↦ ood_end exec_calls h0 h) (hmle.1 hfew)

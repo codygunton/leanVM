@@ -313,8 +313,7 @@ section
 variable [Host] {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List Nat} {m0 : MachineData}
   {g : Nat → BitVec 64} {st st' : MachineState}
 
-omit [Host] in
-theorem keeps_g [Kraken.Labels] {σ' : List (Nat × Sym)} {js : List Nat} (h : keeps σ' js = true) {E : Env} {j : Nat}
+theorem keeps_g {σ' : List (Nat × Sym)} {js : List Nat} (h : keeps σ' js = true) {E : Env} {j : Nat}
     (hj : j ∈ js) : gOf σ' E j = E.vars j := QsL.keeps_eq h hj
 
 /-- **A turn's step**: from a turn's cut, the turn on its element to a later turn's cut or, after the last, to the

@@ -43,8 +43,8 @@ theorem run_claims {k : Nat} (h : ClaimNull (runCalls k) st) : ClaimNull (regAll
   unfold runCalls at hy
   simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hy
   rcases hy with rfl | rfl
-  · exact ⟨_, List.mem_cons_self, r, h1, h2, h3, .inl h4⟩
-  · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, r, h1, h2, h3, .inl h4⟩
+  · exact ⟨_, List.mem_cons_self, r, h1, h2, h3, .inl h4.1, h4.2⟩
+  · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, r, h1, h2, h3, .inl h4.1, h4.2⟩
 
 /-- The functions that the run calls by their names before the packet, and that can refuse an allocation. -/
 def toPacketCallees : List Label := [ProverAsm.Contract.Bus.Callees.layoutOfLabel, ProverAsm.Statement.RawVec.coreReserveSym, "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness16block_lanes_into", reserveSym, addRootSym, sampleVecSym,
@@ -80,7 +80,7 @@ theorem libStop {G : Stage} (hs : G.subs = []) (hd : G.disps = []) (ht : G.dtors
   | lib mem at_ answered =>
     obtain ⟨c, r, h1, h2, -, -, -, -, h7⟩ := answered
     rw [hx _ mem] at at_
-    exact ⟨h1.1.trans (h2.trans h7), .of_raw at_.1 at_.2⟩
+    exact ⟨h1.1.trans (h2.trans h7), .of_raw at_.1 at_.2.1 at_.2.2⟩
   | sub mem => exact absurd (hs ▸ mem) List.not_mem_nil
   | claim mem => exact absurd (hd ▸ mem) List.not_mem_nil
   | record mem => exact absurd (ht ▸ mem) List.not_mem_nil

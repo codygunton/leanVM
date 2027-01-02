@@ -73,7 +73,7 @@ def JaF (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : Lis
 
 /-- **After `__rust_alloc`** (`cJa s`): a null result, or the point's copy's block among the written ones. -/
 def PJa (s j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 147 = 0 ∨ PSideG rt S σ0 m0 a o s (fun r => jobsRun a r s j) claimsW jpW (sentJ a s j) (JaF m0 a s j) g d
+  (g 147 = 0 ∧ Host.refuses) ∨ g 147 ≠ 0 ∧ PSideG rt S σ0 m0 a o s (fun r => jobsRun a r s j) claimsW jpW (sentJ a s j) (JaF m0 a s j) g d
 
 end
 
@@ -266,7 +266,7 @@ theorem cJs_alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral
   -- the side's facts: a null result, or the new block among the written ones
   refine ⟨?_, g147⟩
   by_cases hz0 : reg st2.data .rax = 0
-  · exact .inl (g147.trans hz0)
+  · exact .inl ⟨g147.trans hz0, (hres.resolve_right fun h => h.1 hz0).2.2⟩
   rcases hres with ⟨hz', -⟩ | ⟨-, hhd, hal, hlive⟩
   · exact absurd hz' hz0
   rw [hrdi] at hhd hlive
@@ -279,10 +279,10 @@ theorem cJs_alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, L1, -, -, -, hB1, -⟩ := id hPI
   have hsrc0 := (hhd.2.2 0 hpos).1
   rw [BitVec.add_zero] at hsrc0
-  refine .inr (PSideG.call h hSr (by omega) hPI hin1 hag1 hdf2 hrsp1 hpost hh (X := []) (W' := jpW) (C' := claimsW)
+  refine .inr ⟨by rw [g147]; exact hz0, PSideG.call h hSr (by omega) hPI hin1 hag1 hdf2 hrsp1 hpost hh (X := []) (W' := jpW) (C' := claimsW)
     (fun _ hx => nomatch hx) (fun _ hq => hq.elim) (fun _ hq => hq.elim)
     (fun x hx _ => by rw [hlive]; exact List.mem_cons_of_mem _ hx) (fun x hx => ?_) ?_ ?_ (fun i hi _ _ _ => gne i (by omega)) ?_
-    (fun cs L hB hLk hC hE => hE.stay hB hLk (fun _ _ => not_inBlk_nil) hC (fun _ _ => gne _ (by omega)) (gne 35 (by decide))) ?_)
+    (fun cs L hB hLk hC hE => hE.stay hB hLk (fun _ _ => not_inBlk_nil) hC (fun _ _ => gne _ (by omega)) (gne 35 (by decide))) ?_⟩
   · rw [hlive] at hx
     rcases List.mem_cons.mp hx with rfl | hx
     · exact .inr fun i hi => (hhd.2.2 i hi).1.imp_right fun hc => hc.imp_right False.elim
