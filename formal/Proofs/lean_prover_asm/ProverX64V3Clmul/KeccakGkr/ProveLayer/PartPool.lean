@@ -43,6 +43,7 @@ structure PartEnd [Host] (k : Nat) (c : LCall) (E : PartEnv) (M : PartModel) (σ
   r12 : reg st.data .r12 = BitVec.ofNat 64 (wordOf d0.dmem (c.l + BitVec.ofNat 64 272) 8)
   rbp : reg st.data .rbp = reg d0 .rbp
   r14 : reg st.data .r14 = reg d0 .r14
+  it : WordAt st.data.dmem (c.l + BitVec.ofNat 64 40) 8 c.X.it.toNat
   site : SiteEnd partK c σc lines (InRange E.slots (128 * M.T)) d0 σ' lines' st.data
   keep : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live
   born : ∀ b ∈ σ'.live, b ∉ σc.live → ∀ q, InRange b.1 b.2 q → RtMem σc c.X.T lines d0.dmem q
@@ -192,7 +193,28 @@ theorem part_pool (hp : Placed ProverProveLayer.code k) (he : LEntry c) (N : Num
   have S2 : SlotsDone c (partE c rounds wt ob sb q) (partM c P pd V) σc lines st.data.dmem γ.rt lines' cs st2.data.dmem :=
     ⟨p4, fun w hw ↦ (p5 w hw).1, fun w hw b hb ↦ ⟨((p5 w hw).2 b hb).1, fun x hx ↦ hrt2 (((p5 w hw).2 b hb).2.1 x hx)⟩,
       fun w hw b hb ↦ ⟨((p5 w hw).2 b hb).2.2.1, fun w' hw' ↦ by rw [hll w' hw']; exact ((p5 w hw).2 b hb).2.2.2 w' hw'⟩⟩
-  refine ⟨γ.rt, lines', cs, E.pc, E.regs (.r12, .word 272) (by simp [partK]), E.regs (.rbp, .kept .rbp) (by simp [partK]), E.regs (.r14, .kept .r14) (by simp [partK]), .of_open hT L.hole E, fun b hb hne ↦ s4 b hb hne, fun b hb hn x hx ↦ hrt2 (s6 b hb hn x hx),
+  have h40 : WordAt st'.data.dmem (c.l + BitVec.ofNat 64 40) 8 c.X.it.toNat := (OF.memV.keep.slots (40, 8, .it) (by simp [partK])).of_agree fun i hi ↦ by
+    have hi : i < 8 := hi
+    have hf := (hr.headInv hK he J.free).fr
+    rw [show c.dc.base = c.l from rfl, Prove.add_add_ofNat]
+    have hst : partK.Stk c.dc (c.l + BitVec.ofNat 64 (40 + i)) := hf.frame_stack (by show 40 + i < 74480; omega)
+    have hx := he.stk_ret ((hK.stk_iff he).mp hst)
+    have hnS := hr.stackX _ (.inl hx)
+    have hnF : ¬c.X.Fixed st.data.dmem (c.l + BitVec.ofNat 64 (40 + i)) := fun h ↦ hnS (Disp.shared_iff.mpr (.inl h))
+    refine (hjoin hnF).trans (hWM.keep _ (fun hs ↦ ?_) (fun {o} h1 _ hp ↦ hnF (.inl ⟨hT, hT, .inl (inRange_sub hp h1)⟩)) (fun h ↦ ?_) (fun h ↦ hnS (.inl (.inl (hr.late_pool hT h)))) fun h ↦ (hr.block_off he hqb h).1 hx)
+    · have hb : (c.dc.base + BitVec.ofNat 64 (40 + i)).toNat = c.dc.base.toNat + (40 + i) := hf.base_add (by show 40 + i < 74480; omega)
+      have h8 : (c.dc.base + 8#64).toNat = c.dc.base.toNat + 8 := by have := hf.top; have := hf.f24; exact NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)
+      have := hf.lo; have := hf.top; have := hf.f24; have hst' := L.stack
+      have e1 : (c.dc.base + 8#64 - BitVec.ofNat 64 (S + drainFrame)).toNat = c.dc.base.toNat + 8 - (S + drainFrame) := by
+        rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat, h8]; omega), h8, BitVec.toNat_ofNat]; omega
+      unfold scratch at hs
+      rw [show rspOf m = c.dc.base + 8#64 from OF.rsp, show c.l = c.dc.base from rfl, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1, hb] at hs
+      omega
+    · rcases hrt2 h with h' | h' | ⟨i, hi, h'⟩
+      · exact hr.fix_off he (.inl hx) (.inl h')
+      · exact hr.fix_off he (.inl hx) (.inr h')
+      · exact hnS (Disp.shared_iff.mpr (.inr ⟨i, hi, h'⟩))
+  refine ⟨γ.rt, lines', cs, E.pc, E.regs (.r12, .word 272) (by simp [partK]), E.regs (.rbp, .kept .rbp) (by simp [partK]), E.regs (.r14, .kept .r14) (by simp [partK]), h40, .of_open hT L.hole E, fun b hb hne ↦ s4 b hb hne, fun b hb hn x hx ↦ hrt2 (s6 b hb hn x hx),
     S2.move hI.ok fun w hw x hx ↦ hjoin fun hf ↦ ?_⟩
   rcases hx with hx | ⟨b, hb, hx⟩
   · exact (hr.blOff _ hqb x (hI.line_slots hw hx)).1 (Disp.shared_iff.mpr (.inl hf))
