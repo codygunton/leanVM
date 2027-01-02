@@ -139,7 +139,7 @@ theorem prove_return (h1 : ToExecution)
     obtain ⟨n', ho, hr⟩ := core_proof_returns P B.call B.taken (let ⟨⟨ex, _, hx, _⟩, _⟩ := hd; ⟨ex, hx⟩) hf
     exact good n' ho hr
   obtain ⟨szs, secs, sp, sq, sv, hsec⟩ := P.sections
-  obtain ⟨j, hj, h | h | h | ⟨hc, h⟩ | h⟩ := execution_return c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 v1 v2 (ProverAsm.Contract.Prove.PlacedCode.runCode P.listed P.more P.execution) P.listed P.more H.link hsec P.library H.worker H.hole E.model E.entry P.valid B.taken P.trace E.here
+  obtain ⟨j, hj, h | h | h | ⟨hc, h⟩ | h⟩ := execution_return c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 v1 v2 (ProverAsm.Contract.Prove.PlacedCode.runCode P.listed P.more P.execution) P.listed P.more H.link hsec P.library H.worker H.hole E.model E.entry P.valid B.taken P.trace (by rw [P.start]; exact P.legal.base) E.here
   · exact .inr (.inr (done j hj h))
   · exact absurd h (E.clean j hj)
   · exact .inl (abort j h)

@@ -127,6 +127,11 @@ end
     rw [mask_sizeBefore, mask_sizeBefore]
     rw [mask_addr, mask_addr] at h
     exact H.addr_determines_offset j k h
+  secs := H.secs
+  secs_law s hs := by
+    obtain ⟨hp, k, n, h1, h2, h3⟩ := H.secs_law s hs
+    exact ⟨hp, k, n, by rw [maskProg_length]; exact h1, by rw [mask_addr]; exact h2,
+      by rw [mask_sizeBefore, mask_sizeBefore]; exact h3⟩
 
 end
 

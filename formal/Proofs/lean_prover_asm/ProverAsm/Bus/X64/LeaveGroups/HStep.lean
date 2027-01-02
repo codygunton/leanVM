@@ -55,7 +55,7 @@ theorem shr1_eval [Kraken.Labels] {env : Env} {n : Sym} {v : Nat} (hv : n.eval e
 theorem lit_eval [Kraken.Labels] {env : Env} (n : Nat) : (Sym.lit n).eval env = BitVec.ofNat 64 n := rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d d' : MachineData} {ly : Layer} {b : LayerBufs}
+variable [Host] {rt : Runtime} {σ0 : RtState} {m0 d d' : MachineData} {ly : Layer} {b : LayerBufs}
   {gi : Nat} {g g' : Nat → BitVec 64}
 
 /-- **A group's facts across a leaf that writes nothing**, the loop's ghosts kept. -/

@@ -92,13 +92,13 @@ def sfBlks : List (BitVec 64 × Nat) := Tbl.all.flatMap C.sfBlk
 and keep. Every table's `RowSet` words and vtable's `call` slot, the statics, `IN_TASK`, `WORKER_ID`,
 `IN_TASK`'s TLS descriptor. The pool's memory is not among them: it is in the pool's live
 blocks (`AppendCallPre.poolBlk`). -/
-def Fixed [Host] (_d : DataMem) (q : BitVec 64) : Prop :=
+def Fixed [Kraken.Labels] (_d : DataMem) (q : BitVec 64) : Prop :=
   (∃ tb, C.Hdr tb q ∨ InRange (tb.vt + BitVec.ofNat 64 vtableCall) 8 q) ∨ Statics q ∨
     InRange C.it 1 q ∨ InRange C.cell 8 q ∨ InRange (addrOf inTaskTlsld) 16 q
 
 /-- **Table `tb`'s footprint**: the parts' words, its `RowSet` words, its chunks' pointers, the
 parts' rows and offsets, the statics, `WORKER_ID`, its vtable's slot. -/
-def FP [Host] (tb : Tbl) (q : BitVec 64) : Prop :=
+def FP [Kraken.Labels] (tb : Tbl) (q : BitVec 64) : Prop :=
   PartsBytes tb.H (C.Q tb) q ∨ C.Hdr tb q ∨
     (∃ c < C.c0 tb, ∃ i < 8, q = centry (C.hc0 tb).ptr c + 8#64 + BitVec.ofNat 64 i) ∨
     SrcBytes tb.kind (C.Q tb) (C.src tb) q ∨ Statics q ∨ InRange C.cell 8 q ∨
@@ -119,7 +119,7 @@ def regs [Kraken.Labels] : List (BitVec 64 × Nat) := (C.sf, 192) :: (C.it, 1) :
 end CallG
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- **`RowSet::append`'s precondition in its caller's terms**, at the entry `m`, the caller's
 values `C`:

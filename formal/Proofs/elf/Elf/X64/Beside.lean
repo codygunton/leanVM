@@ -191,6 +191,8 @@ end
   library := .none _ _
   refuses := h.refuses
   tp := h.tp
+  secs := h.secs
+  secs_law := h.secs_law
 
 public section
 

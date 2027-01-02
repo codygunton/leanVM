@@ -108,7 +108,7 @@ theorem labelsAlone_of_closed {ls : List Label} {Lb Rf tp} (hX : lay.structuralO
       have := hown s' hs'
       simp only [ownOk, Bool.and_eq_true, Nat.blt_eq] at this
       exact Nat.lt_of_le_of_lt hb this.2
-    have hv := layoutAddr_host hX l a ha
+    have hv := layoutAddr_host (Lb := Lb) (Rf := Rf) (tp := tp) hX l a ha
     have e1 : (@Host.addrOf host k).toBitVec.toNat = s.vaddr + secOffset s j := by
       rw [hak]
       show (BitVec.ofNat 64 _).toNat = _

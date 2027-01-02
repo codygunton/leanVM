@@ -59,7 +59,7 @@ structure PageOk (pg : BitVec 64) (m : MachineData) : Prop where
 return address on the stack, the result's 24 bytes at RDI data memory apart from it, the constant
 `Cell::UNWRITTEN`'s word zero and apart from the result, and `PageOk` when `i >> 16` is below the
 table's length. -/
-structure WordPre [Host] (pg : BitVec 64) (m : MachineData) : Prop where
+structure WordPre [Kraken.Labels] (pg : BitVec 64) (m : MachineData) : Prop where
   stack : StackOk m 0
   dst : Mapped m.dmem (reg m .rdi) 24
   dstNoWrap : NoWrap (reg m .rdi) 24

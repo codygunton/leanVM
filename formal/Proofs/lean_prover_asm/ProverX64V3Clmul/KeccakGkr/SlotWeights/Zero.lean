@@ -422,8 +422,10 @@ theorem edgeM (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at hc1
     exact hc1
   · rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) ok_wM_err]
-    show (8 : BitVec 64) ≠ 0
-    decide
+    refine ⟨show (8 : BitVec 64) ≠ 0 by decide, ?_⟩
+    have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 25) (.var 25)) (.lit 0)).eval (mC.envAt k g st.data) = true := hc.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at hc1
+    exact cause_of_null hA.p.res hc1
   have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 25) (.var 25)) (.lit 0)).eval
       (mC.envAt k g st.data) = false := hc.1
   simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64,

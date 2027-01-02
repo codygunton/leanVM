@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverAsm.Commit.X64.Rows.Link
 public import ProverAsm.Commit.X64.Rows.DeepWords
 public import ProverX64V3Clmul.Ntt.RowsDisp.Br1
@@ -587,8 +588,7 @@ theorem rows_before {Sr kb ka kf kr N0 Sd Sc : Nat} (hp : NativeRustcX64.Placed 
     (hs.headOk hpre hmore fun _ hq => .inl hq)
     (h.brJob hN hkb hE.reserve hE.grow hE.register hE.layers hent) h.outOk h.outRo h.argOk hpos hE.tlsStack
     hE.claimStack hE.budget hE.layersStack hE.tls hE.lib hE.drain hA.pc rfl ?_ hR.arm.df ?_ h.br1Pre).mono
-      fun st hst => hst.imp (.imp_left fun hc => (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
-      .of_alloc fun h => .of_raw h.1 h.2) h.done
+      fun st hst => hst.imp (.imp_left fun hc => .of_stop (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits)) h.done
   · refine (hA.m.regs .rsp (.ptr 0 8) rfl).trans ?_
     show (dq.envAt k g st1.data).base 0 + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 608 + 8#64
     rw [Env.base_eq (show (dq.envAt k g st1.data).regions[0]? = some (g 17, 616) from rfl), base17 hA]

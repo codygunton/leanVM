@@ -28,7 +28,7 @@ theorem sv_eval [Kraken.Labels] {E : Env} {n : Nat} (hn : 64 * n < 2 ^ 64) (h29 
   interval_cases u <;> first | exact h29' | rfl
 
 /-- **The state's words a leaf stored.** -/
-theorem stored_words [Kraken.Labels] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d)
+theorem stored_words [Host] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d)
     {a : BitVec 64} (hb1 : E.regions[1]? = some (a, 104)) {n : Nat} (hn : 64 * n < 2 ^ 64)
     (h29 : E.vars 29 = BitVec.ofNat 64 (64 * n)) {i j : Nat} (hj : j ≤ 9) (hst : stored Sy i j = true) :
     ∀ u, i ≤ u → u < j → UsizeAt d.dmem (off a (8 * u)) (wv n (E.vars 26) u) := fun u hiu huj ↦ by

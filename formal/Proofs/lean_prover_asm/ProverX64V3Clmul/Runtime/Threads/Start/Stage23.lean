@@ -21,7 +21,7 @@ namespace ProverAsm.Threads.Start
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
 section
-variable [Kraken.Labels] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64} {nl num : Nat}
+variable [Host] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64} {nl num : Nat}
   {l : Label} {n : Nat}
 
 /-- A thread-local word of the start is in the thread's block (`StartTlsIn`), by its label and size. -/
@@ -48,14 +48,14 @@ theorem rec_dtors (hwa : StartWordsApart L i tb box tp dp p wp np nl num) :
   exact fun q hr ↦ hr.elim (fun h ↦ h1 _ List.mem_cons_self _ List.mem_cons_self q h)
     (fun h ↦ h1 _ (List.mem_cons_of_mem _ List.mem_cons_self) _ List.mem_cons_self q h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The record's `Once` word does not wrap (`StartRecord.noWrap`, its 12 bytes). -/
 theorem once_noWrap (h : NoWrap (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 12) :
     NoWrap (onceAddr wp num) 4 := by
   unfold NoWrap onceAddr workerBytes workerThread workerOnce at *
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The record's address (R13 from the bounds check) is its handle word's. -/
 theorem rec_addr : wp + BitVec.ofNat 64 num * 24#64 = wp + BitVec.ofNat 64 (workerBytes * num + workerThread) := by
   unfold workerBytes workerThread

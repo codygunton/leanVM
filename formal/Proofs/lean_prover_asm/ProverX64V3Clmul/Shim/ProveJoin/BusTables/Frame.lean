@@ -100,7 +100,7 @@ theorem FrSame.word (h : FrSame m0 L d d') {o n v : Nat} (hc : clear L o n = tru
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m m' : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f f' : Nat} {q : BitVec 64} {G Gr X : BitVec 64 → Prop} {L : List (Nat × Nat)}
 
 local notation "Kept'" => KeptAt rt S σ T pool wp tb cell sc
@@ -224,7 +224,7 @@ end
 theorem ghosts_17 (m0 : MachineData) (vs : List (BitVec 64)) : ghosts m0 vs 17 = frameBase m0 := rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f : Nat} {q : BitVec 64} {r : BitVec 64 × Nat} {d d' : DataMem}
 
 variable (H : Home rt S σ T pool wp tb cell sc blocks rw W m0)
@@ -490,7 +490,7 @@ theorem malloc_step (hmal : MallocSpec rt Sr) (hSr : Sr + 2888 + 112 ≤ S) (h :
   refine rt_step H (hmal σ') hSr h hpc (fun h1 h2 ↦ ⟨h1, by omega, h2⟩) hr fun m' ⟨⟨σ'', hp, hc, hh⟩, hdf⟩ ↦ ?_
   rw [hdi] at hc
   have hf : own.filter (· ∉ ([] : List (BitVec 64 × Nat))) = own := List.filter_eq_self.mpr fun _ _ ↦ by simp
-  rcases hc with ⟨hx, hlv⟩ | ⟨hx, hha, hal, hlv⟩
+  rcases hc with ⟨hx, hlv, href⟩ | ⟨hx, hha, hal, hlv⟩
   · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [], own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp, fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim,
       fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩, own_nodup h, fun st' e hk ha ↦ ?_⟩
     subst e

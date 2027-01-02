@@ -46,9 +46,11 @@ private def secsOk (b : Bool) (R : List (FlatSec Instr ConstExpr)) : Bool :=
   b && decide ((flattenDirSizes (sortByVaddr R)).length ≤ 1048576) && flatSecsOk (secsSizes R) (sortByVaddr R) 0 &&
     allDistinct ((progLabels (flattenProg (.int64 0) (sortByVaddr R))).map labelKey)
 
-private theorem host_congr {R R' : List (FlatSec Instr ConstExpr)} (e : R = R') (h) (h') :
-    ({ prog := flattenProg (.int64 0) (sortByVaddr R), layout := (secsSizes R).toLayout _, addr_determines_offset := h, library := .none _ _, refuses := True, tp := 0 } : Host) =
-      { prog := flattenProg (.int64 0) (sortByVaddr R'), layout := (secsSizes R').toLayout _, addr_determines_offset := h', library := .none _ _, refuses := True, tp := 0 } := by
+private theorem host_congr {R R' : List (FlatSec Instr ConstExpr)} (e : R = R') (h) (h') (hl) (hl') :
+    ({ prog := flattenProg (.int64 0) (sortByVaddr R), layout := (secsSizes R).toLayout _, addr_determines_offset := h, library := .none _ _, refuses := True, tp := 0,
+        secs := flatSecRanges (sortByVaddr R), secs_law := hl } : Host) =
+      { prog := flattenProg (.int64 0) (sortByVaddr R'), layout := (secsSizes R').toLayout _, addr_determines_offset := h', library := .none _ _, refuses := True, tp := 0,
+        secs := flatSecRanges (sortByVaddr R'), secs_law := hl' } := by
   subst e
   rfl
 
@@ -76,7 +78,7 @@ theorem structural_code (hX : lay.structuralOkExt spec X = true) :
 /-- **The old host is main's**, with the sections of the old layout that are not code as further ones. -/
 theorem oldHost_eq (hX : lay.structuralOkExt spec X = true) :
     OldElf.mkX64HostExt spec lay X hX = mkX64HostExt (codeSpec spec) (codeLay lay) (restSecs spec lay X) (structural_code hX) (.none _ _) True 0 :=
-  host_congr raw_old _ _
+  host_congr raw_old _ _ _ _
 
 public section
 

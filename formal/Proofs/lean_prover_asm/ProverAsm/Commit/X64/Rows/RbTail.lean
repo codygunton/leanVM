@@ -40,7 +40,7 @@ structure TlG (g1 : Nat → BitVec 64) (pt pl bt sb : BitVec 64) (cnt tot : Nat)
   g54 : low .W8 (g1 54) = 0
 
 /-- What stays true through the tail. -/
-structure TlS [Kraken.Labels] (rt : Runtime) (σv : RtState) (m : MachineData) (g1 : Nat → BitVec 64)
+structure TlS [Host] (rt : Runtime) (σv : RtState) (m : MachineData) (g1 : Nat → BitVec 64)
     (l : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   same : ∀ j < 73, g j = g1 j

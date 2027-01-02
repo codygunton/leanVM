@@ -117,17 +117,17 @@ theorem p02Fixed_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (calls : Entry
     (hw : ∀ g ∈ fs, TlsPair.pairsWhole g.1.2 = true)
     (hcalls : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∀ e : Entry, EntryCall f (layOf fs ts) (specOf fs ts) e.label (calls e).caller (calls e).pc)
     (hdist : calls .prove ≠ calls .execute)
-    {Lb Rf tp} (h_places : letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs F.layout.1 Lb Rf tp
+    (h_places : ∀ Lb Rf tp, letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs F.layout.1 Lb Rf tp
       Frozen.LinkedPlaces)
-    (h_tls : letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs F.layout.1 Lb Rf tp
+    (h_tls : ∀ Lb Rf tp, letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs F.layout.1 Lb Rf tp
       OldElf.LinkedTlsLayout bs)
-    (h_scratch : letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs F.layout.1 Lb Rf tp
+    (h_scratch : ∀ Lb Rf tp, letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs F.layout.1 Lb Rf tp
       OldElf.linkedScratchOff bs = some Frozen.hostScratchOff)
     (h_alias_relro : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∀ t ∈ pinnedSpec.relroSecs,
       ∃ v, layoutAddr (specOf fs ts) (layOf fs ts) Xs t.1 = some v ∧ Frozen.NoFileAlias f v (t.2.map OldElf.RelroItem.size).sum) :
     P02Fixed bs fs ts Xs k top calls F.layout.1 where
   file := F
-  placed g hg := by
+  placed Lb Rf tp g hg := by
     obtain ⟨m, hP, ha, hs⟩ := X64ElfLayout.structuralOkExt_addrOf_size F.layout.1 (fn_sec hg)
     refine ⟨m, hP, ?_, fun j hj hd ↦ ?_⟩
     · have := ha 0 (Nat.zero_le _)
@@ -137,18 +137,18 @@ theorem p02Fixed_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (calls : Entry
       exact (hs j hj hj').trans (Frozen.sized_getD _ _ j hj hj' hd)
   relocated := h_places
   threadLocals := h_tls
-  aligned := F.places.choose_spec.2
+  aligned Lb Rf tp := (F.places.choose_spec Lb Rf tp).2
   table := by
     obtain ⟨t, ht, e1, e2⟩ := Frozen.table664_mem
     obtain ⟨f, hf, -⟩ := F.parse
     obtain ⟨a, ha, -⟩ := F.bound hf (Frozen.table_label F)
     exact ⟨t, ht, e1, e2, by rw [e1, ha]; rfl⟩
   scratch := h_scratch
-  labels := label_of_layout F.layout.1
+  labels _ _ _ := label_of_layout F.layout.1
   aliasCode _ hf _ hg := Frozen.alias_code F hf hg
   aliasTables _ hf _ ht := Frozen.alias_rodata F hf ht
   aliasRelocated := h_alias_relro
-  pairs := by
+  pairs Lb Rf tp := by
     let host : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs F.layout.1 Lb Rf tp
     refine ⟨?_, fun f hf ↦ Frozen.pair_bytes F hf hw (main_places F.layout.1)⟩
     obtain ⟨g, hg, e⟩ := List.mem_map.mp (show _ ∈ fs.map (·.1) by rw [F.functions]; exact Frozen.scratch_fn)

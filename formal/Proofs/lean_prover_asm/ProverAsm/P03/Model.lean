@@ -141,14 +141,14 @@ def LibAt [Host] (run : EntryRun) : Prop :=
   ∀ l ∈ loaderNames, (run.bound l).getD 0 ≠ 0 → addrOf l = BitVec.ofNat 64 ((run.bound l).getD 0) - BitVec.ofNat 64 run.image.base
 
 /-- A slot in the model: it holds the function, or `0` for a weak name. -/
-theorem slot_model {Lb Rf tp} (h : P03C e f fs ts X lib hX run site k size top) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+theorem slot_model {Lb Rf t0} (h : P03C e f fs ts X lib hX run site k size top) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf t0
     LibAt run → ModelOf f S T (loaderNames.map gotAddr) (BitVec.ofNat 64 run.image.base) blk tp run.initial.state.data.dmem m.dmem →
       ∀ l ∈ loaderNames, (l ∈ proveImageAll.weak ∧ SlotMissing m l) ∨ (SlotBound m l ∧ addrOf l ≠ 0) := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf t0
   intro N M l hl
-  obtain ⟨hv, hw⟩ := slot_of_at M (List.mem_map.mpr ⟨l, hl, rfl⟩) (h.slots.1 l (List.mem_append_left _ hl)).2.1
-  obtain ⟨c1, c2⟩ := h.slots.2 l hl
+  obtain ⟨hv, hw⟩ := slot_of_at M (List.mem_map.mpr ⟨l, hl, rfl⟩) ((h.slots Lb Rf t0).1 l (List.mem_append_left _ hl)).2.1
+  obtain ⟨c1, c2⟩ := (h.slots Lb Rf t0).2 l hl
   by_cases h0 : (run.bound l).getD 0 = 0
   · rw [ite_eq_left h0] at hw
     exact .inl ⟨c2 h0, hw⟩
@@ -170,8 +170,8 @@ private theorem errno_loader : "__errno_location" ∈ loaderNames := by decide +
 
 /-- **The premises of a first call on the image**, from the text of P.03 and the two premises on the model. `tb` is the thread pointer in the model, `blk`
 the start of the thread's block. `off`, that no object is the runtime's, in a live block or the call's, is a fact of the model's state alone. -/
-theorem loaded_model {bs : ByteArray} {Lb Rf tp} (hf : NativeRustc.Binary.Elf64.parse bs = .ok f) (h : P03C e f fs ts X lib hX run site k size top) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+theorem loaded_model {bs : ByteArray} {Lb Rf t0} (hf : NativeRustc.Binary.Elf64.parse bs = .ok f) (h : P03C e f fs ts X lib hX run site k size top) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf t0
     let tb := run.fsBase - BitVec.ofNat 64 run.image.base
     let blk := run.fsBase - BitVec.ofNat 64 k - BitVec.ofNat 64 run.image.base
     LibAt run → ModelOf f (staticsAt (layoutAddr (specOf fs ts) (layOf fs ts) X) proveImageAll)
@@ -182,12 +182,12 @@ theorem loaded_model {bs : ByteArray} {Lb Rf tp} (hf : NativeRustc.Binary.Elf64.
       ∀ {σ : RtState} {n unit cap : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64},
         (∀ r ∈ proveImageAll.fixed ++ proveImageAll.writable ++ execOnly.readOnly ++ proveImageAll.cells tb, ∀ q, InRange r.1 r.2 q →
           OffRun σ n unit R buf cap m q) → ProcessLeft proveImageAll execOnly σ tb n unit R buf cap m := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf t0
   intro _ _ N M
   obtain ⟨q1, q2⟩ := block_ge h
   obtain ⟨a0, a1, a2⟩ := h.above
   have key := slot_model h N M
-  refine ⟨fun g hg ↦ ?_, fun g hg ↦ ?_, blockAt_of_at (by rw [q1]; exact a1) a2, ?_, fun e0 ↦ ?_, M.self h.thread.2.1, fun ho ↦ ⟨fun l hl ↦ ?_, fun l hl ↦ ?_, ?_, ho⟩⟩
+  refine ⟨fun g hg ↦ ?_, fun g hg ↦ ?_, blockAt_of_at (by rw [q1]; exact a1) a2, ?_, fun e0 ↦ ?_, M.self (h.thread Lb Rf t0).2.1, fun ho ↦ ⟨fun l hl ↦ ?_, fun l hl ↦ ?_, ?_, ho⟩⟩
   · obtain rfl : f = g := Except.ok.inj (hf.symm.trans hg)
     exact fileLoaded_of_at h.loaded M
   · obtain rfl : f = g := Except.ok.inj (hf.symm.trans hg)
@@ -199,7 +199,7 @@ theorem loaded_model {bs : ByteArray} {Lb Rf tp} (hf : NativeRustc.Binary.Elf64.
     change (run.fsBase - BitVec.ofNat 64 run.image.base).toNat = 0 at this
     rw [BitVec.toNat_sub, q1] at this
     have h1 := run.fsBase.isLt
-    have hs := (h.slots.1 _ (List.mem_append_left _ errno_loader)).2.2
+    have hs := ((h.slots Lb Rf t0).1 _ (List.mem_append_left _ errno_loader)).2.2
     omega
   · exact (key l (got_loader l hl)).elim (fun c ↦ absurd c.1 (got_not_weak l hl)) (·.1)
   · exact (key l (weak_loader l hl)).elim (fun c ↦ .inr c.2) fun c ↦ .inl c.1
@@ -209,30 +209,30 @@ theorem loaded_model {bs : ByteArray} {Lb Rf tp} (hf : NativeRustc.Binary.Elf64.
 /-! ## What the route through `__tls_get_addr` takes, for the calling thread at the entry -/
 
 /-- **The runtime's slots**, but that the runtime does not own them and that two are apart. -/
-theorem gotSlots_of_loaded {Lb Rf tp} (h : P03C e f fs ts X lib hX run site k size top) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+theorem gotSlots_of_loaded {Lb Rf t0} (h : P03C e f fs ts X lib hX run site k size top) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf t0
     ∀ {σ : RtState}, LibAt run →
       ModelOf f S T (loaderNames.map gotAddr) (BitVec.ofNat 64 run.image.base) blk tp run.initial.state.data.dmem m.dmem →
       (∀ l ∈ runtimeSyms, ∀ i < 8, ¬ σ.own (gotAddr l + BitVec.ofNat 64 i)) → (∀ b ∈ σ.live, GotApart b.1 b.2) →
       runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) → GotSlots σ m.dmem := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf t0
   intro σ N M ho hl hp
   refine ⟨fun l hl ↦ ⟨?_, ?_, ho l hl⟩, hl, hp⟩
   · exact (slot_model h N M l (runtime_loader l hl).1).elim (fun c ↦ absurd c.1 (runtime_loader l hl).2) (·.1)
-  · have := (h.slots.1 l (List.mem_append_left _ (runtime_loader l hl).1)).2.2
+  · have := ((h.slots Lb Rf t0).1 l (List.mem_append_left _ (runtime_loader l hl).1)).2.2
     have := h.base.2.1
     unfold NoWrap
     omega
 
 /-- **The slot of `__errno_location`**, at the entry's stack: `S'` bytes of it are above the image. -/
-theorem errnoSlot_of_loaded {Lb Rf tp} (h : P03C e f fs ts X lib hX run site k size top) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+theorem errnoSlot_of_loaded {Lb Rf t0} (h : P03C e f fs ts X lib hX run site k size top) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf t0
     ∀ {S' : Nat}, LibAt run →
       ModelOf f S T (loaderNames.map gotAddr) (BitVec.ofNat 64 run.image.base) blk tp run.initial.state.data.dmem m.dmem →
       top + S' ≤ (rspOf m).toNat → (rspOf m).toNat + 8 ≤ 2 ^ 64 → OnceErrnoSlot S' m := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf t0
   intro S' N M h1 h2
-  have ht := (h.slots.1 _ (List.mem_append_left _ errno_loader)).2.2
+  have ht := ((h.slots Lb Rf t0).1 _ (List.mem_append_left _ errno_loader)).2.2
   have hb := h.base.2.1
   refine ⟨(slot_model h N M _ errno_loader).elim (fun c ↦ c.2.1) fun c ↦ c.1.1, by unfold NoWrap; omega, fun i hi hc ↦ ?_⟩
   have e : (gotAddr "__errno_location" + BitVec.ofNat 64 i).toNat = (gotAddr "__errno_location").toNat + i := by
@@ -259,18 +259,18 @@ theorem hole_of_loaded (h : P03C e f fs ts X lib hX run site k size top)
     omega
 
 /-- **The calling thread's `SCRATCH` is empty.** `hk`: the file's first values are those that a first call asks. -/
-theorem scratch_of_loaded {Lb Rf tp} (h : P03C e f fs ts X lib hX run site k size top)
+theorem scratch_of_loaded {Lb Rf t0} (h : P03C e f fs ts X lib hX run site k size top)
     (hk : ProverAsm.Runtime.X64.firstOk f (layoutAddr (specOf fs ts) (layOf fs ts) X) k proveImageAll = true) {off : Nat}
     (ho : layoutAddr (specOf fs ts) (layOf fs ts) X scratchDtpoffLabel = some off) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf t0
     ModelOf f (staticsAt (layoutAddr (specOf fs ts) (layOf fs ts) X) proveImageAll)
         (cellsIn (layoutAddr (specOf fs ts) (layOf fs ts) X) k proveImageAll) (loaderNames.map gotAddr) (BitVec.ofNat 64 run.image.base)
         (run.fsBase - BitVec.ofNat 64 k) run.fsBase run.initial.state.data.dmem m.dmem →
       NoWrap (scratchCell (run.fsBase - BitVec.ofNat 64 run.image.base) off) scratchCellBytes →
       ScratchAt m.dmem (scratchCell (run.fsBase - BitVec.ofNat 64 run.image.base) off) scratchEmpty := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf t0
   intro M hw
-  have hadr := own_host hX
+  have hadr := own_host (Lb := Lb) (Rf := Rf) (tp := t0) hX
   refine scratch_of_file (firstLoaded_of_at h.first.1 M) ?_ hadr hk (addr_ofNat hadr ho).symm hw
   rw [BitVec.sub_sub, BitVec.add_comm (BitVec.ofNat 64 k), ← BitVec.sub_sub, BitVec.sub_add_cancel]
 

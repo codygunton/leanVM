@@ -178,7 +178,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {A : TaskAt} {F G : ℕ → F192} {r : F192} {S : Nat} {m : MachineData} {s : Nat} {h : Bool}
+variable [Host] {A : TaskAt} {F G : ℕ → F192} {r : F192} {S : Nat} {m : MachineData} {s : Nat} {h : Bool}
 
 /-! ## The places -/
 
@@ -189,7 +189,7 @@ theorem nums (hp : TaskPre A F G r S m) : 48 * A.n ≤ 2 ^ 64 ∧ 24 * A.N ≤ 2
   unfold NoWrap at h1
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cnt_le (hs : s < tot A) : 256 * s + cnt A s ≤ A.n ∧ 0 < cnt A s ∧ cnt A s ≤ 256 ∧ min A.n (256 * s) = 256 * s ∧ min A.n (256 * (s + 1)) = 256 * s + cnt A s := by
   unfold tot at hs
   unfold cnt
@@ -282,11 +282,11 @@ theorem obs (hp : TaskPre A F G r S m) (h : Bool) : (ob A h).toNat + 24 * A.n �
   · exact .inl (in_of hw hi)
   · exact .inr (.inl (in_of hw hi))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem D_at (A : TaskAt) (h : Bool) (s i : Nat) : D A h s + BitVec.ofNat 64 i = ob A h + BitVec.ofNat 64 (6144 * s + i) := by
   rw [D, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem D_next (A : TaskAt) (h : Bool) (s : Nat) : D A h (s + 1) = D A h s + BitVec.ofNat 64 6144 := by rw [D_at]; rfl
 
 /-- A stage's place. -/
@@ -369,34 +369,34 @@ theorem Mem.next (hs : s < tot A) {buf : Bool} {d : DataMem} (hM : Mem A F G r m
 theorem Mem.zero {d : DataMem} : Mem A F G r m 0 (fun _ ↦ 0) false d :=
   ⟨fun _ j hj ↦ absurd hj (by omega), fun _ i hi ↦ absurd hi (Nat.not_lt_zero _), fun hb ↦ by cases hb⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oo_le {n x : Nat} (hx : x ≤ n) (h h' : Bool) : oo n h x h' ≤ n := by
   unfold oo
   split
   · exact hx
   · split <;> omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oo_none (n : Nat) : (fun _ ↦ 0 : Bool → Nat) = oo n false 0 := funext fun h ↦ by cases h <;> rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oo_mid (n : Nat) : oo n false n = oo n true 0 := funext fun h ↦ by cases h <;> rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oo_all (n : Nat) : oo n true n = fun _ ↦ n := funext fun h ↦ by cases h <;> rfl
 
 /-! ## The sums -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem U_next (hs : s < tot A) : U A F G r (s + 1) = sxor (U A F G r s) (V A F G r s) := by
   unfold tot at hs
   unfold U V cnt
   rw [show min (A.n / 2) (128 * s) = 128 * s by omega, show min (A.n / 2) (128 * (s + 1)) = 128 * s + min 256 (A.n - 256 * s) / 2 by omega, show 256 * s = 2 * (128 * s) by omega, dots_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem U_last : U A F G r (tot A) = dots (FD A F G r false) (FD A F G r true) (A.n / 2) := by
   unfold U tot
   rw [show min (A.n / 2) (128 * ((A.n + 255) / 256)) = A.n / 2 by omega]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The fold of a stage is the fold of the chunk from its first element on. -/
 theorem foldF_stage (X : ℕ → F192) (r : F192) (s j : ℕ) : foldF X r (A.s + 512 * s) j = foldF X r A.s (256 * s + j) := by
   unfold foldF
@@ -441,7 +441,7 @@ theorem sub_ev {a b : Sym} {x y : BitVec 64} (ha : a.eval env = x) (hb : b.eval 
   show BinOp.apply .sub .W64 (a.eval env) (b.eval env) = _
   simp only [BinOp.apply, low_W64, ext_W64, ha, hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes up to the next line. -/
 theorem gap_bv {d : BitVec 64} (ha : d.toNat % 8 = 0) : ((d + BitVec.ofNat 64 56) &&& BitVec.ofNat 64 18446744073709551552) - d = BitVec.ofNat 64 (gapOf d.toNat) := by
   apply BitVec.eq_of_toNat_eq

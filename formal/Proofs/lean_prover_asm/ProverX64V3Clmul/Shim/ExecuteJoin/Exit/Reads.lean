@@ -47,7 +47,7 @@ theorem CopyAt.zx (S : Start c σ1 m1 all (Xw c)) (hp : Placed ec k) (W : ReadsI
   have hnw := (S.pt.rt.2.1.2.2 _ (S.live _ hB)).2.1
   have hw : Within (ub + BitVec.ofNat 64 (4 * (j + b))) 16 ub (4 * ucap) := within_add hnw (by omega) (by decide)
   have ha := I.now.blkArea S hB List.not_mem_nil hw (by decide)
-  refine Eventually.bind (zx_step hp hc hpc (fun p ↦ (I.now.start0.addr hx p).trans hev) ha.mapped) fun st' ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ?_
+  refine Eventually.bind (zx_step hp hc hpc rfl (fun p ↦ (I.now.start0.addr hx p).trans hev) ha.mapped) fun st' ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ?_
   refine cont st' h1 h2 (I.keep hfit (by omega) (I.now.same (by unfold rspOf; rw [h2]) h3 h4) (fun q _ ↦ by rw [h3]) fun r _ ↦ by rw [h2]) h5 fun t ht ↦ ?_
   rw [h6 t ht, Nat.add_assoc T, W.val (j + (b + t)) (by omega), BitVec.add_assoc, ← BitVec.ofNat_add, show 4 * (j + b) + 4 * t = 4 * (j + (b + t)) by omega]
   congr 1

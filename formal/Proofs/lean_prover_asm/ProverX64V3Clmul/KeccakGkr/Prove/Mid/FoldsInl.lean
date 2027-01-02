@@ -38,7 +38,7 @@ structure FoldsInlPre [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d0 : M
   cells : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q → ¬ FoldsJb c g q ∧ ¬ scratchRet m Si q
 
 /-- The `BitFold`s with their blocks, in the shape of a dispatch's `Val`. -/
-def FoldsVal [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d0 : MachineData) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (σ' : RtState)
+def FoldsVal [Host] (c : Call) (g : Nat → BitVec 64) (d0 : MachineData) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (σ' : RtState)
     (ls' : Nat → BitVec 64 × Nat) (_ m' : MachineData) : Prop := ∃ tn, FoldsNew c g σ ls d0 σ' ls' tn m'.dmem
 
 end
@@ -46,7 +46,7 @@ end
 public section
 
 /-- **The workers' scratches across a run of an allocating function** that writes none of their cells. -/
-theorem tls_lone [Kraken.Labels] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {σ0 σ : RtState} {W : BitVec 64 → Prop} {bs : List (BitVec 64 × Nat)}
+theorem tls_lone [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {σ0 σ : RtState} {W : BitVec 64 → Prop} {bs : List (BitVec 64 × Nat)}
     {lines : Nat → BitVec 64 × Nat} {m0 m : MachineData} (h : TlsScratch σ0 T tbs off lines m0.dmem) (L : LoneAt rt S σ0 W [] σ0.live m0 σ bs m)
     (hW : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ W q ∧ ¬ scratchRet m0 S q) : TlsScratch σ T tbs off lines m.dmem := by
   have nz : ∀ {q}, (m0.dmem.get? q).isSome → ¬ σ0.own q → ¬ Topo.Zone σ0 [] m0 q := fun h1 h2 hz ↦

@@ -40,7 +40,7 @@ theorem _root_.ProverAsm.Runtime.HoleOff.track (h : HoleOff rt) (L : List (BitVe
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime}
+variable [Host] {rt : Runtime}
 
 /-- **`prove_execution`'s runtime.** -/
 theorem holeOff_segRt (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : HoleOff (EntryImage.segRt rt Z σ0 m0) :=

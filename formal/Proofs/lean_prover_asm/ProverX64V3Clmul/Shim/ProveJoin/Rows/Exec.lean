@@ -245,7 +245,7 @@ def FromExecution [Host] (jobs : List LibSite → Prop) (hi : Nat)
     (Hm : DataMem → BitVec 64 → Prop) szs secs sp sq sv (Sw So cd : Nat), ProverAsm.Contract.Prove.PlacedCode.RunCode cd → ListPlaced → MorePlaced → ProveLink → LayoutSecs szs secs sp sq sv →
     ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68736 ≤ Sw → ProveModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
     AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc →
-    ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧ (Cut cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨
+    ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → (r 0).data.fsBase = Host.tp → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧ (Cut cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨
       FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused jobs cd hi cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j)
 
 /-- **C8.01, the bus's inputs** (`cpu/mod.rs`): from the entry of `prove_execution` to its call of `leaf::prove_balance`, over the witness's build, the stack's commitment and the out-of-domain value.
@@ -280,8 +280,8 @@ def ViewHandoff [Host] : Prop :=
       a.L = W.layout ∧ a.colsA = W.cols ∧ Views own W q a ∧ VecKAt st.data.dmem (xf mx 1824) q stack ∧ ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog ∧ a.InputsAt st.data st.data.dmem
 
 theorem viewHandoff_of [Host] (h : BusCallInputs) : ViewHandoff := by
-  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hi
-  refine (h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hi).imp fun j h ↦ h.imp_right fun h ↦ h.imp_left ?_
+  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi
+  refine (h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi).imp fun j h ↦ h.imp_right fun h ↦ h.imp_left ?_
   rintro ⟨W, z, ps, σ', T', pool', wp', sc', own, a, q, stack, bufs, zb, h⟩
   obtain ⟨⟨t, ht, hW⟩, -⟩ := h.start
   exact ⟨h.pc, t, W, own, a, q, stack, ht, hW, h.data.1, h.data.2, h.views, h.commitment.2.1, h.commitment.1, h.call.inputs.inputsAt⟩

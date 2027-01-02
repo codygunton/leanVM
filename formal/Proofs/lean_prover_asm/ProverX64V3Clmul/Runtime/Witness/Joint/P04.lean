@@ -119,7 +119,7 @@ theorem p04_powers_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData) (a : P
   have h := (p04_memory (wrt 64) 64).1 k sT ⟨mPow, Host.addrOf (k + 186)⟩ ProverAsm.Witness.LayoutBuild.argsB hk rfl h2 h3 rfl h4
     (by rw [hn]; decide) (by rw [hn]; decide) (by rw [hn]; rfl) cj.malloc
   exact ⟨k, sT, mPow, _, hk, h2, h3, rfl, h4, by rw [hn]; decide, by rw [hn]; decide, by rw [hn]; rfl, cj.malloc,
-    .step _ _ h fun st hs => hs.2.2.2.mono fun _ h => ⟨h.1, h.2.1, h.2.2.1⟩⟩
+    .step _ _ (NativeRustcX64.Sym.StepRel.lift (NativeRustcX64.Sym.instr_off (hk.1.getElem?_of (i := 186) rfl rfl)) h) fun st hs => hs.2.2.2.mono fun _ h => ⟨h.1, h.2.1, h.2.2.1⟩⟩
 
 /-- The state before the padding's first chunk (1186): one state word at `0x20002000`, the pair and the chunks' view in the frame. -/
 def esPad : List Ent := [(0x20002000#64, 8, w 5), (0x20100540#64, 8, w 0x20002000), (0x20100548#64, 8, w 65536), (0x20100550#64, 8, w 1),
@@ -161,6 +161,7 @@ def mCpy [End] : MachineData where
   dmem := dT slotOf (startOf cellsAt) []
   fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
+set_option maxRecDepth 100000 in
 /-- **P.04 (memory), `memcpy`, on the joint host.** -/
 theorem p04_copy_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
     RtPre (wrt 64) (64 + 8) σ m ∧ (reg m .rdx).toNat = 296 ∧ MemcpySpec (wrt 64) 64 ∧
@@ -174,7 +175,7 @@ theorem p04_copy_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed 
     (show NoWrap 0x20003000#64 296 by unfold NoWrap; decide) (show Apart 0x20002000#64 296 0x20003000#64 296 by unfold Apart; decide)
     (fun q hq => hq.elim (fun hq => area_off hs (A := 0x20002000) (n := 296) (by decide) (by decide) hq)
       fun hq => area_off hs (A := 0x20003000) (n := 296) (by decide) (by decide) hq) cj.memcpy
-  exact ⟨k, sT, mCpy, hk, h2, rfl, cj.memcpy, .step _ _ h fun _ hs => hs.2.2.2.2.2.2.mono fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2.1⟩⟩
+  exact ⟨k, sT, mCpy, hk, h2, rfl, cj.memcpy, .step _ _ (NativeRustcX64.Sym.StepRel.lift (NativeRustcX64.Sym.instr_off (hk.1.getElem?_of (i := 2631) rfl rfl)) h) fun _ hs => hs.2.2.2.2.2.2.mono fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2.1⟩⟩
 
 /-- The state before the pages' release (2642): the live block of 64 bytes in RDI, `free` in R12. -/
 def mFree [End] : MachineData where
@@ -182,6 +183,7 @@ def mFree [End] : MachineData where
   dmem := dT slotOf (startOf cellsAt) []
   fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
+set_option maxRecDepth 100000 in
 /-- **P.04 (memory), `free`, on the joint host.** -/
 theorem p04_free_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
     RtPre (wrt 64) (64 + 8) σ m ∧ reg m .r12 = addrOf "free" ∧ (reg m .rdi, 64) ∈ σ.live ∧ FreeSpec (wrt 64) 64 ∧
@@ -196,7 +198,7 @@ theorem p04_free_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed 
       have := rgN (A := 0x100004D0) (n := 64) hq (by decide)
       have := hs.inside hx
       omega) cj.free
-  exact ⟨k, sT, mFree, hk, h2, rfl, block_live, cj.free, .step _ _ h fun _ hs => hs.2.2.2.mono fun _ h => ⟨h.1, h.2.1, h.2.2.1⟩⟩
+  exact ⟨k, sT, mFree, hk, h2, rfl, block_live, cj.free, .step _ _ (NativeRustcX64.Sym.StepRel.lift (NativeRustcX64.Sym.instr_off (hk.1.getElem?_of (i := 2642) rfl rfl)) h) fun _ hs => hs.2.2.2.mono fun _ h => ⟨h.1, h.2.1, h.2.2.1⟩⟩
 
 #guard_axioms p04_entry_joint
 #guard_axioms p04_powers_joint

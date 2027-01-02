@@ -55,6 +55,12 @@ private theorem cut_18 [H : Host] {n : Nat} : @Warm18 (cutHost H n) = @Warm18 H 
 
 private theorem cut_20 [H : Host] {n : Nat} : @Warm20 (cutHost H n) = @Warm20 H := warm20_mask
 
+private theorem cut_failStop [H : Host] {n : Nat} : @FailStop (cutHost H n) = @FailStop H := by
+  funext st
+  unfold FailStop
+  rw [mask_inst]
+  rfl
+
 /-- A run with its way; the host is found from the goal. -/
 private theorem runs_to {H' : Host} {Q R G : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) Q s) (hR : ∀ s, R s → Q s) (hG : ∀ st, Q st → RunsBy Host.exe R s st → G st) : Eventually (step1 Host.exe) G s :=
   (eventually_runsBy hR h).mono fun st ⟨h1, h2⟩ ↦ hG st h1 h2
@@ -97,11 +103,20 @@ end
 
 public section
 
+private theorem cut_offFrame [H : Host] {n : Nat} : @ImageOffFrame (cutHost H n) = @ImageOffFrame H := by
+  delta ImageOffFrame
+  rw [mask_inst]
+
+private theorem cut_imageLink [H : Host] {n : Nat} : @ImageLink (@instLabelsOfHost (cutHost H n)) = @ImageLink (@instLabelsOfHost H) :=
+  congrArg @ImageLink cut_inst
+
+private theorem cut_coldAt [H : Host] {n : Nat} : @ColdAt (@instLabelsOfHost (cutHost H n)) = @ColdAt (@instLabelsOfHost H) :=
+  congrArg @ColdAt cut_inst
+
 private theorem cut_coldStart [H : Host] {n : Nat} : @ColdStartAt (cutHost H n) = @ColdStartAt H := by
   funext x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12
   unfold ColdStartAt
-  simp only [warmStartAt_mask]
-  rw [mask_inst]
+  simp only [warmStartAt_mask, imageList_mask, cut_offFrame, cut_imageLink, cut_coldAt]
 
 /-! ## The stretches with no pool at 118 -/
 
@@ -110,44 +125,44 @@ variable {H H' : Host} {rt : Runtime} {S Sr Sd S2 Sm Si off n cd : Nat} {σ : Rt
   {kt kj kR kL kn kc km kr kf kb kl ka : Nat} {G : MachineState → Prop} {s e : MachineState}
 
 /-- **118 to 1856**: the first place at the address of 1856 has the cut's facts, with no pool or with one that the build set up, or a stop comes before it. -/
-private theorem cold_first1856 (hH : H' = cutHost H (cd + 1856)) (hG : ∀ e, @FailStop (@instLabelsOfHost H) e → G e) (hup : PoolUpAt (holeRt rt m.dmem) Si tb off (Disp.PlAt tb off) G) (Z : @ColdStartAt H n rt S σ tb off prog κ img steps a line m)
+private theorem cold_first1856 (hH : H' = cutHost H (cd + 1856)) (hG : ∀ e, @FailStop H e → G e) (hup : PoolUpAt (holeRt rt m.dmem) Si tb off (Disp.PlAt tb off) G) (Z : @ColdStartAt H n rt S σ tb off prog κ img steps a line m)
     (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60) (hn : n < 2 ^ 64) (hd : σ.tls 0 = tb) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hc : BuildCodeBut 1856 cd kt kj kR kL kn kc km) (hcs : Callees1856 kr kf kb kl kn)
-    (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) :
+    (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hN : ∀ x, x = @Host.addrOf H (cd + 1856) → ¬ H.library.entry x) (hb0 : m.fsBase = H.tp) :
     @FirstAt H (· = @Host.addrOf H (cd + 1856)) (fun s ↦ (@Cx.Cold1856 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s ∨ @Cx.Warm1856 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s) ∨ G s)
       ⟨m, @Host.addrOf H (cd + 118)⟩ := by
-  have hF : ∀ e, FailStop e → G e := by rw [hH, @cut_inst H _]; exact hG
+  have hF : ∀ e, FailStop e → G e := by rw [hH, @cut_failStop H _]; exact hG
   obtain ⟨W, hl, hr, hi, hco⟩ : ColdStartAt n rt S σ tb off prog img steps a line m := by rw [hH, @cut_coldStart H _]; exact Z
   have h := (coldCxS_env hF hup W hL hspan hl hr hi hco hn C hc hcs).to1856 (coldCxS_head hF C hd hpA hcs)
   subst hH
   simp only [cold1856_mask, warm1856_mask] at h
   rw [show @Host.addrOf (cutHost H (cd + 1856)) ((coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m).cd + 118) = @Host.addrOf H (cd + 118) from mask_addrOf _] at h
-  exact (@firstAt_iff H _ _ _).2 h
+  exact (@firstAt_iff H _ _ _ hN hb0).2 h
 
 /-- **1856 to 2009**: the first place at the address of 2009 has the steps' lanes, or a stop comes before it. -/
-private theorem cold_first2009 (hH : H' = cutHost H (cd + 2009)) (hG : ∀ e, @FailStop (@instLabelsOfHost H) e → G e) (hup : PoolUpAt (holeRt rt m.dmem) Si tb off (Disp.PlAt tb off) G) (Z : @ColdStartAt H n rt S σ tb off prog κ img steps a line m)
+private theorem cold_first2009 (hH : H' = cutHost H (cd + 2009)) (hG : ∀ e, @FailStop H e → G e) (hup : PoolUpAt (holeRt rt m.dmem) Si tb off (Disp.PlAt tb off) G) (Z : @ColdStartAt H n rt S σ tb off prog κ img steps a line m)
     (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60) (hn : n < 2 ^ 64) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hc : BuildCodeBut 2010 cd kt kj kR kL kn kc km) (hcs : Callees1856 kr kf kb kl kn)
-    (h : @Cx.Cold1856 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s ∨ @Cx.Warm1856 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s) :
+    (h : @Cx.Cold1856 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s ∨ @Cx.Warm1856 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s) (hN : ∀ x, x = @Host.addrOf H (cd + 2009) → ¬ H.library.entry x) (hb0 : s.data.fsBase = H.tp) :
     @FirstAt H (· = @Host.addrOf H (cd + 2009)) (fun e ↦ G e ∨ e.pc = @Host.addrOf H (cd + 2009) ∧ (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m).Lanes s.data e.data ∧
       (@Cx.Cold2009 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s e ∨ @Cx.Warm2009 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s e)) s := by
-  have hF : ∀ e, FailStop e → G e := by rw [hH, @cut_inst H _]; exact hG
+  have hF : ∀ e, FailStop e → G e := by rw [hH, @cut_failStop H _]; exact hG
   obtain ⟨W, hl, hr, hi, hco⟩ : ColdStartAt n rt S σ tb off prog img steps a line m := by rw [hH, @cut_coldStart H _]; exact Z
   have h := (coldCxS_env hF hup W hL hspan hl hr hi hco hn C hc hcs).to2009 (s := s) (by rw [hH, @cut_cold18 H _, @cut_warm18 H _]; exact h)
   subst hH
   simp only [cold2009_mask, warm2009_mask, mask_addrOf] at h
-  exact (@firstAt_iff H _ _ _).2 h
+  exact (@firstAt_iff H _ _ _ hN hb0).2 h
 
 /-- **2009 to 2656**: the first place at the address of 2656 has the build's result, or a stop comes before it. -/
-private theorem cold_first2656 (hH : H' = cutHost H (cd + 2656)) (hG : ∀ e, @FailStop (@instLabelsOfHost H) e → G e) (hup : PoolUpAt (holeRt rt m.dmem) Si tb off (Disp.PlAt tb off) G) (Z : @ColdStartAt H n rt S σ tb off prog κ img steps a line m)
+private theorem cold_first2656 (hH : H' = cutHost H (cd + 2656)) (hG : ∀ e, @FailStop H e → G e) (hup : PoolUpAt (holeRt rt m.dmem) Si tb off (Disp.PlAt tb off) G) (Z : @ColdStartAt H n rt S σ tb off prog κ img steps a line m)
     (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60) (hn : n < 2 ^ 64) (h2 : 2 ≤ n) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hc : BuildCodeBut 2656 cd kt kj kR kL kn kc km) (hcs : Callees1856 kr kf kb kl kn) (hfc : S4.FillsCode)
-    (h : @Cx.Cold2009 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s e ∨ @Cx.Warm2009 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s e) :
+    (h : @Cx.Cold2009 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s e ∨ @Cx.Warm2009 H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s e) (hN : ∀ x, x = @Host.addrOf H (cd + 2656) → ¬ H.library.entry x) (hb0 : e.data.fsBase = H.tp) :
     @FirstAt H (· = @Host.addrOf H (cd + 2656)) (fun st ↦ G st ∨ st.pc = @Host.addrOf H (cd + 2656) ∧ @Cx.Ended H (coldCxS G rt S Si off n cd σ tb 0#64 0#64 line prog img steps a m) s.data st.data) e := by
-  have hF : ∀ e, FailStop e → G e := by rw [hH, @cut_inst H _]; exact hG
+  have hF : ∀ e, FailStop e → G e := by rw [hH, @cut_failStop H _]; exact hG
   obtain ⟨W, hl, hr, hi, hco⟩ : ColdStartAt n rt S σ tb off prog img steps a line m := by rw [hH, @cut_coldStart H _]; exact Z
   have h := (coldCxS_env hF hup W hL hspan hl hr hi hco hn C hc hcs).to2656 (coldCxS_fills_named hup C hfc).1 (fun T p wp' sc ho ↦ C.fills hc.main hfc G m.dmem T p wp' sc ho) h2 (s := s) (e := e)
     (by rw [hH, @cut_cold20 H _, @cut_warm20 H _]; exact h)
   subst hH
   simp only [ended_mask, mask_addrOf] at h
-  exact (@firstAt_iff H _ _ _).2 h
+  exact (@firstAt_iff H _ _ _ hN hb0).2 h
 
 end
 
@@ -158,35 +173,33 @@ variable {H H' : Host} {rt : Runtime} {S Sr Sd S2 Sm Si tlsOff T cd : Nat} {σ :
   {kt kj kR kL kn kc km kr kf kb kl ka : Nat} {s e : MachineState}
 
 private theorem warm_first1856 (hH : H' = cutHost H (cd + 1856)) (W : @WarmStart H rt S σ tb tlsOff prog κ img steps a T pool wp sc m) (hspan : a.run.span < 2 ^ 60) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
-    (hc : BuildCodeBut 1856 cd kt kj kR kL kn kc km) (hcs : Callees1856 kr kf kb kl kn) (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) :
-    @FirstAt H (· = @Host.addrOf H (cd + 1856)) (fun s ↦ @Warm18 H rt S cd σ T pool wp tb sc a m s ∨ @FailStop (@instLabelsOfHost H) s) ⟨m, @Host.addrOf H (cd + 118)⟩ := by
+    (hc : BuildCodeBut 1856 cd kt kj kR kL kn kc km) (hcs : Callees1856 kr kf kb kl kn) (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hN : ∀ x, x = @Host.addrOf H (cd + 1856) → ¬ H.library.entry x) (hb0 : m.fsBase = H.tp) :
+    @FirstAt H (· = @Host.addrOf H (cd + 1856)) (fun s ↦ @Warm18 H rt S cd σ T pool wp tb sc a m s ∨ @FailStop H s) ⟨m, @Host.addrOf H (cd + 118)⟩ := by
   have W' : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m := by rw [hH]; unfold WarmStart; rw [@cut_start H _]; exact W
   have h := W'.to1856 hspan C hc hpA hcs
   subst hH
-  simp only [warm18_mask, mask_addrOf] at h
-  rw [mask_inst] at h
-  exact (@firstAt_iff H _ _ _).2 h
+  simp only [warm18_mask, mask_addrOf, cut_failStop] at h
+  exact (@firstAt_iff H _ _ _ hN hb0).2 h
 
 private theorem warm_first2009 (hH : H' = cutHost H (cd + 2009)) (W : @WarmStart H rt S σ tb tlsOff prog κ img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
-    (hc : BuildCodeBut 2010 cd kt kj kR kL kn kc km) (h : @Warm18 H rt S cd σ T pool wp tb sc a m s) :
-    @FirstAt H (· = @Host.addrOf H (cd + 2009)) (fun e ↦ @FailStop (@instLabelsOfHost H) e ∨ e.pc = @Host.addrOf H (cd + 2009) ∧ KsAt e.data.dmem (windowBase s.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧ @Warm20 H rt S cd σ T pool wp tb sc a m s e) s := by
+    (hc : BuildCodeBut 2010 cd kt kj kR kL kn kc km) (h : @Warm18 H rt S cd σ T pool wp tb sc a m s) (hN : ∀ x, x = @Host.addrOf H (cd + 2009) → ¬ H.library.entry x) (hb0 : s.data.fsBase = H.tp) :
+    @FirstAt H (· = @Host.addrOf H (cd + 2009)) (fun e ↦ @FailStop H e ∨ e.pc = @Host.addrOf H (cd + 2009) ∧ KsAt e.data.dmem (windowBase s.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧ @Warm20 H rt S cd σ T pool wp tb sc a m s e) s := by
   have W' : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m := by rw [hH]; unfold WarmStart; rw [@cut_start H _]; exact W
   have h := W'.to2009 hL hspan C hc (s := s) (by rw [hH, @cut_18 H _]; exact h)
   subst hH
-  simp only [warm20_mask, mask_addrOf] at h
-  rw [mask_inst] at h
-  exact (@firstAt_iff H _ _ _).2 h
+  simp only [warm20_mask, mask_addrOf, cut_failStop] at h
+  exact (@firstAt_iff H _ _ _ hN hb0).2 h
 
 private theorem warm_first2656 (hH : H' = cutHost H (cd + 2656)) (W : @WarmStart H rt S σ tb tlsOff prog κ img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
-    (hc : BuildCodeBut 2656 cd kt kj kR kL kn kc km) (hfc : S4.FillsCode) (h : @Warm20 H rt S cd σ T pool wp tb sc a m s e) :
-    @FirstAt H (· = @Host.addrOf H (cd + 2656)) (fun st ↦ @FailStop (@instLabelsOfHost H) st ∨ st.pc = @Host.addrOf H (cd + 2656) ∧
+    (hc : BuildCodeBut 2656 cd kt kj kR kL kn kc km) (hfc : S4.FillsCode) (h : @Warm20 H rt S cd σ T pool wp tb sc a m s e) (hN : ∀ x, x = @Host.addrOf H (cd + 2656) → ¬ H.library.entry x) (hb0 : e.data.fsBase = H.tp) :
+    @FirstAt H (· = @Host.addrOf H (cd + 2656)) (fun st ↦ @FailStop H st ∨ st.pc = @Host.addrOf H (cd + 2656) ∧
       @BuildPostTabs (@instLabelsOfHost H) rt S σ T pool wp (tb + @addrOf (@instLabelsOfHost H) workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m st.data ∧ StackAt (stackQ s.data) st.data) e := by
   have W' : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m := by rw [hH]; unfold WarmStart; rw [@cut_start H _]; exact W
   have h := W'.to2656 hL hspan C hc hfc (s := s) (e := e) (by rw [hH, @cut_20 H _]; exact h)
   subst hH
-  simp only [mask_addrOf] at h
+  simp only [mask_addrOf, cut_failStop] at h
   rw [mask_inst] at h
-  exact (@firstAt_iff H _ _ _).2 h
+  exact (@firstAt_iff H _ _ _ hN hb0).2 h
 
 end
 
@@ -212,25 +225,26 @@ private theorem cut_codes (K : RunCode k) :
     calleesAt rfl cut_sites.2.2 K ((@execution_cuts H (cutHost H (k + 2656)) k K.main).2.2 rfl)⟩
 
 /-- From a start with a pool, or with one thread. -/
-private theorem build_first_warm (hr : Trace r) (hs : r i1 = ⟨m, Host.addrOf (k + 118)⟩) (K : RunCode k) (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
+private theorem build_first_warm (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hs : r i1 = ⟨m, Host.addrOf (k + 118)⟩) (K : RunCode k) (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M)
     (hB : ∀ n ∈ [1856, 2009, 2656], @ColdLibsDf (cutHost H (k + n)) rt S Sr Sd S2 Sm Si tb tlsOff)
     (hu : ¬ (PoolUninit m.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T m.dmem)) :
     FirstCuts r (Host.addrOf (k + 1856)) (Host.addrOf (k + 2009)) (Host.addrOf (k + 2656)) (BuildStopOf Ep rt k tb tlsOff m) (fun s ↦ ∃ σw, WindowAt rt S σ σw tb tlsOff a m s.data)
       (fun s e ↦ KsAt e.data.dmem (stateBase s.data) (keccakInputsOf a.blocks (shape a).n).toList) (fun s st ↦ RetainedCut rt S k σ M tb tlsOff x pi hold a m s.data st) i1 := by
   obtain ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, c1, cs1, a1, -⟩, ⟨_, _, _, _, _, _, _, _, _, _, _, _, c2, -, -, -⟩, _, _, _, _, _, _, _, _, _, _, _, _, c3, -, -, f3⟩ := cut_codes K
+  have hbm : m.fsBase = Host.tp := by have h := (hr.base i1).trans hbase; rw [hs] at h; exact h
   obtain ⟨T, pool, wp, sc, W, hwin, hend⟩ := warm_start_ends K F B hpow R hR hS hu
   have w := fun s (h : Warm18 rt S k σ T pool wp tb sc a m s) ↦ hwin (h.window W F.args.lanesHeld F.spanBound)
-  exact firstCuts_of hr hs (warm_first1856 rfl W F.spanBound (hB 1856 (by simp)) c1 cs1 a1)
-    (fun s h ↦ (warm_first2009 rfl W F.args.lanesHeld F.spanBound (hB 2009 (by simp)) c2 h).mono fun _ h ↦ h.imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩)
-    (fun s e h ↦ warm_first2656 rfl W F.args.lanesHeld F.spanBound (hB 2656 (by simp)) c3 f3 h) (fun _ _ h ↦ .inl h.failure)
+  exact firstCuts_of hr hbase hs (warm_first1856 rfl W F.spanBound (hB 1856 (by simp)) c1 cs1 a1 (cuts_noLib K.main 1856 (by simp)) hbm)
+    (fun s hb h ↦ (warm_first2009 rfl W F.args.lanesHeld F.spanBound (hB 2009 (by simp)) c2 h (cuts_noLib K.main 2009 (by simp)) hb).mono fun _ h ↦ h.imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩)
+    (fun s e hb h ↦ warm_first2656 rfl W F.args.lanesHeld F.spanBound (hB 2656 (by simp)) c3 f3 h (cuts_noLib K.main 2656 (by simp)) hb) (fun _ _ h ↦ .inl ⟨h.failure.1, h.2.2, h.failure.2⟩)
     (fun s h ↦ ⟨warm_at1856 h, (w s h).1⟩) fun s st h hpc ⟨h1, h2⟩ ↦ hend (w s h).2 hpc h1 h2
 
 /-- From a start with no pool and two threads or more, where a call of the setup of `POOL` returns or is at a stop `G` at each of the three hosts. -/
-private theorem cold_cuts {G : MachineState → Prop} (hr : Trace r) (hs : r i1 = ⟨m, Host.addrOf (k + 118)⟩) (K : RunCode k) (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
+private theorem cold_cuts {G : MachineState → Prop} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hs : r i1 = ⟨m, Host.addrOf (k + 118)⟩) (K : RunCode k) (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
     (hB : ∀ n ∈ [1856, 2009, 2656], @ColdLibsDf (cutHost H (k + n)) rt S Sr Sd S2 Sm Si tb tlsOff)
-    (hG : ∀ e, FailStop e → G e) (hup : ∀ n ∈ [1856, 2009, 2656], @PoolUpAt (cutHost H (k + n)) (holeRt rt m.dmem) Si tb tlsOff (@Disp.PlAt (@instLabelsOfHost (cutHost H (k + n))) tb tlsOff) G)
+    (hG : ∀ e, FailStop e → G e) (hup : ∀ n ∈ [1856, 2009, 2656], @PoolUpAt (cutHost H (k + n)) (holeRt rt m.dmem) Si tb tlsOff (@Disp.PlAt (cutHost H (k + n)) tb tlsOff) G)
     (hst : ∀ i, i1 ≤ i → G (r i) → BuildStopOf Ep rt k tb tlsOff m (r i))
     (hu : PoolUninit m.dmem) {T : Nat} (h2T : 2 ≤ T) (ht : TopologyAt T m.dmem) :
     FirstCuts r (Host.addrOf (k + 1856)) (Host.addrOf (k + 2009)) (Host.addrOf (k + 2656)) (BuildStopOf Ep rt k tb tlsOff m) (fun s ↦ ∃ σw, WindowAt rt S σ σw tb tlsOff a m s.data)
@@ -248,29 +262,30 @@ private theorem cold_cuts {G : MachineState → Prop} (hr : Trace r) (hs : r i1 
   have L := F.args.lanesHeld
   have w := fun s (h : (coldCxS G rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m).Cold1856 s ∨ (coldCxS G rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m).Warm1856 s) ↦ hwin (Cx.window_at (c := coldCxS G rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m) W.hole_owned F.link F.imageOffFrame hc.hole_owned L h)
   have hX : ∀ s, ((coldCxS G rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m).Cold1856 s ∨ (coldCxS G rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m).Warm1856 s) → s.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m s.data := fun s h ↦ ⟨at1856 (c := coldCxS G rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m) rfl h, (w s h).1⟩
-  have e1 := cold_first1856 (off := tlsOff) rfl hG (hup 1856 (by simp)) Z L F.spanBound hT F.dispatcher (hB 1856 (by simp)) c1 cs1 a1
-  have e2 := fun s h ↦ cold_first2009 (off := tlsOff) (s := s) rfl hG (hup 2009 (by simp)) Z L F.spanBound hT (hB 2009 (by simp)) c2 cs2 h
+  have hbm : m.fsBase = Host.tp := by have h := (hr.base i1).trans hbase; rw [hs] at h; exact h
+  have e1 := cold_first1856 (off := tlsOff) rfl hG (hup 1856 (by simp)) Z L F.spanBound hT F.dispatcher (hB 1856 (by simp)) c1 cs1 a1 (cuts_noLib K.main 1856 (by simp)) hbm
+  have e2 := fun s hb h ↦ cold_first2009 (off := tlsOff) (s := s) rfl hG (hup 2009 (by simp)) Z L F.spanBound hT (hB 2009 (by simp)) c2 cs2 h (cuts_noLib K.main 2009 (by simp)) hb
   have hV : ∀ s e, (coldCxS G rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m).Lanes s e → KsAt e.dmem (stateBase s) (keccakInputsOf a.blocks (shape a).n).toList := fun _ _ h ↦ h
-  have e3 := fun s e h ↦ cold_first2656 (off := tlsOff) (s := s) (e := e) rfl hG (hup 2656 (by simp)) Z L F.spanBound hT h2T (hB 2656 (by simp)) c3 cs3 f3 h
+  have e3 := fun s e hb h ↦ cold_first2656 (off := tlsOff) (s := s) (e := e) rfl hG (hup 2656 (by simp)) Z L F.spanBound hT h2T (hB 2656 (by simp)) c3 cs3 f3 h (cuts_noLib K.main 2656 (by simp)) hb
   clear hB hup c1 c2 c3 cs1 cs2 cs3 a1 f3
   generalize coldCxS G rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m = c at *
-  exact firstCuts_of (X := fun s ↦ c.Cold1856 s ∨ c.Warm1856 s) (Y := fun s e ↦ c.Cold2009 s e ∨ c.Warm2009 s e) (E' := fun s st ↦ c.Ended s.data st.data) hr hs e1
-    (fun s h ↦ (e2 s h).mono fun _ h ↦ h.imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1, hV _ _ h2, h3⟩) e3 hst hX fun s st h hpc h1 ↦ hend (w s h).2 hpc h1
+  exact firstCuts_of (X := fun s ↦ c.Cold1856 s ∨ c.Warm1856 s) (Y := fun s e ↦ c.Cold2009 s e ∨ c.Warm2009 s e) (E' := fun s st ↦ c.Ended s.data st.data) hr hbase hs e1
+    (fun s hb h ↦ (e2 s hb h).mono fun _ h ↦ h.imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1, hV _ _ h2, h3⟩) e3 hst hX fun s st h hpc h1 ↦ hend (w s h).2 hpc h1
 
 /-- From a start with no pool and two threads or more. -/
-private theorem build_first_cold (hr : Trace r) (hs : r i1 = ⟨m, Host.addrOf (k + 118)⟩) (K : RunCode k) (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
+private theorem build_first_cold (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hs : r i1 = ⟨m, Host.addrOf (k + 118)⟩) (K : RunCode k) (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
     (hB : ∀ n ∈ [1856, 2009, 2656], @ColdLibsDf (cutHost H (k + n)) rt S Sr Sd S2 Sm Si tb tlsOff)
     (hE : PoolUninit m.dmem → ∀ n ∈ [1856, 2009, 2656], ∀ d, @PoolInitIn (cutHost H (k + n)) Ep (holeRt rt d) Si tb tlsOff)
     (hu : PoolUninit m.dmem) {T : Nat} (h2T : 2 ≤ T) (ht : TopologyAt T m.dmem) :
     FirstCuts r (Host.addrOf (k + 1856)) (Host.addrOf (k + 2009)) (Host.addrOf (k + 2656)) (BuildStopOf Ep rt k tb tlsOff m) (fun s ↦ ∃ σw, WindowAt rt S σ σw tb tlsOff a m s.data)
       (fun s e ↦ KsAt e.data.dmem (stateBase s.data) (keccakInputsOf a.blocks (shape a).n).toList) (fun s st ↦ RetainedCut rt S k σ M tb tlsOff x pi hold a m s.data st) i1 :=
-  cold_cuts hr hs K F B hpow R hR hB (G := ColdTiedOf Ep (holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) (fun _ h ↦ .inl (.inl h))
+  cold_cuts hr hbase hs K F B hpow R hR hB (G := ColdTiedOf Ep (holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) (fun _ h ↦ .inl (.inl h))
     (fun n hn ↦ @poolUp_mask H (cutHost H (k + n)) _ _ rfl _ _ _ _ _ (hE hu n hn m.dmem) _)
-    (fun _ hi h ↦ (h.resolve_right fun hn ↦ hn (hs ▸ hr.runs hi)).imp (·.failure) fun h ↦ ⟨hu, ⟨T, h2T, ht⟩, Si, B.pool, h⟩) hu h2T ht
+    (fun _ hi h ↦ (h.resolve_right fun hn ↦ hn (hs ▸ hr.runs hi)).imp (fun h ↦ ⟨h.failure.1, h.2.2, h.failure.2⟩) fun h ↦ ⟨hu, ⟨T, h2T, ht⟩, Si, B.pool, h⟩) hu h2T ht
 
 /-- **The build in one execution `r` that is at 118 at the place `i1`, with the first arrival at each cut.** A stop: a failed allocation, or an end in `Ep` of the setup of `POOL` that a run from 118 calls (`BuildStopOf`). `hB`: the library's contracts at the host with data at each cut; `hE`: the ends of the setup of `POOL` there. -/
-theorem build_first (hr : Trace r) (hs : r i1 = ⟨m, Host.addrOf (k + 118)⟩) (K : RunCode k) (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
+theorem build_first (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hs : r i1 = ⟨m, Host.addrOf (k + 118)⟩) (K : RunCode k) (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M)
     (hB : ∀ n ∈ [1856, 2009, 2656], @ColdLibsDf (cutHost H (k + n)) rt S Sr Sd S2 Sm Si tb tlsOff)
     (hE : PoolUninit m.dmem → ∀ n ∈ [1856, 2009, 2656], ∀ d, @PoolInitIn (cutHost H (k + n)) Ep (holeRt rt d) Si tb tlsOff) :
@@ -282,8 +297,8 @@ theorem build_first (hr : Trace r) (hs : r i1 = ⟨m, Host.addrOf (k + 118)⟩) 
       ∀ l, i1 ≤ l → l < i2 → (r l).pc ≠ Host.addrOf (k + 1856) := by
   by_cases hu : PoolUninit m.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T m.dmem
   · obtain ⟨hu, T, h2, ht⟩ := hu
-    exact build_first_cold hr hs K F B hpow R hR hB hE hu h2 ht
-  · exact build_first_warm hr hs K F B hpow R hR hS hB hu
+    exact build_first_cold hr hbase hs K F B hpow R hR hB hE hu h2 ht
+  · exact build_first_warm hr hbase hs K F B hpow R hR hS hB hu
 
 end
 
