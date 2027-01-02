@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 - `Cx`: the call and its code, the premises of each step. `Ws`: numbers in words of the frame; `Ws.keep`: they stay.
 - `Cx.go`: a walk over the frame and a few other regions, its premises on each register and word as one conjunction.
 - `Cx.refused`: from the call of `handle_error` after a refused allocation to its entry, a named stop.
-- `Cx.zeroed`: a call of `__rust_alloc_zeroed`.
+- `Cx.zeroed`, `Cx.alloc`: a call of `__rust_alloc_zeroed`, of `__rust_alloc`; `StepKept`: the frame and the held blocks stay.
 -/
 
 namespace ProverAsm.Whir.Rec.Sparse
@@ -31,6 +31,9 @@ def Cx [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool 
 
 /-- **Numbers in words of the frame**, each with its offset. -/
 def Ws [Kraken.Labels] (m0 : MachineData) (W : List (Nat × Nat)) (m : MachineData) : Prop := ∀ w ∈ W, FrWord m0 w.1 w.2 m
+
+/-- The words of the frame and the held blocks `own` stay from `m` to `m'`. -/
+def StepKept [Kraken.Labels] (m0 : MachineData) (own : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop := FrSame m0 recFrame frN [] m.dmem m'.dmem ∧ OwnSame own m.dmem m'.dmem
 
 end
 
@@ -72,6 +75,10 @@ end
 
 theorem noExtra {S : Nat} {m0 m : MachineData} : Extra S m0 m [] := ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil⟩
 
+theorem ntt_keep [Kraken.Labels] {m0 m m' : MachineData} {own : List (BitVec 64 × Nat)} {Lf : List (Nat × Nat)} {ev tb : BitVec 64} {o N : Nat} (hn : NttAt m.dmem (fr m0 o) ev tb N) (hf : FrSame m0 recFrame frN Lf m.dmem m'.dmem)
+    (hs : OwnSame own m.dmem m'.dmem) (h1 : (ev, 8 * (nttEvals N).length) ∈ own) (h2 : (tb, tableBytes * N) ∈ own) (hc : clear Lf o 48 = true) (ho : o + 48 ≤ frN) : NttAt m'.dmem (fr m0 o) ev tb N :=
+  Eqs.ntt (hf.fr hc ho) (.ofOwn hs (.inr ⟨_, h1, rfl, Nat.le_refl _⟩)) (.ofOwn hs (.inr ⟨_, h2, rfl, Nat.le_refl _⟩)) hn
+
 /-- Ranges of the frame alone. -/
 theorem frameOnly {lim : List (Nat × Nat × Nat)} (h : (lim.all fun p ↦ p.1 == 0 && Nat.ble (p.2.2 + 40) recFrame) = true) {es o o' : List (BitVec 64 × Nat)} (p : Nat × Nat × Nat) (hp : p ∈ lim) :
     (p.1 = 0 ∧ p.2.2 + 40 ≤ recFrame) ∨ ∃ i r, p.1 = i + 1 ∧ es[i]? = some r ∧ p.2.2 ≤ r.2 ∧ ∃ c ∈ o, c ∉ o' ∧ ∀ q, InRange r.1 r.2 q → InRange c.1 c.2 q := by
@@ -99,8 +106,8 @@ theorem Cx.go (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (hM : Mid rt 
     (fun _ h ↦ mem_of_allOf vregs h) (fun _ h ↦ mem_of_allOf bounds h) ret hr cont
 
 /-- **A leaf of a walk over the frame.** `f'`: how far RSP is below the entry's. -/
-theorem Cx.end0 (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines own L st.data) (hA : WideAt m0 recFrame es A g) (hE : Extra S m0 st.data es)
-    {lf : Leaf} (hl : lf.Holds (A.envAt k g st.data) k st') (f' o : Nat) (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = recFrame + 8) (lim : List (Nat × Nat × Nat)) (hw : writesWithin lf.S lim = true)
+theorem Cx.end0 (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines own L st.data) {lf : Leaf} (hl : lf.Holds (A.envAt k g st.data) k st')
+    (hE : Extra S m0 st.data es) (hA : WideAt m0 recFrame es A g) (f' o : Nat) (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = recFrame + 8) (lim : List (Nat × Nat × Nat)) (hw : writesWithin lf.S lim = true)
     (hlim : (lim.all fun p ↦ p.1 == 0 && Nat.ble (p.2.2 + 40) recFrame) = true) :
     Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f' σ' lines own (L ++ frOf lim) st'.data ∧ FrSame m0 recFrame frN (frOf lim) st.data.dmem st'.data.dmem ∧ OwnSame own st.data.dmem st'.data.dmem ∧
       (∀ {o : Nat} {v : Sym}, hasWord A lf.S 0 (o + 8) v = true → FrWord m0 o (v.eval (A.envAt k g st.data)).toNat st'.data) ∧
@@ -129,8 +136,8 @@ theorem Cx.zeroed (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (hz : Rus
     (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 (recFrame + 8) σ' lines own L st.data) (hpc : st.pc = Kraken.label! rustAllocZeroedLabel) (hret : retOf st.data = Host.addrOf (k + (i + 1)))
     (hr : Reaches s0 st) {n : Nat} (hn : 0 < n) (hdi : (reg st.data .rdi).toNat = n) (hsi : reg st.data .rsi = BitVec.ofNat 64 1)
     (refused : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines own L st'.data → st'.pc = Host.addrOf (k + (i + 1)) → reg st'.data .rax = 0 →
-      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Reaches s0 st' → (∀ st'', Reaches st' st'' → RefusedExit st'' → StageStop (recStage k) s0 st'') → Eventually (step1 Host.exe) R st')
-    (cont : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines ((reg st'.data .rax, n) :: own) L st'.data → OwnSame own st.data.dmem st'.data.dmem → st'.pc = Host.addrOf (k + (i + 1)) → reg st'.data .rax ≠ 0 →
+      StepKept m0 own st.data st'.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Reaches s0 st' → (∀ st'', Reaches st' st'' → RefusedExit st'' → StageStop (recStage k) s0 st'') → Eventually (step1 Host.exe) R st')
+    (cont : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines ((reg st'.data .rax, n) :: own) L st'.data → StepKept m0 own st.data st'.data → st'.pc = Host.addrOf (k + (i + 1)) → reg st'.data .rax ≠ 0 →
       BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0) → (reg st'.data .rax, n) ∉ own → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hk := hM.kept
@@ -141,13 +148,39 @@ theorem Cx.zeroed (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (hz : Rus
   rw [hdi, hsi'] at hal
   rw [hdi] at hzs
   obtain ⟨hf2, hs2, hsv2, hcase⟩ := alloc_back H C.args hk (by decide) hSr hal hdf2 (ProverAsm.Whir.Rec.OpenLater.rsp_ret hk.rsp hsp2)
+  have sk : StepKept m0 own st.data st2.data := ⟨hf2, hs2.sub fun b hb ↦ List.mem_cons_of_mem _ hb⟩
   have hf := hM.frame.trans hf2
   rw [List.append_nil] at hf
   have hs := hM.same.trans (hs2.sub fun b hb ↦ List.mem_cons_of_mem _ (hM.sub b hb))
   have hps : ∀ q, InRange ps proverStateBytes q → st2.data.dmem.get? q = d1.get? q := fun q hq ↦ (hs2 _ List.mem_cons_self q hq).trans (hM.state q hq)
   rcases hcase with ⟨h0, hk2⟩ | ⟨h0, -, hno, hk2⟩
-  · exact refused st2 σ2 ⟨⟨hk2, hf, hs, hM.sub⟩, hps⟩ (hpc2.trans hret) h0 hsv2 hr2 fun st'' h1 h2 ↦ rec_lib (fails := (· = 0)) hi rfl hr hpc hret hr12 hpc2 hsp2 h0 h1 h2
-  · exact cont st2 σ2 ⟨⟨hk2, hf, hs, fun b hb ↦ List.mem_cons_of_mem _ (hM.sub b hb)⟩, hps⟩ (hs2.sub fun b hb ↦ List.mem_cons_of_mem _ hb) (hpc2.trans hret) h0 (hzs h0) hno hsv2 hr2
+  · exact refused st2 σ2 ⟨⟨hk2, hf, hs, hM.sub⟩, hps⟩ (hpc2.trans hret) h0 sk hsv2 hr2 fun st'' h1 h2 ↦ rec_lib (fails := (· = 0)) hi rfl hr hpc hret hr12 hpc2 hsp2 h0 h1 h2
+  · exact cont st2 σ2 ⟨⟨hk2, hf, hs, fun b hb ↦ List.mem_cons_of_mem _ (hM.sub b hb)⟩, hps⟩ sk (hpc2.trans hret) h0 (hzs h0) hno hsv2 hr2
+
+/-- **A call of `__rust_alloc`** at directive `i`, for `n` bytes at a multiple of 8. -/
+theorem Cx.alloc (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (hz : RustAllocSpec rt Sr) (hSr : Sr + (recFrame + 8) ≤ S) {i : Nat} (hi : (i, some rustAllocLabel) ∈ callsIn recCode 0 recCode.length)
+    (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 (recFrame + 8) σ' lines own L st.data) (hpc : st.pc = Kraken.label! rustAllocLabel) (hret : retOf st.data = Host.addrOf (k + (i + 1)))
+    (hr : Reaches s0 st) {n : Nat} (hn : 0 < n) (hdi : (reg st.data .rdi).toNat = n) (hsi : reg st.data .rsi = BitVec.ofNat 64 8)
+    (refused : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines own L st'.data → st'.pc = Host.addrOf (k + (i + 1)) → reg st'.data .rax = 0 →
+      StepKept m0 own st.data st'.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Reaches s0 st' → (∀ st'', Reaches st' st'' → RefusedExit st'' → StageStop (recStage k) s0 st'') → Eventually (step1 Host.exe) R st')
+    (cont : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines ((reg st'.data .rax, n) :: own) L st'.data → StepKept m0 own st.data st'.data → st'.pc = Host.addrOf (k + (i + 1)) → reg st'.data .rax ≠ 0 →
+      (reg st'.data .rax).toNat % 8 = 0 → (reg st'.data .rax, n) ∉ own → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  have hk := hM.kept
+  have H := C.home
+  have hsi' : (reg st.data .rsi).toNat = 8 := by rw [hsi]; rfl
+  refine lib_step (hz σ') hpc ⟨hk.rtPre H (by omega) hSr, by rw [hdi]; exact hn, by rw [hsi']; exact ⟨3, rfl⟩, hk.rule H (by decide) (by omega)⟩ hr fun st2 hpc2 hsp2 hq2 hr12 hr2 ↦ ?_
+  obtain ⟨⟨σ2, hal⟩, hdf2⟩ := hq2
+  rw [hdi, hsi'] at hal
+  obtain ⟨hf2, hs2, hsv2, hcase⟩ := alloc_back H C.args hk (by decide) hSr hal hdf2 (ProverAsm.Whir.Rec.OpenLater.rsp_ret hk.rsp hsp2)
+  have sk : StepKept m0 own st.data st2.data := ⟨hf2, hs2.sub fun b hb ↦ List.mem_cons_of_mem _ hb⟩
+  have hf := hM.frame.trans hf2
+  rw [List.append_nil] at hf
+  have hs := hM.same.trans (hs2.sub fun b hb ↦ List.mem_cons_of_mem _ (hM.sub b hb))
+  have hps : ∀ q, InRange ps proverStateBytes q → st2.data.dmem.get? q = d1.get? q := fun q hq ↦ (hs2 _ List.mem_cons_self q hq).trans (hM.state q hq)
+  rcases hcase with ⟨h0, hk2⟩ | ⟨h0, hal8, hno, hk2⟩
+  · exact refused st2 σ2 ⟨⟨hk2, hf, hs, hM.sub⟩, hps⟩ (hpc2.trans hret) h0 sk hsv2 hr2 fun st'' h1 h2 ↦ rec_lib (fails := (· = 0)) hi rfl hr hpc hret hr12 hpc2 hsp2 h0 h1 h2
+  · exact cont st2 σ2 ⟨⟨hk2, hf, hs, fun b hb ↦ List.mem_cons_of_mem _ (hM.sub b hb)⟩, hps⟩ sk (hpc2.trans hret) h0 hal8 hno hsv2 hr2
 
 end
 
@@ -155,6 +188,7 @@ end
 #guard_axioms Cx.end0
 #guard_axioms Cx.refused
 #guard_axioms Cx.zeroed
+#guard_axioms Cx.alloc
 
 end
 
