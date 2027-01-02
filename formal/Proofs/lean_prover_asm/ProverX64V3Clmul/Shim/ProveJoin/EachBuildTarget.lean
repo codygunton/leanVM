@@ -2,6 +2,7 @@ import ProverX64V3Clmul.Shim.ProveJoin.EachCommitTarget
 import ProverAsm.Contract.Prove.Handoff.RetainedNamed
 import ProverAsm.Contract.Prove.Handoff.RetainedCold
 import ProverX64V3Clmul.Runtime.FirstArrival
+import ProverX64V3Clmul.Runtime.Threads.Start.TextOff
 import ProverX64V3Clmul.Shim.ExecuteJoin.FirstReturn
 import ProverX64V3Clmul.Execute.ExecOnce.CallBuffer
 import ProverX64V3Clmul.Execute.ExecOnce.CallPool
@@ -13,6 +14,7 @@ import ProverAsm.Heavy
 # C5.08 from the entry to the end of the build, on each execution (x86-64)
 
 - **`start_to_buildEnd`**: an execution of a legal call that is at the start of the build (118) inside the call comes to the end of the build (2656), or to a named stop of the build (`FrontEnd.build`), or, where the build sets the pool up, to an end of this setup (`PoolOwn`);
+- **`front_named`**: an execution that comes to no start of the build has a named end, or one of the open ways: a failed `start`, a listed stop after the call of `cpu::prove`, or random bytes that are asked for again for ever;
 - **`BuildEntry.buffer`**: at the end of the build the caller's buffer is as at the entry, and no stage from there on writes it.
 - **`BuildEntry.pool`**: there the count of the threads and the pool, once set at the entry, are those of the entry;
 - **`packetReturn_of_open`**: `PacketReturn`, that is C5.08, from the pieces that have no proof (`PacketOpen`). With `buildEnd_to_packet` nothing else is open.
@@ -80,6 +82,21 @@ private theorem calloc_unmask {e : Int64} {s t : MachineState} (h : @StageStop (
   refine stageStop_unmask (fun c hc ↦ ⟨hc, ?_⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl h
   obtain rfl := List.mem_singleton.1 hc
   rfl
+
+/-- A stop of the stage of a code's own calls at the masked host is one at the first host, for any code. -/
+private theorem stageOf_unmask {F : List Directive} {k lo hi : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@Cut.stageOf (H.mask N) F k lo hi) s0 st) : StageStop (Cut.stageOf F k lo hi) s0 st := by
+  have e : (@Cut.stageOf (H.mask N) F k lo hi).libs = (Cut.stageOf F k lo hi).libs := by
+    simp only [Cut.stageOf, Cut.allocsOf, Cut.sitesOf, mask_addrOf]
+    rw [mask_inst]
+  refine stageStop_unmask (fun c hc ↦ ⟨e ▸ hc, ?_⟩) (fun d hd ↦ ?_) rfl h
+  · obtain ⟨_, -, hc⟩ := List.mem_filterMap.1 hc
+    obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.1 hc
+    rfl
+  · obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hd
+    exact ⟨SubSite.place l ProverX64V3Clmul.Runtime.AllocAbort, List.mem_map.2 ⟨l, hl, rfl⟩, rfl, fun _ _ ⟨h1, h2⟩ ↦ ⟨reaches_unmask h1, by rwa [mask_inst] at h2⟩⟩
+
+/-- **A named stop of `layout_of` at the masked host is one at the first host.** -/
+theorem layoutStop_unmask {k : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@layoutStage (H.mask N) k) s0 st) : StageStop (layoutStage k) s0 st := stageOf_unmask h
 
 /-- **A named stop of the build at the masked host is one at the first host.** -/
 theorem buildStop_unmask {kR cd ka : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@buildStage (H.mask N) (@runCalls (H.mask N) kR) cd ka) s0 st) : StageStop (buildStage (runCalls kR) cd ka) s0 st := by
@@ -199,15 +216,34 @@ def FrontWay (c : PacketCall) (kp : Nat) (e : BitVec 64) (u : Nat → MachineSta
   PublicationEnds u Unit PagesOf (ProverX64V3Clmul.DispKit.TopoOwn u c.b.rt c.tb) (PoolOwn u c.b.rt c.tb c.off) (LayoutStop u c.b.rt (execStack c.b) c.cd) kp c.cd c.b c.tb c.off c.R c.M c.t (PoolStartAt u c.b c.cd c.tb c.off c.x) c.x ∨
     ∃ k, ProverX64V3Clmul.Shim.StartK.StartEndlessAt c.b e u k
 
-/-- **What is open of C5.08, for an execution `r` of the call `c`.**
+/-- **`start` failed in the execution `u` of the call `c`**, at the host with data at the return address: Prove returned with status 4 before its call of `cpu::prove`; or `u` is at its first failed allocation, before this call and before a return of Prove. -/
+def StartStops (c : PacketCall) (u : Nat → MachineState) : Prop :=
+  letI : Host := exitOf c.b
+  (∃ i n, i ≤ n ∧ StartReturned ProverAsm.Model.End.Repr.shimRepr c.b c.tb c.x (u i) ∧ EarlyBack (Block := Unit) noRun c.b c.tb c.off c.M c.x (u n) ∧ ProverAsm.Statement.status (u n).data = 4) ∨
+    ∃ n, ProverX64V3Clmul.Runtime.AllocAbort (u n) ∧ (∀ j < n, ¬ ProverX64V3Clmul.Runtime.AllocAbort (u j)) ∧ ProverX64V3Clmul.DispKit.NoneYet (LeftStart u Unit c.b c.tb c.off c.R c.M c.t c.x) n
 
-- `front`: if `r` comes to no start of the build, then it has an end before it (`FrontWay`: a return of Prove, a failed allocation or a stop of a setup at its place, or random bytes that are asked for again for ever), and from this it must have a named end. A refused request and one with no answer are named already (`random_end`). Here are the causes of a failed `start` and of a failed `execute_with`, and the names of the calls of
-  `layout_of`;
+/-- **The publication failed in the execution `u` of the call `c`**, at the host with data at the return address: after the call of `cpu::prove` at the place `k`, `u` is at its first listed stop (`ListedStop`: a failed allocation, or an end of a setup that `u` calls), and the call had no result up to there. -/
+def ExecuteStops (c : PacketCall) (kp : Nat) (u : Nat → MachineState) : Prop :=
+  letI : Host := exitOf c.b
+  ∃ i k n σ program bl m, CallPlace u c.b c.tb c.off c.R c.M c.t c.x i k σ program bl m ∧ k ≤ n ∧ ListedStop (TopoOwn u c.b.rt c.tb) (PoolOwn u c.b.rt c.tb c.off) c.b c.tb c.off (u n) ∧
+    CleanTo u (TopoOwn u c.b.rt c.tb) (PoolOwn u c.b.rt c.tb c.off) c.b c.tb c.off k n ∧ ProverX64V3Clmul.DispKit.NoneYet (ResultAt u Unit PagesOf kp c.cd c.b c.tb c.off (callMem c.tb c.M c.t m.dmem) c.x σ program bl m k false) n
+
+/-- **`r` comes to no start of the build**, and no request of it for random bytes was refused or has no answer. -/
+def NoBuild (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) : Prop :=
+  (∀ s σ M a, ¬ StartPlace c r s σ M a) ∧
+    ∀ i, ¬ @ProverX64V3Clmul.Shim.StartK.StartRefusedAt (exitOf c.b) c.b anyAnswer e (inCall c r) i ∧ ¬ @ProverX64V3Clmul.Shim.StartK.StartBlockedAt (exitOf c.b) c.b (inCall c r) i
+
+/-- **What is open of C5.08, for an execution `r` of the call `c`.** In the first three `r` comes to no start of the build (`NoBuild`), and must have a named end.
+
+- `start`: a failed `start` (`StartStops`). Open is the cause: that a request for memory inside the call was refused;
+- `execute`: a listed stop after the call of `cpu::prove` (`ExecuteStops`). Open are the cause of a failed allocation in `execute_with`, and that `r` itself has an end of a setup;
+- `again`: `start` asks for random bytes again for ever. `StartEndlessAt` says only that there is always one more answer that asks again;
 - `setup`: for a build that finds no pool and has two threads or more, and an end of the pool's setup, which the build calls: `r` comes from the start to a named stop, or to the end of the build. The end may be one of a call that came back (`OwnEnd.other`), so it alone is no named stop;
 - `backing`: `transform` gives the plan of the commitment, but the commitment's end does not carry it. -/
 structure PacketOpen (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) : Prop where
-  front : ∀ kp, (∀ s σ M a, ¬ StartPlace c r s σ M a) → FrontWay c kp e (inCall c r) →
-    (∀ i, ¬ @ProverX64V3Clmul.Shim.StartK.StartRefusedAt (exitOf c.b) c.b anyAnswer e (inCall c r) i ∧ ¬ @ProverX64V3Clmul.Shim.StartK.StartBlockedAt (exitOf c.b) c.b (inCall c r) i) → EndFromPlace c e r 0
+  start : NoBuild c e r → StartStops c (inCall c r) → EndFromPlace c e r 0
+  execute : ∀ kp, NoBuild c e r → ExecuteStops c kp (inCall c r) → EndFromPlace c e r 0
+  again : ∀ k, NoBuild c e r → @ProverX64V3Clmul.Shim.StartK.StartEndlessAt (exitOf c.b) c.b e (inCall c r) k → EndFromPlace c e r 0
   setup : ∀ s σ M a j, StartPlace c r s σ M a → PoolUninit (r s).data.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem) → s ≤ j → NotLeft r j →
     @PoolOwn (exitOf c.b) (inCall c r) c.b.rt c.tb c.off (r j) → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r)
   backing : ∀ b σ T pool wp sc msg p len w, NotLeft r b → AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b) → BackingAt3748 c r T msg
@@ -415,6 +451,55 @@ theorem random_end (hr : c.Runs e r) {i : Nat}
   · have h5 : @ProverAsm.Statement.Closed.RandomRequest (exitOf c.b) (inCall c r) h i l := ⟨kh, ko, k1, k2, k4, by rw [k3], by rw [k7], by rw [k7]; exact k5, by rw [k3, k7]; exact k6⟩
     exact .silent (ProverX64V3Clmul.Shim.ExecuteJoin.request_back P (ProverX64V3Clmul.Shim.ExecuteJoin.request_unmask h5)) (ProverX64V3Clmul.Shim.ExecuteJoin.silent_back P fun j hj _ ↦ by rw [k7]; exact k8 j hj)
 
+omit [Host] in
+private theorem layout_label : ProverX64V3Clmul.Witness.LayoutLayoutOf.code[0]? = some (.label ProverAsm.Contract.Bus.Callees.layoutOfLabel) := by decide +kernel
+
+/-- **An execution that comes to no start of the build has a named end, or one of the three open ways** (`PacketOpen`). A return with an error of the input is none: the call is legal, so the rate is one of 1 to 4, the executor halts and the stack fits. A failed allocation in `layout_of` is a named stop of its stage. -/
+theorem front_named (L : c.Legal) (hr : c.Runs e r) (none : ∀ s σ M a, ¬ StartPlace c r s σ M a) {kq : Nat} (h : FrontWay c kq e (inCall c r)) :
+    EndFromPlace c e r 0 ∨ StartStops c (inCall c r) ∨ ExecuteStops c kq (inCall c r) ∨ ∃ k, @ProverX64V3Clmul.Shim.StartK.StartEndlessAt (exitOf c.b) c.b e (inCall c r) k := by
+  have h0 : (r 0).data = c.b.m0 := by rw [hr.start]
+  have noError : ∀ {P : Prop}, (∃ pc ft, c.x.execution = .error (pc, ft)) → P := fun ⟨_, _, hx⟩ ↦ nomatch L.halts.symm.trans hx
+  rcases h with h | h
+  swap
+  · exact .inr (.inr (.inr h))
+  cases h with
+  | early order started back status => exact .inr (.inl (.inl ⟨_, _, order, started, back, status.resolve_right fun h ↦ h.1 L.rate⟩))
+  | startup stop first before => exact .inr (.inl (.inr ⟨_, stop, first, before⟩))
+  | rate _ bad => exact absurd L.rate bad
+  | rateStop _ bad => exact absurd L.rate bad
+  | called at_ _ ends =>
+    have execute : ∀ {P : Prop}, ExecuteStops c kq (inCall c r) → P ∨ StartStops c (inCall c r) ∨ ExecuteStops c kq (inCall c r) ∨ ∃ k, @ProverX64V3Clmul.Shim.StartK.StartEndlessAt (exitOf c.b) c.b e (inCall c r) k := fun h ↦ .inr (.inr (.inl h))
+    cases ends with
+    | reached res =>
+      cases res with
+      | built _ _ _ _ pc args _ known _ =>
+        obtain ⟨s, hs⟩ := startPlace_of_built L hr at_ pc args known
+        exact absurd hs (none _ _ _ _)
+      | large at23 _ large =>
+        obtain ⟨_, hser⟩ := letI : Host := exitOf c.b
+          at23.serial
+        have hmade := letI : Host := exitOf c.b
+          at_.call.call.made
+        exact nomatch L.witness.symm.trans (large.no_witness L.valid hmade hser L.halts c.Rp L.replay)
+      | unwritten _ _ fails => exact noError fails
+      | fault _ fails => exact noError ⟨_, _, fails⟩
+    | layoutStop _ _ _ stop =>
+      obtain ⟨u, -, -, ⟨hle, -, _, hent, -⟩, k, hk, hs⟩ := stop
+      obtain ⟨φ, P⟩ := haltAt_places (· ∈ [retOf c.b.m0]) r
+      have left : ∀ i, NotLeft r (φ i) := fun i l hl hx ↦ P.off i l hl (by rw [hx, h0]; exact List.mem_singleton_self _)
+      have hkl := placed_exit hr (f := (ProverX64V3Clmul.Witness.LayoutLayoutOf.entryLabel, _)) (List.mem_append_left _ (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 15) rfl, List.mem_of_getElem? (i := 15) rfl⟩)) L.layout
+      obtain rfl : k = c.kl := letI : Host := exitOf c.b
+        ProverAsm.Threads.Start.Placed.eq_of_label hk hkl layout_label
+      have hpc := hent.1
+      have hs := layoutStop_unmask hs
+      rw [show (⟨(inCall c r u).data, _⟩ : MachineState) = inCall c r u by rw [← hpc]] at hs
+      rw [show inCall c r u = r (φ u) from P.at_ u, show inCall c r _ = r (φ _) from P.at_ _] at hs
+      rw [show inCall c r u = r (φ u) from P.at_ u, mask_inst] at hpc
+      exact .inl ⟨_, Nat.zero_le _, left _, .layout (P.mono hle) hpc hs⟩
+    | publishedStop at23 order stop first before => exact execute ⟨_, _, _, _, _, _, _, at_, Nat.le_trans (@RunAt23.order _ (exitOf c.b) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ at23) order, stop, first, before⟩
+    | stopped order _ stop first before => exact execute ⟨_, _, _, _, _, _, _, at_, order, stop, first, before⟩
+    | faultStop _ fails => exact noError fails
+
 /-- **C5.08 from its open pieces** (`PacketOpen`). -/
 theorem packetReturn_of_open (open_ : ∀ c : PacketCall, c.Legal → ∀ e r, c.Runs e r → PacketOpen c e r) : PacketReturn := by
   intro c L km ke kp kf hq e r hr
@@ -426,7 +511,12 @@ theorem packetReturn_of_open (open_ : ∀ c : PacketCall, c.Legal → ∀ e r, c
       by_cases hx : ∃ i, @ProverX64V3Clmul.Shim.StartK.StartRefusedAt (exitOf c.b) c.b anyAnswer e (inCall c r) i ∨ @ProverX64V3Clmul.Shim.StartK.StartBlockedAt (exitOf c.b) c.b (inCall c r) i
       · exact random_end hr hx.choose_spec
       · obtain ⟨kp, h⟩ := ((front_each L hq hr).resolve_left hs).resolve_right hx
-        exact O.front kp (fun s σ M a h ↦ hs ⟨s, σ, M, a, h⟩) h fun i ↦ not_or.1 fun h ↦ hx ⟨i, h⟩
+        have no : NoBuild c e r := ⟨fun s σ M a h ↦ hs ⟨s, σ, M, a, h⟩, fun i ↦ not_or.1 fun h ↦ hx ⟨i, h⟩⟩
+        rcases front_named L hr no.1 h with h | h | h | ⟨k, h⟩
+        · exact h
+        · exact O.start no h
+        · exact O.execute kp no h
+        · exact O.again k no h
     exact ⟨j, h1, h2, .inl ⟨trivial, h3⟩⟩
   obtain ⟨s, σ, M, a, hS⟩ := hs
   have hS' := hS.2
@@ -449,6 +539,8 @@ end
 #guard_axioms start_to_buildEnd
 #guard_axioms startPlace_of_built
 #guard_axioms random_end
+#guard_axioms layoutStop_unmask
+#guard_axioms front_named
 #guard_axioms packetReturn_of_open
 
 end Deployment.C5.Target
