@@ -245,7 +245,7 @@ theorem transform_preOnce_merkle [H : Host] (hl : @instLabelsOfHost H = labels) 
   have hpool : ∀ q, @DispatchReads (@instLabelsOfHost H) 0x4000 0x5000 1 0x6000 sTr.dmem q → (sTr.dmem.get? q).isSome := fun q hq ↦ PoolReady.reads_mapped hpre.2.2.2.1 (.inl hq)
   rw [hl] at hpre hpool
   have hsink' := hsink
-  unfold SinkAdmissibleOnce at hsink'
+  unfold SinkAdmissibleOnce dispatchRo at hsink'
   unfold TransformPreOnce TransformPreOnceTo dispatchRo
   rw [hl] at hsink' ⊢
   have hs : StackOk sTr 0 := hpre.2.2.1.1
