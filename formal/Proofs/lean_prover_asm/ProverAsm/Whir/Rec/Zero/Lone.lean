@@ -19,7 +19,7 @@ namespace ProverAsm.Whir.Rec.Zero
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Rec.Commit
-open ProverAsm.Whir.Open (FrLow itAt Lead AloneAt ChunkBody one_eq)
+open ProverAsm.Whir.Open (FrLow itAt Lead AloneAt ChunkBody GotRun callGot_sym one_eq)
 open ProverX64V3Clmul.Whir.Chunks (ChunkJob)
 open ProverX64V3Clmul.Whir.FnDisp (tasks tasks_pos)
 
@@ -31,18 +31,19 @@ section
 variable [Host] {rt : Runtime} {S1 : Nat} {J : ChunkJob} {vt : BitVec 64} {entry : Int64} {m : MachineData}
 
 /-- **The call by the body, from the pool's contract.** The worker's number of the claim is a word of the job's data: the contract holds for each. -/
-theorem aloneAt_of_run (h : ∀ T cell, J.ChunksRun rt S1 T vt cell entry fun _ ↦ False) (hM : MemSpecs rt rt.budget) (hw : 0 < J.w) (hn : 0 < J.n) (hd : rt.DataOk (fun q ↦ J.Bytes q ∨ scratchRet m S1 q) m.dmem)
+theorem aloneAt_of_run (h : ∀ T cell, GotRun J rt S1 T vt cell entry fun _ ↦ False) (hM : MemSpecs rt rt.budget) (hw : 0 < J.w) (hn : 0 < J.n) (hd : rt.DataOk (fun q ↦ J.Bytes q ∨ scratchRet m S1 q ∨ CallGot q) m.dmem)
     (hg : GotSeen m S1) : AloneAt J S1 entry m := by
   intro h1 h2 h3 hst hru hoff hi
   have ht := tasks_pos (J := J) hw hn
   have hx := h (J.e.toNat + 1) J.data ⟨0, tasks J, J.e.toNat⟩ ⟨ht, Nat.le_refl _, Nat.lt_succ_self _⟩ m ⟨h1, h2, h3, hst, hru.1, hoff, hi.data, hi, trivial, hru.2⟩ hg
   refine (ProverAsm.Layout.TableFill.quiet_run hM hx fun p b hp ↦ ⟨(hd p b hp).1, fun hq ↦ (hd p b hp).2 ?_⟩).mono fun st hs ↦ ?_
-  · rcases hq with (hq | hq | hq) | hq | hq
+  · rcases hq with ((hq | hq) | hq | hq) | hq | hq
     · exact .inl (.inl hq)
+    · exact .inr (.inr hq)
     · exact .inl (.inr hq.out)
-    · exact .inr hq
+    · exact .inr (.inl hq)
     · exact .inl (.inr hq.out)
-    · exact .inr hq
+    · exact .inr (.inl hq)
   · exact hs.resolve_right id
 end
 
@@ -53,7 +54,7 @@ variable [Host] {rt : Runtime} {S Sd : Nat} {σ σ' : RtState} {T : Nat} {pool w
 /-- **The state at the call**: the C library's fixed bytes are in place and off the job's bytes, and the GOT slots hold their functions. -/
 theorem lone_data (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ' lines' own m1) (hro : RoAt S σ T pool wp tb cell sc blocks ps m0 ts)
     (htk : GotApart (itAt tb) 1) (L : Lead m0 (F + 8) tb m1 { c with regs := m1.regs }) (hS48 : 48 ≤ F) (hS : Sd + 8 + F ≤ S) (B : ChunkBody C m0 F own ts J c) (hsp : rspOf c = rspOf m0 - BitVec.ofNat 64 (F + 8)) :
-    rt.DataOk (fun q ↦ J.Bytes q ∨ scratchRet c Sd q) c.dmem ∧ GotSeen c Sd := by
+    rt.DataOk (fun q ↦ J.Bytes q ∨ scratchRet c Sd q ∨ CallGot q) c.dmem ∧ GotSeen c Sd := by
   have h1 := H.rsp
   have h3 := H.sub (n := F + 8) (by omega)
   have hS' : 48 ≤ S := by omega
@@ -78,12 +79,14 @@ theorem lone_data (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : Call
   refine ⟨fun p b hp ↦ ⟨(hp σ' c.dmem hinv').2, fun hw ↦ ?_⟩, fun l hl ↦ ⟨(hG.1 l hl).1.of_agree fun i hi ↦ same _ (fun hx ↦ (gs l hl i hi).1 (stk _ hx)) (gs l hl i hi).2, (hG.1 l hl).2.1⟩,
     fun q hq l hl i hi hx ↦ (gs l hl i hi).1 (one_eq hx ▸ hst0 q hq)⟩
   have ho := (hp σ' c.dmem hinv').1
-  rcases hw with hw | hw
+  rcases hw with hw | hw | ⟨l, hl, hx⟩
   · rcases B.bytes p hw with ⟨hx, -⟩ | ⟨b, hb, hx⟩ | hx
     · exact (rto p ho).1 (H.stkR.mpr (by unfold FrLow at hx; omega))
     · exact h.own_rt hb hx (.inl ho)
     · exact (hro.now H h hx).2.2.1 ho
   · exact (rto p ho).1 (hst0 p hw)
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
+    exact (hG.1 l (callGot_sym hl)).2.2 i hi ho
 
 end
 

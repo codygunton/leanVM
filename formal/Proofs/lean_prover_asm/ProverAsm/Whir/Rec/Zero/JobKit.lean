@@ -24,7 +24,7 @@ namespace ProverAsm.Whir.Rec.Zero
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Rec.Commit ProverAsm.Whir.Rec.Weights ProverAsm.Statement.Whir
-open ProverAsm.Whir.Open (FrLow itAt Lead AloneAt ChunkBody ChunkLeft SiteRo one_eq chunks_pool chunks_lone_at own_live own_eq)
+open ProverAsm.Whir.Open (FrLow itAt Lead AloneAt ChunkBody ChunkLeft SiteRo one_eq chunks_pool_got GotRun chunks_lone_at own_live own_eq)
 open ProverAsm.Runtime.X64.DispSite
 open ProverX64V3Clmul.Whir.Chunks (ChunkJob)
 open ProverX64V3Clmul.Whir.FnDisp (tasks tasks_pos)
@@ -42,15 +42,18 @@ def calleeRegs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
 /-- The leaf before the body's own call: the return address is pushed, RDI is the environment at `env`, RSI `0`, RDX the number of the tasks. -/
 def callOk (env : Nat) (S : SState) : Bool :=
-  writesWithin S [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 (0 : Nat)) && S.reg .rdi == some (.ptr 0 ((env + 8 : Nat) : Int)) && S.reg .rsi == some (.lit 0) && S.reg .rdx == some (.var 20) && calleeRegs.all fun r ↦ S.reg r == some (.reg r)
+  writesWithin S [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 (0 : Nat)) && S.reg .rdi == some (.ptr 0 ((env + 8 : Nat) : Int)) && S.reg .rsi == some (.lit 0) && S.reg .rdx == some (.var 20) && calleeRegs.all fun r ↦ S.reg r == some (.reg r) || (r == .r14 && S.reg r == some (.var 20))
 
-/-- The leaf after `IN_TASK` is clear. -/
-def tailOk (S : SState) : Bool :=
-  writesWithin S [(1, 0, 1)] && S.reg .rsp == some (.ptr 0 (8 : Nat)) && findWrite 1 0 S.mem == some (.lit 0, 0) && calleeRegs.all fun r ↦ S.reg r == some (.reg r)
+/-- The leaf after `IN_TASK` is clear, in a walk from the registers `rs`. -/
+def tailOk (rs : List (Reg64 × Sym)) (S : SState) : Bool :=
+  writesWithin S [(1, 0, 1)] && S.reg .rsp == some (.ptr 0 (8 : Nat)) && findWrite 1 0 S.mem == some (.lit 0, 0) && calleeRegs.all fun r ↦ S.reg r == some (.reg r) || (rs.any (fun p ↦ p.1 == r && p.2 == .ptr 1 0) && S.reg r == some (.ptr 1 0))
 
 end
 
 public section
+
+/-- Equal by the test. -/
+theorem reg_eq {r r' : Reg64} (h : (r == r') = true) : r = r' := by cases r <;> cases r' <;> first | rfl | exact absurd h (by decide)
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
@@ -171,7 +174,7 @@ theorem lone_step {m1 : MachineData} (hp : Placed recCode k) (hk : CallKept rt S
     exact ⟨fun i hi ↦ L.kept _ (hwf1.mapped 0 _ _ e i hi), hwf1.noWrap 0 _ _ e⟩) (by rw [hA.rs]; exact List.pairwise_singleton _ _)
   have hrsp : rspOf st.data = slot m0 recFrame 0 := (L.rsp.trans hk.rsp).trans (by unfold slot; simp)
   have ev : (Sym.var 20).eval (A.envAt k g st.data) = BitVec.ofNat 64 t := rfl
-  simp only [callOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
+  simp only [callOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨o1, o2⟩, o3⟩, o4⟩, o5⟩, o6⟩ := hok
   have key : ∀ c, (⟨cc, SC, .call l i1⟩ : Leaf).Holds (A.envAt k g st.data) k c → Reaches s0 c → Eventually (step1 Host.exe) R c := fun c hl hr' ↦ by
     obtain ⟨l1, l2, l3⟩ := lead_leaf H hAr hS hA hwf hl (F' := recFrame + 8) (b := 0) rfl o1 (fun p hp ↦ by
@@ -185,7 +188,7 @@ theorem lone_step {m1 : MachineData} (hp : Placed recCode k) (hk : CallKept rt S
     have df : c.data.df = false := (hl.1.df.trans rfl).trans L.df
     exact cont c ⟨rfl, df, fun q hq ↦ l3 q (L.kept q hq), fun q hq ↦ (l1 q hq).trans (L.same q fun hx ↦ hq (hx.imp_left fun hx ↦ ⟨Nat.le_trans (Nat.sub_le_sub_left (Nat.le_add_right _ _) _) hx.1, hx.2⟩))⟩ (l2.mono (by decide)) df rs
       ((hl.1.regs .rdi _ o3).trans (hA.eval_ptr (k := k) env)) (by rw [show reg c.data .rsi = _ from hl.1.regs .rsi _ o4]; rfl) ((congrArg BitVec.toNat (hl.1.regs .rdx _ o5)).trans (by
-        rw [ev, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ht])) (fun r hr ↦ hl.1.regs r _ (o6 r hr)) hpc'.1 hpc'.2 hr'
+        rw [ev, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ht])) (fun r hr ↦ (o6 r hr).elim (fun h ↦ hl.1.regs r _ h) fun ⟨e, h⟩ ↦ by obtain rfl := reg_eq e; exact (hl.1.regs _ _ h).trans (ev.trans r14.symm)) hpc'.1 hpc'.2 hr'
   have hm : Match (A.envAt k g st.data) A.S st.data := Cut2.match_of (fun q hq ↦ by
       rw [a2] at hq
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -200,7 +203,7 @@ theorem lone_step {m1 : MachineData} (hp : Placed recCode k) (hk : CallKept rt S
 
 /-- **`IN_TASK` is clear.** -/
 theorem tail_step (hp : Placed recCode k) (hsp : rspOf st.data = rspOf m0 - BitVec.ofNat 64 recFrame) (hm : Mapped st.data.dmem (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) (recFrame + 16)) {A : Cut2} {SX : SState} {c : List (SBool × Bool)}
-    {i2 : Nat} (hw : run recCode jt cuts A.i A.S = some [⟨c, SX, .at i2⟩]) (hok : tailOk SX = true) (hA0 : A.rs = [(17, recFrame + 16), (31, 1)] ∧ A.labels = [] ∧ A.aliases = [] ∧ A.vregs = [] ∧ A.bounds = [])
+    {i2 : Nat} (hw : run recCode jt cuts A.i A.S = some [⟨c, SX, .at i2⟩]) (hok : tailOk A.regs SX = true) (hA0 : A.rs = [(17, recFrame + 16), (31, 1)] ∧ A.labels = [] ∧ A.aliases = [] ∧ A.vregs = [] ∧ A.bounds = [])
     (hregs : ∀ p ∈ A.regs, p = (.rsp, .ptr 0 8) ∨ (p.2 = .ptr 1 0 ∧ reg st.data p.1 = itAt tb)) (hwords : ∀ w ∈ A.words, w = fw 8 (.ptr 1 0) ∧ FrWord m0 8 (itAt tb).toNat st.data)
     (hit : (st.data.dmem.get? (itAt tb)).isSome) (hpc : st.pc = Host.addrOf (k + A.i)) (hr : Reaches s0 st)
     (cont : ∀ st', rspOf st'.data = rspOf st.data → st'.data.df = st.data.df → Kept st.data.dmem st'.data.dmem → (∀ q, q ≠ itAt tb → st'.data.dmem.get? q = st.data.dmem.get? q) → st'.data.dmem.get? (itAt tb) = some 0 →
@@ -242,7 +245,7 @@ theorem tail_step (hp : Placed recCode k) (hsp : rspOf st.data = rspOf m0 - BitV
     rw [b0, hsl 0, hsp]
     unfold fr
     simp
-  simp only [tailOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
+  simp only [tailOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true, List.any_eq_true] at hok
   obtain ⟨⟨⟨o1, o2⟩, o3⟩, o4⟩ := hok
   refine walk_step hp hw hpc hwf (Cut2.match_of (fun q hq ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp' ↦ absurd (a4 ▸ hp') List.not_mem_nil) (fun p hp' ↦ absurd (a5 ▸ hp') List.not_mem_nil) (fun p hp' ↦ absurd (a6 ▸ hp') List.not_mem_nil)
     (fun p hp' ↦ absurd (a7 ▸ hp') List.not_mem_nil)) ⟨trivial, trivial⟩ hr ⟨fun st' hl hr' ↦ ?_, trivial⟩
@@ -258,7 +261,11 @@ theorem tail_step (hp : Placed recCode k) (hsp : rspOf st.data = rspOf m0 - BitV
     exact hx
   have hs := hl.1.sameOutside_within hwf o1
   have hb : (A.envAt k g st.data).regions[1]? = some (itAt tb, 1) := by show (A.regions g)[1]? = _; rw [hA]; rfl
-  refine cont st' ((hl.1.regs .rsp _ o2).trans e8) (hl.1.df.trans rfl) (hl.1.kept_ro hwf) (fun q hq ↦ hs q fun ⟨p, hp, b, sz, e, l1, l2⟩ ↦ hq ?_) ?_ (fun r hr ↦ hl.1.regs r _ (o4 r hr)) hl.2.2 hr'
+  refine cont st' ((hl.1.regs .rsp _ o2).trans e8) (hl.1.df.trans rfl) (hl.1.kept_ro hwf) (fun q hq ↦ hs q fun ⟨p, hp, b, sz, e, l1, l2⟩ ↦ hq ?_) ?_ (fun r hr ↦ (o4 r hr).elim (fun h ↦ hl.1.regs r _ h) fun ⟨⟨p, hp, e⟩, h⟩ ↦ by
+    have e1 : p.1 = r := reg_eq e.1
+    have e2 : p.2 = .ptr 1 0 := e.2
+    subst e1
+    exact (hl.1.regs _ _ h).trans (e0.trans ((hregs _ hp).elim (fun h ↦ absurd (e2.symm.trans (congrArg Prod.snd h)) (by simp)) fun h ↦ h.2.symm))) hl.2.2 hr'
   · obtain rfl := List.mem_singleton.mp hp
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj (e.symm.trans hb))
     simp only at l1 l2
@@ -282,7 +289,7 @@ local notation "taken" => a.owned ++ a.psBufs.blocks
 /-- **The job by either way**, from the test of `POOL` or the body's own call to the clear `IN_TASK`. `kr`: registers that the site restores; `own2`: the blocks that are followed, none of them the job's buffer. -/
 theorem job_go (H : Home rt S σ T pool wp tb cell sc taken a.ps m0) (hAr : Args σ T pool wp tb cell sc taken a.ps m0 8) (hp : Placed recCode k) {C : SiteC} {entry : Int64} {J : ChunkJob} (hC : C.Ok) (hcode : C.code = recCode)
     (Ro : SiteRo S σ T pool wp tb cell sc taken a.ps m0 C.vt entry) (hro : RoAt S σ T pool wp tb cell sc taken a.ps m0 ts) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ Sd + drainFrame)
-    (hS : Sd + drainFrame + 8 + recFrame ≤ S) (hT0 : 0 < T) (hmem : MemSpecs rt rt.budget) (hrun : ∀ T cell, J.ChunksRun rt Sd T (addrOf C.vt) cell entry fun _ ↦ False)
+    (hS : Sd + drainFrame + 8 + recFrame ≤ S) (hT0 : 0 < T) (hmem : MemSpecs rt rt.budget) (hrun : ∀ T cell, GotRun J rt Sd T (addrOf C.vt) cell entry fun _ ↦ False)
     (hk : CallKept rt S σ T pool wp tb cell sc recFrame taken a.ps m0 σ' lines' own m1) {Lf : List (Nat × Nat)} (hL : Lead m0 recFrame tb m1 st.data) (hf : FrSame m0 recFrame frN Lf m1.dmem st.data.dmem)
     (hCn : C.N + 8 ≤ recFrame ∧ (∀ x ∈ C.frW, x.1 + x.2 + 48 ≤ recFrame) ∧ C.kn = [] ∧ C.tk = .r14)
     (hbody : ∀ {m : MachineData} {F' : Nat}, F' ≤ S → recFrame ≤ F' → Lead m0 F' tb m1 m → FrSame m0 recFrame frN [] st.data.dmem m.dmem → ChunkBody C m0 recFrame own ts J m) (hw0 : 0 < J.w)
@@ -291,7 +298,7 @@ theorem job_go (H : Home rt S σ T pool wp tb cell sc taken a.ps m0) (hAr : Args
     {zs : List Leaf} {cc cx : List (SBool × Bool)} {SC SX : SState} {l : Label} {i2 : Nat} (hwL : run recCode jt cuts AL.i AL.S = some (zs ++ [⟨cc, SC, .call l C.fin⟩])) (hlab : Kraken.label! l = entry)
     (hAL : AL.rs = [(17, recFrame + 16 + 8)] ∧ AL.regs = [(.rsp, .ptr 0 8), (.r14, .var 20)] ∧ AL.words = [] ∧ AL.labels = [] ∧ AL.aliases = [] ∧ AL.vregs = [] ∧ AL.bounds = [] ∧ AL.ret = C.fin)
     (hzs : zs = [] ∨ ∃ c S' i, zs = [⟨c, S', .at i⟩] ∧ ¬ CondsOk (AL.envAt k (gZ m0 tb 0 0 fun _ ↦ BitVec.ofNat 64 (tasks J)) st.data) c) (hokL : callOk C.env SC = true)
-    (hwX : run recCode jt cuts AX.i AX.S = some [⟨cx, SX, .at i2⟩]) (hokX : tailOk SX = true) (hAX : AX.rs = [(17, recFrame + 16), (31, 1)] ∧ AX.labels = [] ∧ AX.aliases = [] ∧ AX.vregs = [] ∧ AX.bounds = []) (hXi : AX.i = C.fin)
+    (hwX : run recCode jt cuts AX.i AX.S = some [⟨cx, SX, .at i2⟩]) (hokX : tailOk AX.regs SX = true) (hAX : AX.rs = [(17, recFrame + 16), (31, 1)] ∧ AX.labels = [] ∧ AX.aliases = [] ∧ AX.vregs = [] ∧ AX.bounds = []) (hXi : AX.i = C.fin)
     (hregs : ∀ p ∈ AX.regs, p = (.rsp, .ptr 0 8) ∨ (p.2 = .ptr 1 0 ∧ p.1 ∈ kr ∧ reg st.data p.1 = itAt tb)) (hwords : ∀ w ∈ AX.words, w = fw 8 (.ptr 1 0)) (w8 : FrWord m0 8 (itAt tb).toNat m1)
     (hclr : clear (Lf ++ C.frW.map fun x ↦ (x.1, x.1 + x.2)) 8 = true) (h2 : ∀ x ∈ own2, x ∈ own) (hoff : ∀ x ∈ own2, ∀ q, InRange x.1 x.2 q → ¬ J.Out q)
     (cont : ∀ st' σ2 l2, Mid rt S σ T pool wp tb cell sc taken a.ps m0 m1.dmem own2 recFrame σ2 l2 own (Lf ++ C.frW.map fun x ↦ (x.1, x.1 + x.2)) st'.data →
@@ -341,7 +348,7 @@ theorem job_go (H : Home rt S σ T pool wp tb cell sc taken a.ps m0) (hAr : Args
     · exact hM.frame
   have hsmall : tasks J < 2 ^ 62 := hB.small
   rcases hpc with ⟨hpc', hT⟩ | hpc'
-  · refine (eventually_reaches (chunks_pool H hk hAr hC (by rw [hcode]; exact hp) Ro hro hL (by decide) (by decide) hS hT hN hfw (by rw [hkn]; exact fun _ hx ↦ (nomatch hx)) hbud hd hB (by rw [htk, r14, nat64 (by omega)]) (hrun T cell) hpc')).bind
+  · refine (eventually_reaches (chunks_pool_got H hk hAr hC (by rw [hcode]; exact hp) Ro hro hL (by decide) (by decide) hS hT hN hfw (by rw [hkn]; exact fun _ hx ↦ (nomatch hx)) hbud hd hB (by rw [htk, r14, nat64 (by omega)]) (hrun T cell) hpc')).bind
       fun e ⟨⟨e1, e2, D⟩, hr2⟩ ↦ fin (by omega) (Nat.le_refl _) hL (fun _ _ _ ↦ rfl) ⟨Lc, .inr rfl, D⟩ (fun r hr ↦ ?_) e1 (hr.trans hr2)
     obtain ⟨-, v, hv, he⟩ := hkr r ‹r ∈ kr›
     exact (e2 _ hv).trans he
