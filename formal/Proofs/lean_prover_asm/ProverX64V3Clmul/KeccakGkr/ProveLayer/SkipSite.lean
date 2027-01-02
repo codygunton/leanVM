@@ -162,6 +162,10 @@ theorem skipH_ok : leafOk skipK skipRs ksHead.S2 = true ∧ leafOk skipK skipRs 
   saved := by decide
 
 omit [Kraken.Labels] in
+/-- The futex wake of a parked worker has count `1` (RCX, `FUTEX_WAKE`'s `val`): a wake of one. -/
+theorem skipW_count : skipW.p1.reg .rcx = some (.lit 1) := by heavy_decide
+
+omit [Kraken.Labels] in
 theorem skipD_okL : leavesOk (lockGood skipK skipRs .r13 .rbx [.r12] 5092 .rdx false) lockBad
     (lvOf (run code jumpTargets poolCuts 2570 (lockS 74480))) = true := by
   rw [ksLock]; heavy_decide

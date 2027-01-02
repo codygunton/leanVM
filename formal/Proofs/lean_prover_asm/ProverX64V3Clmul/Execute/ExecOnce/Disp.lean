@@ -191,6 +191,10 @@ def eoW : WakeCode code eoR where
   o0_S := by decide +kernel
   saved := by decide
 
+omit [Kraken.Labels] in
+/-- The futex wake of a parked worker has count `1` (RCX, `FUTEX_WAKE`'s `val`): a wake of one. -/
+theorem eoW_count : eoW.p1.reg .rcx = some (.lit 1) := by decide +kernel
+
 /-- A walk's leaves. -/
 def lvOf : Option (List Leaf) → List Leaf
   | some l => l

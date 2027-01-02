@@ -92,22 +92,25 @@ section
 variable {Rel : Nat → BitVec 64 → List (BitVec 64 × Nat) → DataMem → DataMem → Prop}
   {Fc Wc Rdc : Nat → BitVec 64 → List (BitVec 64 × Nat) → BitVec 64 → Prop}
   {Qc : Nat → BitVec 64 → MachineState → Prop → List (BitVec 64 × Nat) → MachineState → Prop}
+  {Ow : Nat → BitVec 64 → MachineState → Nat → Prop}
 
-variable (lib Call Spawn Rel Fc Wc Rdc Lg Qc) in
-/-- **One `short`'s run of a claim** (`claimsB_of`): the claimer holds the blocks `bs`, their bytes in `H`, and stands
-in a run within the rely and the data of `bs` to the segment end `Qc .. short bs`. -/
-def ProgS (c : Nat) (tb : BitVec 64) (k : MachineState) (short : Prop) (l : MachineState) (m : DataMem)
-    (H : BitVec 64 → Prop) : Prop :=
-  ∃ bs, (∀ x, InWords bs x → H x) ∧
+variable (lib Call Spawn Rel Fc Wc Rdc Lg Qc Ow) in
+/-- **One `short`'s run of a claim** (`claimsB_of`): the claimer holds the blocks `bs`, their bytes in `H`, a guarded
+byte of the word `j` in `H` only while its state runs `j` (`Ow c tb l j`: it began it and has not completed it), and
+stands in a run within the rely and the data of `bs` to the segment end `Qc .. short bs`. -/
+def ProgS (P : Gen.Site) (c : Nat) (tb : BitVec 64) (k : MachineState) (short : Prop) (l : MachineState)
+    (m : DataMem) (H : BitVec 64 → Prop) : Prop :=
+  ∃ bs, (∀ x, InWords bs x → H x) ∧ (∀ j < P.ns, ∀ x, (P.sh j).g x → H x → Ow c tb l j) ∧
     ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg (Qc c tb k short bs) l m
 
-variable (lib Call Spawn Rel Fc Wc Rdc Lg Qc) in
+variable (lib Call Spawn Rel Fc Wc Rdc Lg Qc Ow) in
 /-- **A claim's state with the ghost flag** (`claimsB_of`'s `Prog`): the run for `short` true, and while the flag `fl`
 is down the run for `short` false too. A claim's stop then has its cause (`stop short` with `short → fl`), and a
 refused request, which raises the flag (`Cls.nul`), is asked only of the first run, where its `short` holds. -/
-def ProgF (c : Nat) (tb : BitVec 64) (k l : MachineState) (m : DataMem) (H : BitVec 64 → Prop) (fl : Prop) : Prop :=
-  ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k True l m H ∧
-    (¬ fl → ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k False l m H)
+def ProgF (P : Gen.Site) (c : Nat) (tb : BitVec 64) (k l : MachineState) (m : DataMem) (H : BitVec 64 → Prop)
+    (fl : Prop) : Prop :=
+  ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P c tb k True l m H ∧
+    (¬ fl → ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P c tb k False l m H)
 
 /-- `ProgS` stays when the view changes within the rely of the blocks held, which every agreement on the claim's,
 the claimer's private and the held bytes, with the shared words moved within their rely, implies. -/
@@ -116,11 +119,11 @@ theorem progS_frame {P : Gen.Site} {C : Gen.Cls MachineState}
     (hrel : ∀ c tb bs m m', Gen.Agree x64Rd (P.Xc c) m m' → Gen.Agree x64Rd (C.pv tb) m m' →
       Gen.Agree x64Rd (InWords bs) m m' → Gen.ShR x64Rd P m m' → Rel c tb bs m m') {c : Nat} {tb : BitVec 64}
     {k l : MachineState} {short : Prop} {m m' : DataMem} {H : BitVec 64 → Prop}
-    (h : ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k short l m H) (hx : Gen.Agree x64Rd (P.Xc c) m m')
+    (h : ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P c tb k short l m H) (hx : Gen.Agree x64Rd (P.Xc c) m m')
     (hp : Gen.Agree x64Rd (C.pv tb) m m') (hH : Gen.Agree x64Rd H m m') (hs : Gen.ShR x64Rd P m m') :
-    ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k short l m' H :=
-  let ⟨bs, hbH, hprog⟩ := h
-  ⟨bs, hbH, prog_frame (htr c tb bs) hprog (hrel c tb bs _ _ hx hp (fun x hx ↦ hH x (hbH x hx)) hs)⟩
+    ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P c tb k short l m' H :=
+  let ⟨bs, hbH, hg, hprog⟩ := h
+  ⟨bs, hbH, hg, prog_frame (htr c tb bs) hprog (hrel c tb bs _ _ hx hp (fun x hx ↦ hH x (hbH x hx)) hs)⟩
 
 /-- **The claims' sequential facts over `ClaimGo`'s segments, with the flag** (`Gen.Claims`, `Prog := ProgF`): for
 each `short`, the run's data and rely depending on the blocks `bs` the claim holds, a move inside a segment by
@@ -129,7 +132,9 @@ to the thread's own (`Rel` reflexive: a rely-related end would lose a new block'
 runs with the blocks then held (`hcallRun`, given `short` if the move was refused: `moves_malloc`, `moves_tls`,
 `moves_dtor`, `claimSteps_stepA`), and the held bytes follow (`hcallH`). A claim starts holding no block, whatever the
 flag; at a step the two runs' held bytes are joined (`HStep.union`); `hend`/`hpost` at `take` only (a call's end is an
-end of the segment's run too). -/
+end of the segment's run too). A guarded byte held is a word the claim's state runs (`Ow`): kept inside a segment
+(`hOwSeg`), given by the call that begins a word (`hcallH`); a state that runs a word waits on no futex (`hOwW`) and
+is not back in `drain` (`hOwT`), so `Claims.wait` and `Claims.fin` hold of every held set. -/
 theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post : Nat → DataMem → Prop}
     (htr : ∀ c tb bs a b d, Rel c tb bs a b → Rel c tb bs b d → Rel c tb bs a d) (hrefl : ∀ c tb bs d, Rel c tb bs d d)
     (hrel : ∀ c tb bs m m', Gen.Agree x64Rd (P.Xc c) m m' → Gen.Agree x64Rd (C.pv tb) m m' →
@@ -145,17 +150,22 @@ theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post
       Gen.CStep A x64Rd C P c tb s g' es ∧ Lg g')
     (hsp : ∀ c tb k short bs s m, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg
       (Qc c tb k short bs) s m → C.ph s ≠ some .take → ∀ g d g' l m' o, ¬ (A).spawn tb g (s, d) g' (l, m') o)
-    (hwt : ∀ c tb k s m H fl, ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k s m H fl → C.ph s ≠ some .take →
-      ∀ a v, (A).wait s = some (a, v) → (A).direct s ∧ (∃ j < P.ns, a = (P.sh j).fa ∧ (P.sh j).q v) ∧
-        (∀ j < P.ns, ∀ x, (P.sh j).g x → ¬ H x) ∧ ∀ a', ¬ C.pw s a')
+    (hwt : ∀ c tb k short bs s m, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs)
+      Lg (Qc c tb k short bs) s m → C.ph s ≠ some .take → ∀ a v, (A).wait s = some (a, v) →
+        (A).direct s ∧ (∃ j < P.ns, a = (P.sh j).fa ∧ (P.sh j).q v) ∧ ∀ a', ¬ C.pw s a')
+    (hOwW : ∀ c tb s j, Ow c tb s j → (A).wait s = none)
+    (hOwT : ∀ c tb s j, Ow c tb s j → C.ph s ≠ some .take)
+    (hOwSeg : ∀ c tb k short bs g s m g' l es j, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs)
+      (Rel c tb bs) Lg (Qc c tb k short bs) s m → (∀ s', At (Rel c tb bs) ⟨s, tb, .run⟩ m s' → ¬ Qc c tb k short bs s') →
+      C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lg g → Ow c tb s j → Ow c tb l j)
     (hword : ∀ j < P.ns, ∀ m, (A).word m (P.sh j).fa = (P.sh j).v (x64Rd.byte m))
-    (hpw : ∀ c tb k g s m g' l es H fl, ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k s m H fl →
+    (hpw : ∀ c tb k g s m g' l es H fl, ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P c tb k s m H fl →
       C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) →
       (∀ j < P.ns, (P.sh j).q ((P.sh j).v (x64Rd.byte m)) →
         (P.sh j).v (x64Rd.byte ((A).view m es)) ≠ (P.sh j).v (x64Rd.byte m) → C.pw l (P.sh j).fa) ∧
       ∀ a, C.pw s a → C.pw l a ∨ ∃ n, (A).wake s = some (a, n) ∧ P.T ≤ n)
-    (hfin : ∀ c tb k s m H fl, ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k s m H fl → C.ph s = some .take →
-      (∀ a, ¬ C.pw s a) ∧ ∀ j < P.ns, ∀ x, (P.sh j).g x → ¬ H x)
+    (hfin : ∀ c tb k short bs s m, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs)
+      Lg (Qc c tb k short bs) s m → C.ph s = some .take → ∀ a, ¬ C.pw s a)
     (hpwPh : ∀ s p a, C.ph s = some p → ¬ C.pw s a)
     (hph : ∀ c tb k short bs s m, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg
       (Qc c tb k short bs) s m → C.ph s = none ∨ C.ph s = some .take)
@@ -173,61 +183,74 @@ theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post
       Qc c tb k short bs s' → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lg g →
       Eventually (StepA lib Call Spawn tb (Fc c tb bs') (Wc c tb bs') (Rdc c tb bs') (Rel c tb bs') Lg)
         (Qc c tb k short bs') l → Gen.HOk C P Call.own g H → (∀ x, InWords bs x → H x) →
-      ∃ H', (∀ x, InWords bs' x → H' x) ∧ Gen.HStep A x64Rd C P Call.own tb s m g g' es H H')
+      (∀ j < P.ns, ∀ x, (P.sh j).g x → H x → Ow c tb s j) →
+      ∃ H', (∀ x, InWords bs' x → H' x) ∧ (∀ j < P.ns, ∀ x, (P.sh j).g x → H' x → Ow c tb l j) ∧
+        Gen.HStep A x64Rd C P Call.own tb s m g g' es H H')
     (hend : ∀ c tb k short bs l m s, C.ph l = some .take → At (Rel c tb bs) ⟨l, tb, .run⟩ m s →
       Eventually (StepA lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg)
         (Qc c tb k short bs) s → Qc c tb k short bs s)
     (hpost : ∀ c tb k short bs l s d, C.ph l = some .take → At (Rel c tb bs) ⟨l, tb, .run⟩ d s →
       Qc c tb k short bs s → Gen.Keep C k l ∧ Post c d) (hso : Gen.ShOk x64Rd C P) :
-    Gen.Claims A x64Rd C P V (ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc) Post Lg Call.own where
+    Gen.Claims A x64Rd C P V (ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P) Post Lg Call.own where
   frame _ _ _ _ _ _ _ _ h hx hp hH hs :=
     ⟨progS_frame htr hrel h.1 hx hp hH hs, fun hn ↦ progS_frame htr hrel (h.2 hn) hx hp hH hs⟩
   mono _ _ _ _ _ _ _ _ h hfl := ⟨h.1, fun hn ↦ h.2 fun h ↦ hn (hfl h)⟩
   postFrame := hpf
   keep := hkeep
-  start c tb g s m g' l es _ _ hcl hg hmv hl hV hLg _ :=
-    ⟨⟨[], fun _ ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil, hstart True c tb g s m g' l es hcl hg hmv hl hV hLg⟩,
-      fun _ ↦ ⟨[], fun _ ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil, hstart False c tb g s m g' l es hcl hg hmv hl hV hLg⟩⟩
+  start c tb g s m g' l es _ _ hcl hg hmv hl hV hLg hng :=
+    ⟨⟨[], fun _ ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil, fun j hj x hx hH ↦ absurd hH (hng j hj x hx),
+        hstart True c tb g s m g' l es hcl hg hmv hl hV hLg⟩,
+      fun _ ↦ ⟨[], fun _ ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil, fun j hj x hx hH ↦ absurd hH (hng j hj x hx),
+        hstart False c tb g s m g' l es hcl hg hmv hl hV hLg⟩⟩
   step c tb k g s m g' l es H fl h hs hmv hLg := by
     -- one `short`'s move: the next run, and the held bytes after it
-    have hS : ∀ short, (C.nul s l → short) → ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k short s m H →
+    have hS : ∀ short, (C.nul s l → short) → ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P c tb k short s m H →
         ∃ bs', ClaimProg lib Call Spawn tb (Fc c tb bs') (Wc c tb bs') (Rdc c tb bs') (Rel c tb bs') Lg
             (Qc c tb k short bs') l ((A).view m es) ∧
           (Gen.HOk C P Call.own g H → ∃ H', (∀ x, InWords bs' x → H' x) ∧
+            (∀ j < P.ns, ∀ x, (P.sh j).g x → H' x → Ow c tb l j) ∧
             Gen.HStep A x64Rd C P Call.own tb s m g g' es H H') := by
-      rintro short hnul ⟨bs, hbH, hprog⟩
+      rintro short hnul ⟨bs, hbH, hgH, hprog⟩
       rcases Classical.em (∀ s', At (Rel c tb bs) ⟨s, tb, .run⟩ m s' → ¬ Qc c tb k short bs s') with hnq | hq
       · -- inside a segment
         exact ⟨bs, prog_step hprog hnq hLg hmv, fun hok ↦
-          ⟨H, hbH, hseg c tb k short bs g s m g' l es H hprog hnq hs hmv hLg hok hbH⟩⟩
+          ⟨H, hbH, fun j hj x hx hH ↦ hOwSeg c tb k short bs g s m g' l es j hprog hnq hs hmv hLg (hgH j hj x hx hH),
+            hseg c tb k short bs g s m g' l es H hprog hnq hs hmv hLg hok hbH⟩⟩
       · -- at a segment's end: the call
         obtain ⟨s', hs'⟩ := Classical.not_forall.mp hq
         have hat : At (Rel c tb bs) ⟨s, tb, .run⟩ m s' := Classical.byContradiction fun h ↦ hs' fun h' ↦ absurd h' h
         have hq' : Qc c tb k short bs s' := Classical.byContradiction fun h ↦ hs' fun _ ↦ h
         obtain ⟨hv, bs', hgo⟩ := hcallRun c tb k short bs g s m g' l es s' hat hq' hs hmv hLg hnul
         exact ⟨bs', ⟨l, ⟨by rw [hv], by rw [hv]; exact hrefl c tb bs' _⟩, hgo⟩, fun hok ↦
-          hcallH c tb k short bs g s m g' l es s' bs' H hat hq' hs hmv hLg hgo hok hbH⟩
+          hcallH c tb k short bs g s m g' l es s' bs' H hat hq' hs hmv hLg hgo hok hbH hgH⟩
     obtain ⟨bsT, hpT, hokT⟩ := hS True (fun _ ↦ trivial) h.1
-    obtain ⟨bs, -, hprog⟩ := h.1
+    obtain ⟨bs, -, -, hprog⟩ := h.1
     obtain ⟨hc, hg⟩ := hcs c tb k True bs g s m g' l es hprog hs hmv hLg
     refine ⟨hc, hg, hph c tb k True bsT _ _ hpT, fun hok ↦ ?_⟩
-    obtain ⟨HT, hbT, hsT⟩ := hokT hok
+    obtain ⟨HT, hbT, hgT, hsT⟩ := hokT hok
     by_cases hfl : fl ∨ C.nul s l
-    · exact ⟨HT, ⟨⟨bsT, hbT, hpT⟩, fun hn ↦ absurd hfl hn⟩, hsT⟩
+    · exact ⟨HT, ⟨⟨bsT, hbT, hgT, hpT⟩, fun hn ↦ absurd hfl hn⟩, hsT⟩
     · -- the flag stays down: the false run goes on too, its held bytes joined
       obtain ⟨bsF, hpF, hokF⟩ := hS False (fun h ↦ hfl (.inr h)) (h.2 fun h ↦ hfl (.inl h))
-      obtain ⟨HF, hbF, hsF⟩ := hokF hok
-      exact ⟨fun x ↦ HT x ∨ HF x, ⟨⟨bsT, fun x hx ↦ .inl (hbT x hx), hpT⟩,
-        fun _ ↦ ⟨bsF, fun x hx ↦ .inr (hbF x hx), hpF⟩⟩, hsT.union hsF⟩
-  spawn c tb k s m _ _ h hs := let ⟨bs, _, hprog⟩ := h.1; hsp c tb k True bs s m hprog hs
+      obtain ⟨HF, hbF, hgF, hsF⟩ := hokF hok
+      have hgU : ∀ j < P.ns, ∀ x, (P.sh j).g x → HT x ∨ HF x → Ow c tb l j := fun j hj x hx hH ↦
+        hH.elim (hgT j hj x hx) (hgF j hj x hx)
+      exact ⟨fun x ↦ HT x ∨ HF x, ⟨⟨bsT, fun x hx ↦ .inl (hbT x hx), hgU, hpT⟩,
+        fun _ ↦ ⟨bsF, fun x hx ↦ .inr (hbF x hx), hgU, hpF⟩⟩, hsT.union hsF⟩
+  spawn c tb k s m _ _ h hs := let ⟨bs, _, _, hprog⟩ := h.1; hsp c tb k True bs s m hprog hs
   done c tb k s m _ _ h hs :=
-    let ⟨bs, _, s', hat, hev⟩ := h.1
+    let ⟨bs, _, _, s', hat, hev⟩ := h.1
     hpost c tb k True bs s s' m hs hat (hend c tb k True bs s m s' hs hat hev)
-  noPh c tb k s m _ _ h := let ⟨bs, _, hprog⟩ := h.1; hph c tb k True bs s m hprog
-  wait := hwt
+  noPh c tb k s m _ _ h := let ⟨bs, _, _, hprog⟩ := h.1; hph c tb k True bs s m hprog
+  wait c tb k s m H _ h hs a v hw :=
+    let ⟨bs, _, hg, hprog⟩ := h.1
+    let ⟨hd, hq, hpw'⟩ := hwt c tb k True bs s m hprog hs a v hw
+    ⟨hd, hq, fun j hj x hx hH ↦ (by rw [hOwW c tb s j (hg j hj x hx hH)] at hw; cases hw), hpw'⟩
   word := hword
   pw := hpw
-  fin := hfin
+  fin c tb k s m H _ h hs :=
+    let ⟨bs, _, hg, hprog⟩ := h.1
+    ⟨hfin c tb k True bs s m hprog hs, fun j hj x hx hH ↦ hOwT c tb s j (hg j hj x hx hH) hs⟩
   pwPh := hpwPh
   sh := hso
 

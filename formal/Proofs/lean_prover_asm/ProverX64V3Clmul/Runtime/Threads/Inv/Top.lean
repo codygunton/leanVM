@@ -183,6 +183,17 @@ def StartAt0 (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent 
     StartMid rt sp t0.tb box tp dp p wp np num nl o0 (view t0.st (S0.view (arch lib Call Spawn) i))
       (S0.view (arch lib Call Spawn) i)
 
+/-- **The idle facts** that `PoolReady` carried to a dispatch and that the claims are given there, in their own
+names, of the opening's runtime `σ`, the workers' thread pointers `tbs`, `SCRATCH`'s offset `off` and the lines
+`lines`, in the memory `m`: the workers' `SCRATCH` cells and words (`TlsScratch`), the pool's blocks live
+(`PoolLive`), what a worker's start writes in place (`StartReady`), each started worker's number (`WorkerIdsSet`),
+and each started worker's parker word mapped. -/
+def IdleAt (L : PoolLayout) (σ : RtState) (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
+    (m : DataMem) : Prop :=
+  TlsScratch σ L.T tbs off lines m ∧ (2 ≤ L.T → PoolLive σ L.p L.wp L.T m) ∧ StartReady σ L.T tbs m ∧
+    WorkerIdsSet L.T L.wp tbs m ∧
+    ∀ i < L.T, WordAt m (onceAddr L.wp i) 4 0 → Mapped m (threadOf m L.wp i + BitVec.ofNat 64 threadParker) 4
+
 /-- **Every premise of the general site theorem**, for `DrainEnds`' parameters (`rt`, `L`, `S0`, `out`, `I`, `Post`,
 `H`, `A`) and the site's data `d`:
 
@@ -201,7 +212,7 @@ def StartAt0 (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent 
   (`WinStart` at the moment `0` of any run from `S0`), each worker in its start at its start's first moment
   (`starts`); thread 0's buffer fenced (`fenced`) and holding only its own bytes (`buf0`);
 - the invariant's instance: the site's steps classified for the site's `Gen.Cls` and `Gen.Site` (`inst`), and the
-  pool legal at `S0` (`legal0`). -/
+  pool legal at `S0` (`legal0`) with the idle facts (`idle0`). -/
 structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64)
     (d : SiteData (G := G)) : Prop where
@@ -296,6 +307,8 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
   inst : X64Inst lib Call Spawn L d.cls d.site out
   /-- The pool's legal state at `S0` (`Gen.PoolOk`): the end state of the window before, by `Gen.legal_next`. -/
   legal0 : Gen.PoolOk x64Rd d.cls d.site S0
+  /-- The idle facts at `S0` (`IdleAt`), handed on with the legal state by the window before. -/
+  idle0 : IdleAt L d.σ d.tbs d.off d.lines (S0.view (arch lib Call Spawn) 0)
 
 /-! ## What the invariant's proof gives -/
 

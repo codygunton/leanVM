@@ -119,7 +119,8 @@ theorem asleep_step {S S' : Sys L M B G} {i j : Nat} {t' : Thr L} {a : BitVec 64
 any sleepers `Tr` and any record `Pw` of the wakes owed: the `Once` words' and the pool's). A step of thread `i`, which
 spawns nothing, keeps it when the mover owes a wake on the word of a sleeper of `Tr` whose value it changes (`hw`) and
 keeps each wake it owes or leaves no sleeper on its word (`hk`): a new sleeper slept on its value, another thread's
-state and owed wakes stay. -/
+state and owed wakes stay. The `Once` words use it with `wake_all` (count `i32::MAX`, `OnceCallWalk.wake_count`), the
+pool's parker words with `wake_single` (count `1`): `pend_one`. -/
 theorem pend_step {Tr : L → BitVec 64 → Nat → Prop} {Pw : L → BitVec 64 → Prop} {S S' : Sys L M B G} {i : Nat}
     (hp : Pend A Tr Pw S) (h : Step A i S S')
     (hsp : ∀ t, S.thr i = some t → ∀ g l m o, ¬ A.spawn t.tb S.lib (t.st, S.mem) g (l, m) o)
@@ -144,6 +145,53 @@ theorem pend_step {Tr : L → BitVec 64 → Nat → Prop} {Pw : L → BitVec 64 
       · obtain ⟨⟨t'', h1, h2, -⟩, -⟩ := step_other h hpi htp
         exact .inr ⟨p, t'', h1, h2 ▸ hpw⟩
   · exact ⟨v, hst ▸ hwt, fun _ ↦ .inl (hm ▸ hv)⟩
+
+/-- **A wake of count at least one leaves none asleep on a word with at most one sleeper** (`Step.wake`'s count form:
+the queue's first is the one sleeper). The pool's parker words: only the worker that owns one parks on it, and the
+dispatcher wakes it with count `1` (`eoW_count`, `xwakeW_count`, `skipW_count`). -/
+theorem wake_single {S S' : Sys L M B G} {i : Nat} {t : Thr L} {a : BitVec 64} {n : Nat} (h : Step A i S S')
+    (ht : S.thr i = some t) (hr : t.mode = .run) (hwk : A.wake t.st = some (a, n)) (hwt : A.wait t.st = none)
+    (hsp : ∀ g l m o, ¬ A.spawn t.tb S.lib (t.st, S.mem) g (l, m) o) (hn : 1 ≤ n)
+    (hone : ∀ j j', S.Asleep a j → S.Asleep a j' → j = j') : ∀ j, ¬ S'.Asleep a j := by
+  rintro j ⟨tj, htj, hja⟩
+  cases h with
+  | exec ht' _ hk => rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
+  | execD ht' _ hk => rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
+  | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; rw [hwt] at hw; cases hw
+  | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+  | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact hsp _ _ _ _ hs
+  | wake W Rq ht' _ _ hk _ _ hW hR hne =>
+    rw [ht] at ht'; cases ht'
+    rw [hwk] at hk; cases hk
+    simp only at htj
+    split at htj
+    · cases htj; simp [hr] at hja
+    · split at htj
+      · next hWj => obtain ⟨t0, h0, -⟩ := hW j hWj; simp [h0] at htj; subst htj; cases hja
+      · next hnW =>
+        split at htj
+        · next hRj => obtain ⟨⟨t0, h0, -⟩, -⟩ := hR j hRj; simp [h0] at htj; subst htj; cases hja
+        · next hnR =>
+          rcases hne with hall | ⟨ws, -, -, hlen, hws⟩
+          · exact hnW (hall j ⟨tj, htj, hja⟩ hnR)
+          · have hx := List.head_mem (List.ne_nil_of_length_pos (by omega : 0 < ws.length))
+            have hj := hone _ j (hW _ (hws _ hx)) ⟨tj, htj, hja⟩
+            exact hnW (hj ▸ hws _ hx)
+
+/-- **`pend_step` with a wake of one** (the pool's parker words): the mover's owed wake on `a` is kept, or done by a
+wake of count at least one while at most one thread sleeps on `a` (`wake_single`). -/
+theorem pend_one {Tr : L → BitVec 64 → Nat → Prop} {Pw : L → BitVec 64 → Prop} {S S' : Sys L M B G} {i : Nat}
+    (hp : Pend A Tr Pw S) (h : Step A i S S')
+    (hsp : ∀ t, S.thr i = some t → ∀ g l m o, ¬ A.spawn t.tb S.lib (t.st, S.mem) g (l, m) o)
+    (hw : ∀ j tj a v, j ≠ i → S.thr j = some tj → tj.mode = .asleep a → A.wait tj.st = some (a, v) →
+      Tr tj.st a v → A.word S.mem a = v → A.word S'.mem a ≠ v → ∃ t', S'.thr i = some t' ∧ Pw t'.st a)
+    (hone : ∀ t a, S.thr i = some t → Pw t.st a → ∀ j j', S.Asleep a j → S.Asleep a j' → j = j')
+    (hk : ∀ t a, S.thr i = some t → Pw t.st a → (∃ t', S'.thr i = some t' ∧ Pw t'.st a) ∨
+      (t.mode = .run ∧ A.wait t.st = none ∧ ∃ n, A.wake t.st = some (a, n) ∧ 1 ≤ n)) :
+    Pend A Tr Pw S' :=
+  pend_step hp h hsp hw fun t a ht hpw ↦ (hk t a ht hpw).imp id fun ⟨hr, hwt, _, hwk, hn⟩ ↦
+    wake_single h ht hr hwk hwt (hsp t ht) hn (hone t a ht hpw)
 
 /-- **`RunOk` stays when the threads and the shared words do** (a flush). -/
 theorem RunOk.same {S S' : Sys L M B G} (h : RunOk A R C P Hb S) (ht : S'.thr = S.thr)
