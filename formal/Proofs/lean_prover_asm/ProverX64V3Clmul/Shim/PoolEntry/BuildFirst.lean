@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Shim.PoolEntry.FrozenFixed
-public import ProverX64V3Clmul.Execute.ExecOnce.BuildFirst
+public import ProverX64V3Clmul.Execute.ExecOnce.BuildOutside
+public import ProverX64V3Clmul.Runtime.FirstOutReturn
+public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
 import ProverX64V3Clmul.Shim.PoolEntry.Build
 import ProverX64V3Clmul.Shim.PoolEntry.Fill
 import ProverX64V3Clmul.Shim.PoolEntry.FillInTask
@@ -9,22 +11,24 @@ import ProverAsm.Contract.Prove.ProgressTaus
 import ProverAsm.Contract.Prove.ProgressLibs
 import ProverAsm.Layout.X64.Build.S4.Run
 import ProverAsm.Layout.X64.Build.CalleesAlloc
+import ProverAsm.Layout.X64.Tables.NCommitted
+import ProverAsm.Layout.X64.Tables.KeccakPadding
 import ProverAsm.Layout.TableFill.Spec
 import ProverAsm.Layout.TableFill.Keccak.Claim
+import ProverAsm.Runtime.X64.RustAlloc
 import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Shim.PoolEntry.FrozenFixed
+public meta import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
 
 /-!
 # The pool over the build, with the first arrival at each cut (x86-64)
 
-**`p05_buildProgress_first`** (`P05BuildProgressFirst`): the clause `P05BuildProgressFixed` of P.05 on one execution. From a state at 118 of `prove_execution` with its precondition, the execution comes to 1856, from there to 2009, and from there to 2656, each at the **first** place at its address, or a stop comes no later
-(`FirstCuts`). At 2656 it has the clause's result. So a run that is at 2656 without the result, and that stops later, does not meet it.
+**`p05_buildProgress_first`** (`P05BuildProgressFirst`): P.05's clause on a build that starts with a pool, for one execution. From a state at 118 of `prove_execution` with its precondition, the execution comes to 1856, from there to 2009, and from there to 2656, or to a stop. Each place before, from the last cut on, at the next cut's address is
+inside a dispatch of the pool (`OutCuts`, `InDispatch`). At 2656 it has the clause's result. So a run that is at 2656 without the result outside a dispatch, and that stops later, does not meet it.
 
-**The premises**: those of `P05BuildProgressFixed`, but its contracts are asked at the three hosts with data at a cut (`BuildContracts`), not at the first host: a call of the library, of `__rust_alloc`, of `reserve`, of `block_lanes_into` or of `n_committed_columns` does not come to the cut before it ends. The code of the other functions is placed at these hosts too, which is proved.
+**How**: each of the three stretches is a theorem for each host, taken at the host where a run stands still at a wrong arrival (`firstAtWorld`).
 
-**Conditions not shown together**: no state is shown to have these premises at once, with one thread or with more. For `P05BuildProgressFixed` itself one is shown with one thread (`build_together`).
-
-**Not here**: the build with no pool (`P05BuildNoPool`). For its run to 2656 `build_first` says the same, with `RetainedCut` at 2656; its calls of the six fills are not in it.
+**Not here**: the build that sets the pool up (`BuildAtStart.lean`).
 -/
 
 namespace ProverX64V3Clmul.Shim.PoolEntry
@@ -34,48 +38,59 @@ open ProverAsm.Statement ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove.Progress
 open ProverAsm.Contract.Prove.EntryImage (SameLabels joinedAt_same at2_same pd_same)
 open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.T ProverAsm.Layout.TableFill
+open ProverAsm.Runtime.X64.PoolInit (LibraryAt)
 open ProverX64V3Clmul.DispKit ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Prove (CpuProveExecution.code)
+open ProverX64V3Clmul.Witness
 
 @[expose] public section
 
-/-- The functions that the build runs, beside `prove_execution`: the lists of `P05BuildProgressFixed`. -/
-def buildAll : List (List Directive) := RuntimeBodies ++ BuildBodies ++ FillBodies ++ FillBodiesMore ++ BuildBodiesMore
+/-- The functions that the build calls and the lists of `P05BuildProgressFixed` do not name, where that clause has their contracts: `finish_grow`, `block_lanes_into` with a closure, `__rust_alloc`, and the numbers of the tables' columns. -/
+def BuildCallees : List (List Directive) :=
+  [ProverX64V3Clmul.Runtime.FinishGrowCore.code, ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code, ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code, ProverX64V3Clmul.Isa.RustcRustAlloc.code,
+    TableNCommittedColumns5.code, TableNCommittedColumns.code, TableNCommittedColumns2.code, TableNCommittedColumns3.code, TableNCommittedColumns4.code]
 
-/-- **The contracts that the build's clause takes**, for the stacks `S`, `Sw`, `Sb`, `Sm`. -/
-structure BuildContracts [Host] (rt : Runtime) (S Sw Sb Sm : Nat) (tb cell : BitVec 64) (off : Nat) : Prop where
-  runtime : RuntimeContracts rt S Sw tb cell off
-  copy : MemcpySpec rt Sm
-  alloc : RustAllocSpec rt S
-  reserve : ReserveS FailStop rt S
-  memory : MemSpecs rt rt.budget
-  lanes : BlockLanesS FailStop rt Sb
-  committed : NCommittedSpec
+/-- **The functions that the build runs**, beside `prove_execution` and `drain`. -/
+def BuildRun : List (List Directive) := BuildBodies ++ FillBodies ++ FillBodiesMore ++ BuildBodiesMore ++ BuildCallees
 
 /-- **The result of the build's clause** at the end `m'` of a build from `m`: the pool after one dispatch, its placement, and `IN_TASK` clear. -/
 def BuildKept [Host] (rt : Runtime) (σ : RtState) (T : Nat) (p wp cell tb : BitVec 64) (sc : Scratches) (a : BuildArgs) (m m' : MachineData) : Prop :=
   ∃ σ' lines, DispatchRt rt σ σ' p wp cell T sc a.taken lines m m' ∧ PoolPlacement σ' T p wp cell { sc with lines := lines } m'.dmem ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
 
-/-- **The pool over the build on one execution `r`**, which is at 118 at the place `i1`: the cuts at 1856, 2009 and 2656, each at the first place at its address from the last one on, or a stop no later; at 2656 the result (`BuildKept`). A stop is a failed allocation (`FailStop`), and only where the arguments do not
-refute the build's panics (`¬ StopFacts`) any stop entry. -/
-def P05BuildProgressFirst [H : Host] (rt : Runtime) (S Sw Sbuild : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  BodiesPlaced buildAll → rt.budget ≤ S →
-  ∀ k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm, Placed CpuProveExecution.code k →
-    BuildFullBudget rt Sbuild S Sj Si Ss S2 Sm → S ≤ Sj → Sj ≤ Sw → S ≤ Si →
+/-- **The pool over the build** in one execution `r` that is at directive 118 of `prove_execution` at the place `i`, in a state `m` with the pool ready for `T` threads and `IN_TASK` clear (`BuildPreHeld`), the pool's placement, and each table's exponent below 64 (`TausFit`): `r` comes to 1856, from there to 2009, and from there to 2656, or to a stop.
+Each place before, from the last cut on, at the next cut's address is inside a dispatch of the pool (`OutCuts`, `InDispatch`). At 2656: the runtime and the pool after one dispatch, the pool's placement, and `IN_TASK` clear (`BuildKept`). At 1856 and at 2009 the text claims the address alone.
+
+With one thread (`T = 1`) the state needs no pool: the build runs each job itself. A start with no pool and two threads or more is in `P05BuildAtStartFirst`.
+
+**Where `r` stops**: at a failed allocation (`FailStop`); only where the arguments do not refute the build's panics (`¬ StopFacts a`) it can be at any stop entry.
+
+**Premises on the code and the library**: the functions that the build runs are placed (`BuildRun`); the C library answers as its contracts say; the linkage table's entry of `__tls_get_addr` does not pass a cut (`StubOff`). `S`: the stack of a call of the library, with room for a function that grows a `Vec`; the other numbers are the stacks of the build's callees. -/
+def P05BuildProgressFirst [Host] (rt : Runtime) (S Sw Sbuild : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
+  BodiesPlaced (ProverX64V3Clmul.Pool.ParallelDrain.code :: BuildRun) → RuntimeContracts rt S Sw tb cell off → LibraryAnswers rt rt.budget tb → rt.budget + 128 ≤ S →
+  ∀ k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm, Placed CpuProveExecution.code k → (∀ n ∈ [1856, 2009, 2656], StubOff (Host.addrOf (k + n))) →
+    BuildFullBudget rt Sbuild S Sj Si Ss S2 Sm → S ≤ Sj → Sj ≤ Sw → S ≤ Si → rt.budget ≤ Sm → max rt.budget 40984 + 1400 ≤ Sb →
     Sb + 8 ≤ Sbuild → Sl + 8 ≤ Sbuild → Sp + 8 ≤ Sbuild → Sf + 8 ≤ Sbuild → Ss + 8 ≤ Sbuild →
     S ≤ SdFill → SdFill ≤ Sw → rt.budget + 4312 ≤ SdFill →
     S + 72464 ≤ Sf → Si + 72464 ≤ Sf → 72464 + SdFill + drainFrame ≤ Sf →
     S + 2728 ≤ Sw → ClaimStack rt SdFill → 13696 ≤ Ss → S + 512 ≤ Sp →
-    (∀ n ∈ [1856, 2009, 2656], @BuildContracts (cutHost H (k + n)) rt S Sw Sb Sm tb cell off) →
     ∀ σ T p wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
       ∀ m, BuildPreHeld rt Sbuild σ T p wp cell tb sc proveBuildLoc a m → PoolPlacement σ T p wp cell sc m.dmem → TausFit a.layout →
-        ∀ r : Nat → MachineState, Trace r → (r 0).data.fsBase = Host.tp → ∀ i1, r i1 = ⟨m, Host.addrOf (k + 118)⟩ →
-          FirstCuts r (Host.addrOf (k + 1856)) (Host.addrOf (k + 2009)) (Host.addrOf (k + 2656)) (fun st ↦ FailStop st ∨ (AtStop st ∧ ¬ StopFacts a)) (fun _ ↦ True) (fun _ _ ↦ True)
-            (fun _ st ↦ BuildKept rt σ T p wp cell tb sc a m st.data) i1
+        ∀ r : Nat → MachineState, Trace r → (r 0).data.fsBase = Host.tp → ∀ i, r i = ⟨m, Host.addrOf (k + 118)⟩ →
+          OutCuts r (Host.addrOf (k + 1856)) (Host.addrOf (k + 2009)) (Host.addrOf (k + 2656)) (InDispatch rt S Sw cell off r) (fun st ↦ FailStop st ∨ (AtStop st ∧ ¬ StopFacts a)) (fun _ ↦ True) (fun _ _ ↦ True)
+            (fun _ st ↦ BuildKept rt σ T p wp cell tb sc a m st.data) i
 
 end
 
-private theorem all_apart : (buildAll.all fun F ↦ apart F CpuProveExecution.code) = true := by heavy_decide
+host_same StopOk BuildKept
+
+private theorem run_apart : (BuildRun.all fun F ↦ apart F ProverX64V3Clmul.Pool.ParallelDrain.code) = true := by heavy_decide
+
+private theorem cut_apart : ((ProverX64V3Clmul.Pool.ParallelDrain.code :: BuildRun).all fun F ↦ apart F CpuProveExecution.code) = true := by heavy_decide
+
+private theorem exec_apart : apart CpuProveExecution.code ProverX64V3Clmul.Pool.ParallelDrain.code = true := by heavy_decide
+
+private theorem cut_codes : ([(1856, 1856), (2009, 2010), (2656, 2656)].all fun p ↦ (match CpuProveExecution.code[p.2]? with | some (Kraken.Directive.instr _) => true | _ => false) && siteOk CpuProveExecution.code p.1 &&
+    (p.1 == p.2 || p.1 + 1 == p.2 && match CpuProveExecution.code[p.1]? with | some (.label _) => true | _ => false)) = true := by heavy_decide
 
 public section
 
@@ -100,36 +115,45 @@ private structure Lib (Stp : MachineState → Prop) (rt : Runtime) (Sr Ss Sd : N
   memcpy : MemcpySpec rt Sr
   lanes : BlockLanesS Stp rt Sr
 
-private theorem lib_of (C : BuildContracts rt S Sw Sb Sm tb cell off) (hst : ∀ s, FailStop s → Stp s) (hb : BodiesPlaced buildAll) (hSs : 13696 ≤ Ss) (h1 : S ≤ Sr) (h2 : Sb ≤ Sr) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) :
+private theorem lib_of (A : LibraryAt rt rt.budget tb) (hbc : BcmpSpecDf rt.budget) (hd : DrainSpec rt Sd cell off) (hst : ∀ s, FailStop s → Stp s) (hb : BodiesPlaced BuildRun) (hS : rt.budget + 128 ≤ S) (hSs : 13696 ≤ Ss) (h1 : S ≤ Sr) (h2 : Sb ≤ Sr) (hSb : max rt.budget 40984 + 1400 ≤ Sb) :
     Lib Stp (rt.withBudget S) Sr Ss Sd tb cell off := by
-  have hC := contracts_up C.runtime.1 h1
-  have hRes : ReserveS Stp rt S := fun σ v m hm ↦ (C.reserve σ v m hm).mono fun _ h ↦ h.imp_right (hst _)
-  have hBL : BlockLanesS Stp rt Sb := fun σ d m hm ↦ (C.lanes σ d m hm).mono fun _ h ↦ h.imp_right (hst _)
-  have pl : ∀ {c}, c ∈ BuildBodiesMore → ∃ k, Placed c k := fun hc ↦ hb _ (List.mem_append_right _ hc)
-  obtain ⟨c1, -, c2, -, hmal, -, -, -, hfree, -, htls, hplt, -⟩ := hC
+  have pl : ∀ {c}, c ∈ BuildRun → ∃ k, Placed c k := fun hc ↦ hb _ hc
+  have plC : ∀ {c}, c ∈ BuildCallees → ∃ k, Placed c k := fun hc ↦ hb _ (List.mem_append_right _ hc)
+  have plM : ∀ {c}, c ∈ BuildBodiesMore → ∃ k, Placed c k := fun hc ↦ hb _ (List.mem_append_left _ (List.mem_append_right _ hc))
+  obtain ⟨_, p1⟩ := pl (c := ProverX64V3Clmul.Runtime.ReserveCore.code) (by simp [BuildRun, BuildBodies])
+  obtain ⟨_, p2⟩ := plC (c := ProverX64V3Clmul.Runtime.FinishGrowCore.code) (by simp [BuildCallees])
+  obtain ⟨_, p3⟩ := plC (c := ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code) (by simp [BuildCallees])
+  obtain ⟨_, p4⟩ := plC (c := ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code) (by simp [BuildCallees])
+  obtain ⟨_, p5⟩ := plM (c := ProverX64V3Clmul.Keccak.WitnessXor.code) (by simp [BuildBodiesMore])
+  obtain ⟨_, p6⟩ := plC (c := ProverX64V3Clmul.Isa.RustcRustAlloc.code) (by simp [BuildCallees])
+  have B := A.up (show rt.budget ≤ S by omega)
+  have D := A.up (show rt.budget ≤ Sr by omega)
+  have Z := A.up (Nat.le_max_left rt.budget 40984)
+  have hRes : ReserveS Stp rt S := fun σ v m hm ↦ (ReserveS.of_placed p1 p2 A.malloc A.realloc hS σ v m hm).mono fun _ h ↦ h.imp_right (hst _)
+  have hBL : BlockLanesS Stp rt Sb := fun σ d m hm ↦ (BlockLanesS.of_placed p3 p4 p5 Z.malloc Z.calloc Z.free hSb (Nat.le_max_right _ _) (Nat.le_trans (by decide) (Nat.le_max_right rt.budget 40984)) σ d m hm).mono fun _ h ↦ h.imp_right (hst _)
   exact {
-    malloc := hmal
-    tls := htls
-    plt := hplt
-    drain := C.runtime.withBudget.2.1 Sd h3 h4
-    lone := loneLib_of_memSpecs C.runtime C.memory
-    alloc := rustAllocSpec_up C.alloc h1
-    free := hfree
+    malloc := D.malloc
+    tls := D.tls
+    plt := D.plt
+    drain := hd.withBudget (by omega)
+    lone := ⟨⟨B.memcpy, B.memmove, B.memset, hbc.up (by omega)⟩, B.plt, B.tls, B.cxa, B.memalign, B.malloc, B.calloc, B.free, B.realloc⟩
+    alloc := rustAllocSpec_up (ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec p6 B.malloc A.memalign (by omega)) h1
+    free := D.free
     reserve := hRes.up h1
-    sort := .of_placed ⟨pl (by simp [BuildBodiesMore]), pl (by simp [BuildBodiesMore]), pl (by simp [BuildBodiesMore]), pl (by simp [BuildBodiesMore]), pl (by simp [BuildBodiesMore])⟩ hSs
-    memset := c2
-    memcpy := c1
+    sort := .of_placed ⟨plM (by simp [BuildBodiesMore]), plM (by simp [BuildBodiesMore]), plM (by simp [BuildBodiesMore]), plM (by simp [BuildBodiesMore]), plM (by simp [BuildBodiesMore])⟩ hSs
+    memset := D.memset
+    memcpy := D.memcpy
     lanes := hBL.up h2 }
 
-private theorem code_of (hp : PlacedBut e CpuProveExecution.code k) (hb : BodiesPlaced buildAll) : ∃ kt kj kR kL kLin kc km, BuildCodeBut e k kt kj kR kL kLin kc km := by
-  have pl : ∀ {c}, c ∈ buildAll → ∃ k, Placed c k := fun hc ↦ hb _ hc
-  obtain ⟨kt, h1⟩ := pl (c := ProverX64V3Clmul.Pool.Closure0Closure0.code) (by simp [buildAll, BuildBodies])
-  obtain ⟨kj, h2⟩ := pl (c := ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code) (by simp [buildAll, BuildBodies])
-  obtain ⟨kR, h3⟩ := pl (c := ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code) (by simp [buildAll, BuildBodies])
-  obtain ⟨kL, h4⟩ := pl (c := ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code) (by simp [buildAll, BuildBodiesMore])
-  obtain ⟨kLin, h5⟩ := pl (c := ProverX64V3Clmul.Keccak.WitnessXor.code) (by simp [buildAll, BuildBodiesMore])
-  obtain ⟨kc, h6⟩ := pl (c := ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code) (by simp [buildAll, BuildBodies])
-  obtain ⟨km, h7⟩ := pl (c := ProverX64V3Clmul.Witness.Closure5Closure2.code) (by simp [buildAll, BuildBodies])
+private theorem code_of (hp : PlacedBut e CpuProveExecution.code k) (hb : BodiesPlaced BuildRun) : ∃ kt kj kR kL kLin kc km, BuildCodeBut e k kt kj kR kL kLin kc km := by
+  have pl : ∀ {c}, c ∈ BuildRun → ∃ k, Placed c k := fun hc ↦ hb _ hc
+  obtain ⟨kt, h1⟩ := pl (c := ProverX64V3Clmul.Pool.Closure0Closure0.code) (by simp [BuildRun, BuildBodies])
+  obtain ⟨kj, h2⟩ := pl (c := ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code) (by simp [BuildRun, BuildBodies])
+  obtain ⟨kR, h3⟩ := pl (c := ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code) (by simp [BuildRun, BuildBodies])
+  obtain ⟨kL, h4⟩ := pl (c := ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code) (by simp [BuildRun, BuildBodiesMore])
+  obtain ⟨kLin, h5⟩ := pl (c := ProverX64V3Clmul.Keccak.WitnessXor.code) (by simp [BuildRun, BuildBodiesMore])
+  obtain ⟨kc, h6⟩ := pl (c := ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code) (by simp [BuildRun, BuildBodies])
+  obtain ⟨km, h7⟩ := pl (c := ProverX64V3Clmul.Witness.Closure5Closure2.code) (by simp [BuildRun, BuildBodies])
   exact ⟨kt, kj, kR, kL, kLin, kc, km, hp, h1, h2, h3, h4, h5, h6, h7⟩
 
 /-- 1856 in the run from `m`, where the memory's length is a power of two. -/
@@ -174,118 +198,72 @@ private theorem to2656 [StopOk Stp a] (hc : BuildCodeBut 2656 k kt kj kR kL kLin
   exact ⟨σ', lines, hd, ⟨h.scratch, h.starts, h.tables, h.buffers⟩, hit⟩
 
 /-- The walk of the fills at a host where `prove_execution` is placed but for 2656. -/
-private theorem fills_of {Sp Sf SdFill : Nat} (hp : PlacedBut 2656 CpuProveExecution.code k) (C : BuildContracts rt S Sw Sb Sm tb cell sc.off) (hb : BodiesPlaced buildAll) (L : Lib Stp (rt.withBudget S) Sr Ss Sd tb cell sc.off)
-    (hSr : Sr + 8 ≤ Sbuild) (hSp : Sp + 8 ≤ Sbuild) (hSf : Sf + 8 ≤ Sbuild) (h1 : S ≤ SdFill) (h2 : SdFill ≤ Sw) (h3 : S + 72464 ≤ Sf) (h4 : 72464 + SdFill + drainFrame ≤ Sf) (hcs : ClaimStack rt SdFill) (hSp2 : S + 512 ≤ Sp) :
+private theorem fills_of {Sp Sf SdFill : Nat} (hp : PlacedBut 2656 CpuProveExecution.code k) (A : LibraryAt rt rt.budget tb) (hbc : BcmpSpecDf rt.budget) (hd : DrainSpec rt SdFill cell sc.off) (hbud : rt.budget ≤ S) (hb : BodiesPlaced BuildRun) (L : Lib Stp (rt.withBudget S) Sr Ss Sd tb cell sc.off)
+    (hSr : Sr + 8 ≤ Sbuild) (hSp : Sp + 8 ≤ Sbuild) (hSf : Sf + 8 ≤ Sbuild) (h1 : S ≤ SdFill) (h3 : S + 72464 ≤ Sf) (h4 : 72464 + SdFill + drainFrame ≤ Sf) (hcs : ClaimStack rt SdFill) (hSp2 : S + 512 ≤ Sp) :
     FillsRun Stp (rt.withBudget S) Sbuild k T p wp cell tb sc := by
-  have hbf₀ : BodiesPlaced FillBodies := fun c hc ↦ hb c (by simp only [buildAll, List.mem_append]; exact .inl (.inl (.inr hc)))
-  have hkf : BodiesPlaced FillBodiesMore := fun c hc ↦ hb c (by simp only [buildAll, List.mem_append]; exact .inl (.inr hc))
-  have hbf : BodiesPlaced (RuntimeBodies ++ FillBodies) := fun c hc ↦ hb c (by
-    simp only [buildAll, List.mem_append] at hc ⊢
-    exact hc.elim (fun h ↦ .inl (.inl (.inl (.inl h)))) fun h ↦ .inl (.inl (.inr h)))
-  have hpk := paddingKept_placed C.runtime (fun c hc ↦ hb c (List.mem_append_right _ (by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl | rfl | rfl | rfl <;> simp [BuildBodiesMore]))) hSp2
+  have hbf : BodiesPlaced FillBodies := fun c hc ↦ hb c (by simp only [BuildRun, List.mem_append]; exact .inl (.inl (.inl (.inr hc))))
+  have hkf : BodiesPlaced FillBodiesMore := fun c hc ↦ hb c (by simp only [BuildRun, List.mem_append]; exact .inl (.inl (.inr hc)))
+  have plM : ∀ {c}, c ∈ BuildBodiesMore → ∃ k, Placed c k := fun hc ↦ hb _ (List.mem_append_left _ (List.mem_append_right _ hc))
+  have plC : ∀ {c}, c ∈ BuildCallees → ∃ k, Placed c k := fun hc ↦ hb _ (List.mem_append_right _ hc)
+  obtain ⟨_, q1⟩ := plM (c := TablePadding3.code) (by simp [BuildBodiesMore])
+  obtain ⟨_, q2⟩ := plM (c := TablePadding4.code) (by simp [BuildBodiesMore])
+  obtain ⟨_, q3⟩ := plM (c := TablePadding2.code) (by simp [BuildBodiesMore])
+  obtain ⟨_, q4⟩ := plM (c := TablePadding5.code) (by simp [BuildBodiesMore])
+  obtain ⟨_, q5⟩ := plM (c := TablePadding.code) (by simp [BuildBodiesMore])
+  obtain ⟨_, n1⟩ := plC (c := TableNCommittedColumns5.code) (by simp [BuildCallees])
+  obtain ⟨_, n2⟩ := plC (c := TableNCommittedColumns.code) (by simp [BuildCallees])
+  obtain ⟨_, n3⟩ := plC (c := TableNCommittedColumns2.code) (by simp [BuildCallees])
+  obtain ⟨_, n4⟩ := plC (c := TableNCommittedColumns3.code) (by simp [BuildCallees])
+  obtain ⟨_, n5⟩ := plC (c := TableNCommittedColumns4.code) (by simp [BuildCallees])
+  have B := A.up hbud
+  have hpk : PaddingKeptSpec (rt.withBudget S) Sp := ProverAsm.Layout.X64.Tables.paddingSpec q1 q2 q3 q4 q5 (rt := rt.withBudget S) B.calloc hSp2
   have hfs : FillsSpecOn rt Sf cell tb sc.off Stp := by
     intro v kind hk σ T pool wp sc a ho hst m he
     obtain ⟨Stp', hok, hst', hs⟩ := hst.dispatch
-    exact (fillClause_placed hbf C.runtime h1 h2 h3 h4 C.memory hk
-      ((fillClaimS_placed hbf₀ (hkf _ (List.mem_singleton_self _)) hcs.1 hcs.2 kind).claimAt Stp') σ T pool wp sc a ho hst' hok m he).mono fun _ h ↦ h.imp_right (hs _)
-  exact S4.fills_run (Sr := Sr) (Sp := Sp) hp hSr hSf L.free C.committed hSp hpk (fillsSpecOn_withBudget hfs)
+    exact (fillClause_of hbf hbud hd B.memcpy B.tls B.plt h1 h3 h4 ⟨A.memcpy, A.memmove, A.memset, hbc⟩ hk
+      ((fillClaimS_placed hbf (hkf _ (List.mem_singleton_self _)) hcs.1 hcs.2 kind).claimAt Stp') σ T pool wp sc a ho hst' hok m he).mono fun _ h ↦ h.imp_right (hs _)
+  exact S4.fills_run (Sr := Sr) (Sp := Sp) hp hSr hSf L.free (ProverAsm.Layout.X64.Tables.nCommitted_spec n1 n2 n3 n4 n5) hSp hpk (fillsSpecOn_withBudget hfs)
 
 end
 
 /-! ## The same facts at each host -/
 
 section
-variable [H : Host] {n : Nat} {rt : Runtime} {S Sw Sbuild Sb Sm : Nat} {tb cell : BitVec 64} {off k : Nat} {σ : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
+variable {H H' : Host}
 
-private theorem x18_cut : @X18 (cutHost H n) = @X18 H := by
+private theorem x18_same (hs : SameLabels H H') : @X18 H' = @X18 H := by
   funext x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12
   unfold X18
-  have hs : SameLabels H (cutHost H n) := .mask
   simp only [AtT, at2_same hs, pd_same hs]
 
-private theorem x20_cut : @X20 (cutHost H n) = @X20 H := by
+private theorem x20_same (hs : SameLabels H H') : @X20 H' = @X20 H := by
   funext x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13
   unfold X20
-  have hs : SameLabels H (cutHost H n) := .mask
   simp only [joinedAt_same hs]
 
-private theorem stopOk_cut : @StopOk (cutHost H n) = @StopOk H := by
-  have hf : @FailStop (cutHost H n) = @FailStop H := by
-    funext st
-    unfold FailStop
-    rw [mask_inst]
-    rfl
-  have hs : @AtStop (@instLabelsOfHost (cutHost H n)) = @AtStop (@instLabelsOfHost H) := congrArg @AtStop mask_inst
-  funext x0 x1
-  refine propext ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-  · obtain ⟨h1, h2⟩ := h
-    rw [hf] at h1
-    rw [hs] at h2
-    exact ⟨h1, h2⟩
-  · obtain ⟨h1, h2⟩ := h
-    refine @StopOk.mk (cutHost H n) _ _ ?_ ?_
-    · rw [hf]; exact h1
-    · rw [hs]; exact h2
+/-- The instruction `e` of the cut `n`. -/
+private theorem cut_at [Host] {k e n : Nat} (hp : Placed CpuProveExecution.code k) (hn : (n, e) ∈ [(1856, 1856), (2009, 2010), (2656, 2656)]) :
+    ((∃ i, CpuProveExecution.code[e]? = some (.instr i)) ∧ siteOk CpuProveExecution.code n = true) ∧ Host.addrOf (k + e) = Host.addrOf (k + n) := by
+  have h := List.all_eq_true.1 cut_codes _ hn
+  simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h
+  refine ⟨⟨?_, h2⟩, ?_⟩
+  · split at h1
+    · next i hi => exact ⟨i, hi⟩
+    · cases h1
+  · rcases h3 with rfl | ⟨rfl, h3⟩
+    · rfl
+    · split at h3
+      · next l hl => exact addrOf_label (hp.1.getElem?_of hl rfl)
+      · cases h3
 
-private theorem preHeld_cut : @BuildPreHeld (@instLabelsOfHost (cutHost H n)) = @BuildPreHeld (@instLabelsOfHost H) := congrArg @BuildPreHeld mask_inst
-
-private theorem placement_cut : @PoolPlacement (@instLabelsOfHost (cutHost H n)) = @PoolPlacement (@instLabelsOfHost H) := congrArg @PoolPlacement mask_inst
-
-private theorem kept_cut : @BuildKept (cutHost H n) = @BuildKept H := by
-  delta BuildKept
-  rw [mask_inst]
-
-private theorem bodies_cut (hc : Placed CpuProveExecution.code k) (hs : siteOk CpuProveExecution.code n = true) (hb : BodiesPlaced buildAll) : @BodiesPlaced (cutHost H (k + n)) buildAll := fun c h ↦
-  (hb c h).imp fun _ ↦ placed_cut hc hs (List.all_eq_true.1 all_apart c h)
-
-end
-
-/-! ## Each stretch at its host, said at the first host -/
-
-section
-variable {H H' : Host} {Stp : MachineState → Prop} {rt : Runtime} {S Sw Sbuild Sb Sm Ss Sr Sd S2 : Nat} {tb cell : BitVec 64} {off k : Nat} {σ : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
-
-private theorem first1856 (hH : H' = cutHost H (k + 1856)) (hst : @StopOk H Stp a) (hp : @Placed H CpuProveExecution.code k) (hb : @BodiesPlaced H buildAll) (C : BuildContracts rt S Sw Sb Sm tb cell sc.off)
-    (hs : BuildStacks (rt.withBudget S) Sbuild Sr Ss Sd S2 Sm) (hSs : 13696 ≤ Ss) (h1 : S ≤ Sr) (h2 : Sb ≤ Sr) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) (h : @BuildPreHeld (@instLabelsOfHost H) rt Sbuild σ T p wp cell tb sc proveBuildLoc a m) (hN : ∀ x, x = @Host.addrOf H (k + 1856) → ¬ H.library.entry x) (hb0 : m.fsBase = H.tp) :
-    @FirstAt H (· = @Host.addrOf H (k + 1856)) (fun s ↦ @X18 H (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m s ∨ Stp s) ⟨m, @Host.addrOf H (k + 118)⟩ := by
-  have hst' : StopOk Stp a := by rw [hH, @stopOk_cut H _]; exact hst
-  have hb' : BodiesPlaced buildAll := hH ▸ @bodies_cut H _ _ hp cut_sites.1 hb
-  obtain ⟨_, _, _, _, _, _, _, hc⟩ := code_of ((@execution_cuts H H' k hp).1 hH) hb'
-  have r := to1856 (Stp := Stp) hc hs (lib_of C hst'.fail hb' hSs h1 h2 h3 h4) (σ := σ) (T := T) (p := p) (wp := wp) (a := a) (m := m) (by rw [hH, @preHeld_cut H _]; exact h)
-  subst hH
-  simp only [mask_addrOf, x18_cut] at r
-  exact (@firstAt_iff H _ _ _ hN hb0).2 r
-
-private theorem first2009 (hH : H' = cutHost H (k + 2009)) (hst : @StopOk H Stp a) (hp : @Placed H CpuProveExecution.code k) (hb : @BodiesPlaced H buildAll) (C : BuildContracts rt S Sw Sb Sm tb cell sc.off)
-    (hs : BuildStacks (rt.withBudget S) Sbuild Sr Ss Sd S2 Sm) (hSs : 13696 ≤ Ss) (h1 : S ≤ Sr) (h2 : Sb ≤ Sr) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) (htb : sc.tbs 0 = tb) (h : @BuildPreHeld (@instLabelsOfHost H) rt Sbuild σ T p wp cell tb sc proveBuildLoc a m)
-    {s : MachineState} (hX : @X18 H (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m s) (hN : ∀ x, x = @Host.addrOf H (k + 2009) → ¬ H.library.entry x) (hb0 : s.data.fsBase = H.tp) :
-    @FirstAt H (· = @Host.addrOf H (k + 2009)) (fun e ↦ Stp e ∨ e.pc = @Host.addrOf H (k + 2009) ∧ True ∧ @X20 H (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m s e) s := by
-  have hst' : StopOk Stp a := by rw [hH, @stopOk_cut H _]; exact hst
-  have hb' : BodiesPlaced buildAll := hH ▸ @bodies_cut H _ _ hp cut_sites.2.1 hb
-  obtain ⟨_, _, _, _, _, _, _, hc⟩ := code_of ((@execution_cuts H H' k hp).2.1 hH) hb'
-  have r := to2009 (Stp := Stp) hc hs (lib_of C hst'.fail hb' hSs h1 h2 h3 h4) htb (σ := σ) (T := T) (p := p) (wp := wp) (a := a) (m := m) (s := s) (by rw [hH, @preHeld_cut H _]; exact h) (by rw [hH, @x18_cut H _]; exact hX)
-  subst hH
-  simp only [mask_addrOf, x20_cut] at r
-  exact (@firstAt_iff H _ _ _ hN hb0).2 r
-
-private theorem first2656 {Sp Sf SdFill : Nat} (hH : H' = cutHost H (k + 2656)) (hst : @StopOk H Stp a) (hp : @Placed H CpuProveExecution.code k) (hb : @BodiesPlaced H buildAll) (C : BuildContracts rt S Sw Sb Sm tb cell sc.off)
-    (hs : BuildStacks (rt.withBudget S) Sbuild Sr Ss Sd S2 Sm) (hSs : 13696 ≤ Ss) (h1 : S ≤ Sr) (h2 : Sb ≤ Sr) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw)
-    (hSp : Sp + 8 ≤ Sbuild) (hSf : Sf + 8 ≤ Sbuild) (f1 : S ≤ SdFill) (f2 : SdFill ≤ Sw) (f3 : S + 72464 ≤ Sf) (f4 : 72464 + SdFill + drainFrame ≤ Sf) (hcs : ClaimStack rt SdFill) (hSp2 : S + 512 ≤ Sp)
-    (h : @BuildPreHeld (@instLabelsOfHost H) rt Sbuild σ T p wp cell tb sc proveBuildLoc a m) (hP : @PoolPlacement (@instLabelsOfHost H) σ T p wp cell sc m.dmem) (hτ : TausFit a.layout)
-    {s e : MachineState} (hX : @X20 H (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m s e) (hN : ∀ x, x = @Host.addrOf H (k + 2656) → ¬ H.library.entry x) (hb0 : e.data.fsBase = H.tp) :
-    @FirstAt H (· = @Host.addrOf H (k + 2656)) (fun st ↦ Stp st ∨ st.pc = @Host.addrOf H (k + 2656) ∧ @BuildKept H rt σ T p wp cell tb sc a m st.data) e := by
-  have hst' : StopOk Stp a := by rw [hH, @stopOk_cut H _]; exact hst
-  have hb' : BodiesPlaced buildAll := hH ▸ @bodies_cut H _ _ hp cut_sites.2.2 hb
-  have hp' := (@execution_cuts H H' k hp).2.2 hH
-  obtain ⟨_, _, _, _, _, _, _, hc⟩ := code_of hp' hb'
-  have L := lib_of C hst'.fail hb' hSs h1 h2 h3 h4
-  have r := to2656 (Stp := Stp) hc hs L C.copy (fills_of hp' C hb' L hs.lib hSp hSf f1 f2 f3 f4 hcs hSp2) (σ := σ) (T := T) (p := p) (wp := wp) (a := a) (m := m) (s := s) (e := e)
-    (by rw [hH, @preHeld_cut H _]; exact h) (by rw [hH, @placement_cut H _]; exact hP) hτ (by rw [hH, @x20_cut H _]; exact hX)
-  subst hH
-  simp only [mask_addrOf, kept_cut] at r
-  exact (@firstAt_iff H _ _ _ hN hb0).2 r
+/-- **A stretch of the build on one execution**, from a theorem at each host. -/
+private theorem stretch [H : Host] {e n i k S Sw off : Nat} {rt : Runtime} {tb cell : BitVec 64} {r : Nat → MachineState} {G : MachineState → Prop} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hb : BodiesPlaced (ProverX64V3Clmul.Pool.ParallelDrain.code :: BuildRun))
+    (C : RuntimeContracts rt S Sw tb cell off) (L : LibraryAnswers rt rt.budget tb) (hp : Placed CpuProveExecution.code k) (hn : (n, e) ∈ [(1856, 1856), (2009, 2010), (2656, 2656)]) (hs : StubOff (Host.addrOf (k + n)))
+    (T : ∀ H', BackWorld H H' BuildRun rt S Sw tb cell off → @PlacedBut H' e CpuProveExecution.code k → Eventually (@NativeRustcX64.step1 H' (@Host.exe H')) G (r i)) : FirstBack rt S Sw cell off r i (Host.addrOf (k + n)) G := by
+  obtain ⟨⟨⟨_, hi⟩, hsite⟩, ha⟩ := cut_at hp hn
+  obtain ⟨_, hkd⟩ := hb _ (List.mem_cons_self ..)
+  exact firstAtWorld (E := fun H' ↦ @PlacedBut H' e CpuProveExecution.code k) hr hbase hb run_apart C L (backOff_cut hp hi ha hsite cut_apart) hs hp.but (fun _ ↦ standHost_but hkd hp hi ha exec_apart) T
 
 end
 
@@ -293,9 +271,11 @@ end
 
 /-- **The pool over the build on one execution, with the first arrival at each cut.** -/
 theorem p05_buildProgress_first [H : Host] {rt : Runtime} {S Sw Sbuild : Nat} {tb cell : BitVec 64} {off : Nat} : P05BuildProgressFirst rt S Sw Sbuild tb cell off := by
-  intro hb hrt k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hpk hB hS1 hS2 hSi hSb hSl hSp hSf hSs hD1 hD2 hD3 hF1 hF2 hF3 hroom hcs hSs2 hSp2 C σ T p wp sc a htb hoff m h hP hτ r hr hbase i1 hs
+  intro hb C L hS k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hpk hstub hB hS1 hS2 hSi hSm hSbl hSb hSl hSp hSf hSs hD1 hD2 hD3 hF1 hF2 hF3 hroom hcs hSs2 hSp2 σ T p wp sc a htb hoff m h hP hτ r hr hbase i hs
   subst hoff
-  have hst : StopOk (fun st ↦ FailStop st ∨ (AtStop st ∧ ¬ StopFacts a)) a := ⟨fun _ h ↦ .inl h, (Classical.em _).imp_right fun hf _ h ↦ .inr ⟨h, hf⟩⟩
+  have hrt : rt.budget ≤ S := by omega
+  let St : MachineState → Prop := fun st ↦ FailStop st ∨ (AtStop st ∧ ¬ StopFacts a)
+  have hst : StopOk St a := ⟨fun _ h ↦ .inl h, (Classical.em _).imp_right fun hf _ h ↦ .inr ⟨h, hf⟩⟩
   have hz : ProgressSizes rt.budget S Sw Sbuild Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm := {
     runtime := hrt
     reserve := hB.reserve
@@ -326,9 +306,38 @@ theorem p05_buildProgress_first [H : Host] {rt : Runtime} {S Sw Sbuild : Nat} {t
     fillInit := hF2
     fillPool := hF3 }
   obtain ⟨Sr, Sd, S2', hk, h1, h2, h3, h4⟩ := hz.stacks hroom
-  exact firstCuts_of (X := X18 (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m) (Y := X20 (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m) (E' := fun _ st ↦ BuildKept rt σ T p wp cell tb sc a m st.data) hr hbase hs
-    (first1856 rfl hst hpk hb (C 1856 (by simp)) hk hSs2 h1 h2 h3 h4 h (cuts_noLib hpk 1856 (by simp)) (by have h := (hr.base i1).trans hbase; rw [hs] at h; exact h)) (fun s hbs hX ↦ first2009 rfl hst hpk hb (C 2009 (by simp)) hk hSs2 h1 h2 h3 h4 htb h hX (cuts_noLib hpk 2009 (by simp)) hbs)
-    (fun s e hbs hX ↦ first2656 rfl hst hpk hb (C 2656 (by simp)) hk hSs2 h1 h2 h3 h4 hSp hSf hD1 hD2 hF1 hF3 hcs hSp2 h hP hτ hX (cuts_noLib hpk 2656 (by simp)) hbs) (fun _ _ h ↦ h) (fun _ ⟨_, _, h⟩ ↦ ⟨h.pc, trivial⟩) fun _ _ _ _ h ↦ h
+  have go := fun {e n i : Nat} {G : MachineState → Prop} hn hx ↦ stretch (e := e) (n := n) (i := i) (G := G) hr hbase hb C L hpk hn (hstub n hx)
+  -- what a stretch gets at a host
+  have world : ∀ H', BackWorld H H' BuildRun rt S Sw tb cell sc.off → SameLabels H H' ∧ @StopOk H' St a ∧ @BuildPreHeld (@instLabelsOfHost H') rt Sbuild σ T p wp cell tb sc proveBuildLoc a m ∧ @Lib H' St (rt.withBudget S) Sr Ss Sd tb cell sc.off := fun H' W ↦ by
+    have hst' : @StopOk H' St a := by rw [StopOk.hostSame W.same]; exact hst
+    exact ⟨⟨W.same.labels, fun k ↦ congrFun W.same.addr k⟩, hst', by rw [W.same.labels]; exact h, lib_of W.library W.bcmp (W.drain Sd h3 h4) hst'.fail W.code hS hSs2 h1 h2 hSbl⟩
+  have e1 := go (i := i) (e := 1856) (n := 1856) (G := fun s ↦ X18 (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m s ∨ St s) (by simp) (by simp) fun H' W hp ↦ by
+    obtain ⟨hs', hst', h', L'⟩ := world H' W
+    obtain ⟨_, _, _, _, _, _, _, hc⟩ := code_of hp W.code
+    have run := to1856 (Stp := St) hc hk L' h'
+    rw [x18_same hs', hs'.addr] at run
+    rw [hs]
+    exact run
+  have e2 := fun (i : Nat) (hX : X18 (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m (r i)) ↦ go (i := i) (e := 2010) (n := 2009) (G := fun e ↦ St e ∨ e.pc = Host.addrOf (k + 2009) ∧ True ∧ X20 (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m (r i) e) (by simp) (by simp) fun H' W hp ↦ by
+    obtain ⟨hs', hst', h', L'⟩ := world H' W
+    obtain ⟨_, _, _, _, _, _, _, hc⟩ := code_of hp W.code
+    have run := to2009 (Stp := St) hc hk L' htb h' (s := r i) (by rw [x18_same hs']; exact hX)
+    rw [x20_same hs', hs'.addr] at run
+    exact run
+  have e3 := fun (i2 i : Nat) (hX : X20 (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m (r i2) (r i)) ↦ go (i := i) (e := 2656) (n := 2656) (G := fun st ↦ St st ∨ st.pc = Host.addrOf (k + 2656) ∧ BuildKept rt σ T p wp cell tb sc a m st.data) (by simp) (by simp) fun H' W hp ↦ by
+    obtain ⟨hs', hst', h', L'⟩ := world H' W
+    obtain ⟨_, _, _, _, _, _, _, hc⟩ := code_of hp W.code
+    have run := to2656 (Stp := St) hc hk L' (W.library.memcpy.up hSm) (fills_of hp W.library W.bcmp (W.drain SdFill hD1 hD2) hrt W.code L' hk.lib hSp hSf hD1 hF1 hF3 hcs hSp2) h' (by rw [W.same.labels]; exact hP) hτ (s := r i2) (e := r i) (by rw [x20_same hs']; exact hX)
+    rw [BuildKept.hostSame W.same, hs'.addr] at run
+    exact run
+  obtain ⟨i2, p2, q2, n2⟩ := e1
+  refine ⟨i2, p2, ?_, n2⟩
+  rcases q2 with q2 | q2
+  swap
+  · exact .inl q2
+  obtain ⟨i3, p3, q3, n3⟩ := e2 _ q2
+  have hpc : (r i2).pc = Host.addrOf (k + 1856) := by obtain ⟨_, _, hA⟩ := q2; exact hA.pc
+  exact .inr ⟨hpc, trivial, i3, p3, q3.imp_right fun ⟨a1, a2, q3⟩ ↦ ⟨a1, a2, e3 _ _ q3⟩, n3⟩
 
 end
 
