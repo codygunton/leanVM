@@ -178,7 +178,7 @@ def SortUsizeIn [Host] (rt : Runtime) (Q : Nat) : Prop :=
       ∃ ys : List Nat, ys.Perm xs ∧ ys.Pairwise (· ≤ ·) ∧ NatsAt m'.dmem (reg m .rdi) ys) m)
       ⟨m, Kraken.label! ProverAsm.Contract.Sort.ipnsortUsizeLabel⟩
 
-/-- **To prove: the closure meets the contract**, on `1136` bytes of stack and its callees': the C library's, and the sort's `Q`.
+/-- **The closure meets the contract**, on `1136` bytes of stack and its callees': the C library's, and the sort's `Q`.
 It calls the allocator twice, and four times for each occupied window. Its only stops are its refused allocations (`hstop`).
 No GOT slot lies in `stage`. -/
 def FillStripsRun [Host] : Prop :=
