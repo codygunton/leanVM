@@ -4,8 +4,12 @@ public import ProverAsm.Bus.X64.Products.Two.ScalTurn
 public import ProverAsm.Bus.X64.Products.Two.Enter
 public import ProverAsm.Bus.X64.Products.Two.EqRun
 import ProverAsm.Bus.X64.Products.Two.EndRun
+public import ProverAsm.Bus.X64.Products.Two.EndCuts
+public import ProverAsm.Bus.X64.Products.Round.Step
 import ProverAsm.Bus.X64.Products.Two.Head
+import all ProverAsm.Bus.X64.Products.Two.EqRun
 import ProverAsm.Bus.X64.Products.Round.Model
+import ProverAsm.Bus.X64.Products.Kit.EqEntry
 import ProverAsm.Heavy
 
 /-!
@@ -17,13 +21,21 @@ words with the weights freed (`first_end`).
 
 namespace ProverAsm.Bus.X64.Products.Two
 
-open ProverAsm.Statement.TranscriptTier (VecHdr)
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
-open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Callees ProverAsm.Statement.Transcript ProverAsm.Bus.X64.Products.RowText ProverAsm.Bus.X64.Products.Kit ProverAsm.Bus.X64.Products.Frame
-open ProverAsm.Bus.X64.Products.Round ProverAsm.Runtime.X64.DispSite ProverAsm.Contract.Bus.Stages
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Stages ProverAsm.Bus.X64.Products.Kit ProverAsm.Bus.X64.Products.RowText ProverAsm.Bus.X64.Products.Frame ProverAsm.Statement.Transcript
+open ProverAsm.Contract.Bus.Callees ProverAsm.Model.Bus.Stages
+open ProverAsm.Statement.TranscriptTier (DuplexSpec duplexStack rcSize RcAt VecHdr)
+open ProverAsm.Contract.Bus (transcriptRun_bind)
+open ProverAsm.Statement.RawVec (coreReserveSym)
+open ProverX64V3Clmul.Runtime (AllocAbort ReserveStopFew)
+open ProverAsm.Model.Gkr (coarsen LayerState LevelRep treeLevel tbl)
+open ProverAsm.Bus.X64.Products.Roots
+open ProverX64V3Clmul.Bus.GkrProveProductsWith (jumpTargets)
+open LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
+open ProverAsm.Runtime.X64.DispSite
+open ProverAsm.Bus.X64.Products.Round (rest_of_run)
 open ProverAsm.Bus.X64.Coarsen (CoarsenAbort)
 open ProverAsm.Model.Gkr (SplitEq Msg msg4 treeRound tbl)
-open LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
 
 set_option Elab.async false
 
@@ -108,14 +120,14 @@ theorem two_part (hC : ProductsCall rt S σ T pool wp tb cell sc g m0) (hp : Pla
   have hlv := ProverAsm.Transcript.X64Tier.ProverStateAt.live hps.1
   have hop : ∀ b ∈ openBlocks g.ps.heap, b ∈ σ.live := fun b hb ↦ hlv b (by unfold TranscriptTier.PsHeap.blocks; rw [List.append_assoc]; exact List.mem_append_right _ hb)
   have Rt := ro_of hC ⟨hC.constants.1, hC.constants.2.1⟩
-  have hVt : VtablesAt m0.dmem gkrVtables := fun v hv ↦ hC.vtables.1 v (List.mem_append_left _ hv)
+  have hVt : VtablesAt m0.dmem gkrVtables := fun v hv ↦ hC.pre.2.2.2.2.2.2.2.2.2.2.1 v (List.mem_append_left _ hv)
   refine (eventually_reaches (enter hC hp hD hDS hres hcpy hmal hre hre' hM.heap j hj m hm)).bind fun st ⟨hst, hs⟩ ↦ ?_
   rcases hst with hst | hst
   swap
   · exact .done _ (.inr hst)
   by_cases hr : leftAt g.D j = g.D
   · rw [ite_eq_left hr] at hst
-    exact .done _ (.inl (by rw [ite_eq_left hr]; exact hst))
+    exact .done _ (.inl (by simp only [ite_eq_left hr]; exact hst))
   rw [ite_eq_right hr] at hst
   obtain ⟨hpc, x, sp, bytes, σ1, lines, B, PB, RB, L, ls, h⟩ := hst
   have h0 := h.step
@@ -137,7 +149,7 @@ theorem two_part (hC : ProductsCall rt S σ T pool wp tb cell sc g m0) (hp : Pla
   refine first_end (f := fun t ↦ msg4 (treeRound (tbl x.fold t) (a :: vars))) H hop hp hM.free hM.heap P4 (fun _ h ↦ h) (by decide) (F1.weights.keep (P3.frame.ag wr_eq.1 (by decide)) P3.own fun y hy ↦ List.mem_append_right _ (List.mem_append_left _ hy)) M2 pc2 s2
     fun st3 σ4 pc3 P5 hbx hmsg _ ↦ ?_
   refine .done _ (.inl ?_)
-  rw [ite_eq_right hr]
+  simp only [ite_eq_right hr]
   refine ⟨pc3, first_round (ch := EqW.wr ++ (LoopW.wrA ++ EndW.msgL)) h ((kept_body H).mpr P5.kept) (P5.rbp.trans (P3.rbp.trans P1.rbp)) (P5.r13.trans (P3.r13.trans P1.r13)) (P1.frame.trans (P3.frame.trans P5.frame)) first_clear
     (P1.own.trans ((P3.own.sub hin).trans P5.own)) P5.tr hbx ?_⟩
   intro t c l
