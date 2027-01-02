@@ -231,7 +231,7 @@ theorem prove_errors {r : Nat → MachineState} {Sw S Sc kp ke : Nat} {V : Seen}
     cases ends with
     | layoutStop _ _ _ stop _ _ =>
       obtain ⟨_, _, _, stop⟩ := stop
-      exact ⟨_, .inr (.inl (.memory stop.2.1))⟩
+      exact ⟨_, .inr (.inl (.memory stop.1.2.1))⟩
     | publishedStop _ _ stop _ _ => exact ⟨_, .inr (.inl (listed stop))⟩
     | stopped _ _ stop _ _ _ => exact ⟨_, .inr (.inl (listed stop))⟩
     | faultStop _ _ _ stop _ _ => exact ⟨_, .inr (.inl (listed stop))⟩
