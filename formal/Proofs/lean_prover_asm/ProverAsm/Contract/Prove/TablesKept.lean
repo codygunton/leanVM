@@ -237,7 +237,7 @@ end
 
 public section
 
-private theorem setups_ok : ∀ o ∈ topoObjs ++ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (gPowTablesLabel, 56) := by decide +kernel
+private theorem setups_ok : ∀ o ∈ topoObjs ++ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (gPowTablesLabel, 56) := by heavy_decide
 
 section
 variable [Kraken.Labels] {tb cell : BitVec 64} {off : Nat} {σs σ σ' : RtState} {ms m m' : MachineData} {H H' W : BitVec 64 → Prop} {d w : DataMem} {p : BitVec 64}
@@ -336,9 +336,9 @@ theorem writes_off_tables (hl : ImageLink proveImage tb) (hs : setupImage.Sub pr
     exact hv.apart p (hp.symm.imp (hv.ready.tablesMem p) (stat_ready (l := (gPowTablesLabel, 56)) (by decide +kernel))) (.inl hq)
 
 omit [Kraken.Labels] in
-private theorem spawn_ne : ∀ o ∈ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (topologyLabel, 24) := by decide +kernel
+private theorem spawn_ne : ∀ o ∈ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (topologyLabel, 24) := by heavy_decide
 omit [Kraken.Labels] in
-private theorem start_ne : ∀ l ∈ startStatics, Obj.static l ∈ setupObjs ∧ Obj.static l ≠ .static (topologyLabel, 24) ∧ Obj.static l ≠ .static (poolLabel, 16) := by decide +kernel
+private theorem start_ne : ∀ l ∈ startStatics, Obj.static l ∈ setupObjs ∧ Obj.static l ≠ .static (topologyLabel, 24) ∧ Obj.static l ≠ .static (poolLabel, 16) := by heavy_decide
 
 /-- **A dispatch's names have no byte of a `TOPOLOGY` or a `POOL` that is set up.** `hown`: as in `writes_off_tables`. -/
 theorem writes_off_static (hl : ImageLink proveImage tb) (hs : setupImage.Sub proveImage) (ho : BitVec.ofNat 64 off = addrOf scratchDtpoffLabel)

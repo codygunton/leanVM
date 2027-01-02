@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.KeccakGkr.RowsSums.Cuts12
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsClosure12
+import ProverAsm.Heavy
 
 /-!
 # `Closure12`'s pair of rows: its walks and its values (x86-64)

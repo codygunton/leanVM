@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.SplitEnd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.SplitEnd
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
+import ProverAsm.Heavy
+public meta import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # A full leaf's split: the walks, for every key's index
@@ -185,19 +187,19 @@ def eChk (i : Nat) : Bool :=
        edgeOkF 18 (σCl i) (E i) Cl 11 S2 (wLim S2) && decide (EndW i S2 (wLim S2)) &&
        ((E i).dirty ++ wLim S2).all (covS (σCl i) (E i) Cl))]
 
-theorem sa_ok : ∀ i < 12, saChk i = true := by decide +kernel
+theorem sa_ok : ∀ i < 12, saChk i = true := by heavy_decide
 
-theorem sb_ok : ∀ i < 12, sbChk i = true := by decide +kernel
+theorem sb_ok : ∀ i < 12, sbChk i = true := by heavy_decide
 
-theorem c1_ok : ∀ i < 12, c1Chk i = true := by decide +kernel
+theorem c1_ok : ∀ i < 12, c1Chk i = true := by heavy_decide
 
-theorem c2_ok : ∀ i < 12, c2Chk i = true := by decide +kernel
+theorem c2_ok : ∀ i < 12, c2Chk i = true := by heavy_decide
 
-theorem m1_ok : ∀ i < 12, sidx i < sxlen i → m1Chk i = true := by decide +kernel
+theorem m1_ok : ∀ i < 12, sidx i < sxlen i → m1Chk i = true := by heavy_decide
 
-theorem m2_ok : ∀ i < 12, sidx i < sxlen i → m2Chk i = true := by decide +kernel
+theorem m2_ok : ∀ i < 12, sidx i < sxlen i → m2Chk i = true := by heavy_decide
 
-theorem e_ok : ∀ i < 12, eChk i = true := by decide +kernel
+theorem e_ok : ∀ i < 12, eChk i = true := by heavy_decide
 
 /-! ## The steps, for every key's index -/
 

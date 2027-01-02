@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSites
 public import ProverX64V3Clmul.Runtime.DispKit.SiteCert
 public import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSites
+public meta import ProverAsm.Runtime.QuietKit
+public meta import ProverX64V3Clmul.Runtime.DispKit.SiteCert
 
 /-!
 # `Witness::prove`'s `BitFold` dispatch (`746 → 883`): the window and the wait (x86-64)
@@ -56,7 +58,7 @@ theorem siteC1_ok : siteC1.Ok code where
   kept := by decide +kernel
   wait := by decide +kernel
   regs := by decide +kernel
-  last := by decide +kernel
+  last := by heavy_decide
 
 end
 

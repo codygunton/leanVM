@@ -6,6 +6,7 @@ public import ProverAsm.Witness.X64.Tramp.Fc.Stops
 public meta import ProverAsm.Witness.X64.Tramp.Fc.Stops
 public import ProverAsm.Runtime.LibcWitness.Heap
 public import Elf.X64.Sym.Div
+import ProverAsm.Heavy
 
 /-!
 # The column's gather
@@ -94,11 +95,11 @@ theorem wG1_leaves : ∃ c1 c2 c3 c4 c5 c6 c7 c8,
 
 theorem wG1_S2 : wG1.S2.reg .rax = some (.un .trunc .W32 n25S) ∧ wG1.S2.reg .rcx = some nS ∧
     wG1.S2.reg .rdx = some (.lit 0) ∧ wG1.S2.mem = [] ∧ wG1.S2.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 theorem wG1_S3 : wG1.S3.reg .rax = some n25S ∧ wG1.S3.reg .rcx = some nS ∧
     wG1.S3.reg .rdx = some (.lit 0) ∧ wG1.S3.mem = [] ∧ wG1.S3.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 theorem wG2a_leaves : ∃ c1 c2 c3 c4,
     run code (jumpTable code) [giAt, gEnd, 915] 70 (divS wG1.S3) =
@@ -117,10 +118,10 @@ theorem wG2b_leaves : ∃ c1 c2 c3 c4,
         (.not (.cmp .eq .W64 nS (.bin .sub .W64 n25S (.var 92)))), true) := by
   exact ⟨_, _, _, _, wG2b, rfl⟩
 
-theorem wG2_at : At103 wG2a.S2 = true ∧ At103 wG2b.S3 = true := by decide +kernel
+theorem wG2_at : At103 wG2a.S2 = true ∧ At103 wG2b.S3 = true := by heavy_decide
 
-theorem code_69 : code[69]? = some (divDir .W64 .rcx) := by decide +kernel
-theorem code_78 : code[78]? = some (divDir .W32 .rcx) := by decide +kernel
+theorem code_69 : code[69]? = some (divDir .W64 .rcx) := by heavy_decide
+theorem code_78 : code[78]? = some (divDir .W32 .rcx) := by heavy_decide
 
 section
 variable [Kraken.Labels]

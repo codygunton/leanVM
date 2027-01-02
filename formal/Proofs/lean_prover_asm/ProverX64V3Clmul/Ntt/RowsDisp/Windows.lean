@@ -3,6 +3,11 @@ module
 public import ProverAsm.Runtime.OpenSite
 public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
+public meta import Elf.X64.Sym.State
+public meta import ProverAsm.Runtime.OpenCheck
+public meta import ProverAsm.Runtime.OpenView
+public meta import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
+public meta import ProverAsm.Runtime.OpenSite
 
 /-!
 # The dispatches of `rows`: the windows from the opening to `drain`'s call, the certificates
@@ -55,7 +60,7 @@ end
 public section
 
 theorem br1_check : Open.check br1Cert br1Fin code br1Head 60 1432 (Open.openSt .r14 [] br1Cert) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem br1_fixed : br1Fin.fixed br1Cert = true := by
   decide +kernel
@@ -66,7 +71,7 @@ theorem br1_regs : br1Fin.regs.lookup .r14 = some (.var 1) ∧
   decide +kernel
 
 theorem br2_check : Open.check br2Cert br2Fin code br2Head 60 2066 (Open.openSt .r14 [] br2Cert) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem br2_fixed : br2Fin.fixed br2Cert = true := by
   decide +kernel
@@ -77,7 +82,7 @@ theorem br2_regs : br2Fin.regs.lookup .r14 = some (.var 1) ∧
   decide +kernel
 
 theorem run_check : Open.check runCert runFin code runHead 60 634 (Open.openSt .rbp [] runCert) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem run_fixed : runFin.fixed runCert = true := by
   decide +kernel

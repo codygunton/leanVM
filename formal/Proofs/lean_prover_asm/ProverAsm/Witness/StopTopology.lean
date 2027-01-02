@@ -20,6 +20,7 @@ import Elf.X64.Sym.Cfg.Step1
 public meta import ProverAsm.Runtime.LibcWitness.Pinned.TopoStop
 public meta import ProverAsm.Witness.StopLib
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.EntryProve
 
 /-!
 # The premises of `coldTopology_ends_named` hold together, in a run that stops early (x86-64)
@@ -247,10 +248,10 @@ open ProverAsm.Witness.ImageWindows ProverAsm.Witness.EntryProve ProverAsm.Witne
 
 omit [Kraken.Labels] in
 private theorem topo_keys : NativeRustc.ElfWitness.labelKey topologyLabel ∉ (proveImageAll.tables.map (·.1) ++ (proveImageAll.parts.map (·.1) ++ (proveImageAll.slots.map (·.1) ++
-    proveImageAll.jumps.map (·.1)))).map NativeRustc.ElfWitness.labelKey := by decide +kernel
+    proveImageAll.jumps.map (·.1)))).map NativeRustc.ElfWitness.labelKey := by heavy_decide
 
 omit [Kraken.Labels] in
-private theorem topo_once : ∀ o ∈ proveImageAll.onces, o.1 = topologyLabel → 16 ≤ o.2 := by decide +kernel
+private theorem topo_once : ∀ o ∈ proveImageAll.onces, o.1 = topologyLabel → 16 ≤ o.2 := by heavy_decide
 
 omit [Kraken.Labels] in
 /-- The image has no byte for the first two words of `TOPOLOGY`. -/
@@ -297,15 +298,15 @@ theorem topo_zero (hF : HostFacts G C) : ∀ i < 16, (dP G C).get? (addrOf topol
   exact img_before (holds hF) hl (by decide) topo_piece
 
 omit [Kraken.Labels] in
-private theorem counter_keys : ∀ k ∈ [X64.PoolInit.threadIdCounterLabel].map NativeRustc.ElfWitness.labelKey, k ∉ pieceLabels.map NativeRustc.ElfWitness.labelKey := by decide +kernel
+private theorem counter_keys : ∀ k ∈ [X64.PoolInit.threadIdCounterLabel].map NativeRustc.ElfWitness.labelKey, k ∉ pieceLabels.map NativeRustc.ElfWitness.labelKey := by heavy_decide
 
 omit [Kraken.Labels] in
 /-- The counter of the thread ids is a static of the image. -/
-theorem counter_static : ((X64.PoolInit.threadIdCounterLabel, 8) : Label × Nat) ∈ proveImageAll.statics := by decide +kernel
+theorem counter_static : ((X64.PoolInit.threadIdCounterLabel, 8) : Label × Nat) ∈ proveImageAll.statics := by heavy_decide
 
 omit [Kraken.Labels] in
 /-- It has another window than `TOPOLOGY` and `POOL`. -/
-theorem counter_apart : proveLabels.idxOf X64.PoolInit.threadIdCounterLabel ≠ proveLabels.idxOf topologyLabel ∧ proveLabels.idxOf X64.PoolInit.threadIdCounterLabel ≠ proveLabels.idxOf poolLabel := by decide +kernel
+theorem counter_apart : proveLabels.idxOf X64.PoolInit.threadIdCounterLabel ≠ proveLabels.idxOf topologyLabel ∧ proveLabels.idxOf X64.PoolInit.threadIdCounterLabel ≠ proveLabels.idxOf poolLabel := by heavy_decide
 
 /-- **The counter of the thread ids is `0`** at the first entry. -/
 theorem counter_zero (hF : HostFacts G C) : ProverAsm.Runtime.WordAt (dP G C) (addrOf X64.PoolInit.threadIdCounterLabel) 8 0 := by

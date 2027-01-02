@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Merge.Loop
+import ProverAsm.Heavy
 
 /-!
 # `bidirectional_merge`'s contract
@@ -444,8 +445,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutOf.StackOffsets.Merge.merge_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms merge_spec
+#guard_axioms merge_spec
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Merge

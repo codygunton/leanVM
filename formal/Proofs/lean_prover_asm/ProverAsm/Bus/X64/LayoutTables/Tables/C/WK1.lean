@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.C.W
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.C.W
+import ProverAsm.Heavy
 
 /-!
 # `tables`' phase C: the output words' loop and its checks
@@ -42,28 +43,28 @@ sym_walk wCK1 := run code jt cutsK cK.i (withRo cK roK).S
 def σKo : List (Nat × Sym) :=
   (List.range 36).map fun i => (126 + i, ((findWrite 0 (408 + 8 * i) wCK1.S0.mem).map (·.1)).getD (.lit 0))
 
-theorem cK1_edge : edgeOk2 σKo cK cKo cK.rs.length wCK1.S0 [(0, 0, 2064)] = true := by decide +kernel
+theorem cK1_edge : edgeOk2 σKo cK cKo cK.rs.length wCK1.S0 [(0, 0, 2064)] = true := by heavy_decide
 
-theorem cK1_within : writesWithin wCK1.S0 [(0, 0, 2064)] = true := by decide +kernel
+theorem cK1_within : writesWithin wCK1.S0 [(0, 0, 2064)] = true := by heavy_decide
 
-theorem cK1_cov : (cK.dirty ++ [(0, 0, 2064)]).all (covered σKo [] cK cKo) = true := by decide +kernel
+theorem cK1_cov : (cK.dirty ++ [(0, 0, 2064)]).all (covered σKo [] cK cKo) = true := by heavy_decide
 
 /-- The loop leaves the records, the `Table` at the frame's 1832 and the padding alone. -/
 theorem cK1_writes : (rBEnd.recs.all fun q => untouched wCK1.S0 0 q.1 q.2) = true ∧
     untouched wCK1.S0 0 1832 104 = true ∧ untouched wCK1.S0 50 0 (24 * lenC) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem cK1_labs : LabsOk cK = true ∧ limG [(48, 24 * lenC)] [(0, 0, 2064)] labsB.length = true ∧
     cK.rs[50]? = some (48, 24 * lenC) := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts below 126 are kept. -/
-theorem σKo_keys : (List.range 126).all (fun j => (σKo.lookup j).isNone) = true := by decide +kernel
+theorem σKo_keys : (List.range 126).all (fun j => (σKo.lookup j).isNone) = true := by heavy_decide
 
 /-- **The output words**: each ghost's expression, over the lanes (ghosts 101 to 125), is `kOutW`'s word. -/
 theorem cK1_vals :
     (List.range 36).all (fun i => evalV 101 zeroLanes (sv σKo (126 + i)) == some (kOutW.getD i 0)) = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

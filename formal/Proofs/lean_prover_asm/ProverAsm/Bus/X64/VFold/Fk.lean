@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Fz
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: the fold kernel

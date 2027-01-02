@@ -8,6 +8,8 @@ public import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Shim.StartK.Copy12
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.StartK.EntryCuts
+import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Shim.StartK.Copy12
 
 /-!
 # `start`'s phase C: the instructions' walks
@@ -40,8 +42,8 @@ sym_walk wX80 := run code jt cutsC x80.i (x80.S.withKnownBytes 0 (slot 152) 8 (.
 
 /-- The `Vec<Op>`'s pointer and length copied to `152(%rsp)` by the 12-byte copy
 (`Shim/StartK/Copy12.lean`), on `vR`'s leaves to `c63` and `l59`. -/
-theorem cpVR1 : copyAt wVR.S1 (slot 152) 121 122 = true := by decide +kernel
-theorem cpVR2 : copyAt wVR.S2 (slot 152) 121 122 = true := by decide +kernel
+theorem cpVR1 : copyAt wVR.S1 (slot 152) 121 122 = true := by heavy_decide
+theorem cpVR2 : copyAt wVR.S2 (slot 152) 121 122 = true := by heavy_decide
 
 /-- `vec_with::<Op>`'s result's words at `16(%rsp)`. -/
 def vrM : List (Nat × Nat × Nat) := [(0, 24, 120), (0, 32, 121), (0, 40, 122)]
@@ -1100,17 +1102,17 @@ theorem stepX80 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} 
 end
 
 section checks
-example : callOk2 [] [] vrM c56 vR 6 wC56.S0 dirty0 [(0, 24, 48)] [] = true := by decide +kernel
+example : callOk2 [] [] vrM c56 vR 6 wC56.S0 dirty0 [(0, 24, 48)] [] = true := by heavy_decide
 example : (c56.dirty ++ dirty0 ++ [(0, 24, 48)]).all (covered [] (exOf [] vrM) c56 vR) = true := by
-  decide +kernel
-example : edgeOk2 σVE vR errNames 6 wVR.S0 dirty0 = true := by decide +kernel
-example : edgeOk2 σVC vR c63 6 wVR.S1 dirty0 = true := by decide +kernel
-example : edgeOk2 σVL vR l59 6 wVR.S2 dirty0 = true := by decide +kernel
-example : callOk2 [] [] drM l59 dR 6 wL59.S0 dirty0 [(0, 24, 72)] [] = true := by decide +kernel
-example : edgeOk2 σDE dR errOps 6 wDR.S0 dirty0 = true := by decide +kernel
-example : edgeOk2 σDX dR x80 6 wDR.S1 dirty0 = true := by decide +kernel
-example : edgeOk2 σXC x80 c63 6 wX80.S0 (dirty0 ++ [(6, 0, 48)]) = true := by decide +kernel
-example : edgeOk2 σXL x80 l59 6 wX80.S0 (dirty0 ++ [(6, 0, 48)]) = true := by decide +kernel
+  heavy_decide
+example : edgeOk2 σVE vR errNames 6 wVR.S0 dirty0 = true := by heavy_decide
+example : edgeOk2 σVC vR c63 6 wVR.S1 dirty0 = true := by heavy_decide
+example : edgeOk2 σVL vR l59 6 wVR.S2 dirty0 = true := by heavy_decide
+example : callOk2 [] [] drM l59 dR 6 wL59.S0 dirty0 [(0, 24, 72)] [] = true := by heavy_decide
+example : edgeOk2 σDE dR errOps 6 wDR.S0 dirty0 = true := by heavy_decide
+example : edgeOk2 σDX dR x80 6 wDR.S1 dirty0 = true := by heavy_decide
+example : edgeOk2 σXC x80 c63 6 wX80.S0 (dirty0 ++ [(6, 0, 48)]) = true := by heavy_decide
+example : edgeOk2 σXL x80 l59 6 wX80.S0 (dirty0 ++ [(6, 0, 48)]) = true := by heavy_decide
 end checks
 
 

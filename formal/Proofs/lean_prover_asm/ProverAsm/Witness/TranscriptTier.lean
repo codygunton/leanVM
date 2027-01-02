@@ -5,6 +5,10 @@ public import ProverAsm.Runtime.Witness
 public import NativeProver.Transcript.Bytes
 public import XmssAsm.Witness.Mem
 public import ProverAsm.Heavy
+public meta import Bridge.ProverAsm.Statement.Runtime.Pool
+public meta import Bridge.ProverAsm.Statement.Runtime.Tls
+public meta import Bridge.ProverAsm.Statement.TranscriptTier.Layout
+public meta import ProverAsm.Runtime.Bytes
 
 /-!
 # The transcript contracts' preconditions can hold
@@ -437,7 +441,7 @@ theorem mR_rsi : reg mR .rsi = 0x10002100#64 := rfl
 theorem mI_rdi : reg mI .rdi = 0x10001000#64 := rfl
 theorem mI_rsi : reg mI .rsi = 0x10000000#64 := rfl
 
-theorem rcAddr_eq : rcAddr = 0x1000#64 := by decide +kernel
+theorem rcAddr_eq : rcAddr = 0x1000#64 := by heavy_decide
 
 /-- `grind`'s entry, on the memory with `e` efficiency workers: the state at RDI. -/
 def mG (e : UInt64) : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10000000 }, dmem := dmT e }
@@ -613,13 +617,13 @@ theorem tlsMapped {e : UInt64} : Mapped (dmT e) (BitVec.ofNat 64 tlsA) 16 := by
         BitVec.ofNat 64 (i - 8) := by simp only [tlsA]; bv_omega
     rw [e, h1 _ (by omega)]; rfl
 
-theorem topo_eq : addrOf topologyLabel = 0x1600#64 := by decide +kernel
-theorem panic_eq : panicCountAddr = 0x1700#64 := by decide +kernel
-theorem vtable_eq : addrOf grindVtableLabel = 0x1500#64 := by decide +kernel
-theorem pool_eq : addrOf poolLabel = 0x1780#64 := by decide +kernel
-theorem claim_eq : (Kraken.label! grindClaimSym).toBitVec.toNat = 0x1800 := by decide +kernel
-theorem tls_eq : addrOf inTaskTlsIndexLabel = BitVec.ofNat 64 tlsA := by decide +kernel
-theorem dtp_eq : addrOf inTaskDtpoffLabel = (0 : BitVec 64) := by decide +kernel
+theorem topo_eq : addrOf topologyLabel = 0x1600#64 := by heavy_decide
+theorem panic_eq : panicCountAddr = 0x1700#64 := by heavy_decide
+theorem vtable_eq : addrOf grindVtableLabel = 0x1500#64 := by heavy_decide
+theorem pool_eq : addrOf poolLabel = 0x1780#64 := by heavy_decide
+theorem claim_eq : (Kraken.label! grindClaimSym).toBitVec.toNat = 0x1800 := by heavy_decide
+theorem tls_eq : addrOf inTaskTlsIndexLabel = BitVec.ofNat 64 tlsA := by heavy_decide
+theorem dtp_eq : addrOf inTaskDtpoffLabel = (0 : BitVec 64) := by heavy_decide
 
 theorem topologyAt (e : UInt64) : TopologyAt (1 + e.toNat) (dmT e) := by
   unfold TopologyAt; rw [topo_eq]
@@ -843,10 +847,10 @@ theorem startStatics_w {q : BitVec 64} (h : ∃ l ∈ startStatics, InRange (add
   obtain ⟨e, hn⟩ := (by decide +kernel : ∀ l ∈ startStatics, addrOf l.1 = 0x1900#64 ∧ l.2 ≤ 16) l hl
   rw [e] at h; unfold InRange at *; omega
 
-theorem threadSlot_w : ∀ l ∈ threadSyms, gotAddr l = 0x1920#64 := by decide +kernel
-theorem startVt_w : addrOf startVtableLabel = 0x1940#64 := by decide +kernel
-theorem handleVt_w : addrOf handleVtableLabel = 0x1980#64 := by decide +kernel
-theorem threadIdx_w : ∀ l ∈ threadTlsIndexes, addrOf l = 0x19C0#64 := by decide +kernel
+theorem threadSlot_w : ∀ l ∈ threadSyms, gotAddr l = 0x1920#64 := by heavy_decide
+theorem startVt_w : addrOf startVtableLabel = 0x1940#64 := by heavy_decide
+theorem handleVt_w : addrOf handleVtableLabel = 0x1980#64 := by heavy_decide
+theorem threadIdx_w : ∀ l ∈ threadTlsIndexes, addrOf l = 0x19C0#64 := by heavy_decide
 
 /-- The threads' GOT slots, all at `0x1920`, and the two vtables that a worker's start calls through. -/
 theorem threadGot_w {q : BitVec 64} (h : ThreadGot q) :
@@ -971,7 +975,7 @@ theorem scratchPre_w {T : Nat} (hT : T ≤ 2) : ScratchPre T scW grindForb := fu
   · exact not_inRegions_of _ hin grindForb (by decide +kernel) hf
   · exact not_inRegions_of _ hin grindForb (by decide +kernel) hf
 
-theorem gpc_eq : addrOf globalPanicCountLabel = 0x1700#64 := by decide +kernel
+theorem gpc_eq : addrOf globalPanicCountLabel = 0x1700#64 := by heavy_decide
 
 /-- The pool's memory with at most two workers: the `Pool`, the workers' array, the two workers'
 parker words. -/

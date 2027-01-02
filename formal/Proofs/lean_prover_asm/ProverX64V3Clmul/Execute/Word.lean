@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemoryWord
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.MemoryWord
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `Memory::word` (x86-64)
@@ -399,8 +400,6 @@ end
 
 end
 
-/-- info: 'ProverX64V3Clmul.Execute.Word.word_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms word_spec
+#guard_axioms word_spec
 
 end ProverX64V3Clmul.Execute.Word

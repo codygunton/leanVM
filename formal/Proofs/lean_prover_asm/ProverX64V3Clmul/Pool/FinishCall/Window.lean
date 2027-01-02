@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.OpenSite
 public import ProverAsm.Runtime.QuietKit
 public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
+public meta import ProverAsm.Runtime.QuietKit
 
 /-!
 # The two dispatches of `finish` in `segments::run`: the checks of their openings and of their waits (x86-64)

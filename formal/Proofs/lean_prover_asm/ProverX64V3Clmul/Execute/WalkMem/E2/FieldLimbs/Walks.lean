@@ -8,6 +8,9 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
+import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
+public meta import ProverX64V3Clmul.Execute.WalkMem.Leaf
 
 /-!
 # `walk::<Mem>`'s `FieldLimbs` handler (x86-64): the walks (`FieldLimbs.States`)
@@ -52,7 +55,7 @@ R14 and RSP kept. -/
 theorem ent_leaf : wEnt.S1.mem = [] ∧
     wEnt.S1.reg .rax = some (.bin .add .W64 (.load 0 56 8) (.load 5 4 4)) ∧
     wEnt.S1.reg .rbx = some (.reg .rbx) ∧ wEnt.S1.reg .rbp = some (.ptr 2 0) ∧
-    wEnt.S1.reg .r14 = some (.ptr 5 0) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) := by decide +kernel
+    wEnt.S1.reg .r14 = some (.ptr 5 0) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) := by heavy_decide
 
 /-- **`wErr`'s leaf**: the call of `ExecError::new` into slot `144` (region `0`'s `152`) with the
 fault at slot `464` (its tag `6`), the program from slot `72` and the pc from slot `80`; the
@@ -63,13 +66,13 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
     wErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr.S0 = true := by decide +kernel
+    dxOk wErr.S0 = true := by heavy_decide
 
 /-- **`wErrRet`'s error leaf** (7658): the result's 104 bytes copied from slot `144` (region `0`'s
 `152`); RSP back. -/
 theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wErr2`'s leaf**: as `wErr`'s, the program from slot `40`. -/
 theorem err2_leaf : wErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
@@ -77,12 +80,12 @@ theorem err2_leaf : wErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 
     wErr2.S0.reg .rsi = some (.load 0 48 8) ∧ wErr2.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr2.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr2.S0 = true := by decide +kernel
+    dxOk wErr2.S0 = true := by heavy_decide
 
 /-- **`wErr2Ret`'s error leaf** (7658), as `wErrRet`'s. -/
 theorem errRet2_leaf : copiesAt wErr2Ret.S0.mem 1 0 104 152 = true ∧
     writesWithin wErr2Ret.S0 [(1, 0, 104)] = true ∧ wErr2Ret.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-! ### `Mem::get` (914, 918, 1752) and `run`'s check -/
 
@@ -103,7 +106,7 @@ theorem errRet2_leaf : copiesAt wErr2Ret.S0.mem 1 0 104 152 = true ∧
 kept. -/
 theorem w914_leaf : w914.S0.mem = [] ∧ w914.S0.reg .rax = some (.un .trunc .W32 (.reg .rax)) ∧
     w914.S0.reg .rbp = some (.ptr 2 0) ∧ w914.S0.reg .r14 = some (.ptr 5 0) ∧
-    w914.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+    w914.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
 
 /-- **`w918`'s leaves** (1781 and 1768): R15 `fp + base`, R14 `len`, RBP, RBX and slot `112`
 (region `0`'s `120`) the cell's lanes (region `6`; `Cell::UNWRITTEN`'s, region `8`, at a null
@@ -115,7 +118,7 @@ theorem w918_leaf : w918.S1.reg .r15 = some (.bin .add .W64 (.load 0 56 8) (.loa
     w918.S1.reg .rsp = some (.ptr 0 8) ∧
     (∀ i < 8, findWrite 0 (120 + i) w918.S1.mem = some (.ite nullC (.load 8 16 8) (.load 6 16 8), i)) ∧
     writesWithin w918.S1 [(0, 120, 128)] = true ∧ frameFree true [5, 6, 7, 8] [(0, 120, 128)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w1752`'s leaves** (1781 and 1768): as `w918`'s, the lanes `Cell::UNWRITTEN`'s (region `6`),
 the hint region `5`. -/
@@ -124,7 +127,7 @@ theorem w1752_leaf : w1752.S0.reg .r15 = some (.bin .add .W64 (.load 0 56 8) (.l
     w1752.S0.reg .rbx = some (.load 6 8 8) ∧ w1752.S0.reg .rsp = some (.ptr 0 8) ∧
     (∀ i < 8, findWrite 0 (120 + i) w1752.S0.mem = some (.load 6 16 8, i)) ∧
     writesWithin w1752.S0 [(0, 120, 128)] = true ∧ frameFree true [5, 6] [(0, 120, 128)] = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

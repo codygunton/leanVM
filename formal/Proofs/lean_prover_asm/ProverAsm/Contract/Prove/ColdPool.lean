@@ -4,6 +4,8 @@ public import ProverAsm.Contract.Prove.ColdTopology
 public import ProverAsm.Contract.Runtime.PoolSetup
 public import ProverAsm.Runtime.X64.PoolInitReady
 import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Prove.ColdStatics
+public meta import ProverAsm.Contract.Prove.ImageLists
 
 /-!
 # From a process with no pool to a pool ready for each dispatch
@@ -94,38 +96,38 @@ public section
 /-! ## The lists -/
 
 private theorem pool_reads : (∀ r ∈ poolConsts, r ∈ setupImage.reads) ∧
-    ∀ l ∈ poolLibcSyms ++ workerLibcSyms, l ∈ setupImage.got := by decide +kernel
+    ∀ l ∈ poolLibcSyms ++ workerLibcSyms, l ∈ setupImage.got := by heavy_decide
 
 private theorem pool_parts : (poolNameTemplateLabel, 0, poolNameTemplate) ∈ setupImage.parts ∧
     (minStackNameLabel, 0, minStackName) ∈ setupImage.parts ∧
     (".Lanon.0f363c1c2085502831f1e7e323c26323.194", 0, topoDigits) ∈ setupImage.parts ∧
-    (".Lanon.0f363c1c2085502831f1e7e323c26323.199", 0, topoUtf8Widths) ∈ setupImage.parts := by decide +kernel
+    (".Lanon.0f363c1c2085502831f1e7e323c26323.199", 0, topoUtf8Widths) ∈ setupImage.parts := by heavy_decide
 
 private theorem pool_slots : (topoStrWriteTable, 24, topoWriteStr) ∈ setupImage.slots ∧
     (poolOnceVtableLabel, 32, poolOnceClosureLabel) ∈ setupImage.slots ∧
-    (".LCPI1071_0", 16) ∈ setupImage.aligns ∧ (hrkPathError, 4) ∈ setupImage.aligns := by decide +kernel
+    (".LCPI1071_0", 16) ∈ setupImage.aligns ∧ (hrkPathError, 4) ∈ setupImage.aligns := by heavy_decide
 
 private theorem worker_reads : (∀ l ∈ threadTlsIndexes, l ∈ setupImage.tls) ∧
     (startVtableLabel, 32) ∈ setupImage.reads ∧ (handleVtableLabel, 40) ∈ setupImage.reads ∧
-    ∀ l ∈ threadSyms, l ∈ setupImage.got := by decide +kernel
+    ∀ l ∈ threadSyms, l ∈ setupImage.got := by heavy_decide
 
 private theorem worker_slots : (startVtableLabel, 24, startCallLabel) ∈ setupImage.slots ∧
     (handleVtableLabel, 32, handleClosureLabel) ∈ setupImage.slots ∧ (dtorsKeyLabel, 8) ∈ setupImage.aligns := by
-  decide +kernel
+  heavy_decide
 
-private theorem cold_sub : coldObjs ⊆ setupObjs := by decide +kernel
+private theorem cold_sub : coldObjs ⊆ setupObjs := by heavy_decide
 
-private theorem spawn_sub : spawnObjs ⊆ setupObjs := by decide +kernel
+private theorem spawn_sub : spawnObjs ⊆ setupObjs := by heavy_decide
 
-private theorem topo_sub : topoObjs ⊆ setupObjs := by decide +kernel
+private theorem topo_sub : topoObjs ⊆ setupObjs := by heavy_decide
 
-private theorem scratch_obj : Obj.cell (scratchDtpoffLabel, scratchCellBytes) ∈ setupObjs := by decide +kernel
+private theorem scratch_obj : Obj.cell (scratchDtpoffLabel, scratchCellBytes) ∈ setupObjs := by heavy_decide
 
-private theorem worker_obj : Obj.cell (workerIdDtpoffLabel, 8) ∈ setupObjs := by decide +kernel
+private theorem worker_obj : Obj.cell (workerIdDtpoffLabel, 8) ∈ setupObjs := by heavy_decide
 
-private theorem inTask_obj : Obj.cell (inTaskDtpoffLabel, 1) ∈ setupObjs := by decide +kernel
+private theorem inTask_obj : Obj.cell (inTaskDtpoffLabel, 1) ∈ setupObjs := by heavy_decide
 
-private theorem start_objs : ∀ l ∈ startStatics, Obj.static l ∈ spawnObjs := by decide +kernel
+private theorem start_objs : ∀ l ∈ startStatics, Obj.static l ∈ spawnObjs := by heavy_decide
 
 section
 variable [Kraken.Labels] {I : Image} {rt : Runtime} {σ σ' : RtState} {tb : BitVec 64} {off S : Nat}

@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.PowSyms
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellWalks
 public meta import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Walks
 public meta import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.PowSyms
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `Deref` handler (x86-64): `Pc`'s and `Fp`'s walks and their leaves
@@ -167,11 +168,11 @@ end
 
 /-! ## The facts, decided -/
 
-public theorem pow_leaves : PowLeaf kLoPc w4870.S1 ∧ PowLeaf kLoFp w4926.S1 := by decide +kernel
+public theorem pow_leaves : PowLeaf kLoPc w4870.S1 ∧ PowLeaf kLoFp w4926.S1 := by heavy_decide
 
 public theorem ins_leaves : InsLeaf kPc w4899.S0 ∧ InsLeaf kPc w4907.S0 ∧ InsLeaf kFp w4956.S0 ∧
     InsLeaf kFp w4964.S0 := by
-  decide +kernel
+  heavy_decide
 
 public theorem move_leaves : MoveLeaf [.rdx, .r8, .r9] w4899.S2 ∧ w4899.S2.reg .rdx = some (.load 2 80 8) ∧
     MoveLeaf [.r8] w4907.S1 ∧ MoveLeaf [.r8, .rdi] w4907.S2 ∧
@@ -181,27 +182,27 @@ public theorem move_leaves : MoveLeaf [.rdx, .r8, .r9] w4899.S2 ∧ w4899.S2.reg
     w4964.S2.reg .rdi = some (.bin .and .W64 (.bin .add .W64 (.reg .rdi) (.lit 1)) (.reg .rcx)) ∧
     MoveLeaf [.rsi] w5051.S0 ∧ w5051.S0.reg .rsi = some (.load 2 64 8) ∧
     MoveLeaf [.rsi] w5120.S0 ∧ w5120.S0.reg .rsi = some (.load 2 64 8) := by
-  decide +kernel
+  heavy_decide
 
 public theorem spill_leaves : SpillLeaf w5053.S1 ∧ SpillLeaf w5053.S2 ∧ SpillLeaf w5122.S1 ∧
     SpillLeaf w5122.S2 ∧ w5053.S1.reg .rdi = some (.ptr 2 0) ∧
     w5053.S1.reg .rsi = some (.un .trunc .W32 (.reg .r14)) ∧ w5122.S1.reg .rdi = some (.ptr 2 0) ∧
     w5122.S1.reg .rsi = some (.un .trunc .W32 (.reg .r14)) := by
-  decide +kernel
+  heavy_decide
 
 public theorem grow_ret_leaves : (w6837.S0.reg .rsp = some (.ptr 0 8) ∧ w6837.S0.mem = [] ∧
       Keeps w6837.S0 [.r13, .r14, .r15]) ∧
     (w6843.S0.reg .rsp = some (.ptr 0 8) ∧ w6843.S0.mem = [] ∧ Keeps w6843.S0 [.r13, .r14, .r15]) := by
-  decide +kernel
+  heavy_decide
 
 public theorem store_leaves : StoreLeaf w5074.S1 ∧ StoreLeaf w5074.S2 ∧ StoreLeaf w5143.S1 ∧
     StoreLeaf w5143.S2 ∧ w5074.S1.reg .rsi = some (.ptr 2 0) ∧ w5143.S1.reg .rsi = some (.ptr 2 0) ∧
     ErrCallLeaf w5074.S2 ∧ ErrCallLeaf w5143.S2 := by
-  decide +kernel
+  heavy_decide
 
 public theorem conf_leaves : (∀ S ∈ [w5074.S3, w5074.S4, w5074.S5, w5143.S3, w5143.S4, w5143.S5],
     S.mem = [] ∧ ErrCallLeaf S) := by
-  decide +kernel
+  heavy_decide
 
 /-- The puts' leaves by kind (`5074`, `5143`: `powKind`), and the returns' by the result's first
 word: from `Mem::spread` (`5113`, `5182`) and `Mem::conflict` (`6776`, `6797`). -/

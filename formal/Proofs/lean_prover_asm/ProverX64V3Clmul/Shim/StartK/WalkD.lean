@@ -9,6 +9,7 @@ import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.StartK.EntryCuts
+public meta import ProverX64V3Clmul.Shim.StartK.WalkA
 
 /-!
 # `start`'s phases D and E: the `pc`s' check and the hint map's walks
@@ -715,33 +716,33 @@ end
 /-! ## The leaves' frame words, checked here (a walk's state reduces only in its own module) -/
 
 theorem kG_w608 : ∀ t < 8, findWrite 0 (slot 608 + t) wKR.S0.mem = some (.label emptyGroupLabel, t) := by
-  decide +kernel
-theorem kG_w616 : ∀ t < 8, findWrite 0 (slot 616 + t) wKR.S0.mem = some (.lit 0, t) := by decide +kernel
-theorem kG_w624 : ∀ t < 8, findWrite 0 (slot 624 + t) wKR.S0.mem = some (.lit 0, t) := by decide +kernel
-theorem kG_w632 : ∀ t < 8, findWrite 0 (slot 632 + t) wKR.S0.mem = some (.lit 0, t) := by decide +kernel
-theorem kG_pl : ∀ o < 16, findWrite 0 (slot 152 + o) wKR.S0.mem = none := by decide +kernel
+  heavy_decide
+theorem kG_w616 : ∀ t < 8, findWrite 0 (slot 616 + t) wKR.S0.mem = some (.lit 0, t) := by heavy_decide
+theorem kG_w624 : ∀ t < 8, findWrite 0 (slot 624 + t) wKR.S0.mem = some (.lit 0, t) := by heavy_decide
+theorem kG_w632 : ∀ t < 8, findWrite 0 (slot 632 + t) wKR.S0.mem = some (.lit 0, t) := by heavy_decide
+theorem kG_pl : ∀ o < 16, findWrite 0 (slot 152 + o) wKR.S0.mem = none := by heavy_decide
 theorem kG_sv : sv σKG 44 = .label emptyGroupLabel ∧ sv σKG 36 = .var 111 ∧ sv σKG 37 = .var 110 ∧
     sv σKG 38 = .var 113 ∧ sv σKG 39 = .var 112 ∧ sv σKG 40 = .var 115 ∧ sv σKG 41 = .var 114 ∧
     sv σKG 42 = .var 105 ∧ sv σKG 43 = .var 104 ∧ sv σKG 50 = .var 102 ∧ sv σKG 51 = .var 103 := by
-  decide +kernel
-theorem kG_low : (List.range 36).all (fun k ↦ decide (sv σKG k = .var k)) = true := by decide +kernel
+  heavy_decide
+theorem kG_low : (List.range 36).all (fun k ↦ decide (sv σKG k = .var k)) = true := by heavy_decide
 
 section checks
-example : edgeOk2 (σOf e65 wC63.S0) c63 e65 6 wC63.S0 dirty0 = true := by decide +kernel
-example : edgeOk2 σC0 c63 d0 6 wC63.S1 dirty0 = true := by decide +kernel
-example : edgeOk2 (σOf errOps wD0.S0) d0 errOps 6 wD0.S0 dirty0 = true := by decide +kernel
-example : edgeOk2 (σOf e65 wD0.S1) d0 e65 6 wD0.S1 dirty0 = true := by decide +kernel
-example : edgeOk2 σ0L d0 d73 6 wD0.S2 dirty0 = true := by decide +kernel
-example : edgeOk2 (σOf errOps wD73.S0) d73 errOps 6 wD73.S0 dirty0 = true := by decide +kernel
-example : edgeOk2 (σOf errOps wD73.S1) d73 errOps 6 wD73.S1 dirty0 = true := by decide +kernel
-example : edgeOk2 σLL d73 d73 6 wD73.S2 dirty0 = true := by decide +kernel
-example : edgeOk2 (σOf e65 wD73.S2) d73 e65 6 wD73.S2 dirty0 = true := by decide +kernel
+example : edgeOk2 (σOf e65 wC63.S0) c63 e65 6 wC63.S0 dirty0 = true := by heavy_decide
+example : edgeOk2 σC0 c63 d0 6 wC63.S1 dirty0 = true := by heavy_decide
+example : edgeOk2 (σOf errOps wD0.S0) d0 errOps 6 wD0.S0 dirty0 = true := by heavy_decide
+example : edgeOk2 (σOf e65 wD0.S1) d0 e65 6 wD0.S1 dirty0 = true := by heavy_decide
+example : edgeOk2 σ0L d0 d73 6 wD0.S2 dirty0 = true := by heavy_decide
+example : edgeOk2 (σOf errOps wD73.S0) d73 errOps 6 wD73.S0 dirty0 = true := by heavy_decide
+example : edgeOk2 (σOf errOps wD73.S1) d73 errOps 6 wD73.S1 dirty0 = true := by heavy_decide
+example : edgeOk2 σLL d73 d73 6 wD73.S2 dirty0 = true := by heavy_decide
+example : edgeOk2 (σOf e65 wD73.S2) d73 e65 6 wD73.S2 dirty0 = true := by heavy_decide
 example : callOk2 [] [(.rax, 144), (.rdx, 145)] [] e65 kR 6 wE65.S0 dirty0 [] [] = true := by
-  decide +kernel
-example : edgeOk2 (σOf r67 wKR.S0) kR r67 6 wKR.S0 dirty0 = true := by decide +kernel
-example : edgeOk2 σKG kR group 6 wKR.S0 dirty0 = true := by decide +kernel
-example : edgeOk2 (σOf errMap wRR.S0) rR errMap 6 wRR.S0 dirty0 = true := by decide +kernel
-example : edgeOk2 σRG rR group 6 wRR.S0 dirty0 = true := by decide +kernel
+  heavy_decide
+example : edgeOk2 (σOf r67 wKR.S0) kR r67 6 wKR.S0 dirty0 = true := by heavy_decide
+example : edgeOk2 σKG kR group 6 wKR.S0 dirty0 = true := by heavy_decide
+example : edgeOk2 (σOf errMap wRR.S0) rR errMap 6 wRR.S0 dirty0 = true := by heavy_decide
+example : edgeOk2 σRG rR group 6 wRR.S0 dirty0 = true := by heavy_decide
 end checks
 
 
@@ -1452,19 +1453,19 @@ end
 
 /-! ### The leaves' facts, checked here (a walk's state reduces only in its own module) -/
 
-theorem r67_low : ∀ k < 144, k < 44 ∨ 49 < k → sv σ67R k = .var k := by decide +kernel
-theorem r67_pl : ∀ o < 16, findWrite 0 (slot 152 + o) wR67.S0.mem = none := by decide +kernel
-theorem rR_pl : ∀ o < 16, findWrite 0 (slot 152 + o) wRR.S0.mem = none := by decide +kernel
-theorem rR_map : ∀ o < 32, findWrite 0 (slot 608 + o) wRR.S0.mem = none := by decide +kernel
+theorem r67_low : ∀ k < 144, k < 44 ∨ 49 < k → sv σ67R k = .var k := by heavy_decide
+theorem r67_pl : ∀ o < 16, findWrite 0 (slot 152 + o) wR67.S0.mem = none := by heavy_decide
+theorem rR_pl : ∀ o < 16, findWrite 0 (slot 152 + o) wRR.S0.mem = none := by heavy_decide
+theorem rR_map : ∀ o < 32, findWrite 0 (slot 608 + o) wRR.S0.mem = none := by heavy_decide
 theorem rM_sv : sv (σOf errMap wRR.S0) 29 = .lit 4 ∧ sv (σOf errMap wRR.S0) 30 = .var 30 ∧
     sv (σOf errMap wRR.S0) 31 = .var 31 ∧ sv (σOf errMap wRR.S0) 33 = .var 33 ∧
     sv (σOf errMap wRR.S0) 34 = .var 34 := by
-  decide +kernel
+  heavy_decide
 theorem rG_sv : sv σRG 44 = .var 44 ∧ sv σRG 36 = .var 111 ∧ sv σRG 37 = .var 110 ∧
     sv σRG 38 = .var 113 ∧ sv σRG 39 = .var 112 ∧ sv σRG 40 = .var 115 ∧ sv σRG 41 = .var 114 ∧
     sv σRG 42 = .var 105 ∧ sv σRG 43 = .var 104 ∧ sv σRG 50 = .var 102 ∧ sv σRG 51 = .var 103 := by
-  decide +kernel
-theorem rG_low : (List.range 36).all (fun k ↦ decide (sv σRG k = .var k)) = true := by decide +kernel
+  heavy_decide
+theorem rG_low : (List.range 36).all (fun k ↦ decide (sv σRG k = .var k)) = true := by heavy_decide
 
 section
 variable [Host] {c : SC}

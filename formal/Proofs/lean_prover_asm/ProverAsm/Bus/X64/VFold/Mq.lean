@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Add.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: from the message's block to the `add_message` block
@@ -82,11 +83,11 @@ public section
 
 theorem fl_mq : edgeOk2 [(33, .var 49)] fl mq 15 wFl.S0 dirtyB = true ∧
     (fl.dirty ++ dirtyB).all (covered [(33, .var 49)] [] fl mq) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem mq_k0 : edgeOk2 σK mqT Add.k0 15 wMq.S1 dirtyB = true ∧
     (mqT.dirty ++ dirtyB).all (covered σK [] mqT Add.k0) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The reduction table's words: `.LCPI400_1`'s bytes. -/
 theorem tabW_bytes : ∀ w ∈ Add.tabW, w.r = 6 ∧ w.n = 8 ∧ w.off + 8 ≤ 32 ∧ ∃ v, w.v = .lit v ∧

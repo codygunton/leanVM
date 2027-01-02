@@ -3,6 +3,7 @@ module
 public import ProverAsm.Transcript.X64
 public import Bridge.Elf.X64.BinaryBridge
 public import XmssAsm.Witness.Mem
+import ProverAsm.Heavy
 
 /-!
 # Non-vacuity witness for the x86-64 statements of the prover's transcript
@@ -342,22 +343,12 @@ end ProverAsm.Witness.X64
 
 end
 
-/-- info: 'ProverAsm.Witness.X64.new_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.X64.new_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.X64.new_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.X64.observe_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.X64.observe_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.X64.observe_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.X64.sample_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.X64.sample_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.X64.sample_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.X64.absorb_nonce_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.X64.absorb_nonce_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.X64.absorb_nonce_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.X64.theorems_apply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.X64.theorems_apply
+#guard_axioms ProverAsm.Witness.X64.theorems_apply

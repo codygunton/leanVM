@@ -9,6 +9,8 @@ public import ProverAsm.Witness.StopLib
 public import ProverAsm.Witness.Place.Entry
 import ProverAsm.Witness.PlaceCells
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.Place.All
+public meta import ProverAsm.Witness.StopLib
 
 /-!
 # The linked facts of the host with the smallest kernel (x86-64)
@@ -38,7 +40,7 @@ theorem cellsS {l : Label} {k : Nat} (h : (l, k) ∈ cellsAt) : addrOf l = BitVe
   lib_cell (cells := Place.Cells.fns) (rest := functions) _ _ _ labelsS (by decide +kernel) h
 
 /-- The targets with no code are labels of this library too. -/
-theorem stubsS_in : ∀ l ∈ stubLabels, l ∈ progLabels libS := by decide +kernel
+theorem stubsS_in : ∀ l ∈ stubLabels, l ∈ progLabels libS := by heavy_decide
 
 theorem nearS {l : Label} (h : l ∈ progLabels (joined functions) ∨ l ∈ progLabels libS) : (addrOf l).toNat < 2 ^ 31 := by
   refine lib_near _ _ _ labelsS labels_len ?_
@@ -48,7 +50,7 @@ theorem nearS {l : Label} (h : l ∈ progLabels (joined functions) ∨ l ∈ pro
   rw [joined_append, progLabels_append]
   exact List.mem_append_right _ h
 
-theorem cxaS_in : "__cxa_thread_atexit_impl" ∈ progLabels libS := by decide +kernel
+theorem cxaS_in : "__cxa_thread_atexit_impl" ∈ progLabels libS := by heavy_decide
 
 /-- **The host has all addresses that the entry needs.** -/
 theorem hostFactsS : EntryProve.HostFacts slotOf (startOf cellsAt) where
@@ -178,7 +180,7 @@ theorem topology_wrapS : NoWrap (addrOf topologyLabel) topoBytes := by
   unfold NoWrap
   decide +kernel
 
-theorem libS_noDf : libS.all noDf = true := by decide +kernel
+theorem libS_noDf : libS.all noDf = true := by heavy_decide
 
 /-- **Each step of the host keeps the direction flag.** -/
 theorem dfKeptS : DfKept :=

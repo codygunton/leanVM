@@ -3,6 +3,7 @@ import ProverAsm.Witness.ColdFill
 import ProverAsm.Contract.Prove.ImageTables
 import ProverAsm.Bus.X64.Kit
 import NativeProver.Transcript.Bytes
+import ProverAsm.Heavy
 
 /-!
 # The preconditions of the C2 and C3 rows hold at states on the joint host
@@ -323,7 +324,7 @@ theorem stateV_stateBytes : StateBytes stateV sponge0 :=
 theorem length_stateV : stateV.length = 240 :=
   NativeProver.Transcript.length_stateBytes stateV_stateBytes
 
-theorem stateV_zero : ∀ i < stateV.length, stateV.getD i 0 = 0 := by decide +kernel
+theorem stateV_zero : ∀ i < stateV.length, stateV.getD i 0 = 0 := by heavy_decide
 
 /-- The zero sponge's state at `A`. -/
 theorem fsAt {A : Nat} (h0 : 0x200002C0 ≤ A) (h1 : A + 240 ≤ 0x28000000) : FsAt dP (BitVec.ofNat 64 A) sponge0 :=

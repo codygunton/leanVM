@@ -188,55 +188,55 @@ def kCk (cs : List (Label × Nat)) (σs : List (Nat × Sym)) (res : List (Reg64 
 def limF : List (Nat × Nat × Nat) := [(0, 0, 912)]
 
 theorem ck305 : kCk [] [] [] [(0, 512, 90), (0, 520, 91), (0, 528, 92)] c305 c331 w305.S0 limF [(0, 512, 536)] = true :=
-  by decide +kernel
-theorem rg305 : w305.S0.reg .rdi = some (.ptr 0 512) := by decide +kernel
-theorem ck331 : kCk [] [] [(.rax, 93)] [] k331 c340 w331.S0 limF [] = true := by decide +kernel
-theorem rg331 : w331.S0.reg .rdi = some (.lit 288) := by decide +kernel
-theorem rg340 : w340.S0.reg .rdi = some (.lit 8) := by decide +kernel
+  by heavy_decide
+theorem rg305 : w305.S0.reg .rdi = some (.ptr 0 512) := by heavy_decide
+theorem ck331 : kCk [] [] [(.rax, 93)] [] k331 c340 w331.S0 limF [] = true := by heavy_decide
+theorem rg331 : w331.S0.reg .rdi = some (.lit 288) := by heavy_decide
+theorem rg340 : w340.S0.reg .rdi = some (.lit 8) := by heavy_decide
 def σ340 : List (Nat × Sym) := [(94, .var 93), (97, .lit 0), (98, .bin .add .W64 (.var 91) (.lit 88))]
-theorem ck340 : eCk [] σ340 c340 c353 w340.S1 limF = true := by decide +kernel
+theorem ck340 : eCk [] σ340 c340 c353 w340.S1 limF = true := by heavy_decide
 def σo : List (Nat × Sym) := [(95, .bin .sub .W64 (.var 98) (.lit 40))]
-theorem cko : eCk [] σo c353 o353 c353.S [] = true := by decide +kernel
+theorem cko : eCk [] σo c353 o353 c353.S [] = true := by heavy_decide
 def σld : List (Nat × Sym) := [(99, .load 8 0 8), (100, .load 8 8 8), (101, .load 8 16 8), (102, .load 8 24 8),
   (103, .load 8 32 8), (104, .load 8 40 8)]
-theorem ckld : eCk [] σld o353 o353 o353.S [] = true := by decide +kernel
+theorem ckld : eCk [] σld o353 o353 o353.S [] = true := by heavy_decide
 theorem ck353 : kCk [] [] [] [(0, 488, 105), (0, 496, 106), (0, 504, 107)] p353 c360 w353.S0 limF
-    [(0, 488, 512)] = true := by decide +kernel
-theorem rg353 : w353.S0.reg .rdi = some (.ptr 0 488) ∧ w353.S0.reg .rsi = some (.var 100) := by decide +kernel
+    [(0, 488, 512)] = true := by heavy_decide
+theorem rg353 : w353.S0.reg .rdi = some (.ptr 0 488) ∧ w353.S0.reg .rsi = some (.var 100) := by heavy_decide
 theorem ck360 : kCk [] [] [] [(0, 592, 108), (0, 600, 109), (0, 608, 110)] c360 c366 w360.S0 limF
-    [(0, 592, 616)] = true := by decide +kernel
-theorem rg360 : w360.S0.reg .rdi = some (.ptr 0 592) ∧ w360.S0.reg .rsi = some (.var 103) := by decide +kernel
+    [(0, 592, 616)] = true := by heavy_decide
+theorem rg360 : w360.S0.reg .rdi = some (.ptr 0 592) ∧ w360.S0.reg .rsi = some (.var 103) := by heavy_decide
 def σ366 : List (Nat × Sym) := [(94, .ptr 9 48), (97, .bin .add .W64 (.var 97) (.lit 1)), (98, .ptr 8 144)]
 def limP : List (Nat × Nat × Nat) := [(0, 0, 912), (9, 0, 48)]
-theorem ck366a : eCk [] σ366 c366 c353 w366.S0 limP = true := by decide +kernel
+theorem ck366a : eCk [] σ366 c366 c353 w366.S0 limP = true := by heavy_decide
 /-- The pointer into the tables goes on after the last table too. -/
-theorem ck366b : eCk [] σ366 c366 c398 w366.S1 limP = true := by decide +kernel
+theorem ck366b : eCk [] σ366 c366 c398 w366.S1 limP = true := by heavy_decide
 def pw : List Write := [⟨9, 0, 8, .var 105⟩, ⟨9, 8, 8, .var 106⟩, ⟨9, 16, 8, .var 107⟩, ⟨9, 24, 8, .var 108⟩,
   ⟨9, 32, 8, .var 109⟩, ⟨9, 40, 8, .var 110⟩]
-theorem wd360 : fw.all (wordOk [] [] c360.toCut c360.toCut w360.S0) = true := by decide +kernel
-theorem wd353 : fw.all (wordOk [] [] p353.toCut p353.toCut w353.S0) = true := by decide +kernel
+theorem wd360 : fw.all (wordOk [] [] c360.toCut c360.toCut w360.S0) = true := by heavy_decide
+theorem wd353 : fw.all (wordOk [] [] p353.toCut p353.toCut w353.S0) = true := by heavy_decide
 
-theorem wdS360 : fw.all (wordOk [] [] c360.toCut c360.toCut c360.S) = true := by decide +kernel
+theorem wdS360 : fw.all (wordOk [] [] c360.toCut c360.toCut c360.S) = true := by heavy_decide
 
-theorem w366a : (pw ++ fw).all (wordOk [] [] c366.toCut c366.toCut w366.S0) = true := by decide +kernel
-theorem w366b : (pw ++ fw).all (wordOk [] [] c366.toCut c366.toCut w366.S1) = true := by decide +kernel
+theorem w366a : (pw ++ fw).all (wordOk [] [] c366.toCut c366.toCut w366.S0) = true := by heavy_decide
+theorem w366b : (pw ++ fw).all (wordOk [] [] c366.toCut c366.toCut w366.S1) = true := by heavy_decide
 
 def σ398 : List (Nat × Sym) := [(95, .var 91), (96, .lit 7)]
-theorem ck398 : eCk [] σ398 c398 c403 w398.S0 limF = true := by decide +kernel
-theorem ck403a : eCk [] [] c403 c411 w403.S0 limF = true := by decide +kernel
-theorem ck403b : kCk [] [] [] [] c403 c409 w403.S1 limF [] = true := by decide +kernel
-theorem rg403 : w403.S1.reg .rdi = some (.var 95) := by decide +kernel
+theorem ck398 : eCk [] σ398 c398 c403 w398.S0 limF = true := by heavy_decide
+theorem ck403a : eCk [] [] c403 c411 w403.S0 limF = true := by heavy_decide
+theorem ck403b : kCk [] [] [] [] c403 c409 w403.S1 limF [] = true := by heavy_decide
+theorem rg403 : w403.S1.reg .rdi = some (.var 95) := by heavy_decide
 def σ409 : List (Nat × Sym) := [(95, .bin .add .W64 (.var 95) (.lit 104)), (96, .bin .sub .W64 (.var 96) (.lit 1))]
-theorem ck409 : eCk [] σ409 c409 c403 w409.S0 limF = true := by decide +kernel
-theorem ck411 : kCk [] [] [] [] c411 c416 w411.S1 limF [] = true := by decide +kernel
-theorem rg411 : w411.S1.reg .rdi = some (.var 91) := by decide +kernel
+theorem ck409 : eCk [] σ409 c409 c403 w409.S0 limF = true := by heavy_decide
+theorem ck411 : kCk [] [] [] [] c411 c416 w411.S1 limF [] = true := by heavy_decide
+theorem rg411 : w411.S1.reg .rdi = some (.var 91) := by heavy_decide
 
 /-- The end of a slice of `n` elements of 24 bytes at `p`. -/
 def endE (p n : Nat) : Sym := .bin .add .W64 (.var p) (.bin .mul .W64 (.bin .add .W64 (.var n)
   (.bin .mul .W64 (.var n) (.lit 2))) (.lit 8))
 
-theorem ed353 : w353.S0.reg .rdx = some (endE 100 101) := by decide +kernel
-theorem ed360 : w360.S0.reg .rdx = some (endE 103 104) := by decide +kernel
+theorem ed353 : w353.S0.reg .rdx = some (endE 100 101) := by heavy_decide
+theorem ed360 : w360.S0.reg .rdx = some (endE 103 104) := by heavy_decide
 
 end
 

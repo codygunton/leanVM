@@ -6,6 +6,9 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.VFold.Call
+public meta import ProverAsm.Bus.X64.VFold.Local
 
 /-!
 # `vertical::fold`'s task: the first input group, the group not covered
@@ -732,12 +735,12 @@ theorem n9_past (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S
 
 omit [Host] in
 theorem n9C_ok : callOk2 σN9C [] (resS 5632 400) n9 g2 15 wN9.S2 dirtyC [(8, 5632, 5632 + 1536)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem n9C_cv : (n9.dirty ++ dirtyB ++ [(8, 5632, 5632 + 1536)]).all
     (covered σN9C (exOf [] (resS 5632 400)) n9 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `n9`'s leaf to `memcpy`: the input's group `2 g`, copied to 5632, at `g2`. -/
 theorem n9_copy (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat}

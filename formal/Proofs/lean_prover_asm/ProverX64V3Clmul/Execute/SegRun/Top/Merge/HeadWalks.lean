@@ -7,6 +7,9 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.Table
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadCuts
+import ProverAsm.Heavy
+public meta import Elf.X64.Sym.Cfg.Call2
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsCuts
 
 /-!
 # `merge`'s head` in `segments::run` (x86-64): the walks from its cuts (`Merge.HeadCuts`)
@@ -59,12 +62,12 @@ theorem wHead_edges :
     edgeOk2 [(50, .load 14 0 8)] cHead cSteps 14 wHead.S1 Serial.writable = true ∧
     callOk2 [(50, .load 14 0 8)] [(.rax, 70)] [] cHead cAllocA 14 wHead.S2 Serial.writable [] [] =
         true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHead`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wHead_cov :
     (cHead.dirty ++ Serial.writable).all (covered [(50, .load 14 0 8)] [] cHead cSteps) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The frame's words `wHead` writes (region 0): the return address's slot (`0`), `A`'s pointer
 (`136`, the frame's `128`), `b` (`176`, the frame's `168`) and `j + 1` (`248`, the frame's
@@ -73,28 +76,28 @@ def limH : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 136, 144), (0, 176, 184),
 
 /-- **`wHead`'s leaves at `2317` and at the call write only `limH`.** -/
 theorem wHead_within : writesWithin wHead.S1 limH = true ∧ writesWithin wHead.S2 limH = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wHead`'s call of `__rust_alloc`**: RSP `R - 8`, RDI the frame's word `312` (`8 nn`), RSI
 `8`. -/
 theorem wHead_callRegs :
     wHead.S2.reg .rsp = some (.ptr 0 0) ∧ wHead.S2.reg .rdi = some (.load 0 320 8) ∧
       wHead.S2.reg .rsi = some (.lit 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wHead`'s call leaf writes `j + 1` at the frame's word `240`** (region `0`'s `248`): the load
 there is `j1`'s eight bytes. -/
 theorem wHead_load248 : loadSym wHead.S2.mem 0 248 8 = mkBytes j1 0 8 := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wHead`'s leaf at `2317` (`nn = 0`) writes `j + 1` at the frame's word `240`** too. -/
 theorem wHead_load248_0 : loadSym wHead.S1.mem 0 248 8 = mkBytes j1 0 8 := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHead`'s dirty ranges lie in `cAllocA`'s, past the call (its result `70`). -/
 theorem wHead_covA :
     (cHead.dirty ++ Serial.writable).all (covered [(50, .load 14 0 8)] [70] cHead cAllocA) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`4967`, `__rust_alloc`'s null result for `end`'s block**: one call,
 `raw_vec::handle_error` with R14, the alignment. -/
@@ -104,11 +107,11 @@ theorem wStop4967_ok : ∃ lf l i, run code jumpTargets [] 4967 stopFr = some [l
 
 /-- `wAllocA`'s leaf at `4967`: R14 the alignment `8`. -/
 theorem wAllocA_r14 : wAllocA.S0.reg .r14 = some (.lit 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wAllocA`'s leaf at `4967`: RSP `R`. -/
 theorem wAllocA_rsp0 : wAllocA.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- The frame's word `wAllocA`'s leaves into the loops write: `A`'s pointer (`136`, the frame's
 `128`). -/
@@ -116,13 +119,13 @@ def limA : List (Nat × Nat × Nat) := [(0, 136, 144)]
 
 /-- **`wAllocA`'s leaves at `2275` and `2306` write only `limA`.** -/
 theorem wAllocA_within : writesWithin wAllocA.S1 limA = true ∧ writesWithin wAllocA.S2 limA = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wAllocA`'s leaves into the loops store `A`** (ghost `70`) at the frame's word `128`. -/
 theorem wAllocA_store :
     (∀ i < 8, findWrite 0 (136 + i) wAllocA.S1.mem = some (.var 70, i)) ∧
     (∀ i < 8, findWrite 0 (136 + i) wAllocA.S2.mem = some (.var 70, i)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wAllocA`'s leaf at `2275` (`cVecA`). `A`'s window is from `A` itself (ghost `70`):
 the ghosts are over `cAllocA`'s memory, where the frame's word `128` is not yet `A` (the leaf
@@ -144,13 +147,13 @@ def wAllocA_σ2 : List (Nat × Sym) :=
 theorem wAllocA_edges :
     edgeOk2 wAllocA_σ1 cAllocA cVecA 14 wAllocA.S1 Serial.writable = true ∧
     edgeOk2 wAllocA_σ2 cAllocA cOneA 14 wAllocA.S2 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wAllocA`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wAllocA_cov :
     (cAllocA.dirty ++ Serial.writable).all (covered wAllocA_σ1 [] cAllocA cVecA) = true ∧
     (cAllocA.dirty ++ Serial.writable).all (covered wAllocA_σ2 [] cAllocA cOneA) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wVecA`'s leaf at `2275` (`cVecA`). -/
 def wVecA_σ0 : List (Nat × Sym) :=
@@ -171,7 +174,7 @@ theorem wVecA_edges :
     edgeOk2 wVecA_σ0 cVecA cVecA 14 wVecA.S0 (Serial.writable ++ [(16, 0, 64)]) = true ∧
     edgeOk2 [] cVecA cSteps 14 wVecA.S1 (Serial.writable ++ [(16, 0, 64)]) = true ∧
     edgeOk2 wVecA_σ1 cVecA cOneA 14 wVecA.S1 (Serial.writable ++ [(16, 0, 64)]) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The copy loops' stores** into `A`'s window (region `16`): eight lanes (`laneA`) at each of
 `wVecA`'s leaves, one entry (`oneA`) at `wOneA`'s; nothing else (`[(16, 0, 64)]`, `[(16, 0, 8)]`). -/
@@ -181,7 +184,7 @@ theorem loopA_stores :
     (∀ i < 8, findWrite 16 i wOneA.S0.mem = some (oneA, i)) ∧
     writesWithin wVecA.S0 [(16, 0, 64)] = true ∧ writesWithin wVecA.S1 [(16, 0, 64)] = true ∧
     writesWithin wOneA.S0 [(16, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wOneA`'s leaf at `2306` (`cOneA`). -/
 def wOneA_σ0 : List (Nat × Sym) :=
@@ -194,7 +197,7 @@ def wOneA_σ0 : List (Nat × Sym) :=
 theorem wOneA_edges :
     edgeOk2 wOneA_σ0 cOneA cOneA 14 wOneA.S0 (Serial.writable ++ [(16, 0, 8)]) = true ∧
     edgeOk2 [] cOneA cSteps 14 wOneA.S0 (Serial.writable ++ [(16, 0, 8)]) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The copy loops' frame ranges lie in their targets' dirty ranges** (`wVecA`'s and `wOneA`'s
 leaves; `A`'s window, region `16`, is outer memory, not a dirty range). -/
@@ -204,25 +207,25 @@ theorem loopA_cov :
     (cVecA.dirty ++ Serial.writable).all (covered wVecA_σ1 [] cVecA cOneA) = true ∧
     (cOneA.dirty ++ Serial.writable).all (covered wOneA_σ0 [] cOneA cOneA) = true ∧
     (cOneA.dirty ++ Serial.writable).all (covered [] [] cOneA cSteps) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wSteps`'s edges.** -/
 theorem wSteps_edges :
     edgeOk2 [] cSteps cFailA 14 wSteps.S0 Serial.writable = true ∧
     edgeOk2 [(73, .lit 8)] cSteps cCmp 14 wSteps.S1 Serial.writable = true ∧
     callOk2 [] [(.rax, 73)] [] cSteps cAllocB 14 wSteps.S2 Serial.writable [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wSteps`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wSteps_cov :
     (cSteps.dirty ++ Serial.writable).all (covered [] [] cSteps cFailA) = true ∧
     (cSteps.dirty ++ Serial.writable).all (covered [(73, .lit 8)] [] cSteps cCmp) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wSteps`'s dirty ranges lie in `cAllocB`'s, past the call (its result `73`). -/
 theorem wSteps_covB :
     (cSteps.dirty ++ Serial.writable).all (covered [] [73] cSteps cAllocB) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- What `wSteps`'s leaves write: the return address's slot (`0`), the run's `fp` (`96`, the
 frame's `88`, four bytes) and `run.steps` (the `Run`, region `4`, at `264`). -/
@@ -231,14 +234,14 @@ def limS : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 96, 100), (4, 264, 272)]
 /-- **`wSteps`'s leaves write only `limS`.** -/
 theorem wSteps_within : writesWithin wSteps.S0 limS = true ∧ writesWithin wSteps.S1 limS = true ∧
     writesWithin wSteps.S2 limS = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wSteps`'s call of `__rust_alloc`**: RSP `R - 8`, RDI `8 len` (`len` ghost `52`), RSI `8`. -/
 theorem wSteps_callRegs :
     wSteps.S2.reg .rsp = some (.ptr 0 0) ∧
       wSteps.S2.reg .rdi = some (.bin .mul .W64 (.var 52) (.lit 8)) ∧
       wSteps.S2.reg .rsi = some (.lit 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wSteps`'s leaves store `run.steps + r.steps`** at the `Run`'s word `264` (region `4`): the
 load there is the sum's eight bytes (`Merge.stepsSum`: output `j`'s word `264` plus the `Run`'s). -/
@@ -246,7 +249,7 @@ theorem wSteps_store :
     loadSym wSteps.S0.mem 4 264 8 = mkBytes (.bin .add .W64 (.load 13 264 8) (.load 4 264 8)) 0 8 ∧
     loadSym wSteps.S1.mem 4 264 8 = mkBytes (.bin .add .W64 (.load 13 264 8) (.load 4 264 8)) 0 8 ∧
     loadSym wSteps.S2.mem 4 264 8 = mkBytes (.bin .add .W64 (.load 13 264 8) (.load 4 264 8)) 0 8 := by
-  decide +kernel
+  heavy_decide
 
 /-- **`5086`, `__rust_alloc`'s null result for `start_of(r)`'s block**: one call, as
 `4967`'s. -/
@@ -256,12 +259,12 @@ theorem wStop5086_ok : ∃ lf l i, run code jumpTargets [] 5086 stopFr = some [l
 
 /-- `wAllocB`'s leaf at `5086`: RSP `R`. -/
 theorem wAllocB_rsp0 : wAllocB.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wAllocB`'s leaves into the loops write nothing.** -/
 theorem wAllocB_within : writesWithin wAllocB.S1 [] = true ∧ writesWithin wAllocB.S2 [] = true ∧
     writesWithin wAllocB.S3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wAllocB`'s leaf at `2363` (`cVecB16`). -/
 def wAllocB_σ1 : List (Nat × Sym) :=
@@ -292,14 +295,14 @@ theorem wAllocB_edges :
     edgeOk2 wAllocB_σ1 cAllocB cVecB16 14 wAllocB.S1 Serial.writable = true ∧
     edgeOk2 wAllocB_σ2 cAllocB cVecB4 14 wAllocB.S2 Serial.writable = true ∧
     edgeOk2 wAllocB_σ3 cAllocB cOneB 14 wAllocB.S3 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wAllocB`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wAllocB_cov :
     (cAllocB.dirty ++ Serial.writable).all (covered wAllocB_σ1 [] cAllocB cVecB16) = true ∧
     (cAllocB.dirty ++ Serial.writable).all (covered wAllocB_σ2 [] cAllocB cVecB4) = true ∧
     (cAllocB.dirty ++ Serial.writable).all (covered wAllocB_σ3 [] cAllocB cOneB) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wVecB16`'s leaf at `2363` (`cVecB16`). -/
 def wVecB16_σ0 : List (Nat × Sym) :=
@@ -328,7 +331,7 @@ theorem wVecB16_edges :
     edgeOk2 wVecB16_σ0 cVecB16 cVecB16 14 wVecB16.S0 (Serial.writable ++ [(15, 0, 128)]) = true ∧
     edgeOk2 wVecB16_σ1 cVecB16 cOneB 14 wVecB16.S1 (Serial.writable ++ [(15, 0, 128)]) = true ∧
     edgeOk2 wVecB16_σ2 cVecB16 cVecB4 14 wVecB16.S2 (Serial.writable ++ [(15, 0, 128)]) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wVecB4`'s leaf at `2413` (`cVecB4`). -/
 def wVecB4_σ0 : List (Nat × Sym) :=
@@ -348,7 +351,7 @@ def wVecB4_σ1 : List (Nat × Sym) :=
 theorem wVecB4_edges :
     edgeOk2 wVecB4_σ0 cVecB4 cVecB4 14 wVecB4.S0 (Serial.writable ++ [(15, 0, 32)]) = true ∧
     edgeOk2 wVecB4_σ1 cVecB4 cOneB 14 wVecB4.S1 (Serial.writable ++ [(15, 0, 32)]) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wOneB`'s leaf at `2430` (`cOneB`). -/
 def wOneB_σ0 : List (Nat × Sym) :=
@@ -361,7 +364,7 @@ def wOneB_σ0 : List (Nat × Sym) :=
 theorem wOneB_edges :
     edgeOk2 wOneB_σ0 cOneB cOneB 14 wOneB.S0 (Serial.writable ++ [(15, 0, 8)]) = true ∧
     edgeOk2 [] cOneB cCmp 14 wOneB.S0 (Serial.writable ++ [(15, 0, 8)]) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wCmp`'s edges.** -/
 theorem wCmp_edges :
@@ -369,26 +372,26 @@ theorem wCmp_edges :
     edgeOk2 [] cCmp cFailB 14 wCmp.S1 Serial.writable = true ∧
     edgeOk2 [] cCmp cFailB 14 wCmp.S2 Serial.writable = true ∧
     callOk2 [] [] [] cCmp cBcmp 14 wCmp.S3 Serial.writable [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wCmp`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wCmp_cov :
     (cCmp.dirty ++ Serial.writable).all (covered [] [] cCmp cFailB) = true ∧
     (cCmp.dirty ++ Serial.writable).all (covered [] [] cCmp cFailB) = true ∧
     (cCmp.dirty ++ Serial.writable).all (covered [] [] cCmp cFailB) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wCmp`'s dirty ranges lie in `cBcmp`'s, past the call. -/
 theorem wCmp_covB :
     (cCmp.dirty ++ Serial.writable).all (covered [] [] cCmp cBcmp) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wBcmp`'s edges**: the seeds stage's window (`cSeeds0`) is not theirs, but `cSeedsIn`'s. -/
 theorem wBcmp_edges :
     edgeOk2 [] cBcmp cFailB 14 wBcmp.S0 Serial.writable = true ∧
     edgeOk2 [] cBcmp cSeedsIn 14 wBcmp.S1 Serial.writable = true ∧
     callOk2 [] [] [] cBcmp cSeedsIn 14 wBcmp.S2 Serial.writable [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- What `wCmp`'s leaves write: the return address's slot (`0`), the frame's words `684` (four
 bytes, region `0`'s `692`) and `944` (region `0`'s `952`). -/
@@ -397,7 +400,7 @@ def limC : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 692, 696), (0, 952, 960)]
 /-- **`wCmp`'s leaves write only `limC`.** -/
 theorem wCmp_within : writesWithin wCmp.S0 limC = true ∧ writesWithin wCmp.S1 limC = true ∧
     writesWithin wCmp.S2 limC = true ∧ writesWithin wCmp.S3 limC = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wCmp`'s call leaf stores `start(b)`'s `fp` and `next_free`** at the frame's words `684` and `944`. -/
 theorem wCmp_endStores :
@@ -405,7 +408,7 @@ theorem wCmp_endStores :
       some (.bin .add .W32 (.load 0 904 4) (.bin .mul .W32 (.load 0 708 4) b2), i)) ∧
     (∀ i < 4, findWrite 0 (952 + i) wCmp.S3.mem =
       some (.bin .add .W32 (.load 0 704 4) (.bin .mul .W32 b2 (.load 0 700 4)), i)) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wCmp`'s call of `bcmp`**: RSP `R - 8`, RDI `B` (ghost `73`), RSI `A` (the frame's word
 `128`), RDX `8 len` (`len` ghost `52`). -/
@@ -413,31 +416,31 @@ theorem wCmp_callRegs :
     wCmp.S3.reg .rsp = some (.ptr 0 0) ∧ wCmp.S3.reg .rdi = some (.var 73) ∧
       wCmp.S3.reg .rsi = some (.load 0 136 8) ∧
       wCmp.S3.reg .rdx = some (.bin .mul .W64 (.var 52) (.lit 8)) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wBcmp`'s leaves at `4332` and `2462` write nothing; its call leaf only the return
 address's slot.** -/
 theorem wBcmp_within : writesWithin wBcmp.S0 [] = true ∧ writesWithin wBcmp.S1 [] = true ∧
     writesWithin wBcmp.S2 [(0, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wBcmp`'s call of `free`**: RSP `R - 8`, RDI `B` (ghost `73`). -/
 theorem wBcmp_callRegs :
     wBcmp.S2.reg .rsp = some (.ptr 0 0) ∧ wBcmp.S2.reg .rdi = some (.var 73) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBcmp`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wBcmp_cov :
     (cBcmp.dirty ++ Serial.writable).all (covered [] [] cBcmp cFailB) = true ∧
     (cBcmp.dirty ++ Serial.writable).all (covered [] [] cBcmp cSeedsIn) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wSteps`'s leaves at `cCmp` and at the call copy output `j`'s `next_free`** (its word `280`,
 four bytes) into the frame's word `88` (region `0`'s `96`), which `wCmp` compares. -/
 theorem wSteps_store88 :
     (∀ i < 4, findWrite 0 (96 + i) wSteps.S1.mem = some (.load 13 280 4, i)) ∧
     (∀ i < 4, findWrite 0 (96 + i) wSteps.S2.mem = some (.load 13 280 4, i)) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wVecB16`'s stores** into `B`'s window (region `15`): entry `u` the word at `40 u + 32` of
 the streams' window (region `14`, stream `u`'s `next`), sixteen at each leaf; nothing else. -/
@@ -447,20 +450,20 @@ theorem wVecB16_stores :
     (∀ u < 16, ∀ i < 8, findWrite 15 (8 * u + i) wVecB16.S2.mem = some (.load 14 (40 * u + 32) 8, i)) ∧
     writesWithin wVecB16.S0 [(15, 0, 128)] = true ∧ writesWithin wVecB16.S1 [(15, 0, 128)] = true ∧
     writesWithin wVecB16.S2 [(15, 0, 128)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wVecB4`'s stores**: four entries at each leaf, as `wVecB16_stores`. -/
 theorem wVecB4_stores :
     (∀ u < 4, ∀ i < 8, findWrite 15 (8 * u + i) wVecB4.S0.mem = some (.load 14 (40 * u + 32) 8, i)) ∧
     (∀ u < 4, ∀ i < 8, findWrite 15 (8 * u + i) wVecB4.S1.mem = some (.load 14 (40 * u + 32) 8, i)) ∧
     writesWithin wVecB4.S0 [(15, 0, 32)] = true ∧ writesWithin wVecB4.S1 [(15, 0, 32)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wOneB`'s store**: one entry (both leaves share their state `wOneB.S0`). -/
 theorem wOneB_stores :
     (∀ u < 1, ∀ i < 8, findWrite 15 (8 * u + i) wOneB.S0.mem = some (.load 14 (40 * u + 32) 8, i)) ∧
     writesWithin wOneB.S0 [(15, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The copy loops' frame ranges lie in their targets' dirty ranges** (`B`'s window, region
 `15`, is outer memory, not a dirty range). -/
@@ -472,7 +475,7 @@ theorem loopB_cov :
     (cVecB4.dirty ++ Serial.writable).all (covered wVecB4_σ1 [] cVecB4 cOneB) = true ∧
     (cOneB.dirty ++ Serial.writable).all (covered wOneB_σ0 [] cOneB cOneB) = true ∧
     (cOneB.dirty ++ Serial.writable).all (covered [] [] cOneB cCmp) = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

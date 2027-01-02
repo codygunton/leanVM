@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Clmul.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FieldClmul
+import ProverAsm.Heavy
 
 /-!
 # `clmul`: from the reversal to the return
@@ -116,8 +117,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutTables.Clmul.clmul_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms clmul_spec
+#guard_axioms clmul_spec
 
 end ProverAsm.Bus.X64.LayoutTables.Clmul

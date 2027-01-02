@@ -8,6 +8,8 @@ import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafCoordFromIter
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Store
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Rules
 
 /-!
 # One more coordinate in the sum
@@ -57,15 +59,15 @@ sym_walk w467 := run code (jumpTable code) cuts c467.i c467.S
 sym_walk w473 := run code (jumpTable code) cuts c473.i c473.S
 sym_walk w481 := run code (jumpTable code) cuts (pk c481 at42 0 32).i (pk c481 at42 0 32).S
 
-theorem k453 : (toOk 272 4 [1] c453 c481 [] w453.S0 && toOk 272 4 [1] c453 c457 [] w453.S0) = true := by decide +kernel
-theorem k457 : toOk 272 4 [1] c457 c467 [(44, newC)] w457.S1 = true := by decide +kernel
+theorem k453 : (toOk 272 4 [1] c453 c481 [] w453.S0 && toOk 272 4 [1] c453 c457 [] w453.S0) = true := by heavy_decide
+theorem k457 : toOk 272 4 [1] c457 c467 [(44, newC)] w457.S1 = true := by heavy_decide
 theorem k467 : (callOk2 [] [(.rax, 64)] [] c467 c473 c473.rs.length w467.S0 [(0, 0, 272)] [] [] &&
-    callCk 272 4 [1] c467 c473 [] [(.rax, 64)] [] w467.S0 [(0, 0, 272)] []) = true := by decide +kernel
+    callCk 272 4 [1] c467 c473 [] [(.rax, 64)] [] w467.S0 [(0, 0, 272)] []) = true := by heavy_decide
 theorem g467 : w467.S0.reg .rdi = some (.var 39) ∧ w467.S0.reg .rsi = some (.bin .shl .W64 (.var 44) (.lit 5)) := by
-  decide +kernel
-theorem k473 : toOk 272 4 [1] c473 c481 [(39, .var 64), (43, .var 44)] w473.S1 = true := by decide +kernel
-theorem g473 : w473.S0.reg .rdi = some (.lit 8) := by decide +kernel
-theorem k481 : (pkCk 272 c481 at42 0 32 && stCk c481 c349 at42 σ481 w481.S0) = true := by decide +kernel
+  heavy_decide
+theorem k473 : toOk 272 4 [1] c473 c481 [(39, .var 64), (43, .var 44)] w473.S1 = true := by heavy_decide
+theorem g473 : w473.S0.reg .rdi = some (.lit 8) := by heavy_decide
+theorem k481 : (pkCk 272 c481 at42 0 32 && stCk c481 c349 at42 σ481 w481.S0) = true := by heavy_decide
 
 end
 

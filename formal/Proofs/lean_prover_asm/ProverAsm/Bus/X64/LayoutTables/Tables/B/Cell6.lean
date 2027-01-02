@@ -4,6 +4,9 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.B.MsgKit
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Msg0
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.MsgCuts
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.MsgCuts
+import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.Limb
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.Msg0
 
 /-!
 # `tables`' phase B: message cell 6
@@ -29,57 +32,57 @@ sym_walk wMH6 := run code jt cutsBK (mH 6).i (mH 6).S
 theorem mH6_ok : wMH6.S0.reg .rsp = some (.ptr 0 0) ∧ wMH6.S0.reg .rdi = some (.ptr 0 24) ∧
     wMH6.S0.reg .rsi = some (.ptr 0 1032) ∧ laneOk wMH6.S0 .rdx .rcx (some 12) = true ∧
     laneOk wMH6.S0 .r8 .r9 (some 11) = true ∧ (limbW 6).all (hasWord (mH 6) wMH6.S0) = true ∧
-    findWrite 0 8 wMH6.S0.mem = some (.lit (Bool.toNat false), 0) := by decide +kernel
+    findWrite 0 8 wMH6.S0.mem = some (.lit (Bool.toNat false), 0) := by heavy_decide
 
 theorem mH6_call : callOk2 [] [] [(0, 24 + 8, 130)] (mH 6) (mL1 6) 50 wMH6.S0 [(0, 0, 2064)] [(0, 24, 24 + 24)] []
-    = true := by decide +kernel
+    = true := by heavy_decide
 
 theorem mH6_cov : ((mH 6).dirty ++ [(0, 0, 2064)] ++ [(0, 24, 24 + 24)]).all
-    (coveredP [] (exOf [] [(0, 24 + 8, 130)]) (mH 6) (mL1 6) 50) = true := by decide +kernel
+    (coveredP [] (exOf [] [(0, 24 + 8, 130)]) (mH 6) (mL1 6) 50) = true := by heavy_decide
 
 theorem mH6_cut : Std0 (mH 6) = true ∧ DirtyG (mH 6) = true ∧ LimG (mH 6) [(0, 0, 2064)] = true ∧
-    BornG (mH 6) = true ∧ LabsOk (mH 6) = true ∧ Std0 (mL1 6) = true := by decide +kernel
+    BornG (mH 6) = true ∧ LabsOk (mH 6) = true ∧ Std0 (mL1 6) = true := by heavy_decide
 
 sym_walk wML16 := run code jt cutsBK (mL1 6).i (mL1 6).S
 
 theorem mL16_ok : wML16.S0.reg .rsp = some (.ptr 0 0) ∧ wML16.S0.reg .rdi = some (.ptr 0 280) ∧
     wML16.S0.reg .rsi = some (.ptr 0 1032) ∧ laneOk wML16.S0 .rdx .rcx (some 13) = true ∧
     laneOk wML16.S0 .r8 .r9 (some 12) = true ∧ (limbW 6).all (hasWord (mL1 6) wML16.S0) = true ∧
-    findWrite 0 8 wML16.S0.mem = some (.lit (Bool.toNat true), 0) := by decide +kernel
+    findWrite 0 8 wML16.S0.mem = some (.lit (Bool.toNat true), 0) := by heavy_decide
 
 theorem mL16_call : callOk2 [] [] [(0, 280 + 8, 131)] (mL1 6) (mL2 6) 50 wML16.S0 [(0, 0, 2064)]
-    [(0, 280, 280 + 24)] [] = true := by decide +kernel
+    [(0, 280, 280 + 24)] [] = true := by heavy_decide
 
 theorem mL16_cov : ((mL1 6).dirty ++ [(0, 0, 2064)] ++ [(0, 280, 280 + 24)]).all
-    (coveredP [] (exOf [] [(0, 280 + 8, 131)]) (mL1 6) (mL2 6) 50) = true := by decide +kernel
+    (coveredP [] (exOf [] [(0, 280 + 8, 131)]) (mL1 6) (mL2 6) 50) = true := by heavy_decide
 
 theorem mL16_cut : Std0 (mL1 6) = true ∧ DirtyG (mL1 6) = true ∧ LimG (mL1 6) [(0, 0, 2064)] = true ∧
-    BornG (mL1 6) = true ∧ LabsOk (mL1 6) = true ∧ Std0 (mL2 6) = true := by decide +kernel
+    BornG (mL1 6) = true ∧ LabsOk (mL1 6) = true ∧ Std0 (mL2 6) = true := by heavy_decide
 
 sym_walk wML26 := run code jt cutsBK (mL2 6).i (mL2 6).S
 
-theorem mL26_ok : wML26.S0.reg .rsp = some (.ptr 0 0) ∧ wML26.S0.reg .rdi = some (.lit 544) := by decide +kernel
+theorem mL26_ok : wML26.S0.reg .rsp = some (.ptr 0 0) ∧ wML26.S0.reg .rdi = some (.lit 544) := by heavy_decide
 
 theorem mL26_call : callOk2 [] [(.rax, 132)] [] (mL2 6) (mM 6) (mL2 6).rs.length wML26.S0 [(0, 0, 2064)] [] []
-    = true := by decide +kernel
+    = true := by heavy_decide
 
 theorem mL26_cov : ((mL2 6).dirty ++ [(0, 0, 2064)] ++ []).all
-    (coveredP [] (exOf [(.rax, 132)] []) (mL2 6) (mM 6) (mL2 6).rs.length) = true := by decide +kernel
+    (coveredP [] (exOf [(.rax, 132)] []) (mL2 6) (mM 6) (mL2 6).rs.length) = true := by heavy_decide
 
 theorem mL26_chk : limG [] [(0, 0, 2064)] labsB.length = true ∧
     ((({ rBM 6 with fs := [] } : GRecs).recs.all fun q => untouched wML26.S0 0 q.1 q.2) = true) ∧
-    (([24, 280].all fun o => movedOk2 (mL2 6) wML26.S0 o o) = true) := by decide +kernel
+    (([24, 280].all fun o => movedOk2 (mL2 6) wML26.S0 o o) = true) := by heavy_decide
 
 sym_walk wMM6 := run code jt cutsBK (mM 6).i (mM 6).S
 
-theorem mM6_edge : edgeOk2 [] (mM 6) (mB 6) (mM 6).rs.length wMM6.S1 [] = true := by decide +kernel
+theorem mM6_edge : edgeOk2 [] (mM 6) (mB 6) (mM 6).rs.length wMM6.S1 [] = true := by heavy_decide
 
-theorem mM6_within : writesWithin wMM6.S1 [] = true := by decide +kernel
+theorem mM6_within : writesWithin wMM6.S1 [] = true := by heavy_decide
 
 sym_walk wMB6 := run code jt cutsBK (mB 6).i (mB 6).S
 
 /-- The ranges the walk from `mB 6` writes: the frame, the constant's leaf. -/
-theorem mB6_edge : edgeOk2 [] (mB 6) (mK 6) 50 wMB6.S0 [(0, 0, 2064), (50, 0, 544)] = true := by decide +kernel
+theorem mB6_edge : edgeOk2 [] (mB 6) (mK 6) 50 wMB6.S0 [(0, 0, 2064), (50, 0, 544)] = true := by heavy_decide
 
 theorem mB6_chk : writesWithin wMB6.S0 [(0, 0, 2064), (50, 0, 544)] = true ∧
     ((mB 6).dirty ++ [(0, 0, 2064), (50, 0, 544)]).all (coveredP [] [] (mB 6) (mK 6) 50) = true ∧
@@ -87,22 +90,22 @@ theorem mB6_chk : writesWithin wMB6.S0 [(0, 0, 2064), (50, 0, 544)] = true ∧
     ((({ rBM 6 with fs := [] } : GRecs).recs.all fun q => untouched wMB6.S0 0 q.1 q.2) = true) ∧
     (([24, 280].all fun o => movedOk2 (mB 6) wMB6.S0 o (if o = 24 then 88 else 112)) = true) ∧
     (formWr 0 136 50 ++ constW 50).all (hasWord (mB 6) wMB6.S0) = true ∧ wroteLen wMB6.S0 50 = true ∧
-    Std0 (mB 6) = true ∧ Std0 (mK 6) = true ∧ LabsOk (mB 6) = true := by decide +kernel
+    Std0 (mB 6) = true ∧ Std0 (mK 6) = true ∧ LabsOk (mB 6) = true := by heavy_decide
 
 sym_walk wMK6 := run code jt cutsBK (mK 6).i (mK 6).S
 
 theorem mK6_ok : wMK6.S0.reg .rsp = some (.ptr 0 0) ∧ wMK6.S0.reg .rdi = some (.ptr 0 280) ∧
     wMK6.S0.reg .rsi = some (.var 32) ∧ wMK6.S0.reg .rdx = some (.var 39) ∧
-    wMK6.S0.reg .rcx = some (.lit 2) := by decide +kernel
+    wMK6.S0.reg .rcx = some (.lit 2) := by heavy_decide
 
 theorem mK6_call : callOk2 [] [] [] (mK 6) (mP 6) 50 wMK6.S0 [(0, 0, 2064)] [(0, 280, 280 + 24)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem mK6_cov : ((mK 6).dirty ++ [(0, 0, 2064)] ++ [(0, 280, 280 + 24)]).all
-    (coveredP [] (exOf [] []) (mK 6) (mP 6) 50) = true := by decide +kernel
+    (coveredP [] (exOf [] []) (mK 6) (mP 6) 50) = true := by heavy_decide
 
 theorem mK6_cut : Std0 (mK 6) = true ∧ DirtyG (mK 6) = true ∧ LimG (mK 6) [(0, 0, 2064)] = true ∧
-    BornG (mK 6) = true ∧ LabsOk (mK 6) = true ∧ Std0 (mP 6) = true := by decide +kernel
+    BornG (mK 6) = true ∧ LabsOk (mK 6) = true ∧ Std0 (mP 6) = true := by heavy_decide
 
 sym_walk wMP6 := run code jt cutsBK (mP 6).i (mP 6).S
 
@@ -110,38 +113,38 @@ theorem mP6_ok : wMP6.S0.reg .rsp = some (.ptr 0 0) ∧ wMP6.S0.reg .rdi = some 
     wMP6.S0.reg .rsi = some (.ptr 0 280) ∧ wMP6.S0.reg .rcx = some (.ptr 0 88) ∧
     wMP6.S0.reg .rdx = some (.lit 112) ∧ hasWord (mP 6) wMP6.S0 ⟨0, 88 + 8, 8, .var 130⟩ = true ∧
     hasWord (mP 6) wMP6.S0 ⟨0, 88 + 32, 8, .var 131⟩ = true ∧
-    hasWord (mP 6) wMP6.S0 ⟨0, 88 + 56, 8, .lit 0⟩ = true := by decide +kernel
+    hasWord (mP 6) wMP6.S0 ⟨0, 88 + 56, 8, .lit 0⟩ = true := by heavy_decide
 
 theorem mP6_call : callOk2 [] [] [] (mP 6) (mD 6) 50 wMP6.S0 [(0, 0, 2064)]
-    ([(1176, 48), (280, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true := by decide +kernel
+    ([(1176, 48), (280, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true := by heavy_decide
 
 theorem mP6_cov : ((mP 6).dirty ++ [(0, 0, 2064)] ++ [(1176, 48), (280, 24)].map fun w : Nat × Nat =>
-    (0, w.1, w.1 + w.2)).all (coveredP [] (exOf [] []) (mP 6) (mD 6) 50) = true := by decide +kernel
+    (0, w.1, w.1 + w.2)).all (coveredP [] (exOf [] []) (mP 6) (mD 6) 50) = true := by heavy_decide
 
 theorem mP6_cut : Std0 (mP 6) = true ∧ DirtyG (mP 6) = true ∧ LimG (mP 6) [(0, 0, 2064)] = true ∧
-    BornG (mP 6) = true ∧ LabsOk (mP 6) = true ∧ Std0 (mD 6) = true := by decide +kernel
+    BornG (mP 6) = true ∧ LabsOk (mP 6) = true ∧ Std0 (mD 6) = true := by heavy_decide
 
 sym_walk wMD6 := run code jt cutsBK (mD 6).i (mD 6).S
 
 theorem mD6_ok : wMD6.S0.reg .rsp = some (.ptr 0 0) ∧ wMD6.S0.reg .rdi = some (.ptr 0 88) ∧
-    wMD6.S0.reg .rsi = some (.lit 3) := by decide +kernel
+    wMD6.S0.reg .rsi = some (.lit 3) := by heavy_decide
 
-theorem mD6_call : callOk2 [] [] [] (mD 6) (mX 6) 50 wMD6.S0 [(0, 0, 2064)] [] [] = true := by decide +kernel
+theorem mD6_call : callOk2 [] [] [] (mD 6) (mX 6) 50 wMD6.S0 [(0, 0, 2064)] [] [] = true := by heavy_decide
 
 theorem mD6_cov : ((mD 6).dirty ++ [(0, 0, 2064)] ++ []).all (coveredP [] (exOf [] []) (mD 6) (mX 6) 50) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem mD6_cut : Std0 (mD 6) = true ∧ BornG (mD 6) = true ∧ LabsOk (mD 6) = true ∧ Std0 (mX 6) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wMX6 := run code jt cutsBK (mX 6).i (mX 6).S
 
-theorem mX6_edge : edgeOk2 [] (mX 6) (mH 7) 50 wMX6.S0 [(0, 0, 2064)] = true := by decide +kernel
+theorem mX6_edge : edgeOk2 [] (mX 6) (mH 7) 50 wMX6.S0 [(0, 0, 2064)] = true := by heavy_decide
 
 theorem mX6_chk : writesWithin wMX6.S0 [(0, 0, 2064)] = true ∧
     ((mX 6).dirty ++ [(0, 0, 2064)]).all (coveredP [] [] (mX 6) (mH 7) 50) = true ∧
     ((rBSt.recs.all fun q => untouched wMX6.S0 0 q.1 q.2) = true) ∧ Std0 (mX 6) = true ∧
-    Std0 (mH 7) = true ∧ LabsOk (mX 6) = true := by decide +kernel
+    Std0 (mH 7) = true ∧ LabsOk (mX 6) = true := by heavy_decide
 
 theorem flMsg6_succ : (flMsg 6).memory
     (prod 1 9 2) 112 #v[keccakLimbRs 6 79 81 15 (some 12) (some 11) false, keccakLimbRs 6 79 81 15 (some 13)

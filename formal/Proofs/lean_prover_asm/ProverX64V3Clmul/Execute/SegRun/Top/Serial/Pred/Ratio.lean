@@ -5,6 +5,9 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Grow
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.InvCall
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.RatVal
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.RatCuts
+import ProverAsm.Heavy
+public meta import Elf.X64.Sym.Cfg.DecideFast
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Edge
 
 /-!
 # `segments::run`'s serial part (x86-64): `predict`'s ratio

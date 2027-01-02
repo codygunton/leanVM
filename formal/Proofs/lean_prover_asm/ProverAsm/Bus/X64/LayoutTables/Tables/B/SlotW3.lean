@@ -4,6 +4,9 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.B.SCuts
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.OVec
 public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Memory
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.SCuts
+import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.OVec
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.G.Memory
 
 /-!
 # `tables`' phase B: value slot cell 3
@@ -34,7 +37,7 @@ theorem sH3_ok : wSH3.S0.reg .rsp = some (.ptr 0 0) ∧ wSH3.S0.reg .rdi = some 
     ((slotH 3).dirty ++ [(0, 0, 2064)] ++ []).all (covered [] (exOf [(.rax, 140), (.rdx, 141)] []) (slotH 3)
       (sV1v 3)) = true ∧ Std0 (slotH 3) = true ∧ Std0 (sV1v 3) = true ∧
     (({ (rBQ 3) with fs := [] } : GRecs).recs.all fun q => untouched wSH3.S0 0 q.1 q.2) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSV13 := run code jt cutsBSo (sV1 3).i (withRo (sV1 3) []).S
 
@@ -45,7 +48,7 @@ theorem sV13_ok : wSV13.S0.reg .rsp = some (.ptr 0 0) ∧ wSV13.S0.reg .rdi = so
     ((sV1 3).dirty ++ [(0, 0, 2064)] ++ []).all (covered [] (exOf [(.rax, 142), (.rdx, 143)] []) (sV1 3)
       (sV2v 3)) = true ∧ Std0 (sV1 3) = true ∧ Std0 (sV2v 3) = true ∧
     (({ (rBQ 3) with fs := [] } : GRecs).recs.all fun q => untouched wSV13.S0 0 q.1 q.2) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSV23 := run code jt cutsBSo (sV2 3).i (sV2 3).S
 
@@ -57,7 +60,7 @@ theorem SV23_ok : wSV23.S0.reg .rsp = some (.ptr 0 0) ∧ wSV23.S0.reg .rdi = so
         (({ (rBQ 3) with fs := [] } : GRecs).recs.all fun q => untouched wSV23.S0 0 q.1 q.2) = true ∧
     ((([] : List (Nat × FormRs)).map Prod.fst).all fun o => movedOk2 (sV2 3) wSV23.S0 o o) = true ∧
     Std0 (sV2 3) = true ∧ Std0 (sM1 3) = true ∧ BornG (sV2 3) = true ∧ LabsOk (sV2 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSM13 := run code jt cutsBSo (sM1 3).i (sM1 3).S
 
@@ -66,7 +69,7 @@ theorem SM13_ok : edgeOk2 [] (sM1 3) (sB1 3) (sM1 3).rs.length wSM13.S1 [] = tru
     BornG (sM1 3) = true ∧ (sM1 3).rs.length ∈ (sB1 3).born ∧
     (∀ q ∈ (sM1 3).rs, 0 < q.2 ∨ q = (22, 0)) ∧ (∀ q ∈ (sM1 3).dirty, q ∈ (sB1 3).dirty) ∧
     LabsOk (sM1 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSB13 := run code jt cutsBSo (sB1 3).i (sB1 3).S
 
@@ -76,7 +79,7 @@ theorem SB13_ok : edgeOk2 [(144, .ptr 50 0)] (sB1 3) (sC1c 3) 50 wSB13.S0 [(0, 0
     limG [(144, 544)] [(0, 0, 2064), (50, 0, 544)] labsB.length = true ∧
         (({ (rBQ 3) with fs := [] } : GRecs).recs.all fun q => untouched wSB13.S0 0 q.1 q.2) = true ∧
     Std0 (sB1 3) = true ∧ Std0 (sC1c 3) = true ∧ LabsOk (sB1 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSC13 := run code jt cutsBSo (sC1c 3).i (sC1c 3).S
 
@@ -87,7 +90,7 @@ theorem SC13_ok : wSC13.S0.reg .rsp = some (.ptr 0 0) ∧ wSC13.S0.reg .rdi = so
     limG [] [(0, 0, 2064)] labsB.length = true ∧
         (({ (rBQ 3) with fs := [] } : GRecs).recs.all fun q => untouched wSC13.S0 0 q.1 q.2) = true ∧
     Std0 (sC1c 3) = true ∧ Std0 (sK1 3) = true ∧ BornG (sC1c 3) = true ∧ LabsOk (sC1c 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSK13 := run code jt cutsBSo (sK1 3).i (sK1 3).S
 
@@ -96,7 +99,7 @@ theorem SK13_ok : edgeOk2 [] (sK1 3) (sY1 3) (sK1 3).rs.length wSK13.S1 [] = tru
     BornG (sK1 3) = true ∧ (sK1 3).rs.length ∈ (sY1 3).born ∧
     (∀ q ∈ (sK1 3).rs, 0 < q.2 ∨ q = (22, 0)) ∧ (∀ q ∈ (sK1 3).dirty, q ∈ (sY1 3).dirty) ∧
     LabsOk (sK1 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSY13 := run code jt cutsBSo (sY1 3).i (sY1 3).S
 
@@ -107,7 +110,7 @@ theorem SY13_ok : wSY13.S0.reg .rsp = some (.ptr 0 0) ∧ wSY13.S0.reg .rdi = so
     limG [(48, 16)] [(0, 0, 2064), (50, 0, 16)] labsB.length = true ∧
         (({ (rBQ 3) with fs := [] } : GRecs).recs.all fun q => untouched wSY13.S0 0 q.1 q.2) = true ∧
     Std0 (sY1 3) = true ∧ Std0 (sL1 3) = true ∧ BornG (sY1 3) = true ∧ LabsOk (sY1 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSL13 := run code jt cutsBSo (sL1 3).i (sL1 3).S
 
@@ -116,7 +119,7 @@ theorem SL13_ok : edgeOk2 [] (sL1 3) (sZ1 3) (sL1 3).rs.length wSL13.S1 [] = tru
     BornG (sL1 3) = true ∧ (sL1 3).rs.length ∈ (sZ1 3).born ∧
     (∀ q ∈ (sL1 3).rs, 0 < q.2 ∨ q = (22, 0)) ∧ (∀ q ∈ (sL1 3).dirty, q ∈ (sZ1 3).dirty) ∧
     LabsOk (sL1 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSZ13 := run code jt cutsBSo (sZ1 3).i (sZ1 3).S
 
@@ -127,7 +130,7 @@ theorem SZ13_ok : wSZ13.S0.reg .rsp = some (.ptr 0 0) ∧ wSZ13.S0.reg .rdi = so
     limG [(48, 16), (49, 544)] [(0, 0, 2064), (51, 0, 544)] labsB.length = true ∧
         (({ (rBQ 3) with fs := [] } : GRecs).recs.all fun q => untouched wSZ13.S0 0 q.1 q.2) = true ∧
     Std0 (sZ1 3) = true ∧ Std0 (sF1 3) = true ∧ BornG (sZ1 3) = true ∧ LabsOk (sZ1 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSF13 := run code jt cutsBSo (sF1 3).i (sF1 3).S
 
@@ -139,7 +142,7 @@ theorem SF13_ok : edgeOk2 [] (sF1 3) (sR1 3) 50 wSF13.S0 [(0, 0, 2064)] = true �
     (formW 88 51 ++ (leafW 51 50 2).take 7 ++ keyW 50 [.lit 81, .lit 99]).all (hasWord (sF1 3) wSF13.S0) = true ∧
     hasLen (sF1 3) wSF13.S0 51 = true ∧
     Std0 (sF1 3) = true ∧ Std0 (sR1 3) = true ∧ LabsOk (sF1 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSR13 := run code jt cutsBSo (sR1 3).i (sR1 3).S
 
@@ -151,7 +154,7 @@ theorem SR13_ok : wSR13.S0.reg .rsp = some (.ptr 0 0) ∧ wSR13.S0.reg .rdi = so
         (({ (rBQ 3) with fs := [] } : GRecs).recs.all fun q => untouched wSR13.S0 0 q.1 q.2) = true ∧
     ((([(88, prod 81 99 0)] : List (Nat × FormRs)).map Prod.fst).all fun o => movedOk2 (sR1 3) wSR13.S0 o o) = true ∧
     Std0 (sR1 3) = true ∧ Std0 (sM2 3) = true ∧ BornG (sR1 3) = true ∧ LabsOk (sR1 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSM23 := run code jt cutsBSo (sM2 3).i (sM2 3).S
 
@@ -160,7 +163,7 @@ theorem SM23_ok : edgeOk2 [] (sM2 3) (sB2 3) (sM2 3).rs.length wSM23.S1 [] = tru
     BornG (sM2 3) = true ∧ (sM2 3).rs.length ∈ (sB2 3).born ∧
     (∀ q ∈ (sM2 3).rs, 0 < q.2 ∨ q = (22, 0)) ∧ (∀ q ∈ (sM2 3).dirty, q ∈ (sB2 3).dirty) ∧
     LabsOk (sM2 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSB23 := run code jt cutsBSo (sB2 3).i (sB2 3).S
 
@@ -172,7 +175,7 @@ theorem SB23_ok : edgeOk2 [] (sB2 3) (sR2 3) 50 wSB23.S0 [(0, 0, 2064), (50, 0, 
     ((([(88, prod 81 99 0)] : List (Nat × FormRs)).map Prod.fst).all fun o => movedOk2 (sB2 3) wSB23.S0 o o) = true ∧
     (formWr 0 112 50 ++ constW 50).all (hasWord (sB2 3) wSB23.S0) = true ∧ wroteLen wSB23.S0 50 = true ∧
     Std0 (sB2 3) = true ∧ Std0 (sR2 3) = true ∧ LabsOk (sB2 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSR23 := run code jt cutsBSo (sR2 3).i (sR2 3).S
 
@@ -184,7 +187,7 @@ theorem SR23_ok : edgeOk2 [] (sR2 3) (sP 3) 50 wSR23.S0 [(0, 0, 2064)] = true �
     ((([(88, prod 81 99 0), (112, constant 0)] : List (Nat × FormRs)).map Prod.fst).all fun o => movedOk2
         (sR2 3) wSR23.S0 o ((fun o => if o = 88 then 872 else 1144) o)) = true ∧
     Std0 (sR2 3) = true ∧ Std0 (sP 3) = true ∧ LabsOk (sR2 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSP3 := run code jt cutsBSo (sP 3).i (sP 3).S
 
@@ -198,7 +201,7 @@ theorem SP3_ok : wSP3.S0.reg .rsp = some (.ptr 0 0) ∧ wSP3.S0.reg .rdi = some 
               GRecs).recs.all fun q => untouched wSP3.S0 0 q.1 q.2) = true ∧
     Std0 (sP 3) = true ∧ DirtyG (sP 3) = true ∧ LimG (sP 3) [(0, 0, 2064)] = true ∧
     BornG (sP 3) = true ∧ LabsOk (sP 3) = true ∧ Std0 (sPd 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSPd3 := run code jt cutsBSo (sPd 3).i (sPd 3).S
 
@@ -211,7 +214,7 @@ theorem SPd3_ok : wSPd3.S0.reg .rsp = some (.ptr 0 0) ∧ wSPd3.S0.reg .rdi = so
     ((([(872, prod 81 99 0), (1144, constant 0), (1936, prod 1 14 1)] :
         List (Nat × FormRs)).map Prod.fst).all fun o => movedOk2 (sPd 3) wSPd3.S0 o o) = true ∧
     Std0 (sPd 3) = true ∧ Std0 (sM3 3) = true ∧ BornG (sPd 3) = true ∧ LabsOk (sPd 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSM33 := run code jt cutsBSo (sM3 3).i (sM3 3).S
 
@@ -220,7 +223,7 @@ theorem SM33_ok : edgeOk2 [] (sM3 3) (sB3 3) (sM3 3).rs.length wSM33.S1 [] = tru
     BornG (sM3 3) = true ∧ (sM3 3).rs.length ∈ (sB3 3).born ∧
     (∀ q ∈ (sM3 3).rs, 0 < q.2 ∨ q = (22, 0)) ∧ (∀ q ∈ (sM3 3).dirty, q ∈ (sB3 3).dirty) ∧
     LabsOk (sM3 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSB33 := run code jt cutsBSo (sB3 3).i (sB3 3).S
 
@@ -234,7 +237,7 @@ theorem SB33_ok : edgeOk2 [] (sB3 3) (sK3 3) 50 wSB33.S0 [(0, 0, 2064), (50, 0, 
             ((fun o => if o = 872 then 88 else if o = 1144 then 112 else o) o)) = true ∧
     (formWr 0 136 50 ++ constW 50).all (hasWord (sB3 3) wSB33.S0) = true ∧ wroteLen wSB33.S0 50 = true ∧
     Std0 (sB3 3) = true ∧ Std0 (sK3 3) = true ∧ LabsOk (sB3 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSK33 := run code jt cutsBSo (sK3 3).i (sK3 3).S
 
@@ -251,7 +254,7 @@ theorem SK33_ok : wSK33.S0.reg .rsp = some (.ptr 0 0) ∧ wSK33.S0.reg .rdi = so
         GRecs).recs.all fun q => untouched wSK33.S0 0 q.1 q.2) = true ∧
     Std0 (sK3 3) = true ∧ DirtyG (sK3 3) = true ∧ LimG (sK3 3) [(0, 0, 2064)] = true ∧
     BornG (sK3 3) = true ∧ LabsOk (sK3 3) = true ∧ Std0 (sDr 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSD3 := run code jt cutsBSo (sDr 3).i (sDr 3).S
 
@@ -263,7 +266,7 @@ theorem SD3_ok : wSD3.S0.reg .rsp = some (.ptr 0 0) ∧ wSD3.S0.reg .rdi = some 
         [] } with fs := memVals 88 #v[prod 81 99 0, constant 0, constant 0] } :
             GRecs).recs.all fun q => untouched wSD3.S0 0 q.1 q.2) = true ∧
     Std0 (sDr 3) = true ∧ BornG (sDr 3) = true ∧ LabsOk (sDr 3) = true ∧ Std0 (sX 3) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wSX3 := run code jt cutsBSo (sX 3).i (sX 3).S
 
@@ -274,7 +277,7 @@ theorem SX3_ok : wSX3.S0.reg .rsp = some (.ptr 0 0) ∧ wSX3.S0.reg .rdi = some 
     limG [] [(0, 0, 2064)] labsB.length = true ∧
         (({ (rBK 0) with fs := [] } : GRecs).recs.all fun q => untouched wSX3.S0 0 q.1 q.2) = true ∧
     Std0 (sX 3) = true ∧ Std0 vM = true ∧ BornG (sX 3) = true ∧ LabsOk (sX 3) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem flSlot3_succ : (flSlot 3).memory (prod 1 14 1) 122 #v[prod 81 99 0, constant 0, constant 0] = flSlot 4 := by
   rw [flSlot_succ]

@@ -3,6 +3,10 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.OKit2
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.KCuts
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.KCuts
+import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.Limb
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.OKit
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.OKit2
 
 /-!
 # `tables`' phase B: output cell 4
@@ -36,7 +40,7 @@ theorem KH4_ok : Std0 (kH 4) = true ∧ Std0 (kL1 4) = true ∧ DirtyG (kH 4) = 
     laneOk wKH4.S0 .rcx .r8 (((keccakCellLanesRs true).getD 4 (none, none)).1.map fun w => keccakOutRs + w) = true ∧
     wKH4.S0.reg .r9 = some (.lit (keccakInwRs + keccakFlagOutOddRs)) ∧ hasWord (kH 4) wKH4.S0 ⟨0, 8, 8, .lit 0⟩ = true ∧
     (({ (rBK 4) with fs := [] } : GRecs).recs.all fun q => untouched wKH4.S0 0 q.1 q.2) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKL14 := run code jt cutsBOut (kL1 4).i (kL1 4).S
 
@@ -51,7 +55,7 @@ theorem KL14_ok : Std0 (kL1 4) = true ∧ Std0 (kL2 4) = true ∧ DirtyG (kL1 4)
     wKL14.S0.reg .r9 = some (.lit (keccakInwRs + keccakFlagOutOddRs)) ∧ hasWord (kL1 4) wKL14.S0
         ⟨0, 8, 8, .lit 0⟩ = true ∧
     (({ (rBK 4) with fs := [(848, outLoRs 4)] } : GRecs).recs.all fun q => untouched wKL14.S0 0 q.1 q.2) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKL24 := run code jt cutsBOut (kL2 4).i (kL2 4).S
 
@@ -65,7 +69,7 @@ theorem KL24_ok : Std0 (kL2 4) = true ∧ Std0 (kP 4) = true ∧ DirtyG (kL2 4) 
     wKL24.S0.reg .rcx = some (.lit 4) ∧
         (({ (rBK 4) with fs := [(848, outLoRs 4), (824, outHiRs 4)] } :
             GRecs).recs.all fun q => untouched wKL24.S0 0 q.1 q.2) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKP4 := run code jt cutsBOut (kP 4).i (kP 4).S
 
@@ -82,7 +86,7 @@ theorem KP4_ok : Std0 (kP 4) = true ∧ Std0 (kQ1 4) = true ∧ DirtyG (kP 4) = 
     (((((848, 0) :: [(824, outHiRs 4), (24, prod 1 12 4)].map fun q => (q.1, 0)) :
         List (Nat × Nat)).map Prod.fst).all fun o' =>
       movedOk2 (kP 4) wKP4.S0 o' (if o' = 848 then 88 else o')) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKQ14 := run code jt cutsBOut (kQ1 4).i (kQ1 4).S
 
@@ -99,7 +103,7 @@ theorem KQ14_ok : Std0 (kQ1 4) = true ∧ Std0 (kQ2 4) = true ∧ DirtyG (kQ1 4)
     (((((824, 0) :: [(24, prod 1 12 4), (56, keccakPlacedRs placeB (outLoRs 4) 8)].map fun q => (q.1, 0)) :
         List (Nat × Nat)).map Prod.fst).all fun o' =>
       movedOk2 (kQ1 4) wKQ14.S0 o' (if o' = 824 then 88 else o')) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKQ24 := run code jt cutsBOut (kQ2 4).i (kQ2 4).S
 
@@ -112,7 +116,7 @@ theorem KQ24_ok : edgeOk2 [] (kQ2 4) (kV 4) 51 wKQ24.S0 [(0, 0, 2064)] = true �
         List (Nat × FormRs)).map Prod.fst).all fun o => movedOk2 (kQ2 4) wKQ24.S0 o
             ((fun o => if o = 56 then 280 else o) o)) = true ∧
     Std0 (kQ2 4) = true ∧ Std0 (kV 4) = true ∧ LabsOk (kQ2 4) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKV4 := run code jt cutsBOut (kV 4).i (kV 4).S
 
@@ -125,7 +129,7 @@ theorem KV4_ok : wKV4.S0.reg .rsp = some (.ptr 0 0) ∧ wKV4.S0.reg .rdi = some 
     ((([(24, prod 1 12 4), (280, keccakPlacedRs placeB (outLoRs 4) 8), (1032, keccakPlacedRs placeB (outHiRs 4) 9)] :
         List (Nat × FormRs)).map Prod.fst).all fun o => movedOk2 (kV 4) wKV4.S0 o o) = true ∧
     Std0 (kV 4) = true ∧ Std0 (kM 4) = true ∧ BornG (kV 4) = true ∧ LabsOk (kV 4) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKM4 := run code jt cutsBOut (kM 4).i (kM 4).S
 
@@ -134,7 +138,7 @@ theorem KM4_ok : edgeOk2 [] (kM 4) (kB 4) (kM 4).rs.length wKM4.S1 [] = true ∧
     BornG (kM 4) = true ∧ (kM 4).rs.length ∈ (kB 4).born ∧
     (∀ q ∈ (kM 4).rs, 0 < q.2 ∨ q = (22, 0)) ∧ (∀ q ∈ (kM 4).dirty, q ∈ (kB 4).dirty) ∧
     LabsOk (kM 4) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKB4 := run code jt cutsBOut (kB 4).i (kB 4).S
 
@@ -148,7 +152,7 @@ theorem KB4_ok : edgeOk2 [] (kB 4) (kK 4) 51 wKB4.S0 [(0, 0, 2064), (51, 0, 544)
             ((fun o => if o = 280 then 88 else if o = 1032 then 112 else o) o)) = true ∧
     (formWr 0 136 51 ++ constW 51).all (hasWord (kB 4) wKB4.S0) = true ∧ wroteLen wKB4.S0 51 = true ∧
     Std0 (kB 4) = true ∧ Std0 (kK 4) = true ∧ LabsOk (kB 4) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKK4 := run code jt cutsBOut (kK 4).i (kK 4).S
 
@@ -168,7 +172,7 @@ theorem KK4_ok : Std0 (kK 4) = true ∧ Std0 (kD 4) = true ∧ DirtyG (kK 4) = t
     (natsW 0 56 [82]).all (hasWord (kK 4) wKK4.S0) = true ∧
     wKK4.S0.reg .rcx = some (.ptr 0 24) ∧ wKK4.S0.reg .r9 = some (.ptr 0 88) ∧
     wKK4.S0.reg .r8 = some (.lit 127) := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKD4 := run code jt cutsBOut (kD 4).i (kD 4).S
 
@@ -185,7 +189,7 @@ theorem KD4_ok : Std0 (kD 4) = true ∧ Std0 (kX 4) = true ∧ BornG (kD 4) = tr
         fs := [] } with
         fs := memVals 88 #v[keccakPlacedRs placeB (outLoRs 4) 8, keccakPlacedRs placeB
                 (outHiRs 4) 9, constant 0] } : GRecs).recs.all fun q => untouched wKD4.S0 0 q.1 q.2) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wKX4 := run code jt cutsBOut (kX 4).i (kX 4).S
 
@@ -195,7 +199,7 @@ theorem KX4_ok : edgeOk2 [] (kX 4) (kH 5) 51 wKX4.S0 [(0, 0, 2064)] = true ∧
     limG kBl [(0, 0, 2064)] labsB.length = true ∧
     (({ (rBK 5) with fs := [] } : GRecs).recs.all fun q => untouched wKX4.S0 0 q.1 q.2) = true ∧
     Std0 (kX 4) = true ∧ Std0 (kH 5) = true ∧ LabsOk (kX 4) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem flOut4_succ : (flOut 4).memoryIfAny [82]
     (prod 1 12 4) 127 #v[keccakPlacedRs placeB (outLoRs 4) 8, keccakPlacedRs placeB (outHiRs 4) 9,

@@ -6,6 +6,8 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.VFold.Local
 
 /-!
 # `vertical::fold`'s task: the stores at `ms` and their edges
@@ -44,11 +46,11 @@ end
 
 public section
 
-theorem ms_x0 : edgeOk2 σNx ms x0 11 wMs.S0 dirtyO = true := by decide +kernel
+theorem ms_x0 : edgeOk2 σNx ms x0 11 wMs.S0 dirtyO = true := by heavy_decide
 
-theorem ms_h : edgeOk2 σNx ms h 15 wMs.S0 dirtyO = true := by decide +kernel
+theorem ms_h : edgeOk2 σNx ms h 15 wMs.S0 dirtyO = true := by heavy_decide
 
-theorem msStores : outStores wMs.S0 = true := by decide +kernel
+theorem msStores : outStores wMs.S0 = true := by heavy_decide
 
 end
 

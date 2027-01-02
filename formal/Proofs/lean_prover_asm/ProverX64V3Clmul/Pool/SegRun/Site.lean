@@ -6,6 +6,10 @@ public meta import ProverX64V3Clmul.Pool.FinishCall.FixWalks
 public meta import ProverX64V3Clmul.Trace.Common
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
+public meta import ProverAsm.Runtime.QuietKit
+public meta import ProverX64V3Clmul.Pool.FinishCall.PassPool
+public meta import ProverX64V3Clmul.Pool.FinishCall.Window
 
 /-!
 # The segments' dispatch in `segments::run`: its code (x86-64)
@@ -74,14 +78,14 @@ theorem sH_eq : run code jt cuts 2006 headS = some
 
 theorem sH_S : sH.S2.reg .rsp = some (.ptr 0 8) ∧ sH.S2.mem = [⟨2, 0, 1, .lit 1⟩] ∧ sH.S2.reg .rbx = some (.reg .rbx) ∧
     writesIn [2] sH.S2 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem sC_eq : run code jt cuts 2128 clearS = some [⟨[], sC.S0, .at 2131⟩] := by
   rw [sC]
 
 theorem sC_S : sC.S0.reg .rsp = some (.ptr 0 8) ∧ sC.S0.mem = [⟨1, 0, 1, .lit 0⟩] ∧ sC.S0.reg .rbx = some (.reg .rbx) ∧
     writesIn [1] sC.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The segments' lock.** -/
 def segLock : LockCode where
@@ -126,7 +130,7 @@ def segWin : Window where
   regs := by decide +kernel
   wait := by decide +kernel
   waitOut := by decide +kernel
-  last := by decide +kernel
+  last := by heavy_decide
 
 /-- **The segments' release**, to `2128`. -/
 def segUnlock : UnlockCode where

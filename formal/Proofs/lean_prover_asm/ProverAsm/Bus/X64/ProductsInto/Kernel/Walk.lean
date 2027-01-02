@@ -7,6 +7,9 @@ public import Bridge.ProverX64V3Clmul.Code.Bus.ProductsIntoClosure0
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.ProductsInto.Kernel.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.ProductsIntoClosure0
+import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.ProductsInto.Kernel.Norm
+public meta import ProverAsm.Bus.X64.ProductsInto.Kernel.Reduce
 
 /-!
 # `vertical::products_into`'s closure: the walks and their edges
@@ -82,38 +85,38 @@ sym_walk wQ3 := run code (jumpTable code) [] q3.i q3.S
 
 public section
 
-theorem okEQ1 : edgeOk2 (σOf wE.S0 q1) entry q1 7 wE.S0 [(0, 0, 392)] = true := by decide +kernel
-theorem okQ1P1 : edgeOk2 (σOf wQ1.S0 p1) q1 p1 7 wQ1.S0 [(0, 0, 392)] = true := by decide +kernel
-theorem okP1Q2 : edgeOk2 (σOf wP1.S0 q2) p1 q2 7 wP1.S0 [(0, 0, 392)] = true := by decide +kernel
-theorem okQ2P2 : edgeOk2 (σOf wQ2.S0 p2) q2 p2 7 wQ2.S0 [(0, 0, 392)] = true := by decide +kernel
-theorem okP2Q3 : edgeOk2 (σOf wP2.S0 q3) p2 q3 7 wP2.S0 [(0, 0, 392)] = true := by decide +kernel
+theorem okEQ1 : edgeOk2 (σOf wE.S0 q1) entry q1 7 wE.S0 [(0, 0, 392)] = true := by heavy_decide
+theorem okQ1P1 : edgeOk2 (σOf wQ1.S0 p1) q1 p1 7 wQ1.S0 [(0, 0, 392)] = true := by heavy_decide
+theorem okP1Q2 : edgeOk2 (σOf wP1.S0 q2) p1 q2 7 wP1.S0 [(0, 0, 392)] = true := by heavy_decide
+theorem okQ2P2 : edgeOk2 (σOf wQ2.S0 p2) q2 p2 7 wQ2.S0 [(0, 0, 392)] = true := by heavy_decide
+theorem okP2Q3 : edgeOk2 (σOf wP2.S0 q3) p2 q3 7 wP2.S0 [(0, 0, 392)] = true := by heavy_decide
 
-theorem redP1 : redOk (fun g => List.lookup g (σOf wQ1.S0 p1)) (redsSt st1) = true := by decide +kernel
-theorem redP2 : redOk (fun g => List.lookup g (σOf wQ2.S0 p2)) (redsSt st2) = true := by decide +kernel
-theorem redOut : redOk (wordIn wQ3.S0 1) (redsSt st3) = true := by decide +kernel
+theorem redP1 : redOk (fun g => List.lookup g (σOf wQ1.S0 p1)) (redsSt st1) = true := by heavy_decide
+theorem redP2 : redOk (fun g => List.lookup g (σOf wQ2.S0 p2)) (redsSt st2) = true := by heavy_decide
+theorem redOut : redOk (wordIn wQ3.S0 1) (redsSt st3) = true := by heavy_decide
 
 theorem prodQ1 : prodOk (fun g => List.lookup g (σOf wE.S0 q1)) (vecsOf st1) (ld 2) (ld 3) = true := by
-  decide +kernel
+  heavy_decide
 theorem prodQ2 : prodOk (fun g => List.lookup g (σOf wP1.S0 q2)) (vecsOf st2) (ld 4) (ld 5) = true := by
-  decide +kernel
+  heavy_decide
 theorem prodQ3 : prodOk (fun g => List.lookup g (σOf wP2.S0 q3)) (vecsOf st3)
     (fun h i m => .var (abG h m + i)) (fun h i m => .var (cdG h m + i)) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The edges' ghosts are `20` on. -/
-theorem keysE : (σOf wE.S0 q1).all (fun q => decide (20 ≤ q.1)) = true := by decide +kernel
-theorem keysQ1 : (σOf wQ1.S0 p1).all (fun q => decide (20 ≤ q.1)) = true := by decide +kernel
-theorem keysP1 : (σOf wP1.S0 q2).all (fun q => decide (20 ≤ q.1)) = true := by decide +kernel
-theorem keysQ2 : (σOf wQ2.S0 p2).all (fun q => decide (20 ≤ q.1)) = true := by decide +kernel
-theorem keysP2 : (σOf wP2.S0 q3).all (fun q => decide (20 ≤ q.1)) = true := by decide +kernel
+theorem keysE : (σOf wE.S0 q1).all (fun q => decide (20 ≤ q.1)) = true := by heavy_decide
+theorem keysQ1 : (σOf wQ1.S0 p1).all (fun q => decide (20 ≤ q.1)) = true := by heavy_decide
+theorem keysP1 : (σOf wP1.S0 q2).all (fun q => decide (20 ≤ q.1)) = true := by heavy_decide
+theorem keysQ2 : (σOf wQ2.S0 p2).all (fun q => decide (20 ≤ q.1)) = true := by heavy_decide
+theorem keysP2 : (σOf wP2.S0 q3).all (fun q => decide (20 ≤ q.1)) = true := by heavy_decide
 
 /-- `a·b`'s ghosts carried through `q2` and `p2`. -/
 theorem keepP1 : (List.range 24).all (fun j => (σOf wP1.S0 q2).lookup (20 + j) == some (.var (20 + j))) = true := by
-  decide +kernel
+  heavy_decide
 theorem keepQ2 : (List.range 24).all (fun j => (σOf wQ2.S0 p2).lookup (20 + j) == some (.var (20 + j))) = true := by
-  decide +kernel
+  heavy_decide
 
-theorem okQ3 : exitOk 392 q3.toCut wQ3.S0 (.var 16) [(0, 0, 392), (1, 0, 192)] = true := by decide +kernel
+theorem okQ3 : exitOk 392 q3.toCut wQ3.S0 (.var 16) [(0, 0, 392), (1, 0, 192)] = true := by heavy_decide
 
 end
 

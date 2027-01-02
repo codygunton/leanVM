@@ -6,6 +6,11 @@ import ProverAsm.Runtime.LibcWitness.AnyHost
 import ProverAsm.Witness.Place.Entry
 import ProverAsm.Witness.PlaceCells
 import ProverAsm.Heavy
+public meta import ProverAsm.Runtime.X64.Hrk.Calls
+public meta import ProverAsm.Witness.ColdLib
+public meta import ProverAsm.Witness.Place.Rests
+public meta import ProverAsm.Witness.SeqHost
+public meta import ProverAsm.Runtime.LibcWitness.NoReturn
 
 /-!
 # The model host with a `panic_fmt` that is `ud2` (x86-64)
@@ -31,13 +36,13 @@ end
 
 public section
 
-theorem lib3_size : bytes lib3 ≤ 2 ^ 20 := by decide +kernel
+theorem lib3_size : bytes lib3 ≤ 2 ^ 20 := by heavy_decide
 
-private theorem panic_rest : Nat.mod (ownOf panicFmtLabel) M ∉ allRests := by decide +kernel
+private theorem panic_rest : Nat.mod (ownOf panicFmtLabel) M ∉ allRests := by heavy_decide
 
-private theorem panic_lib : labelKey panicFmtLabel ∉ (progLabels lib2).map labelKey := by decide +kernel
+private theorem panic_lib : labelKey panicFmtLabel ∉ (progLabels lib2).map labelKey := by heavy_decide
 
-private theorem panic_data : labelKey panicFmtLabel ∉ callLabels.map labelKey := by decide +kernel
+private theorem panic_data : labelKey panicFmtLabel ∉ callLabels.map labelKey := by heavy_decide
 
 private theorem panic_labels : progLabels panicCode = [panicFmtLabel] := rfl
 

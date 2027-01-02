@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.VMessage.Load.Steps
 public meta import ProverAsm.Bus.X64.Products.VMessage.Load.Walks
+import ProverAsm.Heavy
 
 /-!
 # `vertical::message`'s task: the block current, to the `add_message` block
@@ -48,7 +49,7 @@ sym_walk wKk := run code jt gcuts bk.i bk.S
 public section
 
 theorem eK : edgeOk2 σK bk k0 8 wKk.S1 dirtyB = true ∧ (bk.dirty ++ dirtyB).all (covered σK [] bk k0) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem accFacts_F0 (f : Fact At) (hf : ∀ as m i, f ≠ .lim as m i) : ghostOf F0 f = ghostOf accFacts f := by
   unfold ghostOf F0

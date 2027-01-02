@@ -9,6 +9,9 @@ public import ProverAsm.Witness.ColdLib
 public import ProverAsm.Witness.Place.All
 import ProverAsm.Witness.PlaceOwners
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.Place.Rests
+public meta import ProverAsm.Witness.SeqHost
+public meta import ProverAsm.Runtime.LibcWitness.Pinned.Write
 
 /-!
 # The host of all pinned functions, with the smallest kernel (x86-64)
@@ -79,17 +82,17 @@ end
 
 public section
 
-theorem libS_size : bytes libS ≤ 2 ^ 20 := by decide +kernel
+theorem libS_size : bytes libS ≤ 2 ^ 20 := by heavy_decide
 
 theorem libS_keys : Bits.scanOwn M [] ((progLabels libS).map fun l ↦ Nat.mod (labelKey l) M) 0 = true := by
   decide +kernel
 
 theorem libS_rests : ∀ l ∈ progLabels libS, Nat.mod (ownOf l) M ∈ restLib ∨ Nat.mod (ownOf l) M ∈ newRests := by
-  decide +kernel
+  heavy_decide
 
-theorem new_code : ∀ r ∈ newRests, r ∉ allRests := by decide +kernel
+theorem new_code : ∀ r ∈ newRests, r ∉ allRests := by heavy_decide
 
-theorem new_data : ∀ r ∈ newRests, r ∉ callLabels.map fun l ↦ Nat.mod (ownOf l) M := by decide +kernel
+theorem new_data : ∀ r ∈ newRests, r ∉ callLabels.map fun l ↦ Nat.mod (ownOf l) M := by heavy_decide
 
 theorem off_rests (l : Label) (h : Nat.mod (ownOf l) M ∈ restLib) : ownOf l ∉ codes.flatMap (·.own) :=
   (owners_lib (ks := chunk 0) rests_ok (chunks 0 (by decide))).2.2.1 l h

@@ -4,6 +4,7 @@ public import ProverAsm.Contract.Layout.BuildCallees
 public import ProverAsm.Witness.LayoutBuild
 public meta import ProverAsm.Witness.LayoutBuild
 public meta import ProverAsm.Contract.Layout.BuildCallees
+import ProverAsm.Heavy
 
 /-!
 # The fills' jobs' environments and a built `TABLES` hold
@@ -396,7 +397,7 @@ theorem mem_fillColRegions {kind : TableKind} {a : FillArgs} {r : BitVec 64 × N
 
 /-- The read-only data the fills' claims read is below `0x1000000`. -/
 theorem fillRodata_low : ∀ r ∈ (fillRodata : List (BitVec 64 × Nat)), r.1.toNat + r.2 ≤ 0x1000000 := by
-  decide +kernel
+  heavy_decide
 
 /-- **What `SET`'s fill's claims find of `TABLES` holds of its first environment** (`FillTables`): `TABLES` built, its
 buffers, at `0x1000000` and `0x2000000`, apart from the job's bytes and the window. -/

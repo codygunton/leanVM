@@ -8,6 +8,8 @@ public import Bridge.ProverX64V3Clmul.Code.Whir.BasisTermsClosure02
 public meta import ProverX64V3Clmul.Whir.BasisTerms.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.BasisTermsClosure02
+import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Whir.ChunkWalk.Memset
 
 /-!
 # `Terms::lift`'s blocks: the code between the cuts

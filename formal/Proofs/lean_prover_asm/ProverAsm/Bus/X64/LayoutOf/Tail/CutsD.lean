@@ -6,6 +6,12 @@ public import ProverAsm.Bus.X64.LayoutOf.CountColumns
 public import ProverAsm.Model.Layout.LayoutOf
 public import Elf.X64.Sym.Cfg.DecideFast
 import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.LayoutOf.CountColumns
+public meta import ProverAsm.Bus.X64.LayoutOf.Fn.OffStep
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.Callees
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.CutsC
+public meta import Elf.X64.Sym.Cfg.DecideFast
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.Recut
 
 /-!
 # `layout_of`, directives 442 to 584: the cuts of the loop over the tables
@@ -204,43 +210,43 @@ def σp : List (Nat × Sym) := [(100, .load 9 0 8), (101, .load 9 8 8), (102, .l
 def l1 : List (Nat × Nat × Nat) := [(0, 0, 912), (9, 0, 40)]
 
 theorem kA : ∀ t < 6, kN 9 [] [] [(0, 136, 43), (0, 144, 44), (0, 152, 45)] (p442 t) (c481 t) (leafS (rA t) 2) limF
-    [(0, 136, 160), (0, 248, 312)] = true := by decide +kernel
+    [(0, 136, 160), (0, 248, 312)] = true := by heavy_decide
 theorem kB : ∀ t < 6, kN 9 [] [] [(0, 160, 46), (0, 168, 47), (0, 176, 48)] (c481 t) (c500 t) (leafS (rB t) 0) limF
-    [(0, 160, 184), (0, 248, 312)] = true := by decide +kernel
+    [(0, 160, 184), (0, 248, 312)] = true := by heavy_decide
 theorem kC : ∀ t < 6, eN 9 [(94, .ptr 9 48), (110, .bin .add .W64 (.label (vtT t)) (.lit 32))] (c500 t) (c503 t)
     (leafS (rC t) 0) limF = true := by decide +kernel
 theorem kD : ∀ t < 6, kN 10 [] [(.rax, 111), (.rdx, 112)] [] (v503 t) (v504 t) (leafS (rD t) 0) limF [] = true := by
-  decide +kernel
+  heavy_decide
 theorem kE0 : ∀ t < 6, kN 9 [] [] [(0, 336, 49), (0, 344, 50)] (s504 t) (s567 t) (leafS (rE t) 0) limF
-    [(0, 336, 352)] = true := by decide +kernel
-theorem kE1 : ∀ t < 6, eN 9 [] (s504 t) (s515 t) (leafS (rE t) 1) limF = true := by decide +kernel
-theorem kF : ∀ t < 6, eN 9 [] (s567 t) (s515 t) (leafS (rF t) 0) limF = true := by decide +kernel
-theorem kI : ∀ t < 6, eN 9 [] (s527 t) (s529 t) (leafS (rI t) 1) limF = true := by decide +kernel
+    [(0, 336, 352)] = true := by heavy_decide
+theorem kE1 : ∀ t < 6, eN 9 [] (s504 t) (s515 t) (leafS (rE t) 1) limF = true := by heavy_decide
+theorem kF : ∀ t < 6, eN 9 [] (s567 t) (s515 t) (leafS (rF t) 0) limF = true := by heavy_decide
+theorem kI : ∀ t < 6, eN 9 [] (s527 t) (s529 t) (leafS (rI t) 1) limF = true := by heavy_decide
 theorem kJ : ∀ t < 6, eN 9 [(114, .ptr 9 0)] (s529 t) (s534 t) (leafS (rJ t) 0) [(0, 0, 912), (9, 0,
-    32)] = true := by decide +kernel
+    32)] = true := by heavy_decide
 theorem kK : ∀ t < 6, kN 9 [(116, .load 2 (8 * t) 8)] [] [(0, 248, 117), (0, 256, 118), (0, 264, 119)] (s534 t)
-    (s544 t) (leafS (rK t) 0) limF [(0, 248, 272)] = true := by decide +kernel
-theorem kLo : ∀ t < 6, eN 9 [] (s544 t) (o544 t) (s544 t).S [] = true := by decide +kernel
+    (s544 t) (leafS (rK t) 0) limF [(0, 248, 272)] = true := by heavy_decide
+theorem kLo : ∀ t < 6, eN 9 [] (s544 t) (o544 t) (s544 t).S [] = true := by heavy_decide
 def σL : List (Nat × Sym) := [(108, .bin .add .W64 (.var 108) (.lit 1)), (113, .ptr 9 40)]
-theorem kL0 : ∀ t < 6, eN 9 σL (o544 t) (s522 t) (leafS (rL t) 0) l1 = true := by decide +kernel
+theorem kL0 : ∀ t < 6, eN 9 σL (o544 t) (s522 t) (leafS (rL t) 0) l1 = true := by heavy_decide
 theorem kAo : ∀ t < 6, eN 9 [] (mkT csD bdA 442 481 [] (c442 t).regs.tail [] (wsI ++ [sp 608 (.var 50),
     sp 416 (.lit (16 * t)), ⟨8, 8 * t, 8, .lit (baseT t)⟩])) (o442 t) (mkT csD bdA 442 481 [] (c442 t).regs.tail []
     (wsI ++ [sp 608 (.var 50), sp 416 (.lit (16 * t)), ⟨8, 8 * t, 8, .lit (baseT t)⟩])).S [] = true := by
   decide +kernel
 theorem kAp : ∀ t < 6, eN 9 σp (o442 t) (o442 t) (o442 t).S [] = true := by decide +kernel
-theorem kM : kN 9 [] [] [] s573 c580 (leafS rM 0) limF [] = true := by decide +kernel
-theorem kNf : kN 9 [] [] [] c580 c584 (leafS rN 0) limF [] = true := by decide +kernel
+theorem kM : kN 9 [] [] [] s573 c580 (leafS rM 0) limF [] = true := by heavy_decide
+theorem kNf : kN 9 [] [] [] c580 c584 (leafS rN 0) limF [] = true := by heavy_decide
 
 /-- The place of the next block of `count`. -/
 def σG : List (Nat × Sym) := [(108, .lit 0), (113, .bin .add .W64 (.var 50) (.bin .mul .W64 (.bin .add .W64 (.var 51)
   (.bin .mul .W64 (.var 51) (.lit 4))) (.lit 8)))]
-theorem kG : ∀ t < 6, eN 9 σG (s515 t) (s522 t) (leafS (rG t) 0) limF = true := by decide +kernel
+theorem kG : ∀ t < 6, eN 9 σG (s515 t) (s522 t) (leafS (rG t) 0) limF = true := by heavy_decide
 def σH : List (Nat × Sym) := [(115, .loadx 8 0 (.bin .mul .W64 (.var 108) (.lit 8)) 8)]
-theorem kH : ∀ t < 6, kN 9 σH [(.rax, 114)] [] (b522 t) (s527 t) (leafS (rH t) 0) limF [] = true := by decide +kernel
+theorem kH : ∀ t < 6, kN 9 σH [(.rax, 114)] [] (b522 t) (s527 t) (leafS (rH t) 0) limF [] = true := by heavy_decide
 def σN : List (Nat × Sym) := [(51, .bin .add .W64 (.bin .add .W64 (.var 108) (.lit 1)) (.var 51))]
 theorem kL1 : ∀ t < 5, eN 9 (σN ++ [(108, .lit 0)]) (o544 t) (s442 (t + 1)) (leafS (rL t) 1) l1 = true := by
-  decide +kernel
-theorem kL5 : eN 9 (σN ++ [(108, .lit 0)]) (o544 5) s573 (leafS (rL 5) 1) l1 = true := by decide +kernel
+  heavy_decide
+theorem kL5 : eN 9 (σN ++ [(108, .lit 0)]) (o544 5) s573 (leafS (rL 5) 1) l1 = true := by heavy_decide
 
 /-! ## The leaves -/
 
@@ -257,42 +263,42 @@ def cNul : SBool := .cmp .eq .W64 (.bin .and .W64 (.var 114) (.var 114)) (.lit 0
 def cMore (t : Nat) : SBool := .not (.cmp .eq .W64 (.lit (nT t)) (.bin .add .W64 (.var 108) (.lit 1)))
 
 theorem shA : ∀ t < 6, shape (rA t) [([(cEnd, true)], .at 571), ([(cNil, true), (cEnd, false)], .at 573),
-    ([(cNil, false), (cEnd, false)], .call extLabel 481)] = true := by decide +kernel
-theorem shB : ∀ t < 6, shape (rB t) [([], .call extLabel 500)] = true := by decide +kernel
-theorem shC : ∀ t < 6, shape (rC t) [([], .at 503)] = true := by decide +kernel
-theorem shD : ∀ t < 6, shape (rD t) [([], .call (ccT t).1 504)] = true := by decide +kernel
+    ([(cNil, false), (cEnd, false)], .call extLabel 481)] = true := by heavy_decide
+theorem shB : ∀ t < 6, shape (rB t) [([], .call extLabel 500)] = true := by heavy_decide
+theorem shC : ∀ t < 6, shape (rC t) [([], .at 503)] = true := by heavy_decide
+theorem shD : ∀ t < 6, shape (rD t) [([], .call (ccT t).1 504)] = true := by heavy_decide
 theorem shE : ∀ t < 6, shape (rE t) [([(cRoom t, true)], .call resLabelD 567), ([(cRoom t, false)],
     .at 515)] = true := by
-  decide +kernel
-theorem shF : ∀ t < 6, shape (rF t) [([], .at 515)] = true := by decide +kernel
-theorem shG : ∀ t < 6, shape (rG t) [([], .at 522)] = true := by decide +kernel
-theorem shH : ∀ t < 6, shape (rH t) [([], .call "malloc" 527)] = true := by decide +kernel
+  heavy_decide
+theorem shF : ∀ t < 6, shape (rF t) [([], .at 515)] = true := by heavy_decide
+theorem shG : ∀ t < 6, shape (rG t) [([], .at 522)] = true := by heavy_decide
+theorem shH : ∀ t < 6, shape (rH t) [([], .call "malloc" 527)] = true := by heavy_decide
 theorem shI : ∀ t < 6, shape (rI t) [([(cNul, true)], .call ProverAsm.Runtime.handleAllocErrorLabel 1712),
-    ([(cNul, false)], .at 529)] = true := by decide +kernel
-theorem shJ : ∀ t < 6, shape (rJ t) [([], .at 534)] = true := by decide +kernel
+    ([(cNul, false)], .at 529)] = true := by heavy_decide
+theorem shJ : ∀ t < 6, shape (rJ t) [([], .at 534)] = true := by heavy_decide
 theorem shK : ∀ t < 6, shape (rK t) [([],
-    .call ProverAsm.Bus.X64.LayoutOf.Fn.Off.offLabel 544)] = true := by decide +kernel
+    .call ProverAsm.Bus.X64.LayoutOf.Fn.Off.offLabel 544)] = true := by heavy_decide
 theorem shL : ∀ t < 5, shape (rL t) [([(cMore t, true)], .at 522), ([(cMore t, false)], .at 442)] = true := by
-  decide +kernel
-theorem shL5 : shape (rL 5) [([(cMore 5, true)], .at 522), ([(cMore 5, false)], .at 573)] = true := by decide +kernel
-theorem shM : shape rM [([], .call dropPairsLabel 580)] = true := by decide +kernel
-theorem shN : shape rN [([], .call "free" 584)] = true := by decide +kernel
+  heavy_decide
+theorem shL5 : shape (rL 5) [([(cMore 5, true)], .at 522), ([(cMore 5, false)], .at 573)] = true := by heavy_decide
+theorem shM : shape rM [([], .call dropPairsLabel 580)] = true := by heavy_decide
+theorem shN : shape rN [([], .call "free" 584)] = true := by heavy_decide
 
 /-! ## The arguments -/
 
 /-- These registers have these values. -/
 def regsAre (S : SState) (l : List (Reg64 × Sym)) : Bool := l.all fun q ↦ decide (S.reg q.1 = some q.2)
 
-theorem gA : ∀ t < 6, regsAre (leafS (rA t) 2) [(.rdi, .ptr 0 136), (.rsi, .ptr 0 248)] = true := by decide +kernel
-theorem gB : ∀ t < 6, regsAre (leafS (rB t) 0) [(.rdi, .ptr 0 160), (.rsi, .ptr 0 248)] = true := by decide +kernel
+theorem gA : ∀ t < 6, regsAre (leafS (rA t) 2) [(.rdi, .ptr 0 136), (.rsi, .ptr 0 248)] = true := by heavy_decide
+theorem gB : ∀ t < 6, regsAre (leafS (rB t) 0) [(.rdi, .ptr 0 160), (.rsi, .ptr 0 248)] = true := by heavy_decide
 theorem gE : ∀ t < 6, regsAre (leafS (rE t) 0) [(.rdi, .ptr 0 336), (.rsi, .var 51), (.rdx, .lit (nT t)),
-    (.rcx, .lit 8), (.r8, .lit 40)] = true := by decide +kernel
-theorem gH : ∀ t < 6, regsAre (leafS (rH t) 0) [(.rdi, .lit 32)] = true := by decide +kernel
+    (.rcx, .lit 8), (.r8, .lit 40)] = true := by heavy_decide
+theorem gH : ∀ t < 6, regsAre (leafS (rH t) 0) [(.rdi, .lit 32)] = true := by heavy_decide
 theorem gK : ∀ t < 6, regsAre (leafS (rK t) 0) [(.rdi, .ptr 0 248), (.rsi, .lit (baseT t)), (.rdx, .ptr 0 592)] =
-    true := by decide +kernel
+    true := by heavy_decide
 theorem gM : regsAre (leafS rM 0) [(.rsi, .bin .mul .W64 (.lit 12297829382473034411)
-    (.bin .shr .W64 (.bin .sub .W64 (.var 95) (.var 94)) (.lit 4)))] = true := by decide +kernel
-theorem gN : regsAre (leafS rN 0) [(.rdi, .var 93)] = true := by decide +kernel
+    (.bin .shr .W64 (.bin .sub .W64 (.var 95) (.var 94)) (.lit 4)))] = true := by heavy_decide
+theorem gN : regsAre (leafS rN 0) [(.rdi, .var 93)] = true := by heavy_decide
 
 end
 

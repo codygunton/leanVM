@@ -851,7 +851,7 @@ theorem vt_word' (tb : Tbl) : WordAt dF (tb.vt + BitVec.ofNat 64 vtableCall) 8 (
   exact slot_word (vt_quiet' tb).2
 
 omit [End] in
-theorem tlsld_mem : inTaskTlsld ∈ proveImageAll.tls := by decide +kernel
+theorem tlsld_mem : inTaskTlsld ∈ proveImageAll.tls := by heavy_decide
 
 theorem xtls_word : WordAt dF (addrOf inTaskTlsld + 8#64) 8 0 := by
   have h := (TwoState.index_at factsS (dataF itT) tlsld_mem).2.2

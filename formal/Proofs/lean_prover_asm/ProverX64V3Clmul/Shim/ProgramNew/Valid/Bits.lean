@@ -2,6 +2,11 @@ module
 
 public import Elf.X64.Sym.Lemmas
 public import ProverX64V3Clmul.Shim.ProgramNew.Valid.Model
+import ProverAsm.Heavy
+public meta import Mathlib.Algebra.Group.Nat.Defs
+public meta import Elf.X64.Sym.Lemmas
+public meta import Elf.X64.Sym.Types
+public meta import ProverX64V3Clmul.Shim.ProgramNew.Valid.Model
 
 /-!
 # `Program::new`'s check: the tests the machine code makes, on words
@@ -155,7 +160,7 @@ theorem ctzBig_table :
 theorem ctz_table :
     (List.range 64).all (fun k ↦ UnOp.apply .ctz .W64 (BitVec.ofNat 64 (2 ^ k)) == BitVec.ofNat 64 k)
       = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The opcode's index**, the word `2^k`. -/
 theorem ctz_pow {v : BitVec 64} {k : Nat} (h : v.toNat = 2 ^ k) :

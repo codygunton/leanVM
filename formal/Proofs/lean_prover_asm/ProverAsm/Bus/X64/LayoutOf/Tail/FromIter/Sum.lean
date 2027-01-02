@@ -6,6 +6,9 @@ import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafCoordFromIter
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Kit
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Store
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Rules
 
 /-!
 # A form becomes a coordinate
@@ -60,17 +63,17 @@ sym_walk w313 := run code (jumpTable code) cuts (pk c313 (.var 39) 0 32).i (pk c
 sym_walk w313n := run code (jumpTable code) cuts c313.i c313.S
 
 theorem k502 : (pkCk 272 c502 (.var 39) 0 32 && rdOk 272 c502 c508 (.var 39) 0 32 σ508 w502.S0) = true := by
-  decide +kernel
+  heavy_decide
 theorem k508 : (callOk2 [] [] [] c508 c511 c511.rs.length w508.S0 [(0, 0, 272)] [] [] &&
     callCk 272 4 [1] c508 c511 [] [] [] w508.S0 [(0, 0, 272)] [] && rsOk 272 4 c508 &&
-    wsV.all (wordOk [] [] c508.toCut c508.toCut w508.S0)) = true := by decide +kernel
-theorem g508 : w508.S0.reg .rdi = some (.ptr 0 (24 : Nat)) := by decide +kernel
-theorem k511 : toOk 272 4 [1] c511 c117 [] w511.S0 = true := by decide +kernel
+    wsV.all (wordOk [] [] c508.toCut c508.toCut w508.S0)) = true := by heavy_decide
+theorem g508 : w508.S0.reg .rdi = some (.ptr 0 (24 : Nat)) := by heavy_decide
+theorem k511 : toOk 272 4 [1] c511 c117 [] w511.S0 = true := by heavy_decide
 theorem k311 : (callOk2 [] [(.rax, 39)] [] c311 c313 c313.rs.length w311.S0 [(0, 0, 272)] [] [] &&
-    callCk 272 4 [1] c311 c313 [] [(.rax, 39)] [] w311.S0 [(0, 0, 272)] []) = true := by decide +kernel
-theorem g311 : w311.S0.reg .rdi = some (.lit 128) := by decide +kernel
-theorem k313 : (pkCk 272 c313 (.var 39) 0 32 && stCk c313 c349 (.var 39) σ313 w313.S1) = true := by decide +kernel
-theorem g313 : w313n.S0.reg .rdi = some (.lit 8) := by decide +kernel
+    callCk 272 4 [1] c311 c313 [] [(.rax, 39)] [] w311.S0 [(0, 0, 272)] []) = true := by heavy_decide
+theorem g311 : w311.S0.reg .rdi = some (.lit 128) := by heavy_decide
+theorem k313 : (pkCk 272 c313 (.var 39) 0 32 && stCk c313 c349 (.var 39) σ313 w313.S1) = true := by heavy_decide
+theorem g313 : w313n.S0.reg .rdi = some (.lit 8) := by heavy_decide
 
 end
 

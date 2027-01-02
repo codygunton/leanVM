@@ -8,6 +8,9 @@ public import Elf.X64.Sym.Cfg.Div
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.StackOffsetsClosure0Closure05
+import ProverAsm.Heavy
+public meta import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # `drift::sort`'s walks: the merges, the push and the return
@@ -78,131 +81,131 @@ def PushW (Sy : SState) : Bool :=
 /-! ## The edges' checks -/
 
 theorem okMhPs : edgeOkF 18 [] mh ps 4 wMh.S0 (writable mh) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMhMh2 : edgeOkF 18 σMh2 mh mh2 4 wMh.S1 (writable mh) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMh2M : edgeOkF 18 σM51 mh2 m51 4 wMh2.S0 (writable mh2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMh2M1 : edgeOkF 18 σM51 mh2 m51 4 wMh2.S1 (writable mh2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMh2Mh : edgeOkF 18 (σJoin (.var 50)) mh2 mh 4 wMh2.S2 (writable mh2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMh2Ps : edgeOkF 18 (σJoin (.lit 1)) mh2 ps 4 wMh2.S3 (writable mh2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okM51Qa : edgeOkF 18 σStart m51 qa 4 wM51.S0 (writable m51) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okM51Qb : edgeOkF 18 σStart m51 qb 4 wM51.S1 (writable m51) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okM51Cp : edgeOkF 18 σStart m51 cp 4 wM51.S2 (writable m51) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okM51Ps : edgeOkF 18 (σMerged (.lit 1)) m51 ps 4 wM51.S3 (writable m51) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okM51Mh : edgeOkF 18 (σMerged (.var 50)) m51 mh 4 wM51.S4 (writable m51) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQaQl : callOk2 [] [] [] qa ql 4 wQa.S0 (writable qa) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQbQr : callOk2 [] [] [] qb qr 4 wQb.S0 (writable qb) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQlCp : edgeOkF 18 [] ql cp 4 wQl.S0 (writable ql) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQlPs : edgeOkF 18 (σMerged (.lit 1)) ql ps 4 wQl.S1 (writable ql) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQlMh : edgeOkF 18 (σMerged (.var 50)) ql mh 4 wQl.S2 (writable ql) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQlQb : edgeOkF 18 [] ql qb 4 wQl.S3 (writable ql) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQrPs : edgeOkF 18 (σMerged (.lit 1)) qr ps 4 wQr.S0 (writable qr) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQrMh : edgeOkF 18 (σMerged (.var 50)) qr mh 4 wQr.S1 (writable qr) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQrCp : edgeOkF 18 [] qr cp 4 wQr.S2 (writable qr) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCpPs : edgeOkF 18 (σMerged (.lit 1)) cp ps 4 wCp.S0 (writable cp) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCpMh : edgeOkF 18 (σMerged (.var 50)) cp mh 4 wCp.S1 (writable cp) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCpMc : callOk2 σMc [] [] cp mc 4 wCp.S2 (writable cp) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMcMu : edgeOkF 18 σMu mc mu 4 wMc.S0 (writable mc) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMcMd : edgeOkF 18 σMd mc md 4 wMc.S1 (writable mc) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMdMd1 : edgeOkF 18 σMd1 md md1 7 wMd.S1 (writable md) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMd1Mf : callOk2 [] [] [] md1 mf 4 wMd1.S0 (writable md1) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMd1Md : edgeOkF 18 σMdN md1 md 4 wMd1.S1 (writable md1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMd1Mf2 : callOk2 [] [] [] md1 mf 4 wMd1.S2 (writable md1) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMuMu1 : edgeOkF 18 σMu1 mu mu1 7 wMu.S1 (writable mu) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMu1Mf : callOk2 [] [] [] mu1 mf 4 wMu1.S0 (writable mu1) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMu1Mu : edgeOkF 18 σMuN mu1 mu 4 wMu1.S1 (writable mu1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMu1Mf2 : callOk2 [] [] [] mu1 mf 4 wMu1.S2 (writable mu1) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMfPs : edgeOkF 18 (σMerged (.lit 1)) mf ps 4 wMf.S0 (writable mf) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMfMh : edgeOkF 18 (σMerged (.var 50)) mf mh 4 wMf.S1 (writable mf) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okPsHd : edgeOkF 18 σPsHd ps hd 4 wPs.S0 (writable ps) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okPsMh : edgeOkF 18 σPsEnd ps mh 4 wPs.S1 (writable ps) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okPsPs : edgeOkF 18 σPsEnd ps ps 4 wPs.S2 (writable ps) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okPsX : edgeOkF 18 [] ps x 1 wPs.S3 (writable ps) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okPsQX : callOk2 [] [] [] ps x 1 wPs.S4 (writable ps) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
-theorem okXR : exitOk 816 x.toCut wX.S0 (.var 16) [] = true := by decide +kernel
+theorem okXR : exitOk 816 x.toCut wX.S0 (.var 16) [] = true := by heavy_decide
 
 /-- Every leaf of the push writes the run stack as the push. -/
 theorem wPs_push : PushW wPs.S0 = true ∧ PushW wPs.S1 = true ∧ PushW wPs.S2 = true ∧
     PushW wPs.S3 = true ∧ PushW wPs.S4 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `ilog2 (n | 1) xor 63` of the length `n` (ghost `j`), as the code computes it. -/
 def lz63S (j : Nat) : Sym := .bin .xor .W32 (bsrS (.bin .or .W64 (.var j) (.lit 1)) (.reg .r8)) (.lit 63)
@@ -217,7 +220,7 @@ theorem wPs_call : (∀ t < 8, findWrite 0 (8 + t) wPs.S4.mem = some (.var 9, t)
     wPs.S4.reg .rsp = some (.ptr 0 0) ∧ wPs.S4.reg .r8 = some (limS 4) ∧ wPs.S4.reg .rdi = some (.var 5) ∧
     wPs.S4.reg .rsi = some (.var 4) ∧ wPs.S4.reg .rdx = some (.var 3) ∧ wPs.S4.reg .rcx = some (.var 2) ∧
     wPs.S4.reg .r9 = some (.lit 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- The merge loop's walks keep the run stack. -/
 theorem wMerge_stack : StackKept wMh.S0 = true ∧ StackKept wMh.S1 = true ∧ StackKept wMh2.S0 = true ∧
@@ -232,7 +235,7 @@ theorem wMerge_stack : StackKept wMh.S0 = true ∧ StackKept wMh.S1 = true ∧ S
     StackKept wMd1.S1 = true ∧ StackKept wMd1.S2 = true ∧ StackKept wMu.S1 = true ∧
     StackKept wMu1.S0 = true ∧ StackKept wMu1.S1 = true ∧ StackKept wMu1.S2 = true ∧
     StackKept wMf.S0 = true ∧ StackKept wMf.S1 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The `quicksort` of a merge's left run: the closure `e` in the frame's word 8; RSP the frame's base;
 the limit; the run, its length, the scratch, its length, no ancestor. -/
@@ -240,7 +243,7 @@ theorem wQa_call : (∀ t < 8, findWrite 0 (8 + t) wQa.S0.mem = some (.var 9, t)
     wQa.S0.reg .rsp = some (.ptr 0 0) ∧ wQa.S0.reg .r8 = some (limS 52) ∧ wQa.S0.reg .rdi = some (.var 55) ∧
     wQa.S0.reg .rsi = some (.var 52) ∧ wQa.S0.reg .rdx = some (.var 3) ∧ wQa.S0.reg .rcx = some (.var 2) ∧
     wQa.S0.reg .r9 = some (.lit 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- The `quicksort` of a merge's right run. -/
 theorem wQb_call : (∀ t < 8, findWrite 0 (8 + t) wQb.S0.mem = some (.var 9, t)) ∧
@@ -248,7 +251,7 @@ theorem wQb_call : (∀ t < 8, findWrite 0 (8 + t) wQb.S0.mem = some (.var 9, t)
     wQb.S0.reg .rdi = some (add64 (.var 55) (.bin .mul .W64 (.var 52) (.lit 8))) ∧
     wQb.S0.reg .rsi = some (.var 53) ∧ wQb.S0.reg .rdx = some (.var 3) ∧ wQb.S0.reg .rcx = some (.var 2) ∧
     wQb.S0.reg .r9 = some (.lit 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- The `memcpy` of the shorter run into the scratch: RSP the frame's base; the scratch, the shorter
 run's start, its bytes. -/
@@ -256,7 +259,7 @@ theorem wCp_call : wCp.S2.reg .rsp = some (.ptr 0 0) ∧ wCp.S2.reg .rdi = some 
     wCp.S2.reg .rsi = some (.ite (.and (.not (.cmp .ult .W64 (.var 52) (.var 53)))
       (.not (.cmp .eq .W64 (.var 52) (.var 53)))) (add64 (.var 55) (.bin .mul .W64 (.var 52) (.lit 8))) (.var 55)) ∧
     wCp.S2.reg .rdx = some (.bin .mul .W64 shortS (.lit 8)) := by
-  decide +kernel
+  heavy_decide
 
 
 /-- The merge from the end's output word: the left run's (63) when `is_less` of the scratch's and the
@@ -278,33 +281,33 @@ def lim6 : List (Nat × Nat × Nat) := [(0, 0, 816), (6, 0, 8)]
 theorem wMd1_out : (∀ t < 8, findWrite 6 t wMd1.S0.mem = some (mdOut, t)) ∧
     (∀ t < 8, findWrite 6 t wMd1.S1.mem = some (mdOut, t)) ∧ (∀ t < 8, findWrite 6 t wMd1.S2.mem = some (mdOut, t)) ∧
     writesWithin wMd1.S0 lim6 = true ∧ writesWithin wMd1.S1 lim6 = true ∧ writesWithin wMd1.S2 lim6 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The merge from the start's steps. -/
 theorem wMu1_out : (∀ t < 8, findWrite 6 t wMu1.S0.mem = some (muOut, t)) ∧
     (∀ t < 8, findWrite 6 t wMu1.S1.mem = some (muOut, t)) ∧ (∀ t < 8, findWrite 6 t wMu1.S2.mem = some (muOut, t)) ∧
     writesWithin wMu1.S0 lim6 = true ∧ writesWithin wMu1.S1 lim6 = true ∧ writesWithin wMu1.S2 lim6 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The merge from the end's last `memcpy`: the scratch's rest to the left run's end. -/
 theorem wMd1_call : wMd1.S0.reg .rsp = some (.ptr 0 0) ∧ wMd1.S0.reg .rdi = some mdRbp ∧
     wMd1.S0.reg .rsi = some (.var 3) ∧ wMd1.S0.reg .rdx = some (.bin .sub .W64 mdR13 (.var 3)) ∧
     wMd1.S2.reg .rsp = some (.ptr 0 0) ∧ wMd1.S2.reg .rdi = some mdRbp ∧
     wMd1.S2.reg .rsi = some (.var 3) ∧ wMd1.S2.reg .rdx = some (.bin .sub .W64 mdR13 (.var 3)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The merge from the start's last `memcpy`: the scratch's rest to the output. -/
 theorem wMu1_call : wMu1.S0.reg .rsp = some (.ptr 0 0) ∧ wMu1.S0.reg .rdi = some (add64 (.lit 8) (.var 58)) ∧
     wMu1.S0.reg .rsi = some muR59 ∧ wMu1.S0.reg .rdx = some (.bin .sub .W64 (.var 60) muR59) ∧
     wMu1.S2.reg .rsp = some (.ptr 0 0) ∧ wMu1.S2.reg .rdi = some (add64 (.lit 8) (.var 58)) ∧
     wMu1.S2.reg .rsi = some muR59 ∧ wMu1.S2.reg .rdx = some (.bin .sub .W64 (.var 60) muR59) := by
-  decide +kernel
+  heavy_decide
 
 /-- The merge's walks into a merge step write only the frame. -/
 theorem wMerge_frame : writesWithin wMc.S0 [(0, 0, 816)] = true ∧ writesWithin wMc.S1 [(0, 0, 816)] = true ∧
     writesWithin wMd.S1 [(0, 0, 816)] = true ∧ writesWithin wMu.S1 [(0, 0, 816)] = true ∧
     writesWithin wMf.S0 [(0, 0, 816)] = true ∧ writesWithin wMf.S1 [(0, 0, 816)] = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

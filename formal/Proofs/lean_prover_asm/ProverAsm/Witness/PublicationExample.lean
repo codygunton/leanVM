@@ -56,7 +56,7 @@ attribute [local instance high] instLabelsOfHost
 /-- The return address of the state, `0x600000`: between the functions and the data, where no directive begins. -/
 abbrev retAddr : Int64 := Int64.ofNat 0x600000
 
-private theorem codes_low : (codes.map (·.size)).sum < 0x600000 := by decide +kernel
+private theorem codes_low : (codes.map (·.size)).sum < 0x600000 := by heavy_decide
 
 /-- **No directive with bytes is at the return address.** -/
 private theorem off_ret (F : List Directive) (k : Nat) : ¬ InBody k F.length retAddr := fun ⟨j, _, _, e⟩ ↦ by

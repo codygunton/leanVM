@@ -160,14 +160,14 @@ def jobAt : Nat := (host.prog.findIdx? (· = .label "libcw_pair_job")).getD 0 + 
 def initAt : Nat := (host.prog.findIdx? (· = .label "libcw_pair_init")).getD 0 + 1
 
 theorem host_job : (∀ i < 14, host.prog[jobAt + i]? = pairCode[i]?.map .instr) ∧ Host.addrOf jobAt = 0x400000 ∧
-    (∀ i < 9, host.prog[initAt + i]? = initCode[i]?.map .instr) ∧ Host.addrOf initAt = 0x500000 := by decide +kernel
+    (∀ i < 9, host.prog[initAt + i]? = initCode[i]?.map .instr) ∧ Host.addrOf initAt = 0x500000 := by heavy_decide
 
 /-- The place of the site's first instruction. -/
 def siteAt : Nat := (host.prog.findIdx? (· = .label "libcw_site")).getD 0 + 1
 
 theorem host_site : (∀ i < 16, host.prog[siteAt + i]? = siteCode[i]?) ∧ (∀ i < 16, Host.addrOf (siteAt + i) = Int64.ofNat (0x600000 + 4 * (i - if 11 < i then 1 else 0))) ∧
     Host.prog.findIdx? (· = .label "libcw_site_wait") = some (siteAt + 11) ∧
-    ((Host.prog.findIdx? (· = .label drainLabel)).map fun i ↦ decide (Host.addrOf i ≠ Host.addrOf (siteAt + 8))) = some true := by decide +kernel
+    ((Host.prog.findIdx? (· = .label drainLabel)).map fun i ↦ decide (Host.addrOf i ≠ Host.addrOf (siteAt + 8))) = some true := by heavy_decide
 
 /-- `WORKER_ID`'s `@DTPOFF` in the witness host. -/
 theorem host_wid : addrOf workerIdDtpoffLabel = 0x80#64 := by
@@ -264,7 +264,7 @@ theorem host_errnoGot : gotAddr "__errno_location" = 0xA068#64 :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 _ 0xA068 (by decide +kernel))).trans (by decide)
 
 /-- No directive is at address `0` but the first ones, `SCRATCH`'s label among them. -/
-theorem host_addr_ne : ∀ k < Host.prog.length, 8 ≤ k → Host.addrOf k ≠ 0 := by decide +kernel
+theorem host_addr_ne : ∀ k < Host.prog.length, 8 ≤ k → Host.addrOf k ≠ 0 := by heavy_decide
 
 theorem host_topo : addrOf topologyLabel = topoW := by
   have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide)

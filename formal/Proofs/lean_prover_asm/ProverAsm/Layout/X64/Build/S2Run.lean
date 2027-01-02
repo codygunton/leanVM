@@ -13,6 +13,8 @@ public import ProverAsm.Layout.X64.Build.S2BWalksM1b
 public import ProverAsm.Layout.X64.Build.S2BWalksP
 public import ProverAsm.Layout.X64.Build.S2BWalksRv
 public import ProverAsm.Layout.X64.Build.Front
+import ProverAsm.Heavy
+public meta import ProverAsm.Layout.X64.Build.S2BChk
 
 /-!
 # `split_stack` (S2): from `c339` to `c1038`
@@ -124,7 +126,7 @@ theorem c1038_words : ((List.range 36).all fun w => wordsIn c1038.S rD (24 * w) 
       wordsIn c1038.S rD (24 * w + 16) (.var 96)) = true ∧
     ((List.range 27).all fun v => wordsIn c1038.S (rD + 1) (24 * v) (.var 96) && wordsIn c1038.S (rD + 1) (24 * v + 8)
         (.var (137 + v)) &&
-      wordsIn c1038.S (rD + 1) (24 * v + 16) (.var 96)) = true := by decide +kernel
+      wordsIn c1038.S (rD + 1) (24 * v + 16) (.var 96)) = true := by heavy_decide
 
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr Ss : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}

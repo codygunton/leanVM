@@ -8,6 +8,7 @@ public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockShim
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockShim
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
+import ProverAsm.Heavy
 
 /-!
 # The `call_once` shim of `skip_sums`' claim closure (x86-64)
@@ -264,8 +265,6 @@ theorem shim_spec (hp : Placed code k)
 
 end
 
-/-- info: 'ProverX64V3Clmul.KeccakGkr.Shim.shim_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms shim_spec
+#guard_axioms shim_spec
 
 end ProverX64V3Clmul.KeccakGkr.Shim

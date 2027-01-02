@@ -153,7 +153,7 @@ theorem returnOff_prove {k : Nat} {m : MachineData} (hp : Placed Prove.LeanvmPro
 private theorem Clear.sub {Fs Gs : List (List Directive)} {A : List Int64} (h : Clear Gs A) (hs : ∀ F ∈ Fs, F ∈ Gs) : Clear Fs A := fun F hF ↦ h F (hs F hF)
 
 omit [Host] in
-private theorem code_lengths : 67 ≤ Prove.CpuProve.code.length ∧ 112 ≤ Prove.CpuProveExecution.code.length := by decide +kernel
+private theorem code_lengths : 67 ≤ Prove.CpuProve.code.length ∧ 112 ≤ Prove.CpuProveExecution.code.length := by heavy_decide
 
 theorem ReturnOff.outside {kp ke : Nat} {m : MachineData} (h : ReturnOff m) (hp : Placed Prove.CpuProve.code kp) (he : Placed Prove.CpuProveExecution.code ke) : RetOutside kp ke (retOf m) := by
   have up : ∀ {k n n' : Nat} {a : Int64}, n ≤ n' → InBody k n a → InBody k n' a := fun hn ⟨j, hj, h⟩ ↦ ⟨j, Nat.lt_of_lt_of_le hj hn, h⟩

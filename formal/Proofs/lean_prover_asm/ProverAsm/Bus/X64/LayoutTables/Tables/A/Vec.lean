@@ -2,6 +2,9 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.A.Cnt
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.A.Lab
+import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.A.Cnt
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.G.Call
 
 /-!
 # `tables`' phase A: the columns' buffer
@@ -28,129 +31,129 @@ set_option Elab.async false
 sym_walk wAH1 := run code jt cutsA aH1.i (withRoA aH1 hintW).S
 
 theorem aH1_call : callOk2 [] [(.rax, 104)] [] aH1 aM1 aH1.rs.length wAH1.S0 [(0, 0, 2064)] [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem aH1_cov : (aH1.dirty ++ [(0, 0, 2064)] ++ []).all (coveredP [] (exOf [(.rax, 104)] []) aH1 aM1 aH1.rs.length) =
     true := by
-  decide +kernel
+  heavy_decide
 
-theorem aH1_regs : wAH1.S0.reg .rsp = some (.ptr 0 0) ∧ wAH1.S0.reg .rdi = some (.lit 3288) := by decide +kernel
+theorem aH1_regs : wAH1.S0.reg .rsp = some (.ptr 0 0) ∧ wAH1.S0.reg .rdi = some (.lit 3288) := by heavy_decide
 
 sym_walk wAM1 := run code jt cutsA aM1.i aM1.S
 
-theorem aM1_edge : edgeOk2 [] aM1 aB1 aM1.rs.length wAM1.S0 [] = true := by decide +kernel
+theorem aM1_edge : edgeOk2 [] aM1 aB1 aM1.rs.length wAM1.S0 [] = true := by heavy_decide
 
-theorem aM1_within : writesWithin wAM1.S0 [] = true := by decide +kernel
+theorem aM1_within : writesWithin wAM1.S0 [] = true := by heavy_decide
 
 sym_walk wAB1 := run code jt cutsA aB1.i aB1.S
 
 theorem aB1_call :
     callOk2 [] [] [] aB1 aH2 aB1.rs.length wAB1.S0 [(0, 0, 2064)] [(0, 1416, 1440)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem aB1_cov : (aB1.dirty ++ [(0, 0, 2064)] ++ [(0, 1416, 1440)]).all
     (coveredP [] (exOf [] []) aB1 aH2 aB1.rs.length) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem aB1_regs : wAB1.S0.reg .rsp = some (.ptr 0 0) ∧ wAB1.S0.reg .rdi = some (.ptr 0 1416) ∧
     wAB1.S0.reg .rsi = some (.ptr 0 456) := by
-  decide +kernel
+  heavy_decide
 
-theorem aB1_iter : iterW.all (hasWord aB1 wAB1.S0) = true := by decide +kernel
+theorem aB1_iter : iterW.all (hasWord aB1 wAB1.S0) = true := by heavy_decide
 
 sym_walk wAH2 := run code jt cutsA aH2.i (withRoA aH2 hintW).S
 
-theorem aH2_edge : edgeOk2 [] aH2 (aN 0) aH2.rs.length wAH2.S0 [(0, 0, 2064)] = true := by decide +kernel
+theorem aH2_edge : edgeOk2 [] aH2 (aN 0) aH2.rs.length wAH2.S0 [(0, 0, 2064)] = true := by heavy_decide
 
 theorem aH2_cols : (⟨0, 1176, 8, .lit 137⟩ : Write) ∈ aH2.S.known ∧ (⟨0, 1184, 8, .ptr 53 0⟩ : Write) ∈ aH2.S.known ∧
     untouched wAH2.S0 0 1176 8 = true ∧ untouched wAH2.S0 0 1184 8 = true := by
-  decide +kernel
+  heavy_decide
 
-theorem aH2_keep : ((rCb : ARecs).recs.all fun q => untouched wAH2.S0 0 q.1 q.2) = true := by decide +kernel
+theorem aH2_keep : ((rCb : ARecs).recs.all fun q => untouched wAH2.S0 0 q.1 q.2) = true := by heavy_decide
 
-theorem vec_hoH2 : LabsOk aH2 = true := by decide +kernel
+theorem vec_hoH2 : LabsOk aH2 = true := by heavy_decide
 
-theorem vec_hrH2 : aH2.rs.take 10 = rsGb false := by decide +kernel
+theorem vec_hrH2 : aH2.rs.take 10 = rsGb false := by heavy_decide
 
-theorem aH2_cov : (aH2.dirty ++ [(0, 0, 2064)]).all (coveredP [] [] aH2 (aN 0) 10) = true := by decide +kernel
+theorem aH2_cov : (aH2.dirty ++ [(0, 0, 2064)]).all (coveredP [] [] aH2 (aN 0) 10) = true := by heavy_decide
 
 /-! ## The cuts' shapes -/
 
-theorem vec_hH1 : Std0 aH1 = true := by decide +kernel
+theorem vec_hH1 : Std0 aH1 = true := by heavy_decide
 
-theorem vec_hM1 : Std0 aM1 = true := by decide +kernel
+theorem vec_hM1 : Std0 aM1 = true := by heavy_decide
 
-theorem vec_hB1 : Std0 aB1 = true := by decide +kernel
+theorem vec_hB1 : Std0 aB1 = true := by heavy_decide
 
-theorem vec_hH2 : Std0 aH2 = true := by decide +kernel
+theorem vec_hH2 : Std0 aH2 = true := by heavy_decide
 
-theorem vec_hN0 : Std0 (aN 0) = true := by decide +kernel
+theorem vec_hN0 : Std0 (aN 0) = true := by heavy_decide
 
-theorem vec_hdH1 : DirtyG aH1 = true := by decide +kernel
+theorem vec_hdH1 : DirtyG aH1 = true := by heavy_decide
 
-theorem vec_hdH2 : DirtyG aH2 = true := by decide +kernel
+theorem vec_hdH2 : DirtyG aH2 = true := by heavy_decide
 
-theorem vec_hlH1 : LabsA aH1 = true := by decide +kernel
+theorem vec_hlH1 : LabsA aH1 = true := by heavy_decide
 
-theorem vec_hlH2 : LabsA aH2 = true := by decide +kernel
+theorem vec_hlH2 : LabsA aH2 = true := by heavy_decide
 
-theorem vec_hoH1 : LabsOk aH1 = true := by decide +kernel
+theorem vec_hoH1 : LabsOk aH1 = true := by heavy_decide
 
-theorem vec_hoM1 : LabsOk aM1 = true := by decide +kernel
+theorem vec_hoM1 : LabsOk aM1 = true := by heavy_decide
 
-theorem vec_hoB1 : LabsOk aB1 = true := by decide +kernel
+theorem vec_hoB1 : LabsOk aB1 = true := by heavy_decide
 
-theorem vec_hbH1 : BornG aH1 = true := by decide +kernel
+theorem vec_hbH1 : BornG aH1 = true := by heavy_decide
 
-theorem vec_hbM1 : BornG aM1 = true := by decide +kernel
+theorem vec_hbM1 : BornG aM1 = true := by heavy_decide
 
-theorem vec_hbB1 : BornG aB1 = true := by decide +kernel
+theorem vec_hbB1 : BornG aB1 = true := by heavy_decide
 
-theorem vec_hrH1 : aH1.rs.take 10 = rsGb false := by decide +kernel
+theorem vec_hrH1 : aH1.rs.take 10 = rsGb false := by heavy_decide
 
-theorem vec_hrM1 : aM1.rs.take 10 = rsGb false := by decide +kernel
+theorem vec_hrM1 : aM1.rs.take 10 = rsGb false := by heavy_decide
 
-theorem vec_hrB1 : aB1.rs.take 10 = rsGb false := by decide +kernel
+theorem vec_hrB1 : aB1.rs.take 10 = rsGb false := by heavy_decide
 
-theorem vec_hMH : aM1.rs = aH1.rs := by decide +kernel
+theorem vec_hMH : aM1.rs = aH1.rs := by heavy_decide
 
-theorem vec_haM1 : aM1.aliases = [] := by decide +kernel
+theorem vec_haM1 : aM1.aliases = [] := by heavy_decide
 
-theorem vec_hgM1 : aM1.bounds = alignedG := by decide +kernel
+theorem vec_hgM1 : aM1.bounds = alignedG := by heavy_decide
 
-theorem vec_hBM : aB1.rs = aM1.rs ++ [(104, 3288)] := by decide +kernel
+theorem vec_hBM : aB1.rs = aM1.rs ++ [(104, 3288)] := by heavy_decide
 
-theorem vec_hbnB : aM1.rs.length ∈ aB1.born := by decide +kernel
+theorem vec_hbnB : aM1.rs.length ∈ aB1.born := by heavy_decide
 
-theorem vec_haB1 : aB1.aliases = [] := by decide +kernel
+theorem vec_haB1 : aB1.aliases = [] := by heavy_decide
 
-theorem vec_hgB1 : aB1.bounds = alignedG := by decide +kernel
+theorem vec_hgB1 : aB1.bounds = alignedG := by heavy_decide
 
-theorem vec_hpM1 : ∀ q ∈ aM1.rs, 0 < q.2 ∨ q = (22, 0) := by decide +kernel
+theorem vec_hpM1 : ∀ q ∈ aM1.rs, 0 < q.2 ∨ q = (22, 0) := by heavy_decide
 
-theorem vec_hdMB : ∀ q ∈ aM1.dirty, q ∈ aB1.dirty := by decide +kernel
+theorem vec_hdMB : ∀ q ∈ aM1.dirty, q ∈ aB1.dirty := by heavy_decide
 
-theorem vec_hHB : aH2.rs = aB1.rs.take aB1.rs.length := by decide +kernel
+theorem vec_hHB : aH2.rs = aB1.rs.take aB1.rs.length := by heavy_decide
 
-theorem vec_haH2 : aH2.aliases = [] := by decide +kernel
+theorem vec_haH2 : aH2.aliases = [] := by heavy_decide
 
-theorem vec_hgH2 : aH2.bounds = alignedG := by decide +kernel
+theorem vec_hgH2 : aH2.bounds = alignedG := by heavy_decide
 
-theorem vec_hbH1p : aH1.born = [6] := by decide +kernel
+theorem vec_hbH1p : aH1.born = [6] := by heavy_decide
 
-theorem vec_hbM1p : aM1.born = [6] := by decide +kernel
+theorem vec_hbM1p : aM1.born = [6] := by heavy_decide
 
-theorem vec_hbB1p : aB1.born = [6, 53] := by decide +kernel
+theorem vec_hbB1p : aB1.born = [6, 53] := by heavy_decide
 
-theorem vec_hbH2p : aH2.born = [6, 53] := by decide +kernel
+theorem vec_hbH2p : aH2.born = [6, 53] := by heavy_decide
 
-theorem vec_hNl : (aN 0).rs.length ≤ aH2.rs.length := by decide +kernel
+theorem vec_hNl : (aN 0).rs.length ≤ aH2.rs.length := by heavy_decide
 
-theorem vec_haN : (aN 0).aliases = [] := by decide +kernel
+theorem vec_haN : (aN 0).aliases = [] := by heavy_decide
 
-theorem vec_hgN : (aN 0).bounds = alignedG := by decide +kernel
+theorem vec_hgN : (aN 0).bounds = alignedG := by heavy_decide
 
-theorem vec_hrN : (aN 0).rs.take 10 = rsGb false := by decide +kernel
+theorem vec_hrN : (aN 0).rs.take 10 = rsGb false := by heavy_decide
 
 section
 variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]

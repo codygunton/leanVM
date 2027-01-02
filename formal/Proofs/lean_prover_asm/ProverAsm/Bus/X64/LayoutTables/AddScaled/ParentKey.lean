@@ -6,6 +6,7 @@ public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.InsCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
+import ProverAsm.Heavy
 
 /-!
 # `Form::add_scaled`: the key going up written into the parent with room
@@ -79,7 +80,7 @@ theorem egap_move {d d' : DataMem} {a : BitVec 64} {es : List Node} {s : Nat} (h
 theorem edges_len : ∀ i < 12, ∀ L < 12, i ≤ L →
     BinOp.apply .shl .W64 (BinOp.apply .sub .W64 (BitVec.ofNat 64 L) (BitVec.ofNat 64 i)) (BitVec.ofNat 64 3) =
       BitVec.ofNat 64 (8 * (L - i)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The key going up's slot, written: the frame word and the slot's header and value. -/
 abbrev limK : List (Nat × Nat × Nat) :=

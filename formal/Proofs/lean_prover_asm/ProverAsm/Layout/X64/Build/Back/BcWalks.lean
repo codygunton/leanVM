@@ -3,6 +3,9 @@ module
 public import ProverAsm.Layout.X64.Build.Back.BcCuts
 public import ProverAsm.Layout.X64.Build.Back.DivWalk
 import ProverAsm.Heavy
+public meta import ProverAsm.Layout.X64.Build.Back.BcCuts
+public meta import ProverAsm.Layout.X64.Build.T.Kit
+public meta import ProverAsm.Layout.X64.Build.Back.DivWalk
 
 /-!
 # The bytecode counters (S5 and D5), 2382 to 2581 (x86-64): the walks
@@ -124,23 +127,23 @@ public section
 
 theorem c1_ok : divWalk c2382 cuts5 limF true tgt5 chkC 278 2382 2409 2404 .rcx lenL thr32
     (some (.cmp .eq .W64 thr32 (.lit 0))) = true :=
-    by decide +kernel
+    by heavy_decide
 theorem c2_ok : divWalk c2421 cuts5 limF true tgt5 chkT 278 2421 2445 2439 .r15 sumS (.var 276) none = true :=
-    by decide +kernel
-theorem c3_ok : walkT c2447 cuts5 limF true tgt5 chkP5 2447 c2447.S = true := by decide +kernel
+    by heavy_decide
+theorem c3_ok : walkT c2447 cuts5 limF true tgt5 chkP5 2447 c2447.S = true := by heavy_decide
 theorem c4_ok : divWalk c2693 cuts5 limF true tgt5 chkH 278 2693 2715 2706 .rdi (.var 275) (.var 276) (some noChunk) =
     true :=
-    by decide +kernel
-theorem c5_ok : walkT c2743 cuts5 limF false tgt5 chk0 2743 c2743.S = true := by decide +kernel
-theorem c6_ok : walkT c2745 cuts5 lim5 true tgt5 chkL 2745 c2745.S = true := by decide +kernel
-theorem c7_ok : walkT c2756 cuts5 limF false tgt5 chkN5 2756 c2756.S = true := by decide +kernel
+    by heavy_decide
+theorem c5_ok : walkT c2743 cuts5 limF false tgt5 chk0 2743 c2743.S = true := by heavy_decide
+theorem c6_ok : walkT c2745 cuts5 lim5 true tgt5 chkL 2745 c2745.S = true := by heavy_decide
+theorem c7_ok : walkT c2756 cuts5 limF false tgt5 chkN5 2756 c2756.S = true := by heavy_decide
 
-theorem div2404 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2404]? = some (divDir .W64 .rcx) := by decide +kernel
-theorem div2409 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2409]? = some (divDir .W32 .rcx) := by decide +kernel
-theorem div2439 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2439]? = some (divDir .W64 .r15) := by decide +kernel
-theorem div2445 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2445]? = some (divDir .W32 .r15) := by decide +kernel
-theorem div2706 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2706]? = some (divDir .W64 .rdi) := by decide +kernel
-theorem div2715 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2715]? = some (divDir .W32 .rdi) := by decide +kernel
+theorem div2404 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2404]? = some (divDir .W64 .rcx) := by heavy_decide
+theorem div2409 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2409]? = some (divDir .W32 .rcx) := by heavy_decide
+theorem div2439 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2439]? = some (divDir .W64 .r15) := by heavy_decide
+theorem div2445 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2445]? = some (divDir .W32 .r15) := by heavy_decide
+theorem div2706 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2706]? = some (divDir .W64 .rdi) := by heavy_decide
+theorem div2715 : ProverX64V3Clmul.Prove.CpuProveExecution.code[2715]? = some (divDir .W32 .rdi) := by heavy_decide
 
 end
 

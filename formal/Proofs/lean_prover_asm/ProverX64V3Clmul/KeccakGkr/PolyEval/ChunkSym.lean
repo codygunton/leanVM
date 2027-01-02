@@ -86,10 +86,10 @@ def in13 (w : Write) : Bool :=
   w.r == 0 && (decide (32 ≤ w.off ∧ w.off + w.n ≤ 144) || decide (160 ≤ w.off ∧ w.off + w.n ≤ 344) ||
     decide (416 ≤ w.off ∧ w.off + w.n ≤ 1928))
 
-theorem q13_exit : q13.exit = .fall := by decide +kernel
+theorem q13_exit : q13.exit = .fall := by heavy_decide
 theorem q13_regs : q13.out.reg .rsp = some (.ptr 0 0) ∧ q13.out.reg .rax = some (.lit 0) ∧
     q13.out.vreg .mm0 = some (bcast (wLeaf 0 6)) ∧ q13.out.vreg .mm1 = some (bcast (wLeaf 1 6)) ∧
-    q13.out.vreg .mm2 = some (bcast (wLeaf 2 6)) := by decide +kernel
+    q13.out.vreg .mm2 = some (bcast (wLeaf 2 6)) := by heavy_decide
 theorem q13_writes : q13.out.mem.all in13 = true := by heavy_decide
 /-- **Entries 1 to 63**: limb `j` of entry `b`, the xor of the weights' limbs `j` that `b` picks. -/
 theorem q13_cells : (List.range' 1 63).all (fun b ↦ (List.range 3).all fun j ↦
@@ -105,38 +105,38 @@ def loopLeaves (q : Nat) (h : Bool) : List (Sym × Bool) := [(.load 0 (8 * q) 8,
 def inDst (dst : Nat) (w : Write) : Bool := w.r == 0 && decide (dst ≤ w.off ∧ w.off + w.n ≤ dst + 96)
 
 theorem q14_exit : q14.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 96) (.reg .rax))
-    (.lit 1536))) label_10 := by decide +kernel
+    (.lit 1536))) label_10 := by heavy_decide
 theorem q14_regs : q14.out.reg .rax = some (.bin .add .W64 (.lit 96) (.reg .rax)) ∧
     q14.out.reg .rsp = some (.reg .rsp) ∧ q14.out.reg .r14 = some (.reg .r14) ∧
     q14.out.vreg .mm0 = some (bcast (.var 0)) ∧
     q14.out.vreg .mm1 = some (bcast (.var 1)) ∧ q14.out.vreg .mm2 = some (bcast (.var 2)) := by
-  decide +kernel
+  heavy_decide
 theorem q14_writes : q14.out.mem.all (inDst 1536) = true := by heavy_decide
 theorem q14_cells : (List.range 12).all (fun q ↦
     cellIs q14.out.mem 0 (1536 + 8 * q) (loopLeaves q false) (loopLeaves q true)) = true := by
   heavy_decide
 
-theorem q15_exit : q15.exit = .fall := by decide +kernel
+theorem q15_exit : q15.exit = .fall := by heavy_decide
 theorem q15_regs : q15.out.reg .rsp = some (.ptr 0 0) ∧ q15.out.reg .rax = some (.lit 0) ∧
     q15.out.reg .r14 = some (.load 0 152 8) ∧
     q15.out.vreg .mm0 = some (bcast (wLeaf 0 7)) ∧ q15.out.vreg .mm1 = some (bcast (wLeaf 1 7)) ∧
-    q15.out.vreg .mm2 = some (bcast (wLeaf 2 7)) := by decide +kernel
-theorem q15_mem : q15.out.mem = [] := by decide +kernel
+    q15.out.vreg .mm2 = some (bcast (wLeaf 2 7)) := by heavy_decide
+theorem q15_mem : q15.out.mem = [] := by heavy_decide
 
 theorem q16_exit : q16.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 96) (.reg .rax))
-    (.lit 3072))) label_12 := by decide +kernel
+    (.lit 3072))) label_12 := by heavy_decide
 theorem q16_regs : q16.out.reg .rax = some (.bin .add .W64 (.lit 96) (.reg .rax)) ∧
     q16.out.reg .rsp = some (.reg .rsp) ∧ q16.out.reg .r14 = some (.reg .r14) ∧
     q16.out.vreg .mm0 = some (bcast (.var 0)) ∧
     q16.out.vreg .mm1 = some (bcast (.var 1)) ∧ q16.out.vreg .mm2 = some (bcast (.var 2)) := by
-  decide +kernel
+  heavy_decide
 theorem q16_writes : q16.out.mem.all (inDst 3072) = true := by heavy_decide
 theorem q16_cells : (List.range 12).all (fun q ↦
     cellIs q16.out.mem 0 (3072 + 8 * q) (loopLeaves q false) (loopLeaves q true)) = true := by
   heavy_decide
 
-theorem b14_label : label_10Offset = b14Offset := by decide +kernel
-theorem b16_label : label_12Offset = b16Offset := by decide +kernel
+theorem b14_label : label_10Offset = b14Offset := by heavy_decide
+theorem b16_label : label_12Offset = b16Offset := by heavy_decide
 
 end
 

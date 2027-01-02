@@ -3,6 +3,8 @@ module
 public import ProverAsm.Witness.LayoutHeap
 public import ProverAsm.Model.Layout.LayoutOf
 import Mathlib.Data.List.Sort
+import ProverAsm.Heavy
+public meta import ProverAsm.Witness.LayoutHeap
 
 /-!
 # The layout of a run with no row, in a heap
@@ -133,11 +135,11 @@ theorem l0_eq : layoutOf 0 1 (Vector.replicate 6 0) = L0 := by
   unfold L0
   exact layoutK_eq _ _ _
 
-theorem l0_small : LayoutSmall L0 = true := by decide +kernel
+theorem l0_small : LayoutSmall L0 = true := by heavy_decide
 
-theorem l0_room : layoutR L0 ≤ 100000 := by decide +kernel
+theorem l0_room : layoutR L0 ≤ 100000 := by heavy_decide
 
-theorem l0_mu : L0.shape.mu = 16 := by decide +kernel
+theorem l0_mu : L0.shape.mu = 16 := by heavy_decide
 
 end
 

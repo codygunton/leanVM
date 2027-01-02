@@ -4,6 +4,7 @@ public import ProverAsm.Model.Shim.Basic
 public import ProverAsm.Model.Execute.Decode
 public import ProverAsm.Model.Execute.GInj
 import Mathlib.Tactic.FinCases
+import ProverAsm.Heavy
 
 /-!
 # The shim decodes the statement's instruction records

@@ -7,6 +7,9 @@ public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.CutsP
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.StackOffsetsClosure0Closure06
+import ProverAsm.Heavy
+public meta import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # `quicksort`'s walks: the copies and the recursion
@@ -44,109 +47,109 @@ sym_walk wX1 := run code (jumpTable code) cuts x1.i x1.S
 /-! ## The edges' checks -/
 
 theorem okCp1Eq0 : edgeOkF 18 [] cp1 eq0 5 wCp1.S0 (writable cp1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCp1Rq : callOk2 [] [] [] cp1 rq 5 wCp1.S2 (writable cp1) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCp1W16 : edgeOkF 18 σCp1W16 cp1 w16 5 wCp1.S3 (writable cp1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCp1W4 : edgeOkF 18 σCp1W4 cp1 w4 5 wCp1.S4 (writable cp1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCp1W1 : edgeOkF 18 σCp1W1 cp1 w1 5 wCp1.S5 (writable cp1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW16W16 : edgeOkF 18 σW16W16 w16 w16 5 wW16.S0 (writable w16) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW16Eq0 : edgeOkF 18 [] w16 eq0 5 wW16.S1 (writable w16) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW16Rq : callOk2 [] [] [] w16 rq 5 wW16.S3 (writable w16) [(5, 0, 128), (6, 0, 128)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW16W4 : edgeOkF 18 σW16W4 w16 w4 5 wW16.S5 (writable w16) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW16W1 : edgeOkF 18 σW16W1 w16 w1 5 wW16.S4 (writable w16) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW4W4 : edgeOkF 18 σW4W4 w4 w4 5 wW4.S0 (writable w4) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW4Eq0 : edgeOkF 18 [] w4 eq0 5 wW4.S1 (writable w4) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW4Rq : callOk2 [] [] [] w4 rq 5 wW4.S3 (writable w4) [(5, 0, 32), (6, 0, 32)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW4W1 : edgeOkF 18 σW4W1 w4 w1 5 wW4.S4 (writable w4) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW1W1 : edgeOkF 18 σW1W1 w1 w1 5 wW1.S0 (writable w1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW1Eq0 : edgeOkF 18 [] w1 eq0 5 wW1.S1 (writable w1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okW1Rq : callOk2 [] [] [] w1 rq 5 wW1.S3 (writable w1) [(5, 0, 8), (6, 0, 8)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okRqLp : edgeOkF 18 σRqLp rq lp 5 wRq.S0 (writable rq) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okRqSs : edgeOkF 18 σRqSs rq ss 5 wRq.S1 (writable rq) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCp2X : edgeOkF 18 [] cp2 x 1 wCp2.S0 (writable cp2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCp2X16 : edgeOkF 18 σCp2X16 cp2 x16 5 wCp2.S1 (writable cp2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCp2X4 : edgeOkF 18 σCp2X4 cp2 x4 5 wCp2.S2 (writable cp2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCp2X1 : edgeOkF 18 σCp2X1 cp2 x1 5 wCp2.S3 (writable cp2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX16X16 : edgeOkF 18 σX16X16 x16 x16 5 wX16.S0 (writable x16) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX16Lp : edgeOkF 18 σX16Lp x16 lp 5 wX16.S2 (writable x16) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX16Ss : edgeOkF 18 σX16Ss x16 ss 5 wX16.S3 (writable x16) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX16X4 : edgeOkF 18 σX16X4 x16 x4 5 wX16.S5 (writable x16) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX16X1 : edgeOkF 18 σX16X1 x16 x1 5 wX16.S4 (writable x16) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX4X4 : edgeOkF 18 σX4X4 x4 x4 5 wX4.S0 (writable x4) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX4Lp : edgeOkF 18 σX4Lp x4 lp 5 wX4.S2 (writable x4) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX4Ss : edgeOkF 18 σX4Ss x4 ss 5 wX4.S3 (writable x4) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX4X1 : edgeOkF 18 σX4X1 x4 x1 5 wX4.S4 (writable x4) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX1X1 : edgeOkF 18 σX1X1 x1 x1 5 wX1.S0 (writable x1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX1Lp : edgeOkF 18 σX1Lp x1 lp 5 wX1.S2 (writable x1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okX1Ss : edgeOkF 18 σX1Ss x1 ss 5 wX1.S3 (writable x1) = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The leaves' writes: the frame and the regions each writes -/
 
@@ -157,23 +160,23 @@ instance (Sy : SState) (w : Nat) : Decidable (RevW Sy w) := inferInstanceAs (Dec
 
 theorem revW16 : RevW wW16.S0 16 ∧ RevW wW16.S1 16 ∧ RevW wW16.S2 16 ∧ RevW wW16.S3 16 ∧
     RevW wW16.S4 16 ∧ RevW wW16.S5 16 := by
-  decide +kernel
+  heavy_decide
 
 theorem revW4 : RevW wW4.S0 4 ∧ RevW wW4.S1 4 ∧ RevW wW4.S2 4 ∧ RevW wW4.S3 4 ∧ RevW wW4.S4 4 := by
-  decide +kernel
+  heavy_decide
 
 theorem revW1 : RevW wW1.S0 1 ∧ RevW wW1.S1 1 ∧ RevW wW1.S2 1 ∧ RevW wW1.S3 1 := by
-  decide +kernel
+  heavy_decide
 
 theorem revX16 : RevW wX16.S0 16 ∧ RevW wX16.S1 16 ∧ RevW wX16.S2 16 ∧ RevW wX16.S3 16 ∧
     RevW wX16.S4 16 ∧ RevW wX16.S5 16 := by
-  decide +kernel
+  heavy_decide
 
 theorem revX4 : RevW wX4.S0 4 ∧ RevW wX4.S1 4 ∧ RevW wX4.S2 4 ∧ RevW wX4.S3 4 ∧ RevW wX4.S4 4 := by
-  decide +kernel
+  heavy_decide
 
 theorem revX1 : RevW wX1.S0 1 ∧ RevW wX1.S1 1 ∧ RevW wX1.S2 1 ∧ RevW wX1.S3 1 := by
-  decide +kernel
+  heavy_decide
 
 /-- **A call of the recursion on the right part**: RDI `v`'s word after the left part, RSI the right
 part's length (ghost 66), the scratch and its length, R8 the limit less one, R9 the pivot's frame word
@@ -186,7 +189,7 @@ def RecCall (Sy : SState) : Prop :=
 instance (Sy : SState) : Decidable (RecCall Sy) := inferInstanceAs (Decidable (_ ∧ _))
 
 theorem recCall : RecCall wW16.S3 ∧ RecCall wW4.S3 ∧ RecCall wW1.S3 := by
-  decide +kernel
+  heavy_decide
 
 theorem wrCp1 : writesWithin wCp1.S0 [(0, 0, 128)] = true ∧
     writesWithin wCp1.S1 [(0, 0, 128)] = true ∧
@@ -194,7 +197,7 @@ theorem wrCp1 : writesWithin wCp1.S0 [(0, 0, 128)] = true ∧
     writesWithin wCp1.S3 [(0, 0, 128)] = true ∧
     writesWithin wCp1.S4 [(0, 0, 128)] = true ∧
     writesWithin wCp1.S5 [(0, 0, 128)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wrW16 : writesWithin wW16.S0 [(0, 0, 128), (6, 0, 128)] = true ∧
     writesWithin wW16.S1 [(0, 0, 128), (6, 0, 128)] = true ∧
@@ -202,30 +205,30 @@ theorem wrW16 : writesWithin wW16.S0 [(0, 0, 128), (6, 0, 128)] = true ∧
     writesWithin wW16.S3 [(0, 0, 128), (6, 0, 128)] = true ∧
     writesWithin wW16.S4 [(0, 0, 128), (6, 0, 128)] = true ∧
     writesWithin wW16.S5 [(0, 0, 128), (6, 0, 128)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wrW4 : writesWithin wW4.S0 [(0, 0, 128), (6, 0, 32)] = true ∧
     writesWithin wW4.S1 [(0, 0, 128), (6, 0, 32)] = true ∧
     writesWithin wW4.S2 [(0, 0, 128), (6, 0, 32)] = true ∧
     writesWithin wW4.S3 [(0, 0, 128), (6, 0, 32)] = true ∧
     writesWithin wW4.S4 [(0, 0, 128), (6, 0, 32)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wrW1 : writesWithin wW1.S0 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wW1.S1 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wW1.S2 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wW1.S3 [(0, 0, 128), (6, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wrRq : writesWithin wRq.S0 [(0, 0, 128)] = true ∧
     writesWithin wRq.S1 [(0, 0, 128)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wrCp2 : writesWithin wCp2.S0 [(0, 0, 128)] = true ∧
     writesWithin wCp2.S1 [(0, 0, 128)] = true ∧
     writesWithin wCp2.S2 [(0, 0, 128)] = true ∧
     writesWithin wCp2.S3 [(0, 0, 128)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wrX16 : writesWithin wX16.S0 [(0, 0, 128), (6, 0, 128)] = true ∧
     writesWithin wX16.S1 [(0, 0, 128), (6, 0, 128)] = true ∧
@@ -233,20 +236,20 @@ theorem wrX16 : writesWithin wX16.S0 [(0, 0, 128), (6, 0, 128)] = true ∧
     writesWithin wX16.S3 [(0, 0, 128), (6, 0, 128)] = true ∧
     writesWithin wX16.S4 [(0, 0, 128), (6, 0, 128)] = true ∧
     writesWithin wX16.S5 [(0, 0, 128), (6, 0, 128)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wrX4 : writesWithin wX4.S0 [(0, 0, 128), (6, 0, 32)] = true ∧
     writesWithin wX4.S1 [(0, 0, 128), (6, 0, 32)] = true ∧
     writesWithin wX4.S2 [(0, 0, 128), (6, 0, 32)] = true ∧
     writesWithin wX4.S3 [(0, 0, 128), (6, 0, 32)] = true ∧
     writesWithin wX4.S4 [(0, 0, 128), (6, 0, 32)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wrX1 : writesWithin wX1.S0 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wX1.S1 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wX1.S2 [(0, 0, 128), (6, 0, 8)] = true ∧
     writesWithin wX1.S3 [(0, 0, 128), (6, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

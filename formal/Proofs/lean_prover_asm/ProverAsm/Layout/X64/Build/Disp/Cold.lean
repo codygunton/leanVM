@@ -8,6 +8,8 @@ public import ProverAsm.Layout.X64.Build.Disp.Site3
 public import ProverAsm.Layout.X64.Build.Fences
 import ProverAsm.Contract.Prove.ReadyState
 import ProverX64V3Clmul.Shim.ProgramNew.Kit
+import ProverAsm.Heavy
+public meta import ProverAsm.Runtime.X64.DispSite.ColdSite
 
 /-!
 # The build's first dispatch sets the pool up (x86-64)
@@ -62,11 +64,11 @@ theorem site2c_ok : SiteB site2c := ⟨by constructor <;> decide +kernel, rfl, r
 
 theorem site3c_ok : SiteB site3c := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl⟩
 
-theorem coldOk1 : coldOk 230 1312 233 = true := by decide +kernel
+theorem coldOk1 : coldOk 230 1312 233 = true := by heavy_decide
 
-theorem coldOk2 : coldOk 1066 1471 1069 = true := by decide +kernel
+theorem coldOk2 : coldOk 1066 1471 1069 = true := by heavy_decide
 
-theorem coldOk3 : coldOk 1892 7043 1895 = true := by decide +kernel
+theorem coldOk3 : coldOk 1892 7043 1895 = true := by heavy_decide
 
 section
 variable [Kraken.Labels] {cold : Option Nat} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb

@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Whir.BasisTerms.Checks
 import all ProverX64V3Clmul.Whir.BasisTerms.Checks
 public import ProverX64V3Clmul.Whir.Kernels.Deep
 public import ProverX64V3Clmul.Whir.ChunkWalk.Bounds
+import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Whir.Kernels.Deep
 
 /-!
 # `Terms::lift`'s blocks: the bounds of a block, and the values of the rings' part

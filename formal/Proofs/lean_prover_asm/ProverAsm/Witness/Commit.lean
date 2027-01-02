@@ -12,6 +12,7 @@ public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Heavy
 public import ProverAsm.Commit.X64.RegionsRo
 public import ProverAsm.Runtime.X64.CallRule
+public meta import Bridge.ProverAsm.Statement.Runtime.Tls
 
 /-!
 # The commitment's preconditions hold together

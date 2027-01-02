@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: the message's block
@@ -77,18 +78,18 @@ end
 public section
 
 theorem fk_mq : edgeOk2 σMq fk mq 15 wFk.S0 dirtyB = true ∧ (fk.dirty ++ dirtyB).all (covered σMq [] fk mq) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem fk_fl : callOk2 σFl [] resFl fk fl 15 wFk.S1 dirtyC [(8, 3232, 3232 + 480)] [] = true ∧
     (fk.dirty ++ dirtyB ++ [(8, 3232, 3232 + 480)]).all (covered σFl (exOf [] resFl) fk fl) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem fk_regs : wFk.S1.reg .rdi = some (.ptr 8 3232) ∧ wFk.S1.reg .rsp = some (.ptr 8 (-8)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The call to `flush` leaves the message's 496 bytes as `fk` has them. -/
 theorem fk_free : ∀ q < 496, findWrite 8 (3232 + q) wFk.S1.mem = none := by
-  decide +kernel
+  heavy_decide
 
 theorem msgV_mem : ∀ q < 62, (⟨8, 3232 + 8 * q, 8, msgV q⟩ : Write) ∈ fk.words := by
   decide

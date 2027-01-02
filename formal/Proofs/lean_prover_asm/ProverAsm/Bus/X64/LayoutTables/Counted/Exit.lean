@@ -6,6 +6,7 @@ import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Counted.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.CountedClosure0
+import ProverAsm.Heavy
 
 /-!
 # `counted`'s closure meets its contract
@@ -387,9 +388,7 @@ theorem counted_closure_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hsp
     (hdrop : DropFormsSpec rt Sr) : CountedClosureSpec rt Sr :=
   CountedClosureTo.iff.mp (counted_closure_to hp hmal (SpecExtendTo.iff.mpr hspec) hdrop)
 
-/-- info: 'ProverAsm.Bus.X64.LayoutTables.Counted.counted_closure_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms counted_closure_spec
+#guard_axioms counted_closure_spec
 
 end
 

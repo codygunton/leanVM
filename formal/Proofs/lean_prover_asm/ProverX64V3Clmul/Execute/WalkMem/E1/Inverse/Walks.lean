@@ -11,6 +11,7 @@ public meta import ProverX64V3Clmul.Execute.WalkMem.HintEntry
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `Inverse` handler (x86-64): the walks
@@ -160,12 +161,12 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
     wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr.S0 = true := by decide +kernel
+    dxOk wErr.S0 = true := by heavy_decide
 
 /-- **`wErrRet`'s error leaf** (7658). -/
 theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w1306`'s leaf** (`1325` if `dC`, else `1314`): nothing written; the word's lanes in R15,
 RBX, R14; R13 `dst`; RBP the `Mem`. -/
@@ -173,7 +174,7 @@ theorem w1306_leaf : w1306.S0.mem = [] ∧ w1306.S0.reg .rsp = some (.ptr 0 8) �
     w1306.S0.reg .r15 = some (.load 5 0 8) ∧ w1306.S0.reg .rbx = some (.load 5 8 8) ∧
     w1306.S0.reg .r14 = some (.load 5 16 8) ∧ w1306.S0.reg .r13 = some dS ∧
     w1306.S0.reg .rbp = some (.ptr 2 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wErr2`'s leaf**: `ExecError::new` with `OutOfMemory`. -/
 theorem err2_leaf : wErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
@@ -181,12 +182,12 @@ theorem err2_leaf : wErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 
     wErr2.S0.reg .rsi = some (.load 0 80 8) ∧ wErr2.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr2.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr2.S0 = true := by decide +kernel
+    dxOk wErr2.S0 = true := by heavy_decide
 
 /-- **`wErr2Ret`'s error leaf** (7658). -/
 theorem err2Ret_leaf : copiesAt wErr2Ret.S0.mem 1 0 104 152 = true ∧
     writesWithin wErr2Ret.S0 [(1, 0, 104)] = true ∧ wErr2Ret.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wA`'s leaves**: the word zero (`2307`), nothing written, `keepI` and R15 kept; else
 (`1383`) nothing written, `m`'s lanes `0`, `1` in XMM7, its lane `2` in RSI, `k`'s lane `0` in
@@ -236,7 +237,7 @@ theorem wZ_leaf : writesWithin wZ.S0 limC = true ∧ frameFree true [] limC = tr
     wZ.S0.reg .rbp = some (.lit 0) ∧ wZ.S0.reg .r14 = some (.lit 0) ∧
     wZ.S0.reg .r15 = some (.lit 0) ∧ wZ.S0.reg .rbx = some (.un .trunc .W32 (.reg .r13)) ∧
     wZ.S0.reg .r13 = some (.reg .r13) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The inlined put's code** in `Inverse`: grow `3123` (`.LBB484_525`)/`3128`, lookup `2318`
 (`.LBB484_381`, the `Mem` loaded into RDX and not kept, the calls load it into RSI; the word's

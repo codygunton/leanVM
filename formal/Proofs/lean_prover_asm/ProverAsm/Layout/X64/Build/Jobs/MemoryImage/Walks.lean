@@ -6,6 +6,8 @@ public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.Closure5Closure2
+import ProverAsm.Heavy
+public meta import Elf.X64.Sym.Cfg.EdgeFast
 
 /-!
 # The memory image's closure: the walks between its cuts
@@ -136,9 +138,9 @@ def zc : SBool := .not (.cmp .ult .W64 (.var 4) (.var 3))
 theorem wZ_leaves : run code jt [50] entry.i entry.S =
     some [⟨[(zc, true)], wZ.S0, .ret (.var 16)⟩, ⟨[(zc, false)], wZ.S1, .at 50⟩] := wZ
 
-theorem wZ_within : writesWithin wZ.S0 [(0, 0, 480)] = true := by decide +kernel
+theorem wZ_within : writesWithin wZ.S0 [(0, 0, 480)] = true := by heavy_decide
 
-theorem wZ_exit : exitOk 480 entry.toCut wZ.S0 (.var 16) [(0, 0, 480)] = true := by decide +kernel
+theorem wZ_exit : exitOk 480 entry.toCut wZ.S0 (.var 16) [(0, 0, 480)] = true := by heavy_decide
 
 /-! ## The edges
 
@@ -149,213 +151,213 @@ reaches through an alias the alias's value. The target inherits `A`'s regions up
 `limOf`. -/
 
 theorem e_entry_50 : edgeOkF 18 (σOf entry c50 wEntry.S1) entry c50 (pOf (σOf entry c50 wEntry.S1) entry c50) wEntry.S1
-    (limOf wEntry.S1) = true := by decide +kernel
+    (limOf wEntry.S1) = true := by heavy_decide
 
 theorem e50_38 : edgeOkF 18 (σOf c50 c38 w50.S0) c50 c38 (pOf (σOf c50 c38 w50.S0) c50 c38) w50.S0
-    (limOf w50.S0) = true := by decide +kernel
+    (limOf w50.S0) = true := by heavy_decide
 
 theorem e50_LH : edgeOkF 18 (σOf c50 cLH w50.S1) c50 cLH (pOf (σOf c50 cLH w50.S1) c50 cLH) w50.S1
-    (limOf w50.S1) = true := by decide +kernel
+    (limOf w50.S1) = true := by heavy_decide
 
 theorem e50_61 : edgeOkF 18 (σOf c50 c61 w50.S2) c50 c61 (pOf (σOf c50 c61 w50.S2) c50 c61) w50.S2
-    (limOf w50.S2) = true := by decide +kernel
+    (limOf w50.S2) = true := by heavy_decide
 
 theorem e61_38 : edgeOkF 18 (σOf c61 c38 w61.S0) c61 c38 (pOf (σOf c61 c38 w61.S0) c61 c38) w61.S0
-    (limOf w61.S0) = true := by decide +kernel
+    (limOf w61.S0) = true := by heavy_decide
 
 theorem e61_LH : edgeOkF 18 (σOf c61 cLH w61.S1) c61 cLH (pOf (σOf c61 cLH w61.S1) c61 cLH) w61.S1
-    (limOf w61.S1) = true := by decide +kernel
+    (limOf w61.S1) = true := by heavy_decide
 
 theorem eLH_L0a : edgeOkF 18 (σOf cLH (cL 0) wLH.S0) cLH (cL 0) (pOf (σOf cLH (cL 0) wLH.S0) cLH (cL 0)) wLH.S0
-    (limOf wLH.S0) = true := by decide +kernel
+    (limOf wLH.S0) = true := by heavy_decide
 
 theorem eLH_L0b : edgeOkF 18 (σOf cLH (cL 0) wLH.S2) cLH (cL 0) (pOf (σOf cLH (cL 0) wLH.S2) cLH (cL 0)) wLH.S2
-    (limOf wLH.S2) = true := by decide +kernel
+    (limOf wLH.S2) = true := by heavy_decide
 
 theorem eL0_M : edgeOkF 18 (σOf (cL 0) (cM 0) wL0.S1) (cL 0) (cM 0) (pOf (σOf (cL 0) (cM 0) wL0.S1) (cL 0) (cM 0))
     wL0.S1
-    (limOf wL0.S1) = true := by decide +kernel
+    (limOf wL0.S1) = true := by heavy_decide
 
 theorem eL1_M : edgeOkF 18 (σOf (cL 1) (cM 1) wL1.S1) (cL 1) (cM 1) (pOf (σOf (cL 1) (cM 1) wL1.S1) (cL 1) (cM 1))
     wL1.S1
-    (limOf wL1.S1) = true := by decide +kernel
+    (limOf wL1.S1) = true := by heavy_decide
 
 theorem eL2_M : edgeOkF 18 (σOf (cL 2) (cM 2) wL2.S1) (cL 2) (cM 2) (pOf (σOf (cL 2) (cM 2) wL2.S1) (cL 2) (cM 2))
     wL2.S1
-    (limOf wL2.S1) = true := by decide +kernel
+    (limOf wL2.S1) = true := by heavy_decide
 
 theorem eL3_M : edgeOkF 18 (σOf (cL 3) (cM 3) wL3.S1) (cL 3) (cM 3) (pOf (σOf (cL 3) (cM 3) wL3.S1) (cL 3) (cM 3))
     wL3.S1
-    (limOf wL3.S1) = true := by decide +kernel
+    (limOf wL3.S1) = true := by heavy_decide
 
 theorem eL4_M : edgeOkF 18 (σOf (cL 4) (cM 4) wL4.S1) (cL 4) (cM 4) (pOf (σOf (cL 4) (cM 4) wL4.S1) (cL 4) (cM 4))
     wL4.S1
-    (limOf wL4.S1) = true := by decide +kernel
+    (limOf wL4.S1) = true := by heavy_decide
 
 theorem eL5_M : edgeOkF 18 (σOf (cL 5) (cM 5) wL5.S1) (cL 5) (cM 5) (pOf (σOf (cL 5) (cM 5) wL5.S1) (cL 5) (cM 5))
     wL5.S1
-    (limOf wL5.S1) = true := by decide +kernel
+    (limOf wL5.S1) = true := by heavy_decide
 
 theorem eL6_M : edgeOkF 18 (σOf (cL 6) (cM 6) wL6.S1) (cL 6) (cM 6) (pOf (σOf (cL 6) (cM 6) wL6.S1) (cL 6) (cM 6))
     wL6.S1
-    (limOf wL6.S1) = true := by decide +kernel
+    (limOf wL6.S1) = true := by heavy_decide
 
 theorem eL7_M : edgeOkF 18 (σOf (cL 7) (cM 7) wL7.S1) (cL 7) (cM 7) (pOf (σOf (cL 7) (cM 7) wL7.S1) (cL 7) (cM 7))
     wL7.S1
-    (limOf wL7.S1) = true := by decide +kernel
+    (limOf wL7.S1) = true := by heavy_decide
 
 theorem eM0_La : edgeOkF 18 (σOf (cM 0) (cL 1) wM0.S0) (cM 0) (cL 1) (pOf (σOf (cM 0) (cL 1) wM0.S0) (cM 0) (cL 1))
     wM0.S0
-    (limOf wM0.S0) = true := by decide +kernel
+    (limOf wM0.S0) = true := by heavy_decide
 
 theorem eM0_Lb : edgeOkF 18 (σOf (cM 0) (cL 1) wM0.S2) (cM 0) (cL 1) (pOf (σOf (cM 0) (cL 1) wM0.S2) (cM 0) (cL 1))
     wM0.S2
-    (limOf wM0.S2) = true := by decide +kernel
+    (limOf wM0.S2) = true := by heavy_decide
 
 theorem eM1_La : edgeOkF 18 (σOf (cM 1) (cL 2) wM1.S0) (cM 1) (cL 2) (pOf (σOf (cM 1) (cL 2) wM1.S0) (cM 1) (cL 2))
     wM1.S0
-    (limOf wM1.S0) = true := by decide +kernel
+    (limOf wM1.S0) = true := by heavy_decide
 
 theorem eM1_Lb : edgeOkF 18 (σOf (cM 1) (cL 2) wM1.S2) (cM 1) (cL 2) (pOf (σOf (cM 1) (cL 2) wM1.S2) (cM 1) (cL 2))
     wM1.S2
-    (limOf wM1.S2) = true := by decide +kernel
+    (limOf wM1.S2) = true := by heavy_decide
 
 theorem eM2_La : edgeOkF 18 (σOf (cM 2) (cL 3) wM2.S0) (cM 2) (cL 3) (pOf (σOf (cM 2) (cL 3) wM2.S0) (cM 2) (cL 3))
     wM2.S0
-    (limOf wM2.S0) = true := by decide +kernel
+    (limOf wM2.S0) = true := by heavy_decide
 
 theorem eM2_Lb : edgeOkF 18 (σOf (cM 2) (cL 3) wM2.S2) (cM 2) (cL 3) (pOf (σOf (cM 2) (cL 3) wM2.S2) (cM 2) (cL 3))
     wM2.S2
-    (limOf wM2.S2) = true := by decide +kernel
+    (limOf wM2.S2) = true := by heavy_decide
 
 theorem eM3_La : edgeOkF 18 (σOf (cM 3) (cL 4) wM3.S0) (cM 3) (cL 4) (pOf (σOf (cM 3) (cL 4) wM3.S0) (cM 3) (cL 4))
     wM3.S0
-    (limOf wM3.S0) = true := by decide +kernel
+    (limOf wM3.S0) = true := by heavy_decide
 
 theorem eM3_Lb : edgeOkF 18 (σOf (cM 3) (cL 4) wM3.S2) (cM 3) (cL 4) (pOf (σOf (cM 3) (cL 4) wM3.S2) (cM 3) (cL 4))
     wM3.S2
-    (limOf wM3.S2) = true := by decide +kernel
+    (limOf wM3.S2) = true := by heavy_decide
 
 theorem eM4_La : edgeOkF 18 (σOf (cM 4) (cL 5) wM4.S0) (cM 4) (cL 5) (pOf (σOf (cM 4) (cL 5) wM4.S0) (cM 4) (cL 5))
     wM4.S0
-    (limOf wM4.S0) = true := by decide +kernel
+    (limOf wM4.S0) = true := by heavy_decide
 
 theorem eM4_Lb : edgeOkF 18 (σOf (cM 4) (cL 5) wM4.S2) (cM 4) (cL 5) (pOf (σOf (cM 4) (cL 5) wM4.S2) (cM 4) (cL 5))
     wM4.S2
-    (limOf wM4.S2) = true := by decide +kernel
+    (limOf wM4.S2) = true := by heavy_decide
 
 theorem eM5_La : edgeOkF 18 (σOf (cM 5) (cL 6) wM5.S0) (cM 5) (cL 6) (pOf (σOf (cM 5) (cL 6) wM5.S0) (cM 5) (cL 6))
     wM5.S0
-    (limOf wM5.S0) = true := by decide +kernel
+    (limOf wM5.S0) = true := by heavy_decide
 
 theorem eM5_Lb : edgeOkF 18 (σOf (cM 5) (cL 6) wM5.S2) (cM 5) (cL 6) (pOf (σOf (cM 5) (cL 6) wM5.S2) (cM 5) (cL 6))
     wM5.S2
-    (limOf wM5.S2) = true := by decide +kernel
+    (limOf wM5.S2) = true := by heavy_decide
 
 theorem eM6_La : edgeOkF 18 (σOf (cM 6) (cL 7) wM6.S0) (cM 6) (cL 7) (pOf (σOf (cM 6) (cL 7) wM6.S0) (cM 6) (cL 7))
     wM6.S0
-    (limOf wM6.S0) = true := by decide +kernel
+    (limOf wM6.S0) = true := by heavy_decide
 
 theorem eM6_Lb : edgeOkF 18 (σOf (cM 6) (cL 7) wM6.S2) (cM 6) (cL 7) (pOf (σOf (cM 6) (cL 7) wM6.S2) (cM 6) (cL 7))
     wM6.S2
-    (limOf wM6.S2) = true := by decide +kernel
+    (limOf wM6.S2) = true := by heavy_decide
 
 theorem eR1_0_T : edgeOkF 18 (σOf (cR1 0) (cT 0) wR1_0.S0) (cR1 0) (cT 0) (pOf (σOf (cR1 0) (cT 0) wR1_0.S0) (cR1 0)
     (cT 0)) wR1_0.S0
-    (limOf wR1_0.S0) = true := by decide +kernel
+    (limOf wR1_0.S0) = true := by heavy_decide
 
 theorem eR1_0_N : edgeOkF 18 (σOf (cR1 0) (cN 0) wR1_0.S1) (cR1 0) (cN 0) (pOf (σOf (cR1 0) (cN 0) wR1_0.S1) (cR1 0)
     (cN 0)) wR1_0.S1
-    (limOf wR1_0.S1) = true := by decide +kernel
+    (limOf wR1_0.S1) = true := by heavy_decide
 
 theorem eN0_T : edgeOkF 18 (σOf (cN 0) (cT 0) wN0.S0) (cN 0) (cT 0) (pOf (σOf (cN 0) (cT 0) wN0.S0) (cN 0) (cT 0))
     wN0.S0
-    (limOf wN0.S0) = true := by decide +kernel
+    (limOf wN0.S0) = true := by heavy_decide
 
 theorem eR1_1_T : edgeOkF 18 (σOf (cR1 1) (cT 1) wR1_1.S0) (cR1 1) (cT 1) (pOf (σOf (cR1 1) (cT 1) wR1_1.S0) (cR1 1)
     (cT 1)) wR1_1.S0
-    (limOf wR1_1.S0) = true := by decide +kernel
+    (limOf wR1_1.S0) = true := by heavy_decide
 
 theorem eR1_1_N : edgeOkF 18 (σOf (cR1 1) (cN 1) wR1_1.S1) (cR1 1) (cN 1) (pOf (σOf (cR1 1) (cN 1) wR1_1.S1) (cR1 1)
     (cN 1)) wR1_1.S1
-    (limOf wR1_1.S1) = true := by decide +kernel
+    (limOf wR1_1.S1) = true := by heavy_decide
 
 theorem eN1_T : edgeOkF 18 (σOf (cN 1) (cT 1) wN1.S0) (cN 1) (cT 1) (pOf (σOf (cN 1) (cT 1) wN1.S0) (cN 1) (cT 1))
     wN1.S0
-    (limOf wN1.S0) = true := by decide +kernel
+    (limOf wN1.S0) = true := by heavy_decide
 
 theorem eR1_2_T : edgeOkF 18 (σOf (cR1 2) (cT 2) wR1_2.S0) (cR1 2) (cT 2) (pOf (σOf (cR1 2) (cT 2) wR1_2.S0) (cR1 2)
     (cT 2)) wR1_2.S0
-    (limOf wR1_2.S0) = true := by decide +kernel
+    (limOf wR1_2.S0) = true := by heavy_decide
 
 theorem eR1_2_N : edgeOkF 18 (σOf (cR1 2) (cN 2) wR1_2.S1) (cR1 2) (cN 2) (pOf (σOf (cR1 2) (cN 2) wR1_2.S1) (cR1 2)
     (cN 2)) wR1_2.S1
-    (limOf wR1_2.S1) = true := by decide +kernel
+    (limOf wR1_2.S1) = true := by heavy_decide
 
 theorem eN2_T : edgeOkF 18 (σOf (cN 2) (cT 2) wN2.S0) (cN 2) (cT 2) (pOf (σOf (cN 2) (cT 2) wN2.S0) (cN 2) (cT 2))
     wN2.S0
-    (limOf wN2.S0) = true := by decide +kernel
+    (limOf wN2.S0) = true := by heavy_decide
 
 theorem eR1_3_T : edgeOkF 18 (σOf (cR1 3) (cT 3) wR1_3.S0) (cR1 3) (cT 3) (pOf (σOf (cR1 3) (cT 3) wR1_3.S0) (cR1 3)
     (cT 3)) wR1_3.S0
-    (limOf wR1_3.S0) = true := by decide +kernel
+    (limOf wR1_3.S0) = true := by heavy_decide
 
 theorem eR1_3_N : edgeOkF 18 (σOf (cR1 3) (cN 3) wR1_3.S1) (cR1 3) (cN 3) (pOf (σOf (cR1 3) (cN 3) wR1_3.S1) (cR1 3)
     (cN 3)) wR1_3.S1
-    (limOf wR1_3.S1) = true := by decide +kernel
+    (limOf wR1_3.S1) = true := by heavy_decide
 
 theorem eN3_T : edgeOkF 18 (σOf (cN 3) (cT 3) wN3.S0) (cN 3) (cT 3) (pOf (σOf (cN 3) (cT 3) wN3.S0) (cN 3) (cT 3))
     wN3.S0
-    (limOf wN3.S0) = true := by decide +kernel
+    (limOf wN3.S0) = true := by heavy_decide
 
 theorem eR2_3_38 : edgeOkF 18 (σOf (cR2 3) c38 wR2_3.S0) (cR2 3) c38 (pOf (σOf (cR2 3) c38 wR2_3.S0) (cR2 3) c38)
     wR2_3.S0
-    (limOf wR2_3.S0) = true := by decide +kernel
+    (limOf wR2_3.S0) = true := by heavy_decide
 
 theorem eR2_3_LH : edgeOkF 18 (σOf (cR2 3) cLH wR2_3.S0) (cR2 3) cLH (pOf (σOf (cR2 3) cLH wR2_3.S0) (cR2 3) cLH)
     wR2_3.S0
-    (limOf wR2_3.S0) = true := by decide +kernel
+    (limOf wR2_3.S0) = true := by heavy_decide
 
 theorem e38_519 : edgeOkF 18 (σOf c38 c519 w38.S0) c38 c519 (pOf (σOf c38 c519 w38.S0) c38 c519) w38.S0
-    (limOf w38.S0) = true := by decide +kernel
+    (limOf w38.S0) = true := by heavy_decide
 
 theorem e38_50 : edgeOkF 18 (σOf c38 c50 w38.S0) c38 c50 (pOf (σOf c38 c50 w38.S0) c38 c50) w38.S0
-    (limOf w38.S0) = true := by decide +kernel
+    (limOf w38.S0) = true := by heavy_decide
 
 /-! The calls of `memcpy`: from `cM 7` and each `cT c` directly, from `cR2 c` through RBX (`44`), which
 holds `memcpy`'s address. -/
 
 theorem cM7_R1 : callOk2 (σOf (cM 7) (cR1 0) wM7.S0) [] [] (cM 7) (cR1 0) (pOf (σOf (cM 7) (cR1 0) wM7.S0) (cM 7)
     (cR1 0)) wM7.S0
-    (limOf wM7.S0) [] [] = true := by decide +kernel
+    (limOf wM7.S0) [] [] = true := by heavy_decide
 
 theorem cT0_R2 : callOk2 (σOf (cT 0) (cR2 0) wT0.S0) [] [] (cT 0) (cR2 0) (pOf (σOf (cT 0) (cR2 0) wT0.S0) (cT 0)
     (cR2 0)) wT0.S0
-    (limOf wT0.S0) [] [] = true := by decide +kernel
+    (limOf wT0.S0) [] [] = true := by heavy_decide
 
 theorem cT1_R2 : callOk2 (σOf (cT 1) (cR2 1) wT1.S0) [] [] (cT 1) (cR2 1) (pOf (σOf (cT 1) (cR2 1) wT1.S0) (cT 1)
     (cR2 1)) wT1.S0
-    (limOf wT1.S0) [] [] = true := by decide +kernel
+    (limOf wT1.S0) [] [] = true := by heavy_decide
 
 theorem cT2_R2 : callOk2 (σOf (cT 2) (cR2 2) wT2.S0) [] [] (cT 2) (cR2 2) (pOf (σOf (cT 2) (cR2 2) wT2.S0) (cT 2)
     (cR2 2)) wT2.S0
-    (limOf wT2.S0) [] [] = true := by decide +kernel
+    (limOf wT2.S0) [] [] = true := by heavy_decide
 
 theorem cT3_R2 : callOk2 (σOf (cT 3) (cR2 3) wT3.S0) [] [] (cT 3) (cR2 3) (pOf (σOf (cT 3) (cR2 3) wT3.S0) (cT 3)
     (cR2 3)) wT3.S0
-    (limOf wT3.S0) [] [] = true := by decide +kernel
+    (limOf wT3.S0) [] [] = true := by heavy_decide
 
 theorem cR2_0_R1 : callOk2 (σOf (cR2 0) (cR1 1) wR2_0.S0) [] [] (cR2 0) (cR1 1) (pOf (σOf (cR2 0) (cR1 1) wR2_0.S0)
     (cR2 0) (cR1 1)) wR2_0.S0
-    (limOf wR2_0.S0) [] [] = true := by decide +kernel
+    (limOf wR2_0.S0) [] [] = true := by heavy_decide
 
 theorem cR2_1_R1 : callOk2 (σOf (cR2 1) (cR1 2) wR2_1.S0) [] [] (cR2 1) (cR1 2) (pOf (σOf (cR2 1) (cR1 2) wR2_1.S0)
     (cR2 1) (cR1 2)) wR2_1.S0
-    (limOf wR2_1.S0) [] [] = true := by decide +kernel
+    (limOf wR2_1.S0) [] [] = true := by heavy_decide
 
 theorem cR2_2_R1 : callOk2 (σOf (cR2 2) (cR1 3) wR2_2.S0) [] [] (cR2 2) (cR1 3) (pOf (σOf (cR2 2) (cR1 3) wR2_2.S0)
     (cR2 2) (cR1 3)) wR2_2.S0
-    (limOf wR2_2.S0) [] [] = true := by decide +kernel
+    (limOf wR2_2.S0) [] [] = true := by heavy_decide
 
 
 /-! ## The edges as literals
@@ -551,7 +553,7 @@ theorem e50LH : edgeOkF 18 σ50LH c50 cLH 8 w50.S1 (limOf w50.S1) = true ∧
 gives it in `c50`'s. -/
 theorem e50_61' : edgeOkF 18 σ50_61 c50 c61 8 w50.S2 (limOf w50.S2) = true ∧
     (c50.dirty ++ limOf w50.S2).all (covered σ50_61 [] c50 c61) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e61LH : edgeOkF 18 σ61LH c61 cLH 8 w61.S1 (limOf w61.S1) = true ∧
     (c61.dirty ++ limOf w61.S1).all (covered σ61LH [] c61 cLH) = true := by
@@ -906,9 +908,9 @@ theorem lim_wR2 {c : Nat} (hc : c < 3) : (limOf (wR2s c)).all (fun q ↦ q.1 == 
   match c, hc with
   | 0, _ | 1, _ | 2, _ => decide +kernel
 
-theorem lim_wR2_3 : (limOf wR2_3.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
+theorem lim_wR2_3 : (limOf wR2_3.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by heavy_decide
 
-theorem lim_wM7 : (limOf wM7.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
+theorem lim_wM7 : (limOf wM7.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by heavy_decide
 
 /-- The non-temporal copy writes region `9`'s 64 bytes, byte `i` of the line buffer's word `i / 8` of column `c`. -/
 theorem wN_writes {c : Nat} (hc : c < 4) :
@@ -982,19 +984,19 @@ The registers the steps' proofs read, the non-temporal copies' words. -/
 /-- The leaves that write only the frame's scratch bytes (region `0`, below `480`), checked here
 because the leaves' states do not reduce in other modules. -/
 theorem lim_wEntry1 : (limOf wEntry.S1).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by
-  decide +kernel
-theorem lim_w50_1 : (limOf w50.S1).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
-theorem lim_w50_2 : (limOf w50.S2).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
-theorem lim_w61_1 : (limOf w61.S1).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
-theorem lim_w38_0 : (limOf w38.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
-theorem lim_wLH_0 : (limOf wLH.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
-theorem lim_wLH_2 : (limOf wLH.S2).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
+  heavy_decide
+theorem lim_w50_1 : (limOf w50.S1).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by heavy_decide
+theorem lim_w50_2 : (limOf w50.S2).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by heavy_decide
+theorem lim_w61_1 : (limOf w61.S1).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by heavy_decide
+theorem lim_w38_0 : (limOf w38.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by heavy_decide
+theorem lim_wLH_0 : (limOf wLH.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by heavy_decide
+theorem lim_wLH_2 : (limOf wLH.S2).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by heavy_decide
 
 theorem w519_ret : run code jt cuts c519.i c519.S = some [⟨[], w519.S0, .ret (.var 16)⟩] := w519
 
 theorem w519_exit : exitOk 480 c519.toCut w519.S0 (.var 16) (limOf w519.S0) = true ∧
     (limOf w519.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

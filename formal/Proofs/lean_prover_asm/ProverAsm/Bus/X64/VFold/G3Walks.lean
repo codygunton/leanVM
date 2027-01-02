@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.G3Walk
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: the second input group's walks and their edges' checks
@@ -77,7 +78,7 @@ theorem f3e3_regs : wF3.S2.reg .rdi = some (.ptr 8 7168) ∧ wF3.S2.reg .rdx = s
     wF3.S2.reg .rsp = some (.ptr 8 (-8)) ∧ wF3.S2.reg .rsi = some (grpS (.var 47)) ∧
     wE3.S3.reg .rdi = some (.ptr 8 7168) ∧ wE3.S3.reg .rdx = some (.lit 1536) ∧
     wE3.S3.reg .rsp = some (.ptr 8 (-8)) ∧ wE3.S3.reg .rsi = some (grpS (.var 47)) := by
-  decide +kernel
+  heavy_decide
 
 theorem rw3_pd_ok : callOk2 [] [] [] rw3 pd3 15 wRw3.S1 dirtyC [(8, 4096, 4096 + 1536)] [] = true ∧
     (rw3.dirty ++ dirtyB ++ [(8, 4096, 4096 + 1536)]).all (covered [] (exOf [] []) rw3 pd3) = true ∧
@@ -87,7 +88,7 @@ theorem rw3_pd_ok : callOk2 [] [] [] rw3 pd3 15 wRw3.S1 dirtyC [(8, 4096, 4096 +
 theorem rw3_regs : wRw3.S1.reg .rdi = some (.ptr 8 4096) ∧ wRw3.S1.reg .rsp = some (.ptr 8 (-8)) ∧
     wRw3.S1.reg .rdx = some (rdxS (minS (.bin .shl .W64 (.var 47) (.lit 6)))) ∧
     wRw3.S1.reg .rsi = some (rsiS (minS (.bin .shl .W64 (.var 47) (.lit 6)))) := by
-  decide +kernel
+  heavy_decide
 
 theorem rw3_rf_ok : edgeOk2 σRf3 rw3 rf3 15 wRw3.S2 dirtyB = true ∧
     (rw3.dirty ++ dirtyB).all (covered σRf3 [] rw3 rf3) = true :=
@@ -107,7 +108,7 @@ theorem rp3_regs : wRf3.S0.reg .rdi = some (.ptr 8 7168) ∧ wRf3.S0.reg .rdx = 
     wRf3.S0.reg .rsp = some (.ptr 8 (-8)) ∧ wRf3.S0.reg .rsi = some (.ptr 8 1664) ∧
     wPd3.S0.reg .rdi = some (.ptr 8 7168) ∧ wPd3.S0.reg .rdx = some (.lit 1536) ∧
     wPd3.S0.reg .rsp = some (.ptr 8 (-8)) ∧ wPd3.S0.reg .rsi = some (.ptr 8 1664) := by
-  decide +kernel
+  heavy_decide
 
 end
 

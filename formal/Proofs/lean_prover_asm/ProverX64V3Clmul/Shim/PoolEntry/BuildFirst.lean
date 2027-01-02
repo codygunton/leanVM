@@ -12,6 +12,7 @@ import ProverAsm.Layout.X64.Build.CalleesAlloc
 import ProverAsm.Layout.TableFill.Spec
 import ProverAsm.Layout.TableFill.Keccak.Claim
 import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Shim.PoolEntry.FrozenFixed
 
 /-!
 # The pool over the build, with the first arrival at each cut (x86-64)
@@ -74,7 +75,7 @@ def P05BuildProgressFirst [H : Host] (rt : Runtime) (S Sw Sbuild : Nat) (tb cell
 
 end
 
-private theorem all_apart : (buildAll.all fun F ↦ apart F CpuProveExecution.code) = true := by decide +kernel
+private theorem all_apart : (buildAll.all fun F ↦ apart F CpuProveExecution.code) = true := by heavy_decide
 
 public section
 

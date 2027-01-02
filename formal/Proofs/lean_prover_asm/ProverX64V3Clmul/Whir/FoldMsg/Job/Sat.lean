@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Whir.FoldMsg.Job.Contract
 public import ProverAsm.Witness.PlaceHost
 public import ProverAsm.Witness.Commit
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.SeqHost
 
 /-!
 # The premises of `fold_and_msg_lsb`'s job and of its two closures hold together
@@ -50,7 +51,7 @@ def fns : List Fn := [fnJ, fnT, fnB, fnA]
 def labels : List Label := [dotsOne, workerIdTlsIndexLabel, tab4L, tab2L] ++ runtimeSyms.map gotLabel
 
 theorem bytes_ok : bytes (joined fns) ≤ ProverAsm.Witness.PlaceHost.dataAt := Nat.le_trans (joined_bytes fns) (by decide +kernel)
-theorem count_ok : labels.length ≤ 2 ^ 20 := by decide +kernel
+theorem count_ok : labels.length ≤ 2 ^ 20 := by heavy_decide
 theorem own_ok : (fns.flatMap (·.own)).Nodup := by decide +kernel
 theorem apart_ok : ∀ l ∈ labels, ownOf l ∉ fns.flatMap (·.own) := by decide +kernel
 

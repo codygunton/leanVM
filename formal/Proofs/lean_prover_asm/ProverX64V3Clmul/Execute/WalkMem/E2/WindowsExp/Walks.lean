@@ -17,6 +17,8 @@ public meta import ProverX64V3Clmul.Execute.WalkMem.E2.GetWord
 public import ProverX64V3Clmul.Execute.WalkMem.E2.PutCell
 public meta import ProverX64V3Clmul.Execute.WalkMem.E2.PutStates
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp.Walks
+import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Execute.GPowLoop
 
 /-!
 # `walk::<Mem>`'s `WindowsExp` handler (x86-64): the walks (`WindowsExp.States`)
@@ -79,7 +81,7 @@ public section
 R14 and RSP kept. -/
 theorem ent_leaf : wEnt.S1.mem = [] ∧ wEnt.S1.reg .rax = some E2.cellS ∧
     wEnt.S1.reg .rbx = some (.reg .rbx) ∧ wEnt.S1.reg .rbp = some (.ptr 2 0) ∧
-    wEnt.S1.reg .r14 = some (.ptr 5 0) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) := by decide +kernel
+    wEnt.S1.reg .r14 = some (.ptr 5 0) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) := by heavy_decide
 
 /-- **`wErr`'s leaf**: `ExecError::new` with `OutOfMemory`, the program from slot `72`. -/
 theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
@@ -87,12 +89,12 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
     wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr.S0 = true := by decide +kernel
+    dxOk wErr.S0 = true := by heavy_decide
 
 /-- **`wErrRet`'s error leaf** (7658): the result's 104 bytes copied from slot `144`. -/
 theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`Mem::get`'s walks** (`E2.get_word`), to the `cmove`'s cut at 1689. -/
 theorem get_walks : GetWalks 470 474 1683 1689 :=
@@ -128,7 +130,7 @@ theorem w1689_leaf :
     frameFree true [5, 6] w1689Lim = true ∧
     w1689.S0.reg .rdx = some (.bin .add .W64 (.load 0 56 8) (.load 6 28 4)) ∧
     w1689.S1.reg .rdx = some (.load 6 28 4) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w1701`'s leaves**: the cell past `MAX_CELLS` (7099), nothing written; else
 `heap_base::<Mem>(144(%rsp), m, fp + ptr, what)`, the return address the only write; RBX, RBP, RCX
@@ -140,7 +142,7 @@ theorem w1701_leaf : w1701.S0.mem = [] ∧ w1701.S0.reg .rsp = some (.ptr 0 8) �
     w1701.S1.reg .rdx = some (.bin .add .W64 (.load 0 56 8) (.reg .rdx)) ∧
     w1701.S1.reg .rbx = some (.reg .rbx) ∧ w1701.S1.reg .rbp = some (.reg .rbp) ∧
     w1701.S1.reg .r14 = some (.ptr 5 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w1710`'s leaves**, nothing written: `heap_base`'s error (7530, EAX its tag, EDX its
 payload); past `MAX_CELLS` (7099); the run's start (1921), RDX `heap_base`'s cell, RCX `count`,
@@ -151,7 +153,7 @@ theorem w1710_leaf : w1710.S0.mem = [] ∧ w1710.S0.reg .rsp = some (.ptr 0 8) �
     w1710.S2.mem = [] ∧ w1710.S2.reg .rsp = some (.ptr 0 8) ∧
     w1710.S2.reg .rbx = some (.reg .rbx) ∧ w1710.S2.reg .rdx = some (.load 0 156 4) ∧
     w1710.S2.reg .rcx = some (.load 5 20 4) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The `OutOfMemory`'s call** (7099, `.LBB484_1044`): tag `6`. -/
 theorem oom_leaf : FaultCall wOom.S0 (.lit 6) := by unfold FaultCall; decide +kernel
@@ -173,7 +175,7 @@ theorem heapErr_leaf : wHeapErr.S0.reg .rdi = some (.ptr 0 152) ∧
     (List.range 4).all (fun t ↦
       findWrite 0 (472 + t) wHeapErr.S0.mem == some (.un .trunc .W32 (.reg .rax), t)) = true ∧
     dxOk wHeapErr.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The windows' loop -/
 
@@ -192,7 +194,7 @@ theorem w1921_leaf : writesWithin w1921.S0 endLim = true ∧ frameFree true [] e
     (∀ i < 4, findWrite 0 (432 + i) w1921.S1.mem = some (.un .trunc .W32 (.reg .rcx), i)) ∧
     w1921.S1.reg .rsp = some (.ptr 0 8) ∧ w1921.S1.reg .r14 = some (.lit 0) ∧
     keeps [.rbx, .rdx] w1921.S1 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `start + width · i` (the hint's `12`, `16`, R14 `i`), `u32`. -/
 @[expose] def r9S : Sym := .bin .add .W32 (.load 5 12 4) (.bin .mul .W32 (.load 5 16 4) (.reg .r14))
@@ -209,7 +211,7 @@ theorem w1927_leaf : w1927.S0.mem = [] ∧ w1927.S0.reg .rsp = some (.ptr 0 8) �
     w1927.S1.reg .rax = some (.lit 0) ∧ w1927.S1.reg .rsi = some (.lit 0) ∧
     w1927.S1.reg .rcx = some (.load 5 16 4) ∧ w1927.S1.reg .r9 = some r9S ∧
     keeps [.rbx, .rdx, .r14] w1927.S1 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The bit's lane: slot `112`'s, `120`'s word or RBX, by `idx >> 6`. -/
 @[expose] def laneSelW : Sym :=
@@ -248,7 +250,7 @@ theorem w1938_leaf :
     w1938.S3.reg .rax = some accS ∧ w1938.S3.reg .rcx = some (.lit 0) ∧
     w1938.S3.reg .rbp = some (.lit 1) ∧ w1938.S3.reg .r9 = some (.lit 2) ∧
     w1938.S3.reg .r15 = some (.load 5 8 4) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`g_pow`'s loop** in `WindowsExp`: the bit's test 1988, the square 1964, the end 2007; the
 base R9, the result RBP; RBX, RDX, R14, R15 kept. -/
@@ -277,7 +279,7 @@ theorem w2007_leaf :
     (∀ i < 8, findWrite 0 (1048 + i) w2007.S0.mem = some (.lit 0, i)) ∧
     w2007.S0.reg .rsp = some (.ptr 0 8) ∧ w2007.S0.reg .r15 = some cellW ∧
     w2007.S0.reg .r13 = some (.ptr 2 0) ∧ keeps [.rbx, .rdx, .rbp, .r14] w2007.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `i + 1` is not `count` (slot `424`). -/
 @[expose] def nextW : SBool :=
@@ -289,7 +291,7 @@ theorem w2050_leaf : w2050.S0.mem = [] ∧ w2050.S0.reg .rsp = some (.ptr 0 8) �
     w2050.S0.reg .r14 = some (.bin .add .W32 (.reg .r14) (.lit 1)) ∧
     keeps [.rbx, .rdx] w2050.S0 = true ∧
     writesWithin w2050.S1 endLim = true ∧ w2050.S1.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w2088`'s leaves**: RDX `bb` from slot `720`, `i + 1` in R14; back at 1927, nothing written,
 RBX kept; or at 242, EDX to slot `1260`. -/
@@ -297,7 +299,7 @@ theorem w2088_leaf : w2088.S0.mem = [] ∧ w2088.S0.reg .rsp = some (.ptr 0 8) �
     w2088.S0.reg .r14 = some (.bin .add .W32 (.reg .r14) (.lit 1)) ∧
     w2088.S0.reg .rdx = some (.load 0 728 8) ∧ keeps [.rbx] w2088.S0 = true ∧
     writesWithin w2088.S1 endLim = true ∧ w2088.S1.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The inlined put's code** in the windows' loop: grow `2073`/`2078`, lookup `2017`
 (`.LBB484_329`), the store's cut `.LBB484_335` (`2045`, AL the `linked` flag), conflict

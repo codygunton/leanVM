@@ -7,6 +7,9 @@ public import ProverAsm.Witness.PlaceHost
 public import ProverAsm.Witness.BusEntry
 import ProverAsm.Heavy
 import all ProverAsm.Contract.Bus.Lanes
+public meta import ProverAsm.Bus.X64.Table.Jobs.Evals
+public meta import ProverAsm.Witness.SeqHost
+public meta import ProverAsm.Bus.X64.Table.Jobs.Fold
 
 /-!
 # The premises of the three jobs hold together
@@ -64,7 +67,7 @@ def labels : List Label :=
     workerIdTlsIndexLabel] ++ runtimeSyms.map gotLabel
 
 theorem bytes_ok : bytes (joined fns) ≤ ProverAsm.Witness.PlaceHost.dataAt := Nat.le_trans (joined_bytes fns) (by decide +kernel)
-theorem count_ok : labels.length ≤ 2 ^ 20 := by decide +kernel
+theorem count_ok : labels.length ≤ 2 ^ 20 := by heavy_decide
 theorem own_ok : (fns.flatMap (·.own)).Nodup := by decide +kernel
 theorem apart_ok : ∀ l ∈ labels, ownOf l ∉ fns.flatMap (·.own) := by decide +kernel
 
@@ -173,9 +176,9 @@ def datas : List Ent :=
 
 def ents : List Ent := consts ++ datas ++ chainEnts y1.chain ++ chainEnts y2.chain ++ chainEnts y3.chain
 
-theorem lay_ok : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
+theorem lay_ok : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
 
-theorem len_ok : ∀ e ∈ ents, e.2.2.length = e.2.1 := by decide +kernel
+theorem len_ok : ∀ e ∈ ents, e.2.2.length = e.2.1 := by heavy_decide
 
 /-- The memory. -/
 @[irreducible] def mem : DataMem := storeAll {} ents

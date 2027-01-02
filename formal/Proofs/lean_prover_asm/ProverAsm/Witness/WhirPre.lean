@@ -7,6 +7,8 @@ public import ProverAsm.Witness.Commit
 public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Contract.Layout.ArgsUnique
+public meta import Bridge.ProverAsm.Statement.Whir.X64
+public meta import ProverAsm.Contract.Whir.PcsOpen
 
 /-!
 # The opening's entry hypotheses hold together
@@ -457,7 +459,7 @@ theorem length_nibble (t : Array E) : (ProverAsm.Contract.Whir.nibbleTables t).l
   rw [length_flatMap_const _ 64 (fun o ↦ ?_), List.length_range]
   rw [length_flatMap_const _ 32 (fun h ↦ by simp), List.length_range]
 
-theorem length_queriesBytes : queriesBytes.length = 960 := by decide +kernel
+theorem length_queriesBytes : queriesBytes.length = 960 := by heavy_decide
 
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   intro e he
@@ -1559,7 +1561,7 @@ theorem frameMapped : Mapped dm rspF 18072 := by
 constants, table `101`. -/
 theorem ringRodata_eq : ringRodata = (List.range openTables.length).map (fun i ↦ (tableAddr i, (tbl i).2.length)) ++
     [(tableAddr 101, Statement.TranscriptTier.rcSize)] := by
-  decide +kernel
+  heavy_decide
 
 /-- **The ring switch's entry hypotheses hold together**, at `open_batch_mixed_whir_stacked`'s site: the
 `RingSwitchOpen` of one claim and its 64 zero slices, the frame of `18008` bytes with the live-ins. -/

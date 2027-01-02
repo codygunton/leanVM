@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.FillJob.Keccak.RowCuts
+import ProverAsm.Heavy
 
 /-!
 # `KECCAK`'s block closure: the rows' walks, the inlined carry-less products of `r[20]` to `r[29]`

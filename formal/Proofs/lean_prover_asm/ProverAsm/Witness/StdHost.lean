@@ -234,7 +234,7 @@ end
 /-- A function that sets the direction flag and clears it before it returns. -/
 def stdFn : Program := [.instr (.regular .W64 .W64 .std), .instr (.regular .W64 .W64 .cld), .instr retI]
 
-theorem stdFn_bytes : bytesWith host (host.prog ++ stdFn) < 2 ^ 64 := by decide +kernel
+theorem stdFn_bytes : bytesWith host (host.prog ++ stdFn) < 2 ^ 64 := by heavy_decide
 
 /-- **The host with `std`**: the witness host's program, then `stdFn`. -/
 @[instance_reducible] def stdHost : Host := thenHost host stdFn stdFn_bytes

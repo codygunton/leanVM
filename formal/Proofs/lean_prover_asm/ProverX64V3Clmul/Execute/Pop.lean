@@ -6,6 +6,7 @@ public import Elf.X64.Sym.Cfg.Acc
 public import Bridge.ProverX64V3Clmul.Code.Execute.StreamPop
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.StreamPop
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `Stream::pop` (x86-64)
@@ -280,8 +281,6 @@ end
 
 end
 
-/-- info: 'ProverX64V3Clmul.Execute.Pop.pop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms pop_spec
+#guard_axioms pop_spec
 
 end ProverX64V3Clmul.Execute.Pop

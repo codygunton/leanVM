@@ -6,6 +6,9 @@ public meta import ProverX64V3Clmul.Execute.SegWalk.HeapBase.States
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.CacheProbe
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.HomeSlot
+import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Execute.SegWalk.GLog.CacheEnv
+public meta import ProverX64V3Clmul.Execute.SegWalk.GLog.HomeSlot
 
 /-!
 # `heap_base::<Segment>` (x86-64): the walks
@@ -49,18 +52,18 @@ public section
 
 /-- The entry's leaves: the pushes done. -/
 theorem wEnt_leaf : pushOk wEnt.S0 = true ∧ pushOk wEnt.S1 = true ∧ pushOk wEnt.S2 = true ∧
-    pushOk wEnt.S3 = true := by decide +kernel
+    pushOk wEnt.S3 = true := by heavy_decide
 
 /-- The entry's leaf into `own.0` (`21`): RAX the page, RCX the cell, RDX the page table. -/
 theorem wEnt_S3 : wEnt.S3.reg .rax = some (.bin .shr .W32 (.un .trunc .W32 (.reg .rdx)) (.lit 16)) ∧
     wEnt.S3.reg .rcx = some (.un .trunc .W32 (.reg .rdx)) ∧
-    wEnt.S3.reg .rdx = some (.load 1 72 8) := by decide +kernel
+    wEnt.S3.reg .rdx = some (.load 1 72 8) := by heavy_decide
 
 /-- The page's pointer read: RAX the page, RCX the cell's offset in it. -/
 theorem wPage0_leaf : quietOk wPage0.S0 = true ∧ wPage0.S0.reg .r12 = some (.ptr 1 0) ∧
     wPage0.S0.reg .rax = some (.load 3 0 8) ∧
     wPage0.S0.reg .rcx = some (.bin .shl .W32 (.un (.zext .W16) .W32 (.reg .rcx)) (.lit 5)) := by
-  decide +kernel
+  heavy_decide
 
 /-- `own.0`'s cell read: its limbs in R13, RBP, RBX; a linked one given up on. -/
 theorem wCell0_leaf : quietOk wCell0.S0 = true ∧ wCell0.S0.reg .r12 = some (.ptr 1 0) ∧
@@ -69,13 +72,13 @@ theorem wCell0_leaf : quietOk wCell0.S0 = true ∧ wCell0.S0.reg .r12 = some (.p
     wCell0.S1.reg .rsp = some (.ptr 0 8) ∧ wCell0.S1.reg .r14 = some (.ptr 2 0) ∧
     wCell0.S1.reg .r12 = some (.ptr 1 0) ∧ wCell0.S1.mem = [⟨1, 264, 1, .lit 1⟩] ∧
     wCell0.S1.reg .r13 = some (.load 3 0 8) ∧ wCell0.S1.reg .rbp = some (.load 3 8 8) ∧
-    wCell0.S1.reg .rbx = some (.load 3 16 8) := by decide +kernel
+    wCell0.S1.reg .rbx = some (.load 3 16 8) := by heavy_decide
 
 /-- `GPow::find`'s call: RSI the key (R13), RDX `MAX_CELLS`, RDI kept. -/
 theorem wFind_leaf : callOk wFind.S0 = true ∧ wFind.S0.reg .r12 = some (.ptr 1 0) ∧
     wFind.S0.reg .rsi = some (.reg .r13) ∧ wFind.S0.reg .rdi = some (.reg .rdi) ∧
     wFind.S0.reg .rdx = some (.lit 268435456) ∧ wFind.S0.reg .r13 = some (.reg .r13) := by
-  decide +kernel
+  heavy_decide
 
 /-- After `GPow::find`: `None`'s `NotAGPower` and return; `Some`'s insert into the cache (RDI the
 cache at `192`, RSI the key, EDX the exponent kept in EBP). -/
@@ -84,14 +87,14 @@ theorem wFound_leaf : retOk wFound.S0 = true ∧
     callOk wFound.S1 = true ∧ wFound.S1.reg .rdi = some (.ptr 1 192) ∧
     wFound.S1.reg .rsi = some (.reg .r13) ∧ wFound.S1.reg .rdx = some (.reg .rdx) ∧
     wFound.S1.reg .rbp = some (.un .trunc .W32 (.reg .rdx)) ∧
-    wFound.S1.reg .r13 = some (.reg .r13) := by decide +kernel
+    wFound.S1.reg .r13 = some (.reg .r13) := by heavy_decide
 
 /-- After the insert: `Ok` of EBP, or `NotAGPower`, and return. -/
 theorem wIns_leaf : retOk wIns.S0 = true ∧
     (∀ i < 4, findWrite 2 i wIns.S0.mem = some (.lit 4294967295, i)) ∧
     (∀ i < 4, findWrite 2 (4 + i) wIns.S0.mem = some (.un .trunc .W32 (.reg .rbp), i)) ∧
     retOk wIns.S1 = true ∧ (∀ i < 4, findWrite 2 i wIns.S1.mem = some (.lit 3, i)) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## A cell outside `own.0` -/
 
@@ -110,25 +113,25 @@ theorem wSlot_leaf : quietOk wSlot.S0 = true ∧ wSlot.S0.reg .r12 = some (.ptr 
     quietOk wSlot.S2 = true ∧ wSlot.S2.reg .r12 = some (.ptr 1 0) ∧
     wSlot.S2.reg .rdx = some (.reg .rdx) ∧ wSlot.S2.reg .r15 = some flagS ∧
     wSlot.S2.reg .rdi = some (.ptr 1 0) ∧ wSlot.S2.reg .rsi = some (.un .trunc .W32 (.reg .rdx)) ∧
-    wSlot.S2.reg .rbx = some (.un .trunc .W32 (.reg .rdx)) := by decide +kernel
+    wSlot.S2.reg .rbx = some (.un .trunc .W32 (.reg .rdx)) := by heavy_decide
 
 /-- `own.1`'s page (`59`): RAX the cell's address. -/
 theorem wPage1_leaf : quietOk wPage1.S0 = true ∧ wPage1.S0.reg .r12 = some (.ptr 1 0) ∧
     wPage1.S0.reg .rax = some (.bin .add .W64 (.load 3 0 8) (.reg .rax)) ∧
     wPage1.S0.reg .rdx = some (.reg .rdx) ∧ wPage1.S0.reg .r15 = some (.reg .r15) ∧
     wPage1.S0.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 /-- `Segment::over`'s call (`47`). -/
 theorem wCallO_leaf : callOk wCallO.S0 = true ∧ wCallO.S0.reg .rdi = some (.reg .rdi) ∧
     wCallO.S0.reg .rsi = some (.reg .rsi) ∧ wCallO.S0.reg .rbx = some (.reg .rbx) ∧
     wCallO.S0.reg .r15 = some (.reg .r15) ∧ wCallO.S0.reg .r12 = some (.ptr 1 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- Back from `Segment::over` (`48`): EDX the cell again (EBX). -/
 theorem wOver_leaf : quietOk wOver.S0 = true ∧ wOver.S0.reg .r12 = some (.ptr 1 0) ∧
     wOver.S0.reg .rdx = some (.un .trunc .W32 (.reg .rbx)) ∧ wOver.S0.reg .r15 = some (.reg .r15) ∧
-    wOver.S0.reg .rax = some (.reg .rax) ∧ wOver.S0.mem = [] := by decide +kernel
+    wOver.S0.reg .rax = some (.reg .rax) ∧ wOver.S0.mem = [] := by heavy_decide
 
 /-- **The cell at RAX** (`60`): its state, its owner (R15B), `next` and the events' room decide
 `observe`'s end: the end's word test (`114`, `99`) with the machine kept (`S0`) or given up
@@ -172,20 +175,20 @@ theorem wCell_leaf : quietOk wCell.S0 = true ∧ wCell.S0.reg .r12 = some (.ptr 
     quietOk wCell.S2 = true ∧ wCell.S2.reg .r12 = some (.ptr 1 0) ∧
     wCell.S2.reg .rdx = some (.reg .rdx) ∧ wCell.S2.reg .r15 = some (.load 1 16 8) ∧
     wCell.S2.reg .r13 = some (.load 3 0 8) ∧ wCell.S2.reg .rbp = some (.load 3 8 8) ∧
-    wCell.S2.reg .rbx = some (.load 3 16 8) := by decide +kernel
+    wCell.S2.reg .rbx = some (.load 3 16 8) := by heavy_decide
 
 /-- `grow_one<Event>`'s call (`237`): R12 the segment, RDI, R13, RBP, RBX, R15 kept. -/
 theorem wCallG_leaf : callOk wCallG.S0 = true ∧ wCallG.S0.reg .rdi = some (.reg .rdi) ∧
     wCallG.S0.reg .r12 = some (.ptr 1 0) ∧ wCallG.S0.reg .r13 = some (.reg .r13) ∧
     wCallG.S0.reg .rbp = some (.reg .rbp) ∧ wCallG.S0.reg .rbx = some (.reg .rbx) ∧
     wCallG.S0.reg .r15 = some (.reg .r15) := by
-  decide +kernel
+  heavy_decide
 
 /-- Back from `grow_one` (`238`): EDX the cell from the frame's `28`. -/
 theorem wGrown_leaf : quietOk wGrown.S0 = true ∧ wGrown.S0.reg .r12 = some (.ptr 1 0) ∧
     wGrown.S0.reg .rdx = some (.load 0 28 4) ∧ wGrown.S0.reg .r15 = some (.reg .r15) ∧
     wGrown.S0.reg .r13 = some (.reg .r13) ∧ wGrown.S0.reg .rbp = some (.reg .rbp) ∧
-    wGrown.S0.reg .rbx = some (.reg .rbx) := by decide +kernel
+    wGrown.S0.reg .rbx = some (.reg .rbx) := by heavy_decide
 
 /-- The event's push (`84`), then the end's word test (`114`, `99`). -/
 theorem wPush_run : run code (jumpTable code) cuts 84 pushS = some
@@ -200,11 +203,11 @@ theorem wPush_leaf : wPush.S0.reg .rsp = some (.ptr 0 8) ∧ wPush.S0.reg .r14 =
     (∀ i < 8, findWrite 1 (16 + i) wPush.S0.mem = some (.bin .add .W64 (.reg .r15) (.lit 1), i)) ∧
     (∀ i < 4, findWrite 3 (0 + i) wPush.S0.mem = some (.lit 2, i)) ∧
     (∀ i < 4, findWrite 3 (4 + i) wPush.S0.mem = some (.un .trunc .W32 (.reg .rdx), i)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The cell's save before `grow_one` (`S1`'s write at the frame's `28`). -/
 theorem wCell_save : ∀ i < 4, findWrite 0 (28 + i) wCell.S1.mem = some (.un .trunc .W32 (.reg .rdx), i) := by
-  decide +kernel
+  heavy_decide
 
 /-- The entry's leaves: the cell below or past `own.0` to `34`, else past the pages (`240`), else
 `own.0`'s page (`21`). -/
@@ -215,7 +218,7 @@ theorem wEnt_run : run code (jumpTable code) cuts 0 entS = some
      ⟨[(pageOut, false), (pastOwn0, false), (belowOwn0, false)], wEnt.S3, .at 21⟩] := wEnt
 
 theorem wEnt_regs : wEnt.S0.reg .rdx = some (.reg .rdx) ∧ wEnt.S1.reg .rdx = some (.reg .rdx) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The index's probe -/
 
@@ -234,7 +237,7 @@ theorem wKey_leaf : quietOk wKey.S0 = true ∧ wKey.S0.reg .r12 = some (.ptr 1 0
     wKey.S1.reg .rdx = some (GLog.maskAt 3 40) ∧ wKey.S1.reg .r8 = some (.load 3 40 8) ∧
     wKey.S1.reg .rsi = some (.load 3 56 8) ∧ wKey.S1.reg .r9 = some (GLog.shAt 3 40 (.reg .r13)) ∧
     wKey.S1.reg .rdi = some (.load 1 184 8) ∧
-    wKey.S1.reg .rcx = some (.lit 11400714819323198485) := by decide +kernel
+    wKey.S1.reg .rcx = some (.lit 11400714819323198485) := by heavy_decide
 
 /-- The tag test (`131`), as `GLog.index_probe` has it: the bit clear to the cache (`150`), no
 slots the panic (`249`), else the slots (`139`). -/
@@ -249,7 +252,7 @@ theorem wTag_leaf : keepK wTag.S0 = true ∧ wTag.S0.mem = [] ∧
     quietOk wTag.S1 = true ∧ wTag.S1.reg .r12 = some (.ptr 1 0) ∧
     keepK wTag.S2 = true ∧ wTag.S2.mem = [] ∧
     (∀ r ∈ [Reg64.rdx, .rax, .rdi, .r13, .rcx], wTag.S2.reg r = some (.reg r)) ∧
-    wTag.S2.reg .rsi = some (.load 3 32 8) := by decide +kernel
+    wTag.S2.reg .rsi = some (.load 3 32 8) := by heavy_decide
 
 /-- The slots (`139`), as `GLog.index_probe` has them: an empty slot to the cache (`150`), the
 key's slot returns `Ok` or `NotAGPower` by its exponent, else the next slot. -/
@@ -271,7 +274,7 @@ theorem wLoop_leaf : keepK wLoop.S0 = true ∧ wLoop.S0.mem = [] ∧
     retOk wLoop.S1 = true ∧ (∀ i < 4, findWrite 2 i wLoop.S1.mem = some (.lit 4294967295, i)) ∧
     (∀ i < 4, findWrite 2 (4 + i) wLoop.S1.mem = some (.load 4 8 4, i)) ∧
     retOk wLoop.S2 = true ∧ (∀ i < 4, findWrite 2 i wLoop.S2.mem = some (.lit 3, i)) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The cache's probe -/
 
@@ -286,7 +289,7 @@ theorem wCache_leaf : keepC wCache.S0 = true ∧ keepC wCache.S1 = true ∧
     wCache.S1.reg .rax = some (GLog.hashOf (.reg .r13)) ∧ wCache.S1.reg .rcx = some (.load 1 192 8) ∧
     wCache.S1.reg .rdx = some (.load 1 200 8) ∧ wCache.S1.reg .rsi = some (.lit 0) ∧
     wCache.S1.vreg .mm0 = some (GLog.h2Of (.reg .r13)) ∧
-    wCache.S1.vreg .mm1 = some ProverX64V3Clmul.Execute.WalkMem.Spread.onesL := by decide +kernel
+    wCache.S1.vreg .mm1 = some ProverX64V3Clmul.Execute.WalkMem.Spread.onesL := by heavy_decide
 
 /-- The bucket's hits: `NotAGPower` past `MAX_CELLS - 1`, else `Ok`. -/
 @[expose] def bktHits : List Leaf :=
@@ -310,11 +313,11 @@ theorem cache_leaf : (∀ S ∈ [wGrp.S0, wGrp.S1, wGrp.S2, wBit.S0, wBkt.S2, wB
     retOk wBkt.S0 = true ∧ (∀ i < 4, findWrite 2 i wBkt.S0.mem = some (.lit 3, i)) ∧
     retOk wBkt.S1 = true ∧ (∀ i < 4, findWrite 2 i wBkt.S1.mem = some (.lit 4294967295, i)) ∧
     (∀ i < 4, findWrite 2 (4 + i) wBkt.S1.mem = some (.load 3 8 4, i)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The word outside `K`: `NotInK` and return. -/
 theorem wNotK_leaf : retOk wNotK.S0 = true ∧
-    (∀ i < 4, findWrite 2 i wNotK.S0.mem = some (.lit 2, i)) := by decide +kernel
+    (∀ i < 4, findWrite 2 i wNotK.S0.mem = some (.lit 2, i)) := by heavy_decide
 
 end
 

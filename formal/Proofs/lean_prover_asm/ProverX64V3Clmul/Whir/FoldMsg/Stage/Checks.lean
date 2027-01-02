@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Whir.Slots.Kit
 public import ProverX64V3Clmul.Whir.Slots.Vals
 public import ProverX64V3Clmul.KeccakGkr.RowsSums.Stage
 import all ProverX64V3Clmul.Whir.FoldMsg.Stage.Walks
+import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.KeccakGkr.RowsSums.Edge
 
 /-!
 # `fold_and_msg_lsb`'s inner closure: what the kernel checks of the walks (x86-64)

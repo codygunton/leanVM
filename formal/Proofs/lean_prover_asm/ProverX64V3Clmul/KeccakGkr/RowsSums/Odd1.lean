@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.KeccakGkr.RowsSums.Cuts1
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsClosure1
+import ProverAsm.Heavy
 
 /-!
 # `Closure1`'s last single row: its walks and its values (x86-64)

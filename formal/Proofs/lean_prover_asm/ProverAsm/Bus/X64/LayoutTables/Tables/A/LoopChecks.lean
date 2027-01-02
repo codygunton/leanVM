@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.A.Fmt
+import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.A.Fmt
 
 /-!
 # `tables`' phase A: the checks of the `in_` loop, and the calls of the `inw_` loop
@@ -16,11 +18,11 @@ set_option Elab.async false
 
 public section
 
-theorem chkF1_ok : ∀ j < 25, chkPair (aF1 j) (aF1R j) j = true := by decide +kernel
+theorem chkF1_ok : ∀ j < 25, chkPair (aF1 j) (aF1R j) j = true := by heavy_decide
 
-theorem chkF1P_ok : ∀ j < 25, chkPush (aF1R j) (nxtF 25 aF1 (aF2 0) j) (18 + j) 88 = true := by decide +kernel
+theorem chkF1P_ok : ∀ j < 25, chkPush (aF1R j) (nxtF 25 aF1 (aF2 0) j) (18 + j) 88 = true := by heavy_decide
 
-theorem chkF3_ok : ∀ j < 27, chkLit (aF3 j) (aF3R j) tmplInw j = true := by decide +kernel
+theorem chkF3_ok : ∀ j < 27, chkLit (aF3 j) (aF3R j) tmplInw j = true := by heavy_decide
 
 end
 

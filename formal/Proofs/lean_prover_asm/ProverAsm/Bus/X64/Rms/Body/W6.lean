@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Rms.Body.Defs
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.RoundMessageScalarClosure1
+import ProverAsm.Heavy
 
 /-! # `round_message_scalar`'s window: the pair's body, walk 6, from `c390` to `c435` -/
 
@@ -19,9 +20,9 @@ sym_walk w6 := run code jt [c435.i] c390.i c390.S
 
 public section
 
-theorem edge6 : edgeOk2 (σAt w6.S0 c435 292) c390 c435 7 w6.S0 dirtyB = true := by decide +kernel
+theorem edge6 : edgeOk2 (σAt w6.S0 c435 292) c390 c435 7 w6.S0 dirtyB = true := by heavy_decide
 
-theorem facts6 : factsOk R0 (σAt w6.S0 c435 292) Fc390 Fc435 (fun _ _ _ => []) = true := by decide +kernel
+theorem facts6 : factsOk R0 (σAt w6.S0 c435 292) Fc390 Fc435 (fun _ _ _ => []) = true := by heavy_decide
 
 end
 
