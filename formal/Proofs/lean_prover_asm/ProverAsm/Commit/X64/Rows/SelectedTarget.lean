@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Rows.L0Handoff
 public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverAsm.Runtime.X64.BcmpDf
+public import ProverAsm.Commit.X64.Rows.Whole
 public import ProverAsm.Runtime.X64.OnceState
 import ProverAsm.Commit.X64.Rows.L0Enter
 import ProverAsm.Commit.X64.Rows.L0Groups
@@ -122,14 +123,32 @@ open ProverAsm.Commit.X64.Rows
 private theorem usize_eq {d : DataMem} {a : BitVec 64} {v v' : Nat} (h : UsizeAt d a v) (h' : UsizeAt d a v') : v = v' :=
   (ProverAsm.Bus.X64.wordAt_of_usizeAt h).2.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h').2
 
-/-- **`rows` of the committed witness returns with the opened rows**, or the process ends at a failed allocation or at the C library's `abort`. -/
-theorem SelectedRowsBody_holds [Host] : SelectedRowsBody := by
+/-- **`rows` of the committed witness returns with the opened rows**, in a block that is no line of a scratch, or the process ends at a failed allocation or at the C library's `abort`. -/
+theorem selectedRowsBody_off [Host] :
+    ∀ (rt : Runtime) (S S0 Sw : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+        (kr logN ρ : Nat) (b : ProverAsm.Statement.Whir.DataBufs) (packet : BitVec 64)
+        (w msg : List K) (positions : List Nat),
+      Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Rows.code kr →
+      RowsCalls rt S0 Sw (sc.tbs 0) cell sc.off → S0 + 3560 ≤ S → S0 + 2192 ≤ Sw →
+      let N := logN - 6 + ρ
+      let rows := 2 ^ (logN - 6)
+      let nLanes := w.length / rows
+      let rw := rowWordsOf nLanes
+      let lane := laneMsg w nLanes rw rows
+      ProverAsm.Runtime.SpecOr ProverX64V3Clmul.Runtime.MemoryAbort (Kraken.label! rowsLabel)
+        (fun m => ProverAsm.Statement.Whir.ProverDataAt m.dmem packet b logN ρ w ∧
+          L0RowsBacking m.dmem packet T N ρ rw nLanes ∧
+          0 < nLanes ∧ nLanes ≤ rw ∧ w.length = nLanes * rows ∧ L0RowsMsg m.dmem packet w msg ∧
+          reg m .rdx = packet ∧ reg m .rsi = off packet 72 ∧
+          RowsPre rt S σ T pool wp cell sc N ρ rw lane msg positions m ∧
+          ProverAsm.Commit.X64.Rows.RowsMore S σ T pool wp sc N rw positions m)
+        (ProverAsm.Commit.X64.Rows.RowsPostOff rt S σ T pool wp cell sc N ρ rw lane positions) := by
   intro rt S S0 Sw σ T pool wp cell sc kr logN ρ b packet w msg positions hp hC hS hSw N rows nLanes rw' lane m
     ⟨hD, ⟨hdeep, hmaxG, htag⟩, hl0, hlr, hlen, hM, hdx, hsi, hpre, hmore⟩
   subst hdx
   by_cases h2 : UsizeAt m.dmem (reg m .rdx) 2
   swap
-  · refine selected_kept hC.code.list hp hC.contracts hC.bcmp hS hSw hpre hmore ?_
+  · refine selected_kept_off hC.code.list hp hC.contracts hC.bcmp hS hSw hpre hmore ?_
     rcases htag with h | ⟨h, -⟩ | ⟨h, -⟩
     · exact .inl h
     · exact .inr h
@@ -178,6 +197,12 @@ theorem SelectedRowsBody_holds [Host] : SelectedRowsBody := by
       len := by rw [hmsg, show N - ρ = logN - 6 from Nat.add_sub_cancel _ _]; exact hlen
       fits := hW.fits }
 
+/-- **`rows` of the committed witness returns with the opened rows**, or the process ends at a failed allocation or at the C library's `abort`. -/
+theorem SelectedRowsBody_holds [Host] : SelectedRowsBody :=
+  fun rt S S0 Sw σ T pool wp cell sc kr logN ρ b packet w msg positions hp hC hS hSw m h =>
+    (selectedRowsBody_off rt S S0 Sw σ T pool wp cell sc kr logN ρ b packet w msg positions hp hC hS hSw m h).mono
+      fun _ h => h.imp_left fun h => ⟨h.1, h.2.1, h.2.2.rows⟩
+
 /-- **The L0 call of `rows`**, from the group's return to the call's. -/
 theorem SelectedRowsAtL0_holds [Host] : SelectedRowsAtL0 := by
   intro hP hB rt S S0 Sw σ T pool wp cell sc k kr logN ρ b w msg qs stackPtr groupPtr m hp hpr hC hS hSw h rows nLanes rw'
@@ -199,6 +224,7 @@ theorem SelectedRowsAtL0_holds [Host] : SelectedRowsAtL0 := by
 
 end
 
+#guard_axioms selectedRowsBody_off
 #guard_axioms SelectedRowsBody_holds
 #guard_axioms SelectedRowsAtL0_holds
 

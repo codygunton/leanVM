@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 |---|---|---|---|
 | the entry | the call of `leaf::prove_balance` | `BusCallInputs` | C8.01 |
 | that call | its return | `BytecodeShareReturn` | C8.07 |
-| that return | the call of `table_sumcheck::prove` | `BusToTables` | C8.08 |
+| that return | the call of `table_sumcheck::prove` | `BusToTables`, proved (`busToTables`) | C8.08 |
 | that call | its return | `TableReturn` | C8.10 |
 | that return | the call of `Witness::from_committed` | `TablesToRebuild` | C9.11:toKeccak |
 | that call | the call of `Witness::prove` | `RebuildToReduction` | C9.12:proveEntry |

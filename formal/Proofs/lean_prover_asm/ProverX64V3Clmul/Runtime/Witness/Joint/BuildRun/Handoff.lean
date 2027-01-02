@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 **`no_pool_premises`**: the premises of the first part of `P05BuildNoPool` at one state at 118 of the model host: the placed code, the library's contracts from the one model library (`ColdLibsDf`), the build's start (`Handoff.Entry`),
 `TABLES` built, the clauses beside the caller's (`BuildRest`), no pool, and a `TOPOLOGY` that counts two threads. The state is the one of `Cold.lean`, for the run of `Args.lean` with a row in each table.
 
-**What it does not show**: the premises of the second part (`SetupConditions` at a start from which the run comes to this state); that a run of the prover comes to this state.
+**What it does not show**: the premises of the second part (`SetupConditions`), which `Stops.lean` has for the state with a full heap; that a run of the prover comes to this state.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.BuildRun.Cold
@@ -66,7 +66,7 @@ theorem args_eq : buildReads proveBuildLoc (mS s d) ++ argsS.taken ++ traceBlock
   rw [argRegions, List.append_assoc]
 
 /-- `TABLES` is the program's. -/
-theorem powers_at (H : Grown G C σ d) (hF : HostFacts G C) : ProgramPowersAt σ (dE s d) := by
+theorem powers_at {top : Nat} (H : GrownTo top G C σ d) (hF : HostFacts G C) : ProgramPowersAt σ (dE s d) := by
   have hT := tablesE (s := s) H hF
   have hpow : ProgramPowersAt σ (dE s d) := ⟨hT.1, by
     have h := hT.1.2
@@ -77,7 +77,7 @@ theorem powers_at (H : Grown G C σ d) (hF : HostFacts G C) : ProgramPowersAt σ
   exact hpow
 
 /-- **The build's start holds at this state**, for each input of the program. -/
-theorem entry_at (H : Grown G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) (hS : S ≤ 0x40000) {x : ProverAsm.Statement.Input} (hx : x.prog = progN) (hr : x.rho = 1) (hs : s = seedN x) :
+theorem entry_at {top : Nat} (H : GrownTo top G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) (hS : S ≤ 0x40000) {x : ProverAsm.Statement.Input} (hx : x.prog = progN) (hr : x.rho = 1) (hs : s = seedN x) :
     Entry (wrt B) S σ tbP (C scratchDtpoffLabel) x piA imgN stepsN ((ins, 384) :: gPowBlocks (dE s d)) (onFoot argsS (mS s d)) (mS s d) := by
   have F := cold_of_grown (s := s) (B := B) H hF h8 hS
   have hI := F.buildIn
@@ -237,7 +237,7 @@ theorem entry_at (H : Grown G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) (hS : 
       · exact no_line hq⟩ }
 
 /-- **The clauses beside it hold at this state.** -/
-theorem rest_at (H : Grown G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) (hS : S ≤ 0x40000) : BuildRest S σ tbP (C scratchDtpoffLabel) (onFoot argsS (mS s d)) (mS s d) := by
+theorem rest_at {top : Nat} (H : GrownTo top G C σ d) (hF : HostFacts G C) (h8 : 8 ≤ S) (hS : S ≤ 0x40000) : BuildRest S σ tbP (C scratchDtpoffLabel) (onFoot argsS (mS s d)) (mS s d) := by
   have F := cold_of_grown (s := s) (B := 0) H hF h8 hS
   have run0 : ∀ {b : BitVec 64 × Nat}, b ∈ argsS.taken ++ traceBlocks (mS s d).dmem (off (proveBuildLoc.exec (mS s d)) 56) → b ∈ runR := fun hb ↦
     (List.mem_append.1 hb).elim taken_sub fun h ↦ trace_sub (trace_eq ▸ h)

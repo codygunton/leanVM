@@ -13,7 +13,7 @@ On `ColdLib.host2` (`Joint/ExecuteOnce.lean`), with a pool of two threads, for t
 The outer premises of the two texts hold with them, so each clause gives its conclusion there (`OnceMeets.goes`, `WalkMeets.goes`).
 
 **What they do not show**: a run of the prover from its C entry that comes to these states. The start of the first execution is built too. The program has no witness and no hint, and the pool is set up,
-so the premise on a run with no pool (`SetupConditions`) asks nothing here.
+so the premise on a run with no pool (`SetupConditions`) asks nothing here; `NoPoolOnce.lean` has a state with no pool.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint

@@ -14,17 +14,17 @@ namespace ProverX64V3Clmul.Shim.ProveJoin.BusInputs
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverX64V3Clmul.Shim.ProveJoin.BusTables
 
 public section
-private theorem col0 : ∀ i < 30, ∀ p < 2, walkOk [4625, 4661] (cCol (0 + i) p) (eCol (0 + i) p) jt = true := by decide +kernel
-private theorem col1 : ∀ i < 30, ∀ p < 2, walkOk [4625, 4661] (cCol (30 + i) p) (eCol (30 + i) p) jt = true := by decide +kernel
-private theorem col2 : ∀ i < 30, ∀ p < 2, walkOk [4625, 4661] (cCol (60 + i) p) (eCol (60 + i) p) jt = true := by decide +kernel
-private theorem col3 : ∀ i < 30, ∀ p < 2, walkOk [4625, 4661] (cCol (90 + i) p) (eCol (90 + i) p) jt = true := by decide +kernel
-private theorem col4 : ∀ i < 30, ∀ p < 2, walkOk [4625, 4661] (cCol (120 + i) p) (eCol (120 + i) p) jt = true := by decide +kernel
-private theorem col5 : ∀ i < 30, ∀ p < 2, walkOk [4625, 4661] (cCol (150 + i) p) (eCol (150 + i) p) jt = true := by decide +kernel
-private theorem col6 : ∀ i < 30, ∀ p < 2, walkOk [4625, 4661] (cCol (180 + i) p) (eCol (180 + i) p) jt = true := by decide +kernel
+private theorem col0 : ∀ i < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (0 + i) p) (eCol (0 + i) p) = true := by decide +kernel
+private theorem col1 : ∀ i < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (30 + i) p) (eCol (30 + i) p) = true := by decide +kernel
+private theorem col2 : ∀ i < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (60 + i) p) (eCol (60 + i) p) = true := by decide +kernel
+private theorem col3 : ∀ i < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (90 + i) p) (eCol (90 + i) p) = true := by decide +kernel
+private theorem col4 : ∀ i < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (120 + i) p) (eCol (120 + i) p) = true := by decide +kernel
+private theorem col5 : ∀ i < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (150 + i) p) (eCol (150 + i) p) = true := by decide +kernel
+private theorem col6 : ∀ i < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (180 + i) p) (eCol (180 + i) p) = true := by decide +kernel
 
 /-- **A column's walk.** -/
-theorem okCol {i p : Nat} (hi : i < 210) (hp : p < 2) : walkOk [4625, 4661] (cCol i p) (eCol i p) jt = true := by
-  have key : ∀ k, k ≤ i → i < k + 30 → (∀ j < 30, ∀ p < 2, walkOk [4625, 4661] (cCol (k + j) p) (eCol (k + j) p) jt = true) → walkOk [4625, 4661] (cCol i p) (eCol i p) jt = true := fun k h1 h2 h ↦ by
+theorem okCol {i p : Nat} (hi : i < 210) (hp : p < 2) : walkOkJ jt [4625, 4661] (cCol i p) (eCol i p) = true := by
+  have key : ∀ k, k ≤ i → i < k + 30 → (∀ j < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (k + j) p) (eCol (k + j) p) = true) → walkOk [4625, 4661] (cCol i p) (eCol i p) jt = true := fun k h1 h2 h ↦ by
     have := h (i - k) (by omega) p hp
     rwa [Nat.add_sub_cancel' h1] at this
   by_cases h1 : i < 30

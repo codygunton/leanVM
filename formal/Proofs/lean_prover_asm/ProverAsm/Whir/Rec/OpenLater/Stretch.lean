@@ -48,7 +48,8 @@ theorem oneA : OneRegion atA recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h
 def ghosts (b : BitVec 64) (vs : List (BitVec 64)) (j : Nat) : BitVec 64 := if j = 17 then b else vs.getD (j - 18) 0
 
 theorem callees_mem : "_RNvMNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whirNtB2_13LigeroWitness4open" ∈ recCallees ∧
-    "_RNvMNtCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul10transcriptNtB2_11ProverState18add_merkle_opening" ∈ recCallees := by decide +kernel
+    "_RNvMNtCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul10transcriptNtB2_11ProverState18add_merkle_opening" ∈ recCallees :=
+  ⟨callee_of_site 3318 (by decide +kernel) (by decide +kernel), callee_of_site 3330 (by decide +kernel) (by decide +kernel)⟩
 
 public section
 
@@ -60,7 +61,7 @@ theorem stays_all {own : List (BitVec 64 × Nat)} {ps : List (BitVec 64)} : Stay
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ1 : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 : MachineData} {own : List (BitVec 64 × Nat)} {k i : Nat} {level next : Whir.Level} {before s : LevelState} {z : List E} {qs : List Nat} {lam : E} {s0 st : MachineState}
 
-/-- **The openings of a later level.** -/
+/-- **The openings of a later level.** Conditions not shown together: no state is given here that meets all the premises. -/
 theorem open_later (hp : Placed recCode k) (hopen : LigeroOpenSpec rt Sr cell tb sc.off) (hadd : AddOpeningSpec rt Sr) (hSr0 : Sr + (recFrame + 16) ≤ S)
     (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hi : i ≠ 0)
     (hv : a.levels[i]? = some level) (hnx : a.levels[i + 1]? = some next) (hbf : levelAt keccakF1600 a.levels (recStart a W) i = some before)
@@ -157,11 +158,11 @@ theorem open_later (hp : Placed recCode k) (hopen : LigeroOpenSpec rt Sr cell tb
   have hsplb : 0 < pb.openings.2 := by
     have : s.ps.openings.length ≤ pb.openings.2 := hps.2.2.2.2.2.1
     omega
-  refine call_step (hopen σ1 T pool wp { sc with lines := lines1 } (openArgs m0 b before.p (before.mu - level.fold) level qp qs) htb rfl) hl1.2.2.1
+  refine call_step_or (hopen σ1 T pool wp { sc with lines := lines1 } (openArgs m0 b before.p (before.mu - level.fold) level qp qs) htb rfl) hl1.2.2.1
     (open_pre hE hI htb hk1 hSr0 ((leaf_reg hl1 o3).trans (ptr_slot oneQ hg 3136)) ((leaf_reg hl1 o4).trans (ptr_slot oneQ hg 1680)) (leaf_reg hl1 o5) ?_
       (commitment_keep hf1 hs1' hsub hcom hN (by decide) (by decide) stays_all) (hf1.frWord hrows.2 (by decide) (by decide)) ((Eqs.ofOwn hs1' hqh).usizes hqu)
       (.of hqh hqal (by omega)) (by rw [e1680]; exact hnd) f4 hN (by omega) (by omega) (hsmu ▸ hqr)) hr1 (fun st2 hpc2 hsp2 hq2 hr2 ↦ ?_)
-    fun st' h1 h2 ↦ .inr (rec_sub callees_mem.1 hr1 hl1.2.2.1 h1 h2)
+    fun st' h1 h2 ↦ .inr (rec_memory callees_mem.1 3318 (by decide +kernel) (by decide +kernel) hr1 hl1.2.2.1 h1 h2)
   · rw [leaf_reg hl1 o6]
     exact h.count
   -- `open` returned.

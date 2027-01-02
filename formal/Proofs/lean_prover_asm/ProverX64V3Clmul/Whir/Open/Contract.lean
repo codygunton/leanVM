@@ -6,6 +6,7 @@ public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Model.Merkle.Open.Cut
 public import ProverAsm.Model.Whir.Recursive.Commit
 public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverAsm.Runtime.X64.OnceState
 public import Bridge.ProverX64V3Clmul.Code.Commit.CutTreeGroups
 public import Bridge.ProverX64V3Clmul.Code.Commit.CutTreeGroupPositions
 public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddMerkleOpening
@@ -20,7 +21,7 @@ What `recursive_prover_with_prepared_basis` calls to open a commitment at its qu
 - `LigeroWitness::open` (`OpenPre`, `OpenPost`): the opened rows in the order of the queries, and the canonical opening of the tree at them;
 - `ProverState::add_merkle_opening` (`AddPre`, `AddPost`): the opening moved to the end of the transcript's openings.
 
-Each run returns, or the process ends at a failed allocation (`SpecOrAbort`): no panic of the code is an end. `open` dispatches once, inside `AdditiveNttF64::rows`.
+Each run returns, or the process ends at a failed allocation (`SpecOrAbort`): no panic of the code is an end. `open` dispatches once, inside `AdditiveNttF64::rows`, so the C library's own end is one of its ends.
 -/
 
 namespace ProverX64V3Clmul.Whir.Open
@@ -35,7 +36,7 @@ open ProverX64V3Clmul.Runtime (SpecOrAbort)
 
 /-! ## The groups of the queries, and their leaves -/
 
-/-- **The entry of `groups` and of `group_positions`**, with `S` bytes of stack: the result's 24 bytes at RDI; `cut` in RSI; the positions `qs`, at least one, at RDX and RCX. -/
+/-- **The entry of `groups` and of `group_positions`**, with `S` bytes of stack: the result's 24 bytes at RDI; `cut` in RSI; the positions `qs`, at least one, at RDX and RCX. Conditions not shown together: no example state meets the whole entry. -/
 def PositionsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cut : Nat) (qs : List Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ CallRule m ∧ cut < 64 ∧ (reg m .rsi).toNat = cut ∧ (reg m .rcx).toNat = qs.length ∧ qs ≠ [] ∧
     UsizesAt m.dmem (reg m .rdx) qs ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24), (reg m .rdx, 8 * qs.length)]
@@ -60,11 +61,13 @@ def GroupPositionsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## `ProverState::add_merkle_opening` -/
 
 /-- **The entry of `add_merkle_opening`**: the `ProverState` at RDI, with the buffers `b`, and at RSI the `Vec<u8>` of `bytes` in the buffer of `cap` bytes at `ptr`, which the call takes. The
-openings' vector and the opening are off the stack, none of the runtime's and apart; the buffers of a positive capacity are live and pairwise other blocks. The openings are so few that the vector grows with no overflow. -/
+`ProverState` and the opening's `Vec` are off the stack, none of the runtime's and apart; the buffers of a positive capacity are live blocks, off the stack and apart from these two, and the
+openings' buffer is none of the others. The openings are so few that the vector grows with no overflow. Conditions not shown together: no example state meets the whole entry. -/
 def AddPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (b : PsBufs)
     (ptr : BitVec 64) (cap : Nat) (bytes : List UInt8) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ CallRule m ∧ ProverStateAt m.dmem (reg m .rdi) sponge proof openings b ∧ VecBytesAt m.dmem (reg m .rsi) ptr cap bytes ∧
-    Regions σ m S [(reg m .rdi, proverStateBytes), (reg m .rsi, 24)] ∧ (∀ x ∈ (ptr, cap) :: b.proof :: (b.openings.1, 24 * b.openings.2) :: b.each, 0 < x.2 → x ∈ σ.live) ∧
+    Regions σ m S [(reg m .rdi, proverStateBytes), (reg m .rsi, 24)] ∧ (∀ x ∈ (ptr, cap) :: b.proof :: (b.openings.1, 24 * b.openings.2) :: b.each, 0 < x.2 →
+      x ∈ σ.live ∧ OffStack m S x.1 x.2 ∧ Apart x.1 x.2 (reg m .rdi) proverStateBytes ∧ Apart x.1 x.2 (reg m .rsi) 24) ∧
     (b.proof :: (ptr, cap) :: b.each).Forall (fun x ↦ 0 < x.2 → x ≠ (b.openings.1, 24 * b.openings.2)) ∧ openings.length < 2 ^ 51
 
 /-- **The return of `add_merkle_opening`**: the same transcript with `bytes` after the other openings, the opening's buffer among the `ProverState`'s; its openings' vector is in the buffer `v`,
@@ -134,7 +137,7 @@ structure WitnessAt (a : OpenArgs) (d : DataMem) : Prop where
 - the sizes: a domain of `2` rows or more whose codeword has at most `2 ^ 61` words, and so few queries that no list overflows its layout;
 - the constants: the tables with their bytes, the vtables and the `tls_index`es of the dispatch, `SCRATCH`'s linked offset;
 - what is apart: the regions from each other, the stack, the runtime and its GOT slots, the scratches, the pool and what its threads read; the dispatcher's `IN_TASK` and the read-only data of
-  the dispatch from all that the call may write. -/
+  the dispatch from all that the call may write. Conditions not shown together: no example state meets the whole entry. -/
 structure OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   rule : CallRule m
@@ -177,10 +180,10 @@ def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     VecBytesAt m'.dmem (off (reg m .rdi) 24) opening capO ((Id.run (buildTreeM (m := Id) keccakF1600 a.N a.word)).openingBytes rowWords a.qs) ∧
     FreshD S σ σ' T sc.lines m m' opening capO ∧ (rows, 24 * capR) ≠ (opening, capO) ∧ ∀ i < T, (rows, 24 * capR) ≠ lineBlock (lines' i) ∧ (opening, capO) ≠ lineBlock (lines' i)
 
-/-- **`LigeroWitness::open`**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its thread-local storage at `tb`, `SCRATCH` at its offset `o`. -/
+/-- **`LigeroWitness::open`** returns, or the process ends for want of memory (`MemoryAbort`: a claim of `rows` can register a destructor), on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its thread-local storage at `tb`, `SCRATCH` at its offset `o`. -/
 def LigeroOpenSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (o : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = o →
-    SpecOrAbort (Kraken.label! Whir.LigeroWitnessOpen.entryLabel) (OpenPre rt S σ T pool wp cell sc a) (OpenPost rt S σ T pool wp cell sc a)
+    ProverAsm.Runtime.SpecOr ProverX64V3Clmul.Runtime.MemoryAbort (Kraken.label! Whir.LigeroWitnessOpen.entryLabel) (OpenPre rt S σ T pool wp cell sc a) (OpenPost rt S σ T pool wp cell sc a)
 
 end
 

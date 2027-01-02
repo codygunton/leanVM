@@ -26,12 +26,6 @@ set_option Elab.async false
 section
 variable [Kraken.Labels] {E : Env}
 
-theorem ev_mul (a b : Sym) : (Sym.bin .mul .W64 a b).eval E = a.eval E * b.eval E := by
-  show BinOp.apply .mul .W64 (a.eval E) (b.eval E) = _
-  simp only [BinOp.apply, low_W64, ext_W64]
-
-theorem ev_shr1 (a : Sym) : (Sym.bin .shr .W64 a (.lit 1)).eval E = a.eval E >>> 1 := Coarsen.shr1 _
-
 /-- `24 x`, as `x24` computes it. -/
 theorem ev_x24 (x : Sym) : (x24 x).eval E = x.eval E * BitVec.ofNat 64 24 := by
   simp only [x24, x3, x8, ev_add, ev_mul, ev_lit]
@@ -51,12 +45,6 @@ theorem ev_hS {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
 theorem ev_x24hS {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (x24 hS).eval E = BitVec.ofNat 64 (24 * (n / 2)) := by
   rw [ev_x24, ev_hS h4 hn, ← BitVec.ofNat_mul, Nat.mul_comm]
-
-/-- A frame pointer: region 0's base plus `o`. -/
-theorem ev_ptr0 {b : BitVec 64} {n : Nat} (h0 : E.regions[0]? = some (b, n)) (o : Int) :
-    (Sym.ptr 0 o).eval E = b + BitVec.ofInt 64 o := by
-  show E.base 0 + _ = _
-  rw [Env.base_eq h0]
 
 end
 
@@ -138,9 +126,6 @@ theorem t3_lt [Kraken.Labels] (env : Env) (c : SBool) : ((t3 c).eval env).toNat 
     BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) (BitVec.ofNat 64 2))).toNat < 4
   cases c.eval env <;> decide
 
-/-- No byte lies in no range. -/
-theorem noLim0 [Kraken.Labels] {env : Env} {a : BitVec 64} : ¬InLim env [] a := fun ⟨_, hq, _⟩ => by cases hq
-
 /-- The frame's range in two environments with one frame. -/
 theorem frD_move [Kraken.Labels] {env env' : Env} {a : BitVec 64} {b : BitVec 64}
     (h : env.regions[0]? = some (b, 48)) (h' : env'.regions[0]? = some (b, 48)) (ha : InLim env frD a) :
@@ -151,20 +136,6 @@ theorem frD_move [Kraken.Labels] {env env' : Env} {a : BitVec 64} {b : BitVec 64
   rw [h, Option.some.injEq, Prod.mk.injEq] at hb1
   obtain ⟨rfl, rfl⟩ := hb1
   exact ⟨_, List.mem_singleton_self _, _, _, h', h1, h2⟩
-
-theorem ww_edge {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState} {lim : List (Nat × Nat × Nat)}
-    (h : edgeOk2 σ' A B p Sy lim = true) : writesWithin Sy lim = true := by
-  simp only [edgeOk2, Bool.and_eq_true] at h; exact h.1.1.2
-
-theorem ww_exit {fsz : Nat} {A : Cut} {Sy : SState} {a : Sym} {lim : List (Nat × Nat × Nat)}
-    (h : exitOk fsz A Sy a lim = true) : writesWithin Sy lim = true := by
-  simp only [exitOk, Bool.and_eq_true] at h; exact h.2
-
-/-- A list of at most one element is sorted. -/
-theorem pairwise_short {L : List T} (h : L.length < 2) : L.Pairwise Le := by
-  match L, h with
-  | [], _ => exact .nil
-  | [_], _ => exact List.pairwise_singleton _ _
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}

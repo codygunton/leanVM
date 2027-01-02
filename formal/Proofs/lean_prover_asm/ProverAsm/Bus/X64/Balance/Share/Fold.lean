@@ -62,7 +62,7 @@ theorem fold_call (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balan
   have hres' : res + 24 ≤ 1000 ∧ 736 ≤ res := by omega
   have hbX : (b, 24 * t.size) ∈ psBlocks c pv ++ (rest0 c F z Fs Cs s ++ X) := List.mem_append_right _ (List.mem_append_right _ hb)
   obtain ⟨-, l2, -, l4, -, -⟩ := own_live h.body.call hbX
-  have l4 : 24 * t.size < 2 ^ 63 := l4
+  have l4 : 24 * t.size < 2 ^ 63 := Nat.lt_trans l4 (by decide)
   let vs : List (BitVec 64) := [0, 0, 0, r15, rbx, BitVec.ofNat 64 n]
   have hrs : (Share.tmpl i [(.r15, .var 21), (.rbx, .var 22)] [fw o (.var 23)] [] [] [] [] [] [] ret).regions (ghosts c.m0 2456 vs) = frameReg c.m0 2456 64 :: [] := rfl
   refine h.body.go (vs := vs) hE hS2 hp hw hrs trivial .nil hpc ⟨h.body.call.rsp.trans (body_rsp 2456), h15, hbx, trivial⟩ ⟨⟨rfl, fwin hho (BackWalks.ofNat_lt (by omega))⟩, trivial⟩ trivial trivial trivial trivial ⟨rfl, trivial⟩ ⟨fun st1 hl hrl ↦ ?_, trivial⟩

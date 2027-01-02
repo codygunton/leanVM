@@ -45,7 +45,7 @@ open ProverAsm.Statement.Build.X64
 /-- D3's site, entered at `i` of its code before the publication. -/
 @[expose] public def site3At (i : Nat) : SiteC := { site3 with start := i }
 
-public theorem site3_ok : SiteB site3 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl⟩
+public theorem site3_ok : SiteB site3 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl⟩
 
 #guard_axioms site3_ok
 

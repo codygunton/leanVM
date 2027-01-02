@@ -231,7 +231,7 @@ theorem scaled_step (hsc : ScaledSpec rt Sr) (hSr : Sr + 2888 + 112 ≤ S) (h : 
       · by_cases hk0 : f.prods.length = 0
         · rw [hk0]; decide
         · have hm : (pp', 40 * f.prods.length) ∈ formBlocks cp' f.coeffs.size pp' f.prods.length ++ own := List.mem_append_left _ (List.mem_cons_of_mem _ (by unfold prodBlock; rw [ite_eq_right hk0]; exact List.mem_singleton.mpr rfl))
-          exact Nat.lt_trans (own_live hk hm).2.2.2.1 (show (2 : Nat) ^ 61 < 2 ^ 63 by decide)
+          exact Nat.lt_trans (own_live hk hm).2.2.2.1 (show (2 : Nat) ^ 56 < 2 ^ 63 by decide)
 
 /-- **`powers(x, 3)`**: `x` at 928 of the frame, the `Vec` at 296. -/
 theorem powers_step (hpw : PowersSpec rt Sr) (hSr : Sr + 2888 + 112 ≤ S) (h : KeptAt rt S σ T pool wp tb cell sc (2936 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! powersLabel) (hs : Reaches s0 st)
