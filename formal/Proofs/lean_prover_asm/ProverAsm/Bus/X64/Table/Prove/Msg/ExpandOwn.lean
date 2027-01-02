@@ -183,7 +183,7 @@ public theorem expand_own {ke kn : Nat} (he : Entry c) (hpc : Placed tableCode k
   exact
     { buf := by rw [hh]; exact h.slots.job.buf.stay he H s12 k2 (fun _ hb ↦ hb) (rr .r14 rfl (by decide +kernel)) (rr .r12 rfl (by decide +kernel))
       done := ⟨[⟨0, tasksN c r, 0⟩], (⟨show Tiles c.T 0 (tasksN c r) [⟨0, tasksN c r, 0⟩] from ⟨rfl, n0, Nat.le_refl _, hT0, Nat.le_refl _⟩, R.slot, fun cl hc ↦ by obtain rfl := List.mem_singleton.mp hc; exact R.val⟩ : SlotsDone (jobX c r i g q rs v s P d) (tasksN c r) _ st2.data.dmem).keep hin.slotsEnd hin.stateEnd hJ'⟩
-      words := ⟨s12.word (os := [1248]) (by decide) (by decide) h.slots.words.1, s12.word (os := [1064]) (by decide) (by decide) (h.env.nat 0 rfl (by omega)), s12.word (os := [1072]) (by decide) (by decide) (h.env.get 1 rfl), s12.word (os := [352]) (by decide) (by decide) h.slots.words.2.2.2⟩
+      words := ⟨s12.word (os := [1248]) (by decide) (by decide) h.slots.words.1, s12.word (os := [1064]) (by decide) (by decide) (h.env.nat 0 rfl (by omega)), s12.word (os := [1072]) (by decide) (by decide) (h.env.get 1 rfl), s12.word (os := [352]) (by decide) (by decide) h.slots.words.2.2.2, s12.word (os := [528]) (by decide) (by decide) (h.slots.job.run.get 0 rfl)⟩
       align := h.slots.align
       some := i2
       regs := ⟨(rr .r15 rfl (by decide +kernel)).trans hg.r15, (rr .r13 rfl (by decide +kernel)).trans hg.r13⟩

@@ -184,7 +184,7 @@ theorem Turn.base (he : Entry c) (H : HomeC c) (h : Turn c r i xb ts w q σ' lin
     same_filter (l := [(P.eqr.1, 24 * P.eqr.2), (P.chi, 24 * c.a.n)]) (fun b hx ↦ s.blocks.same (hb b (List.mem_append_left _ hx)) le_rfl) hb'
   obtain ⟨e1, e2, e3⟩ := h.eqr
   rw [hP] at hk ⊢
-  refine ⟨h.lt, h.run, h.body.stay he H s hk fun b hx ↦ hb b (List.mem_append_right _ hx), h.words0.stay s c1, ⟨W1.tables, W1.eqr, W1.chi, W1.limit⟩, h.words2.stay s c3 c4, hT, h6,
+  refine ⟨h.lt, h.run, h.body.stay he H s hk fun b hx ↦ hb b (List.mem_append_right _ hx), h.words0.stay s c1, ⟨W1.tables, W1.eqr, W1.chi, W1.limit, W1.align⟩, h.words2.stay s c3 c4, hT, h6,
     ⟨s.word c5 (by decide) e1, e2, es_keep e3 ((two _ (.head _)).head (by rw [Array.length_toList]; exact Nat.mul_le_mul_left _ e2))⟩, es_keep h.chi ((two _ (.tail _ (.head _))).head (Nat.mul_le_mul_left _ hch.le)),
     h.words.stay s c6, s.word c7 (by decide) h.triple,
     ⟨hl (cc 1888 (by decide) 1896 (by decide)) h.sums.k, hl (cc 192 (by decide) 200 (by decide)) h.sums.claim, hl (cc 1872 (by decide) 1880 (by decide)) h.sums.waiting.1, s.word c7 (by decide) h.sums.waiting.2⟩,

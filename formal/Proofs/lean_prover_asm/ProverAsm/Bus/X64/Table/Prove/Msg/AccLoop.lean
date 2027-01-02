@@ -42,7 +42,7 @@ structure SumAt [Host] (c : TCall) (r i : Nat) (g q : BitVec 64) (rs : List (Bit
   same : ∀ x, Made (jobX c r i g q rs v s P d) x → m.dmem.get? x = d0.get? x
   done : ∃ cs, SlotsDone (jobX c r i g q rs v s P d) (tasksN c r) cs d0
   sums : AccAt c (sumW (jobX c r i g q rs v s P d) d0 w) m
-  words : FW c m 1248 c.T ∧ FW c m 520 s.toNat
+  words : FW c m 1248 c.T ∧ FW c m 520 s.toNat ∧ FW c m 528 v.toNat
   r15 : reg m .r15 = off s (slotBytes * w + 8)
   r13 : reg m .r13 = off s (slotBytes * c.T)
   rbx : reg m .rbx = recOf P i
@@ -68,7 +68,7 @@ omit [Host] in
 theorem frees : ((callsIn tableCode 0 tableCode.length).contains (2578, some "free@GOTPCREL")) = true := by set_option maxRecDepth 100000 in decide +kernel
 
 omit [Host] in
-theorem accL_ok : (entClear accL && clearAll accL bufOs && clearAll accL [1248, 520]) = true := by decide +kernel
+theorem accL_ok : (entClear accL && clearAll accL bufOs && clearAll accL [1248, 520, 528]) = true := by decide +kernel
 
 omit [Host] in
 /-- What a slot holds: nothing, or a scratch and the sums. -/
@@ -245,7 +245,7 @@ theorem acc_turn (he : Entry c) (hp : Placed tableCode k) (hfree : FreeSpec c.rt
           exact (s1.blocks b hb x hin).trans (h.same x hx)
         done := h.done
         sums := by rw [show sumW (jobX c r i g q rs v s P d) d0 (w + 1) = f from hf]; exact hac
-        words := ⟨s1.word (os := [1248]) (by decide) (by decide) h.words.1, s1.word (os := [520]) (by decide) (by decide) h.words.2⟩
+        words := ⟨s1.word (os := [1248]) (by decide) (by decide) h.words.1, s1.word (os := [520]) (by decide) (by decide) h.words.2.1, s1.word (os := [528]) (by decide) (by decide) h.words.2.2⟩
         r15 := (rg (v := .ptr 1 1288) (by decide +kernel)).trans (f8 8)
         r13 := rg (v := .var 21) (by decide +kernel)
         rbx := (rg (v := .reg .rbx) (by decide +kernel)).trans h.rbx }
@@ -345,7 +345,7 @@ theorem acc_turn (he : Entry c) (hp : Placed tableCode k) (hfree : FreeSpec c.rt
           exact (s13.blocks b hb x hin).trans (h.same x hx)
         done := h.done
         sums := hac
-        words := ⟨s13.word (os := [1248]) (by decide +kernel) (by decide) h.words.1, s13.word (os := [520]) (by decide +kernel) (by decide) h.words.2⟩
+        words := ⟨s13.word (os := [1248]) (by decide +kernel) (by decide) h.words.1, s13.word (os := [520]) (by decide +kernel) (by decide) h.words.2.1, s13.word (os := [528]) (by decide +kernel) (by decide) h.words.2.2⟩
         r15 := (rg3 (v := .ptr 1 1288) (by decide +kernel)).trans (f8 8)
         r13 := rg3 (v := .var 21) (by decide +kernel)
         rbx := (cr .rbx rfl (by decide +kernel) (by decide +kernel)).trans h.rbx }
@@ -382,7 +382,7 @@ public theorem acc_all (he : Entry c) (hp : Placed tableCode k) (hfree : FreeSpe
   have hrs : clearT.regions (gh c vs) = frameReg c.m0 :: [(itOf c, 1)] := rfl
   have w := fun {o v : Nat} (ho : o < 3833) (hw : FW c (clr (itOf c) m) o v) ↦ (frame_busy H ho).mp hw
   refine busy_walk 1 (st := ⟨m, _⟩) H hk h.some h0.body.rbp hp wClearX hrs ⟨task_seen H h.some, trivial⟩ ⟨trivial, trivial⟩ (fun r hr ↦ (Option.some.inj (hr.symm.trans (by rw [hrs]; rfl)))) rfl rfl ⟨h.regs.r15, h.regs.r13, trivial⟩
-    ⟨frame_in H hrs (.of (w (by decide) h0.words2.inTask) ?_), frame_in H hrs (.ofNat (w (by decide) h.words.2.2.2)), trivial⟩ trivial trivial (fun _ h ↦ by cases h)
+    ⟨frame_in H hrs (.of (w (by decide) h0.words2.inTask) ?_), frame_in H hrs (.ofNat (w (by decide) h.words.2.2.2.1)), trivial⟩ trivial trivial (fun _ h ↦ by cases h)
     (fun p hp ↦ frame_bounds H hrs (bs := sumB) (by decide +kernel) p hp) ⟨trivial, trivial, trivial⟩ (Reaches.refl _)
     ⟨⟨8, [], depth c.m0, by decide +kernel, by omega, fun st1 hl r1 k1 i1 s1 ↦ ?_⟩, ⟨8, (520, 528) :: accL, depth c.m0, by decide +kernel, by omega, fun st1 hl r1 k1 i1 s1 ↦ ?_⟩, trivial⟩
   · show (itOf c + BitVec.ofInt 64 0).toNat = _
@@ -413,7 +413,7 @@ public theorem acc_all (he : Entry c) (hp : Placed tableCode k) (hfree : FreeSpe
         · exact s12.blocks (v, 384 * sideOf c r i d) (ownE_more (.head _)) x (by have hx : InRange v (192 * (2 * sideOf c r i d)) x := hx; rwa [← Nat.mul_assoc] at hx)
       done := h.done
       sums := hac
-      words := ⟨s12.word (os := [1248]) (by decide +kernel) (by decide) h.words.1, tmpl_word H hrs hl (o := 520) (v := .var 21) (by decide +kernel)⟩
+      words := ⟨s12.word (os := [1248]) (by decide +kernel) (by decide) h.words.1, tmpl_word H hrs hl (o := 520) (v := .var 21) (by decide +kernel), s12.word (os := [528]) (by decide +kernel) (by decide) h.words.2.2.2.2⟩
       r15 := (rg (v := .bin .add .W64 (.lit 8) (.var 21)) (by decide +kernel)).trans (by show BinOp.add.apply .W64 (BitVec.ofNat 64 8) s = s + BitVec.ofNat 64 8; rw [add64, BitVec.add_comm])
       r13 := (rg (v := .bin .add .W64 (.var 21) (.var 23)) (by decide +kernel)).trans (add64 _ _)
       rbx := (rg (v := .reg .rbx) (by decide +kernel)).trans h.rbx }

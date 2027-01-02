@@ -307,7 +307,7 @@ public theorem expand_site {ke kn : Nat} (he : Entry c) (hpc : Placed tableCode 
   exact
     { buf := by rw [hh]; exact h.slots.job.buf.stay he H s1 k2 (fun _ hb ↦ hb) e14 e12
       done := let ⟨cs, hcs⟩ := hend.done; ⟨cs, hcs.keep hin.slotsEnd hin.stateEnd hJ'⟩
-      words := ⟨s1.word (os := [1248]) (by decide) (by decide) h.slots.words.1, s1.word (os := [1064]) (by decide) (by decide) (h.env.nat 0 rfl (by omega)), s1.word (os := [1072]) (by decide) (by decide) (h.env.get 1 rfl), s1.word (os := [352]) (by decide) (by decide) h.slots.words.2.2.2⟩
+      words := ⟨s1.word (os := [1248]) (by decide) (by decide) h.slots.words.1, s1.word (os := [1064]) (by decide) (by decide) (h.env.nat 0 rfl (by omega)), s1.word (os := [1072]) (by decide) (by decide) (h.env.get 1 rfl), s1.word (os := [352]) (by decide) (by decide) h.slots.words.2.2.2, s1.word (os := [528]) (by decide) (by decide) (h.slots.job.run.get 0 rfl)⟩
       align := h.slots.align
       some := i1
       regs := ⟨(hr (.r15, .rel 520) (.tail _ (.tail _ (.tail _ (.head _))))).trans ((rel (by decide) h.slots.words.2.2.1).trans (bv s)), (hr (.r13, .rel 96) (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))).trans (rel (by decide) h.slots.words.2.1)⟩

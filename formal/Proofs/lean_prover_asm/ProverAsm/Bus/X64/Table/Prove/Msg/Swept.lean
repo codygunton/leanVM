@@ -42,7 +42,7 @@ structure Swept [Host] (c : TCall) (r i : Nat) (g q : BitVec 64) (rs : List (Bit
     (bytes : List UInt8) (pv : VecHdr) (m : MachineData) : Prop where
   buf : Buf c r i g q rs v ((s, slotBytes * c.T) :: heldBy (jobX c r i g q rs v s P d) (clr (itOf c) m).dmem) σ' lines P d sp bytes pv (clr (itOf c) m)
   done : ∃ cs, SlotsDone (jobX c r i g q rs v s P d) (tasksN c r) cs (clr (itOf c) m).dmem
-  words : FW c (clr (itOf c) m) 1248 c.T ∧ FW c (clr (itOf c) m) 1064 c.T ∧ FW c (clr (itOf c) m) 1072 s.toNat ∧ FW c (clr (itOf c) m) 352 (slotBytes * c.T)
+  words : FW c (clr (itOf c) m) 1248 c.T ∧ FW c (clr (itOf c) m) 1064 c.T ∧ FW c (clr (itOf c) m) 1072 s.toNat ∧ FW c (clr (itOf c) m) 352 (slotBytes * c.T) ∧ FW c (clr (itOf c) m) 528 v.toNat
   align : s.toNat % 128 = 0
   some : (m.dmem.get? (itOf c)).isSome
   regs : SlotRegs c s m
