@@ -102,8 +102,8 @@ theorem mB_between : Between thr thr.file σN mN σN (mB ρ ra s v) :=
 
 /-- **The call is proper**, whatever RAX and RDX hold. -/
 theorem mB_proper (h : ρ < 2 ^ 32) (h1 : 2 ^ 31 ≤ ra.toNat) (h2 : ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ Kraken.label! l) : ProperProve thr thr.file σN (args (xR ρ) aI) (mB ρ ra s v) :=
-  let ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16⟩ := proper_prove (x := xR ρ) (A := aI) (ra := ra) fresh (small_rate h) valid_small fits_in h1 h2
-  ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16⟩
+  let ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15⟩ := proper_prove (x := xR ρ) (A := aI) (ra := ra) fresh (small_rate h) valid_small fits_in h1 h2
+  ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15⟩
 
 theorem mB_regs : reg (mB ρ ra s v) .rax = s ∧ reg (mB ρ ra s v) .rdx = v ∧ reg (mB ρ ra s v) .rdi = 0x31000000#64 ∧ reg (mB ρ ra s v) .rsi = 0x3F000000#64 ∧ rspOf (mB ρ ra s v) = 0x40000008#64 := ⟨rfl, rfl, rfl, rfl, rfl⟩
 
