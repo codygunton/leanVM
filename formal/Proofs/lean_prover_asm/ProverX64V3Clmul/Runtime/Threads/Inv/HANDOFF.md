@@ -173,7 +173,39 @@ x86 side:
    `WinInst.claims := claimsB_of ..`.
    Lane B (DRAIN-CAUSE, `DrainStop`): Main approved the ghost FLAG (`WinInst.claims` is fixed before the run, so a
    run-defined `short` would make it depend on the run).
-4c. **The third class: shared words (plan owner's GO, not started; first, before the fields of 5).** Finding
+4c. **The third class: shared words. SAFETY LANDED (6139131e56, PoolInv10); site 36's example landed (3e009d26c3);
+   LIVENESS not landed (limit 650 lines, agreed), blocked on the trusted wake-count change below.**
+   Landed, Gen: `ShW` (word bytes `b`, value `v`, protocol `mv` and its closure `Rl`, `inc`, `done`, guarded static
+   bytes `g`, published bytes `pub` read off memory), `Site.ns`/`Site.sh`; `ShOk R C P` (static: `v`/`pub` read their
+   own bytes, monotone protocol, words/guarded bytes off Trk/pv/own/ro, apart) as `Claims.sh`; pure sites: `ns := 0`,
+   every clause vacuous. Guarded bytes ARE held bytes: `HStep` (now with the view `m`) newly holds `g k` only by the
+   locked step leaving `inc`, names a word byte only by a locked step, moves each word along `Rl`; the completing step
+   is locked and lets go of `pub k`. `HeldOk.sw/inc/done`: those bytes are `Free`. `Claims.frame` takes `ShR` (words
+   moved by `Rl`; what a complete word published kept); `PvK` (now `PvK0.withSh`) carries it; `held_flush/phase/claim`
+   return `ShR` of memory and the mover's own (`sd_shr`); `shr_view`, `pub_view` (a published byte reads alike in
+   every view; with the locked completion and `ShR`: read after COMPLETE = the winner's value). `inv_start` asks the
+   three S0 facts. x86: `OnceShared.lean`: `onceW O`, `once_shOk` (from `OnceCell.Ok.read`), `once_rely_run`
+   (= `onceWaiterResumes`' word premise), `once_rely_done` (= `dlogOnceAcquire`'s view premise). Owed for the
+   example: the begin/queue/xchg steps as `HStep` moves (needs the concrete Cls).
+   **FOUND FALSE (told Main):** the trusted `Step.wake` woke a nonempty SUBSET of the sleepers, so with two Once
+   waiters asleep the second may sleep for ever after COMPLETE (std does one futex_wake_all). Fix drafted, GO given
+   for a-poolinv, awaiting the reader's OK (read 41): `docs/ai/prover-fv/drafts/live/WAKE-COUNT.diff`, applied
+   UNCOMMITTED in this worktree (Run.lean `Arch.wake` with a count, `Step.wake`'s count form, `wake_one`,
+   `mem_of_nodup_lt`; X64's count = RCX low 32 bits, signed; `OnceCallWalk.wake_count` (RCX = i32::MAX by decide);
+   Check's `wake_only`/`wake_not_lost` for every sleeper, `wake_one_strands` keeps the old failure). Commit it alone.
+   Liveness plan (plan owner: the FULL form, one lemma for the Once's and the pool's sleepers): `Cls.pw` (a state owes
+   a wake on an address); `ShW.fa` (the futex address), `ShW.q` (values one sleeps on: QUEUED, running by `ShOk`);
+   `Claims.word` (`A.word m fa = v`); `Claims.wait` → waits only on a word's `fa` at a `q` value, holding no guarded
+   byte, owing no wake; Claims facts for `pw`: set by the move that leaves a `q` value, kept until a wake of count
+   ≥ T on it, none at `take` and at phases; `DecC` escapes only for a non-holder without `pw` while some word runs;
+   HeldOk/Pub: a running word's guarded bytes are held by a thread at no phase (`Claims.done`: none held at `take`),
+   and the one lemma "a sleeper on a word that left the slept-on value has a wake pending, by the mover" (kept by
+   every step kind, as `run_step`; wakes by `wake_only`'s count form). Then: (B) a running word completes (the
+   winner never waits, its rho measure falls: `reach`); (A') from some K no word runs (monotone, finitely many);
+   (D) then every pending wake is done and no thread sleeps on a word; every woken thread resumes, so `Modes`
+   holds from some K''; `reach` from `n` (its hypotheses from `n` on), `step_mv` for a wait whose word moved,
+   `rho*_claim` with no escape when no word runs; `reach_wait`/`all_free`/`live_out` on the run from K''.
+   Earlier text, for the reasoning. Finding
    (PoolInv9): as Gen stands, `hrel`/`Claims.frame`/`AtomFacts.cothers` are FALSE for the claims of sites 1, 36,
    47, 48, 50: `Gen.Site` has only `rd` (constant: `Pub.rd`) and `wr c` (one claim's, disjoint, read by no other
    claim); a `Once` word is written by whichever claim wins and read by the others. Second finding: a `Once` waiter
@@ -233,6 +265,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Measured
+
+`Inv/`: 9,547 lines (after the shared words' safety part and `OnceShared.lean`, ~115).
 
 `Inv/`: 9,047 lines (after the flag and the calloc/memalign glue); `ClaimCallStep.lean` 516, `ClaimRun.lean` 223.
 `Handed`'s `p ≠ 0` is on rebuild2-secs (3e034b9d3b); here `moves_memalign` still takes it as the premise `hnz`
