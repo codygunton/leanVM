@@ -139,8 +139,7 @@ def Tp.tpl (T : Tp) : Tpl where
   ro := T.ro ++ List.range' (1 + T.sz.length) T.ns.length
   regs := (.rsp, .ptr 0 0) :: T.regs
   labels := T.cs.map fun p ↦ (lcpi p.1, p.2)
-  bounds := alignFact 0 32 :: alignFact 0 16 :: (T.bounds ++ T.cs.filterMap fun p ↦ if (lcpiBytes p.1).length = 32 then some (alignFact p.2 32)
-    else if (lcpiBytes p.1).length = 16 then some (alignFact p.2 16) else none)
+  bounds := alignFact 0 32 :: alignFact 0 16 :: (T.bounds ++ T.cs.filterMap fun p ↦ if lcpiAl p.1 then some (alignFact p.2 (lcpiBytes p.1).length) else none)
   aliases := T.aliases
   known := (T.kw.map fun p ↦ ⟨p.1, p.2.1, 8, .lit p.2.2⟩) ++ T.cs.flatMap fun p ↦ tableWords p.2 (lcpiBytes p.1)
   vregs := T.vr.map vat
@@ -500,24 +499,24 @@ theorem Tp.go (hg : Geo L S' C) (hc : ConstsIn L S' C d0) (hp : Placed code k) {
       · exact hb p hp
       · obtain ⟨q, hq, he⟩ := List.mem_filterMap.1 hp
         split at he
-        · rename_i h32
+        · rename_i hal
           cases he
           obtain ⟨h1, h2⟩ := hcs q hq
-          refine align_bound (r := q.2) (k := 5) (by decide) ?_
-          show ((T.env L rs st.data ret).base q.2).toNat % _ = 0
-          rw [env_base h2]
-          have := (hc.1 q.1 h1).2.2 (by rw [h32]; decide)
-          rwa [h32] at this
-        · split at he
-          · rename_i h16
-            cases he
-            obtain ⟨h1, h2⟩ := hcs q hq
-            refine align_bound (r := q.2) (k := 4) (by decide) ?_
+          have h3 := (hc.1 q.1 h1).2.2 hal
+          have h4 : (lcpiBytes q.1).length = 16 ∨ (lcpiBytes q.1).length = 32 := by
+            unfold lcpiAl at hal
+            simp only [Bool.and_eq_true, decide_eq_true_eq, List.mem_cons, List.not_mem_nil, or_false] at hal
+            exact hal.2
+          rcases h4 with h4 | h4 <;> rw [h4] at h3 ⊢
+          · refine align_bound (r := q.2) (k := 4) (by decide) ?_
             show ((T.env L rs st.data ret).base q.2).toNat % _ = 0
             rw [env_base h2]
-            have := (hc.1 q.1 h1).2.2 (by rw [h16]; decide)
-            rwa [h16] at this
-          · cases he
+            exact h3
+          · refine align_bound (r := q.2) (k := 5) (by decide) ?_
+            show ((T.env L rs st.data ret).base q.2).toNat % _ = 0
+            rw [env_base h2]
+            exact h3
+        · cases he
     · rcases List.mem_append.1 hw with hw | hw
       · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hw
         obtain ⟨i, o, n, h0, h1, h2⟩ := hkw p hp
