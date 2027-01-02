@@ -149,7 +149,7 @@ theorem CauseStops.null {calls : Host → List LibSite} (hex : ∀ H, @AllocExit
 /-- The failed calls `calls`, and the end of the process in the C library. -/
 theorem CauseStops.claim {calls : Host → List LibSite} (hex : ∀ H, @AllocExits H (calls H)) (hc : ∀ short, (short → Host.refuses) → SameCalls (calls (Host.because short)) (calls H)) :
     CauseStops (fun short ↦ @ClaimStop (Host.because short) (calls (Host.because short))) (ClaimStop (calls H)) :=
-  ⟨fun short hs st h ↦ h.imp_left ((CauseStops.null hex hc).here short hs st), fun short st h ↦ h.elim (fun h ↦ .inr (nullN_ok hex short st h)) fun h ↦ .inl (.inr h)⟩
+  ⟨fun short hs st h ↦ h.imp ((CauseStops.null hex hc).here short hs st) (.imp_right hs), fun short st h ↦ .inr (h.elim (nullN_ok hex short st) fun h ↦ ⟨⟨"abort", List.mem_cons_self, h.1⟩, .inl ⟨_, by simp [abortEntries], h.1⟩⟩)⟩
 
 /-- **A premise `C` on claims, with the stops `Cs`, for each cause.** A premise that files pass on keeps its form if its definition is changed to this. -/
 @[expose] def EachCause (C : Host → (MachineState → Prop) → Prop) (Cs : MachineState → Prop) : Prop := ∃ stop : Prop → MachineState → Prop, CauseStops stop Cs ∧ ∀ short : Prop, C (Host.because short) (stop short)

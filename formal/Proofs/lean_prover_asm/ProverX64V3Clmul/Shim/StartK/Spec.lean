@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 
 - `start_spec`: `start` meets `StartSpecAlloc` (`Shim/StartK/OrStop.lean`), so `StartSpecK`, from its placed code and its callees' contracts (`StartCallees`): the four walks (`entryWalk`, `fgWalk`,
   `tailWalk`, `errWalk`) meet at their boundary cuts (`start_spec_of`).
-- **`start_spec_of_contracts`**: the same from the placed code and the runtime's contracts at `S0`.
+- **`start_spec_of_contracts`**: the same from the placed code and the library's contracts on memory (`MemLibc`) at `S0`.
 
 `StartSpecAlloc` ends in a return with the program or a status, or in a failed allocation, which is no capacity overflow. Its precondition is `StartPreK`, which holds of the state at each call.
 
@@ -31,7 +31,7 @@ open ProverAsm.Model.End.Repr (shimRepr)
 
 public section
 
-variable [Host] {rt : Runtime} {S0 Sw S : Nat} {tb cell : BitVec 64} {off k : Nat} {SM : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S0 S : Nat} {tb : BitVec 64} {k : Nat} {SM : BitVec 64 → Prop}
 
 /-- **The walks after phase E**, from the callees' contracts. -/
 theorem walks_after {c : SC} (h : SHyp c) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code c.k) (C : StartCalleesCore c.rt c.S c.H) :
@@ -46,9 +46,9 @@ theorem start_spec {H : Hasher} (hps : Placed ProverX64V3Clmul.Prove.LeanvmProve
   rintro c - rfl rfl rfl rfl rfl h hp hl
   exact ⟨entryWalk h hp hl C hS, walks_after h hp C.toStartCalleesCore⟩
 
-/-- **`start`'s contract** from the placed code and the runtime's contracts. -/
+/-- **`start`'s contract** from the placed code and the library's contracts on memory (`MemLibc`). -/
 theorem start_spec_of_contracts (hps : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hl : Kraken.label! startLabel = Host.addrOf k) (hp : StartPlaced)
-    (h : RuntimeContracts rt S0 Sw tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
+    (h : MemLibc rt S0) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
     (hrk : RandomStateSpec rt S SM tb) : StartSpecAlloc shimRepr rt (S + fsz) SM tb :=
   start_spec hps hl (startCallees_of_contracts hp h hT0 hS hrk) (by omega)
 

@@ -574,7 +574,7 @@ theorem tasked_end (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of hO C.co C.pre.stk h0 C.ghost C.solid (fun q hq => hC.saved.2 q (T.kept q hq)) hs2 hC.df (j := 160)
         (hsp2.trans (fr_zero m0)) (by omega)
-    refine hq2.cxa trivial (fun h => h) (fun _ h => C.at_.stop _ (.inr h)) (Nat.succ_ne_zero e) (Nat.le_refl _)
+    refine hq2.cxa trivial (fun h => h) (fun _ h hr => C.at_.stop _ (.inr ⟨h, hr⟩)) (Nat.succ_ne_zero e) (Nat.le_refl _)
       (.of_sub C.pre.align (hsp2.trans (fr_zero m0)) (by decide) hC.df) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
     -- the frame is above `register`'s 56 bytes, and the C library's
     have hab : ∀ o, o < 168 → st'.data.dmem.get? (fr m0 o) = s.data.dmem.get? (fr m0 o) := fun o ho =>

@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 # `start`'s contract with the stops of `RandomState::new`
 
 - `start_callOr`: one call of `start` from a state with `StartPreK` returns as `StartSpecK` says, or it is at a failed allocation or at a stop in `E`, where `E` has the stops of
-  `RandomState::new` (`RandomStateFrom E`). `start_callOr_of_contracts`: the same from the placed code and the runtime's contracts.
+  `RandomState::new` (`RandomStateFrom E`). `start_callOr_of_contracts`: the same from the placed code and the library's contracts on memory (`MemLibc`).
 - `startSpecOr`, `startSpecOr_of_contracts`: `StartSpecOr E`, for every such state.
 
 - `start_callOr_cont`, `start_callOr_cont_of_contracts`: the same where the call of `RandomState::new` is used with its continuation (`RandomStateCont`), for one given execution.
@@ -29,7 +29,7 @@ open ProverAsm.Model.End.Repr (shimRepr)
 
 public section
 
-variable [Host] {E : MachineState → Prop} {rt : Runtime} {S0 Sw S : Nat} {tb cell : BitVec 64} {off k : Nat} {SM : BitVec 64 → Prop}
+variable [Host] {E : MachineState → Prop} {rt : Runtime} {S0 S : Nat} {tb : BitVec 64} {k : Nat} {SM : BitVec 64 → Prop}
   {σ : RtState} {x : Input} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData}
 
 /-- **One call of `start`, where `RandomState::new` is used with its continuation**, from its callees' contracts, with the stops `E` of `RandomState::new`. -/
@@ -51,21 +51,21 @@ theorem startSpecOr {H : Hasher} (hps : Placed ProverX64V3Clmul.Prove.LeanvmProv
     (C : StartCalleesCore rt S H) (hks : RandomStateSpecOr E rt S SM tb) (hS : 88 ≤ S) : StartSpecOr E shimRepr rt (S + fsz) SM tb :=
   fun _ _ _ _ _ _ hm ↦ start_callOr hps hl C hks.at hS hm
 
-/-- **One call of `start`, where `RandomState::new` is used with its continuation**, from the placed code and the runtime's contracts. -/
+/-- **One call of `start`, where `RandomState::new` is used with its continuation**, from the placed code and the library's contracts on memory (`MemLibc`). -/
 theorem start_callOr_cont_of_contracts (hps : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hl : Kraken.label! startLabel = Host.addrOf k) (hp : StartPlaced)
-    (h : RuntimeContracts rt S0 Sw tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
+    (h : MemLibc rt S0) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
     (hks : RandomStateCont (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ StartPostK shimRepr rt (S + fsz) SM tb σ x m st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ E st) rt S SM tb m.dmem) (hpre : StartPreK rt (S + fsz) SM tb σ x R buf cap m) : StartCallOr E shimRepr rt (S + fsz) SM tb σ x m :=
   start_callOr_cont hps hl (startCalleesCore_of_contracts hp h hT0 hS) hks (by omega) hpre
 
-/-- **One call of `start`**, from the placed code and the runtime's contracts. -/
+/-- **One call of `start`**, from the placed code and the library's contracts on memory (`MemLibc`). -/
 theorem start_callOr_of_contracts (hps : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hl : Kraken.label! startLabel = Host.addrOf k) (hp : StartPlaced)
-    (h : RuntimeContracts rt S0 Sw tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
+    (h : MemLibc rt S0) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
     (hks : RandomStateFrom E rt S SM tb m.dmem) (hpre : StartPreK rt (S + fsz) SM tb σ x R buf cap m) : StartCallOr E shimRepr rt (S + fsz) SM tb σ x m :=
   start_callOr_cont_of_contracts hps hl hp h hT0 hS (hks.cont fun _ h ↦ .inr (.inr h)) hpre
 
-/-- **`start`'s contract with the stops `E`**, from the placed code and the runtime's contracts. -/
+/-- **`start`'s contract with the stops `E`**, from the placed code and the library's contracts on memory (`MemLibc`). -/
 theorem startSpecOr_of_contracts (hps : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hl : Kraken.label! startLabel = Host.addrOf k) (hp : StartPlaced)
-    (h : RuntimeContracts rt S0 Sw tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
+    (h : MemLibc rt S0) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
     (hks : RandomStateSpecOr E rt S SM tb) : StartSpecOr E shimRepr rt (S + fsz) SM tb :=
   startSpecOr hps hl (startCalleesCore_of_contracts hp h hT0 hS) hks (by omega)
 
