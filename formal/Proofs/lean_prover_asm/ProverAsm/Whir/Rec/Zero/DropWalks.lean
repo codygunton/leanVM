@@ -19,7 +19,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-def cutsV : List Nat := [2069, 2080, 2084, 2088, 2092, 2095, 2100, 2103, 2106, 2110, 2115, 2118, 2122, 2123]
+def cutsV : List Nat := [1729, 2069, 2080, 2084, 2088, 2092, 2095, 2100, 2103, 2106, 2110, 2115, 2118, 2122, 2123]
 
 /-- **A buffer is freed** where its capacity, the word at `c`, is not 0: its address is at `p`. The test is at directive `i`, the call returns to `r`. -/
 def atV (i c p r : Nat) : Cut2 where
@@ -30,9 +30,9 @@ def atV (i c p r : Nat) : Cut2 where
   labels := [("free@GOTPCREL", 1)]
   ret := r
 
-/-- The seven buffers: the test, the capacity's word, the address's word, the next directive. -/
+/-- The buffers, first the patterns' weights: the test, the capacity's word, the address's word, the next directive. -/
 def freesZ : List (Nat × Nat × Nat × Nat) :=
-  [(2065, 960, 968, 2069), (2080, 1680, 1688, 2084), (2088, 1680, 1688, 2092), (2095, 1168, 1176, 2100), (2106, 1328, 1336, 2110), (2110, 1352, 1360, 2115), (2118, 1376, 1384, 2122)]
+  [(1725, 1680, 1688, 1729), (2065, 960, 968, 2069), (2080, 1680, 1688, 2084), (2088, 1680, 1688, 2092), (2095, 1168, 1176, 2100), (2106, 1328, 1336, 2110), (2110, 1352, 1360, 2115), (2118, 1376, 1384, 2122)]
 
 /-- The registers that stay over these walks, but R13. -/
 def keptV : List Reg64 := [.rbx, .rbp, .r12, .r14, .r15]
