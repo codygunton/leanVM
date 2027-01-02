@@ -82,8 +82,7 @@ end
 section
 variable [Host] {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {c : Prop}
 
-omit [Host] in
-theorem abort_of [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AllocAbort st := h.elim (.of_alloc ·) fun h ↦ .of_raw h.1 h.2
+theorem abort_of {st : MachineState} (h : AllocStop st) : AllocAbort st := h.1.elim (.of_alloc · h.2) fun p ↦ .of_raw p.1 p.2 h.2
 
 theorem abort_if (h : SpecOrAllocIf c e P Q) (hc : c) : SpecOrAbort e P Q := fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right fun h ↦ abort_of (h.2 hc)
 

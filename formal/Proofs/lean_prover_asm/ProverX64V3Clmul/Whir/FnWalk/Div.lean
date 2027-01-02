@@ -64,7 +64,7 @@ theorem divV (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P
     | true => exact vlo _ (h32 rfl)
     | false => rw [ite_eq_right (by decide), low_W64]; exact toNat_ofNat_of hD'
   have vax : (low (if b32 then .W32 else .W64) (d.regs.get64 .rax)).toNat = N := by rw [h2.m.regs _ _ rax]; exact e25
-  refine Eventually.thenR hl (step_divAcc (i := 60) (j := 61) (w := if b32 then .W32 else .W64) (by cases b32 <;> simp) (placed_infix hp hd) h2.m
+  refine Eventually.thenR (fun s P h ↦ .single (hl s P h)) (step_divAcc (i := 60) (j := 61) (w := if b32 then .W32 else .W64) (by cases b32 <;> simp) (placed_infix hp hd) h2.m
     (by rw [vx]; cases b32 <;> rfl) (fun e ↦ by rw [e] at vlow; rw [← vlow] at hD; cases b32 <;> exact absurd hD (by decide)) ?_ ?_) fun st1 ⟨hpc1, hm1⟩ ↦ ?_
   · rw [udivW, vax, vlow]; exact g60
   · rw [umodW, vax, vlow]; exact g61

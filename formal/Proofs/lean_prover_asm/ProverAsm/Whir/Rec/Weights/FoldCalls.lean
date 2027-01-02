@@ -50,7 +50,7 @@ theorem alloc_mid (halloc : RustAllocSpec rt Sr) (H : Home rt S σ T pool wp tb 
   have hs := hM.same.trans (hs2.sub fun b hb ↦ List.mem_cons_of_mem _ (hM.sub b hb))
   have hps : ∀ q, InRange ps proverStateBytes q → st2.data.dmem.get? q = d1.get? q := fun q hq ↦ (hs2 _ List.mem_cons_self q hq).trans (hM.state q hq)
   rcases hcase with ⟨h0, hk2⟩ | ⟨h0, hal8, hno, hk2⟩
-  · exact refused st2 σ2 ⟨⟨hk2, hf, hs, hM.sub⟩, hps⟩ (hpc2.trans hret) h0 hsv2 hr2 fun st'' h1 h2 ↦ rec_lib (fails := (· = 0)) hi rfl hr hpc hret hr12 hpc2 hsp2 h0 h1 h2
+  · exact refused st2 σ2 ⟨⟨hk2.2, hf, hs, hM.sub⟩, hps⟩ (hpc2.trans hret) h0 hsv2 hr2 fun st'' h1 h2 ↦ rec_lib (fails := (· = 0)) hi rfl hr hpc hret hr12 hpc2 hsp2 h0 h1 h2
   · refine cont st2 σ2 ⟨⟨hk2, hf, hs, fun b hb ↦ List.mem_cons_of_mem _ (hM.sub b hb)⟩, hps⟩ (hpc2.trans hret) h0 hal8 hno hsv2 hr2
 
 /-- **A call of `free`** with the held block `b`. -/

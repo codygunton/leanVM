@@ -147,8 +147,8 @@ theorem Cl.sub_wr (_ : Cl L G Fix W R m S) {q : BitVec 64} (h : (fxOf Fix W m S 
   · exact .inr (.inr h)
   · exact .inr (.inl h)
 
-theorem Cl.lift (c : Cl L G Fix W R m S) : ∀ s P, step1Acc (fxOf Fix W m S bs d).Rd (fxOf Fix W m S bs d).Wr Host.exe s P → TrS rt R W m S bs s P := fun s P h ↦
-  allocRun s P (Kraken.Effects.AllAcc.mono (fun _ ↦ c.sub_rd) (fun _ ↦ c.sub_wr) h)
+theorem Cl.lift (c : Cl L G Fix W R m S) : ∀ s P, step1Acc (fxOf Fix W m S bs d).Rd (fxOf Fix W m S bs d).Wr Host.exe s P → TrS rt R W m S bs s P := fun _ _ h ↦
+  .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono (fun _ ↦ c.sub_rd) (fun _ ↦ c.sub_wr) h))
 
 theorem Cl.callLift (c : Cl L G Fix W R m S) : ∀ s P, MemCallIn rt.loose (fxOf Fix W m S bs d).Rd (fxOf Fix W m S bs d).Wr s P → TrS rt R W m S bs s P := fun s P h ↦ .inr (by
   have h1 := fun q ↦ c.sub_rd (bs := bs) (d := d) (q := q)
@@ -324,10 +324,10 @@ theorem Cl.malloc (c : Cl L G Fix W R m S) (hsg : Sg Fix W m S bs d) (hS : L.F +
     unfold gC
     rw [List.find?_cons_of_pos (by simp)]
   obtain ⟨h1, h2⟩ := c.after (M := fun _ ↦ Same W bs st.data.dmem) hsg hA hsA hsB hm hco r1 hpc.2 hS hb (List.Sublist.refl _)
-    (hr.imp And.right fun h ↦ ⟨(reg st'.data .rax, (reg st1.data .rdi).toNat), h.1, h.2.2⟩) hbo hln hal hbd id
+    (hr.imp (fun h ↦ h.2.1) fun h ↦ ⟨(reg st'.data .rax, (reg st1.data .rdi).toNat), h.1, h.2.2⟩) hbo hln hal hbd id
   refine cont st' bs' _ h1 h2 ?_ fun i hi ↦ gC_ne fun q hq ↦ ?_
   · rw [hj, ← hN]
-    exact hr.imp_right fun h ↦ ⟨h.2.2, h.1.top⟩
+    exact hr.imp (fun h ↦ ⟨h.1, h.2.1⟩) fun h ↦ ⟨h.2.2, h.1.top⟩
   · rw [List.mem_singleton] at hq; subst hq; exact fun e ↦ hi e.symm
 
 /-- **At a call of `free`** of the block `b`, the rest of the claim from its return. -/
@@ -345,15 +345,15 @@ theorem Cl.free (c : Cl L G Fix W R m S) (hsg : Sg Fix W m S bs d) (hS : L.F + r
 
 /-- **At the call of `handle_error`**, with a number that is not `0`. -/
 theorem vecExit {r N : Nat} {SS : SState} (hm : Match (A.envAt k g st.data) SS st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" r)) (hrdi : SS.reg .rdi = some (.lit N)) (hN : BitVec.ofNat 64 N ≠ 0) :
-    VecExit st1 := ⟨hpc.1, by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact hN⟩
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" r)) (hrdi : SS.reg .rdi = some (.lit N)) (hN : BitVec.ofNat 64 N ≠ 0) (href : Host.refuses) :
+    VecExit st1 := ⟨hpc.1, by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact hN, href⟩
 
 /-- **A refused allocation**: from its return the claim runs to `handle_error`. -/
 theorem Cl.null (c : Cl L G Fix W R m S) {Cs : List LibSite} (hmem : LibSite.c "malloc" (Host.addrOf (k + A.i)) VecExit ∈ Cs)
-    (hA : AS L G Fix W m S k bs d A P g st) {j : Nat} (hrax : A.S.reg .rax = some (.var j)) (hj : g j = 0)
+    (hA : AS L G Fix W m S k bs d A P g st) {j : Nat} (hrax : A.S.reg .rax = some (.var j)) (hj : g j = 0) (href : Host.refuses)
     (hw : Eventually (step1Acc (fxOf Fix W m S bs d).Rd (fxOf Fix W m S bs d).Wr Host.exe) VecExit st) :
     Eventually (TrS rt R W m S bs) (ClaimNull Cs) st :=
-  Eventually.of_imp c.lift (ClaimNull.of_run hmem (by rw [hA.pc]; rfl) ((hA.m.regs .rax _ hrax).trans hj) hw)
+  Eventually.of_imp c.lift (ClaimNull.of_run hmem (by rw [hA.pc]; rfl) ((hA.m.regs .rax _ hrax).trans hj) href hw)
 
 /-- **The same place with other values and another return address.** -/
 theorem reRet {x : Fx} {P' : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k x.m0 L.F (x.Out L.F) noH B P' g st) {regs : List (Reg64 × Sym)} {r : Nat}

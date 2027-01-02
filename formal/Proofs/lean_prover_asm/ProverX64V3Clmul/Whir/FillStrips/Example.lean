@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Whir.FillStrips.Contract
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Commit.X64.TwiddleSpec
+public import ProverX64V3Clmul.Whir.ExampleLabels
 
 /-!
 # The first pass of the sparse transposed transform: a state with the precondition
@@ -23,10 +24,13 @@ open LeanVM.Protocol.KeccakHash (wordBytes)
 @[expose] public section
 
 /-- The labels: the constants from `0x1000`, the runtime's GOT slots from `0x2000`, every other label at `0x1800`. -/
-@[instance_reducible] def exLabels : Kraken.Labels := ⟨fun l ↦ some <|
+def exLab (l : Label) : Int64 :=
   if l = ".LCPI688_0" then 0x1000 else if l = ".LCPI688_6" then 0x1020 else if l = ".LCPI688_1" then 0x1040 else if l = ".LCPI688_2" then 0x1048 else
   if l = ".LCPI688_3" then 0x1050 else if l = ".LCPI688_4" then 0x1058 else if l = ".LCPI688_5" then 0x1060 else
-  if l ∈ runtimeSyms.map gotLabel then Int64.ofNat (0x2000 + 8 * (runtimeSyms.map gotLabel).idxOf l) else 0x1800⟩
+  if l ∈ runtimeSyms.map gotLabel then Int64.ofNat (0x2000 + 8 * (runtimeSyms.map gotLabel).idxOf l) else 0x1800
+
+/-- The labels that the proofs read. -/
+def exNeeded : List Label := [".LCPI688_0", ".LCPI688_6"] ++ consts.map (·.1) ++ runtimeSyms.map gotLabel
 
 def exAt : FillAt where
   env := 0x10000
@@ -70,6 +74,7 @@ def exSegs : List (BitVec 64 × List UInt8) :=
 def exM : MachineData where
   regs := { rsp := 0x6FFFFFF8, rdi := 0x10000, rsi := 0, rdx := 1 }
   dmem := storeAll ∅ exSegs
+  fsBase := 0
 
 end
 
@@ -77,7 +82,6 @@ public section
 
 set_option maxRecDepth 100000
 
-attribute [local instance] exLabels
 
 theorem zeros_len (n : Nat) : (zeros n).length = n := by unfold zeros; exact List.length_replicate
 
@@ -131,7 +135,7 @@ theorem low {a : BitVec 64} {n : Nat} {p : BitVec 64} (h : a.toNat + n ≤ 0x400
 theorem exD_first : exD.first 0 = 0 ∧ exD.first 1 = 1 := by decide
 
 /-- What the claim reads lies below `stage`. -/
-theorem ex_rd : ∀ p, fillRd exAt exD p → p.toNat < 0x40000 := fun p hp ↦ by
+theorem ex_rd [Host] (hl : LabelsAt exLab exNeeded) : ∀ p, fillRd exAt exD p → p.toNat < 0x40000 := fun p hp ↦ by
     rcases hp with hp | ⟨a, ha, hp⟩ | ⟨a, ha, hp⟩ | hp | hp | hp | hp | hp | hp | hp | ⟨c, hc, hp⟩
     · exact low (by decide) hp
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
@@ -143,9 +147,12 @@ theorem ex_rd : ∀ p, fillRd exAt exD p → p.toNat < 0x40000 := fun p hp ↦ b
     · exact low (by decide) hp
     · exact low (by decide +kernel) hp
     · exact low (by decide) hp
-    · exact low (by decide +kernel) hp
-    · exact low (by decide +kernel) hp
-    · have h := (by decide +kernel : ∀ c ∈ consts, (addrOf c.1).toNat + 8 ≤ 0x40000) c hc
+    · rw [hl.addrOf (l := ".LCPI688_0") (by decide +kernel)] at hp
+      exact low (by decide +kernel) hp
+    · rw [hl.addrOf (l := ".LCPI688_6") (by decide +kernel)] at hp
+      exact low (by decide +kernel) hp
+    · have h := (by decide +kernel : ∀ c ∈ consts, (exLab c.1).toBitVec.toNat + 8 ≤ 0x40000) c hc
+      rw [← hl.addrOf ((by decide +kernel : ∀ c ∈ consts, c.1 ∈ exNeeded) c hc)] at h
       exact low h hp
 
 /-- `stage`. -/
@@ -157,8 +164,9 @@ theorem ex_stage : ∀ p, InRange exAt.stage (24 * 2 ^ exD.dim) p → 0x40000 �
     rw [e'] at this; omega
 
 /-- The GOT lies below `stage`. -/
-theorem ex_got : ∀ p, HeapGot p → p.toNat < 0x40000 := fun p ⟨l, hl, _, hp⟩ ↦ by
-    have h := (by decide +kernel : ∀ l ∈ runtimeSyms, (gotAddr l).toNat + 8 ≤ 0x40000) l hl
+theorem ex_got [Host] (hl : LabelsAt exLab exNeeded) : ∀ p, HeapGot p → p.toNat < 0x40000 := fun p ⟨l, hL, _, hp⟩ ↦ by
+    have h := (by decide +kernel : ∀ l ∈ runtimeSyms, (exLab (gotLabel l)).toBitVec.toNat + 8 ≤ 0x40000) l hL
+    rw [← hl.gotAddr (List.mem_append_right _ (List.mem_map_of_mem hL))] at h
     exact low h hp
 
 theorem ex_words : ∀ a ∈ [exAt.winP, exAt.lwP, exAt.ldP, exAt.rowsP, exAt.stripP, exAt.stageP, exAt.keepP], NoWrap a 8 := fun a ha ↦ by
@@ -169,14 +177,22 @@ theorem ex_vecs : ∀ a ∈ [exAt.occV, exAt.nzV], NoWrap a 24 := fun a ha ↦ b
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
   rcases ha with rfl | rfl <;> (unfold NoWrap; decide)
 
-theorem ex_inv : FillInv exAt exD exM.dmem := by
+theorem ex_inv [Host] (hl : LabelsAt exLab exNeeded) : FillInv exAt exD exM.dmem := by
   have hn1 := (by decide +kernel : (nttEvals 10).length = 55)
+  have hcN : ∀ c ∈ consts, NoWrap (addrOf c.1) 8 := fun c hc ↦ by
+    rw [hl.addrOf ((by decide +kernel : ∀ c ∈ consts, c.1 ∈ exNeeded) c hc)]
+    unfold NoWrap
+    exact (by decide +kernel : ∀ c ∈ consts, (exLab c.1).toBitVec.toNat + 8 ≤ 2 ^ 64) c hc
+  have hal6 : (addrOf ".LCPI688_6").toNat % tab32.length = 0 := by
+    rw [hl.addrOf (l := ".LCPI688_6") (by decide +kernel)]; decide +kernel
+  have hal0 : (addrOf ".LCPI688_0").toNat % lanes.length = 0 := by
+    rw [hl.addrOf (l := ".LCPI688_0") (by decide +kernel)]; decide +kernel
   refine ⟨⟨by decide, rfl, by decide, by decide, by decide⟩, ⟨by unfold NoWrap; decide +kernel, ex_words, ex_vecs, by unfold NoWrap; decide +kernel,
-    by unfold NoWrap; decide +kernel, by unfold NoWrap; decide +kernel, by unfold NoWrap; decide +kernel, by decide⟩,
+    by unfold NoWrap; decide +kernel, by unfold NoWrap; decide +kernel, hcN, by decide⟩,
     ⟨?_, ?_, ?_, ?_, ?_, ⟨⟨⟨55, ⟨by decide, ex_bytes (a := 0x10140) (by decide)⟩, ⟨by decide, ex_bytes (a := 0x10148) (by decide)⟩, ⟨by decide +kernel, ?_⟩,
       by decide +kernel, by decide, by decide, by decide⟩, ⟨by unfold NoWrap; decide +kernel, ?_⟩⟩, ⟨10, ⟨by decide, ex_bytes (a := 0x10158) (by decide)⟩,
       ⟨by decide, ex_bytes (a := 0x10160) (by decide)⟩, ⟨by decide, ex_bytes (a := 0x10168) (by decide)⟩, by decide, by decide, by decide, by decide⟩,
-      ⟨by unfold NoWrap; decide +kernel, ?_⟩⟩, ⟨?_, by decide +kernel⟩, ⟨?_, by decide +kernel⟩, ?_⟩, ?_, fun p hp hr ↦ ?_⟩
+      ⟨by unfold NoWrap; decide +kernel, ?_⟩⟩, ⟨?_, hal6⟩, ⟨?_, hal0⟩, ?_⟩, ?_, fun p hp hr ↦ ?_⟩
   · intro i v h
     have hi : i < 10 := by
       have := (List.getElem?_eq_some_iff.mp h).1; exact this
@@ -210,31 +226,32 @@ theorem ex_inv : FillInv exAt exD exM.dmem := by
     rw [hn1]; exact ex_bytes (a := 0x10150) (v := 55) (by decide)
   · exact ex_big (by rw [show exD.dim = 10 from rfl]; simp [exBufs, exAt])
   · exact ex_big (by rw [show exD.dim = 10 from rfl]; simp [exBufs, exAt])
-  · rw [show addrOf ".LCPI688_6" = 0x1020 by decide +kernel]
+  · rw [hl.addrOf (l := ".LCPI688_6") (by decide +kernel), show (exLab ".LCPI688_6").toBitVec = 0x1020 by decide +kernel]
     exact ex_big (by simp [exBufs])
-  · rw [show addrOf ".LCPI688_0" = 0x1000 by decide +kernel]
+  · rw [hl.addrOf (l := ".LCPI688_0") (by decide +kernel), show (exLab ".LCPI688_0").toBitVec = 0x1000 by decide +kernel]
     exact ex_big (by simp [exBufs])
   · intro c hc
-    have h := (by decide +kernel : ∀ c ∈ consts, ((addrOf c.1).toNat, c.2.toNat) ∈ exWords) c hc
+    have h := (by decide +kernel : ∀ c ∈ consts, ((exLab c.1).toBitVec.toNat, c.2.toNat) ∈ exWords) c hc
+    rw [hl.addrOf ((by decide +kernel : ∀ c ∈ consts, c.1 ∈ exNeeded) c hc)]
     have := ex_bytes h
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, show c.2.toNat.toUInt64 = c.2 from UInt64.ofNat_toNat] at this
   · exact mapped_of (bs := zeros 24576) (ex_big (by simp [exBufs, exAt])) (by rw [zeros_len]; decide)
-  · have := ex_rd p hr
+  · have := ex_rd hl p hr
     have := ex_stage p hp
     omega
 
 /-- **The precondition holds in a state.** -/
-theorem fillStrips_example (vt : BitVec 64) (entry : Int64) : ClaimOf 1 exD.wins ⟨0, 1, 0⟩ ∧
+theorem fillStrips_example [Host] (hl : LabelsAt exLab exNeeded) (vt : BitVec 64) (entry : Int64) : ClaimOf 1 exD.wins ⟨0, 1, 0⟩ ∧
     ClaimPre 65536 ⟨exAt.env, vt, exD.wins, entry⟩ 0x11000
       (fun d ↦ FillInv exAt exD d ∧ GotApart exAt.stage (24 * 2 ^ exD.dim))
       (fun q ↦ fillBytes exAt exD q ∨ HeapGot q) (fun _ _ ↦ True) ⟨0, 1, 0⟩ exM := by
   have hJ : ∀ p, fillBytes exAt exD p ∨ HeapGot p → p.toNat < 0x46000 := fun p hJ ↦ by
     rcases hJ with (hJ | hJ) | hJ
-    · have := ex_rd p hJ; omega
+    · have := ex_rd hl p hJ; omega
     · exact (ex_stage p hJ).2
-    · have := ex_got p hJ; omega
+    · have := ex_got hl p hJ; omega
   refine ⟨⟨show 0 < 1 by decide, show 1 ≤ 1 by decide, show 0 < 1 by decide⟩, rfl, rfl, rfl, ⟨by decide, by decide, ?_⟩, by decide, fun p hp h ↦ ?_,
-    ex_word (a := 0x11000) (by decide), ⟨ex_inv, ?_⟩, trivial, rfl⟩
+    ex_word (a := 0x11000) (by decide), ⟨ex_inv hl, ?_⟩, trivial, rfl⟩
   · show Mapped exM.dmem (0x6FFFFFF8 - 65536#64) 65544
     rw [show (0x6FFFFFF8 - 65536#64 : BitVec 64) = 0x6FFEFFF8 by decide]
     exact mapped_of (bs := zeros 65544) (ex_big (by simp [exBufs])) (by rw [zeros_len])
@@ -243,9 +260,10 @@ theorem fillStrips_example (vt : BitVec 64) (entry : Int64) : ClaimOf 1 exD.wins
     have hN : NoWrap (rspOf exM - BitVec.ofNat 64 65536) (65536 + 8) := by unfold NoWrap; omega
     have h2 := (NativeRustcX64.Sym.inRange_iff hN).mp hp
     omega
-  · intro l hl i hi hq
+  · intro l hL i hi hq
     have h1 := ex_stage _ hq
-    have h2 := (by decide +kernel : ∀ l ∈ runtimeSyms, ∀ i < 8, (gotAddr l + BitVec.ofNat 64 i).toNat < 0x40000) l hl i hi
+    have h2 := (by decide +kernel : ∀ l ∈ runtimeSyms, ∀ i < 8, ((exLab (gotLabel l)).toBitVec + BitVec.ofNat 64 i).toNat < 0x40000) l hL i hi
+    rw [← hl.gotAddr (List.mem_append_right _ (List.mem_map_of_mem hL))] at h2
     omega
 
 #guard_axioms fillStrips_example

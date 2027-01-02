@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Whir.SumStrips.Contract
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Witness.Commit
+public import ProverX64V3Clmul.Whir.ExampleLabels
 
 /-!
 # The sparse transform's second pass: a state with the precondition
@@ -21,9 +22,12 @@ open LeanVM.Protocol.KeccakHash (wordBytes)
 @[expose] public section
 
 /-- The labels: the constants from `0x1000`, the runtime's GOT slots from `0x2000`, every other label at `0x1800`. -/
-@[instance_reducible] def exLabels : Kraken.Labels := ⟨fun l ↦ some <|
+def exLab (l : Label) : Int64 :=
   if l = ".LCPI695_0" then 0x1000 else if l = ".LCPI689_0" then 0x1020 else if l = ".LCPI689_1" then 0x1040 else if l = ".LCPI689_2" then 0x1060 else
-  if l ∈ runtimeSyms.map gotLabel then Int64.ofNat (0x2000 + 8 * (runtimeSyms.map gotLabel).idxOf l) else 0x1800⟩
+  if l ∈ runtimeSyms.map gotLabel then Int64.ofNat (0x2000 + 8 * (runtimeSyms.map gotLabel).idxOf l) else 0x1800
+
+/-- The labels that the proofs read. -/
+def exNeeded : List Label := [".LCPI695_0", ".LCPI689_0", ".LCPI689_1", ".LCPI689_2"] ++ runtimeSyms ++ runtimeSyms.map gotLabel
 
 def exAt : SumAt where
   env := 0x10000
@@ -72,6 +76,7 @@ def exC (w : Nat) : Claim := ⟨32 * w, 32 * w + 32, w⟩
 def exM (w : Nat) : MachineData where
   regs := { rsp := ⟨BitVec.ofNat 64 (0x5FFFFFF8 + 0x10000000 * w)⟩, rdi := 0x10000, rsi := ⟨BitVec.ofNat 64 (32 * w)⟩, rdx := ⟨BitVec.ofNat 64 (32 * w + 32)⟩ }
   dmem := storeAll ∅ (exSegs w)
+  fsBase := 0
 
 end
 
@@ -79,7 +84,6 @@ public section
 
 set_option maxRecDepth 100000
 
-attribute [local instance] exLabels
 
 theorem zeros_len (n : Nat) : (zeros n).length = n := by unfold zeros; exact List.length_replicate
 
@@ -128,7 +132,7 @@ theorem stage_size : exD.stage.size = 4096 := by unfold exD; exact Array.size_re
 theorem keep_eq : exD.keep = 2048 := by decide
 
 /-- What a claim reads lies below `kept`. -/
-theorem ex_rd {p : BitVec 64} (hp : sumRd exAt exD p) : p.toNat < 0x60000 := by
+theorem ex_rd [Host] (hl : LabelsAt exLab exNeeded) {p : BitVec 64} (hp : sumRd exAt exD p) : p.toNat < 0x60000 := by
   rcases hp with hp | ⟨a, ha, hp⟩ | ⟨a, ha, hp⟩ | hp | hp | hp | hp | hp | hp | hp | hp
   · exact low (by decide) hp
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
@@ -138,7 +142,16 @@ theorem ex_rd {p : BitVec 64} (hp : sumRd exAt exD p) : p.toNat < 0x60000 := by
   · exact low (by decide) hp
   · refine low (n := 24 * exD.stage.size) ?_ hp
     rw [stage_size]; decide
-  all_goals exact low (by decide +kernel) hp
+  · exact low (by decide +kernel) hp
+  · exact low (by decide +kernel) hp
+  · rw [hl.addrOf (l := ".LCPI695_0") (by decide +kernel)] at hp
+    exact low (by decide +kernel) hp
+  · rw [hl.addrOf (l := ".LCPI689_0") (by decide +kernel)] at hp
+    exact low (by decide +kernel) hp
+  · rw [hl.addrOf (l := ".LCPI689_1") (by decide +kernel)] at hp
+    exact low (by decide +kernel) hp
+  · rw [hl.addrOf (l := ".LCPI689_2") (by decide +kernel)] at hp
+    exact low (by decide +kernel) hp
 
 /-- `kept`. -/
 theorem ex_kept {p : BitVec 64} (hp : InRange exAt.kept (24 * exD.keep) p) : 0x60000 ≤ p.toNat ∧ p.toNat < 0x6C000 := by
@@ -148,11 +161,14 @@ theorem ex_kept {p : BitVec 64} (hp : InRange exAt.kept (24 * exD.keep) p) : 0x6
   have e : (0x60000 : BitVec 64).toNat = 0x60000 := by decide
   omega
 
-theorem gotAddr_eq : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0x2000 + 8 * runtimeSyms.idxOf l) := by decide +kernel
+theorem gotAddr_eq [Host] (hl : LabelsAt exLab exNeeded) : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0x2000 + 8 * runtimeSyms.idxOf l) := fun l hL ↦ by
+  rw [hl.gotAddr (List.mem_append_right _ (List.mem_map_of_mem hL))]
+  exact (by decide +kernel : ∀ l ∈ runtimeSyms, (exLab (gotLabel l)).toBitVec = BitVec.ofNat 64 (0x2000 + 8 * runtimeSyms.idxOf l)) l hL
 
-theorem ex_got {p : BitVec 64} (hp : HeapGot p) : p.toNat < 0x60000 := by
-  obtain ⟨l, hl, -, hp⟩ := hp
-  have h := (by decide +kernel : ∀ l ∈ runtimeSyms, (gotAddr l).toNat + 8 ≤ 0x60000) l hl
+theorem ex_got [Host] (hl : LabelsAt exLab exNeeded) {p : BitVec 64} (hp : HeapGot p) : p.toNat < 0x60000 := by
+  obtain ⟨l, hL, -, hp⟩ := hp
+  have h := (by decide +kernel : ∀ l ∈ runtimeSyms, (exLab (gotLabel l)).toBitVec.toNat + 8 ≤ 0x60000) l hL
+  rw [← hl.gotAddr (List.mem_append_right _ (List.mem_map_of_mem hL))] at h
   exact low h hp
 
 theorem three {a x y z : Nat} (h1 : (a, x) ∈ exWords) (h2 : (a + 8, y) ∈ exWords) (h3 : (a + 16, z) ∈ exWords) : Mapped (exM w).dmem (BitVec.ofNat 64 a) 24 := fun i hi ↦ by
@@ -173,12 +189,17 @@ theorem ex_vecs : ∀ a ∈ [exAt.occV, exAt.stageV, exAt.lay, exAt.planV, exAt.
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
   rcases ha with rfl | rfl | rfl | rfl | rfl <;> (unfold NoWrap; decide)
 
-theorem ex_inv : SumInv exAt exD (exM w).dmem := by
+theorem ex_inv [Host] (hl : LabelsAt exLab exNeeded) : SumInv exAt exD (exM w).dmem := by
   have hs := stage_size
+  have hnw : (addrOf ".LCPI689_0").toNat + 32 ≤ 2 ^ 64 ∧ (addrOf ".LCPI689_1").toNat + 32 ≤ 2 ^ 64 ∧ (addrOf ".LCPI689_2").toNat + 8 ≤ 2 ^ 64 := by
+    rw [hl.addrOf (l := ".LCPI689_0") (by decide +kernel), hl.addrOf (l := ".LCPI689_1") (by decide +kernel), hl.addrOf (l := ".LCPI689_2") (by decide +kernel)]
+    decide +kernel
+  have hal : (addrOf ".LCPI695_0").toNat % tab32.length = 0 := by
+    rw [hl.addrOf (l := ".LCPI695_0") (by decide +kernel)]; decide +kernel
   refine ⟨⟨by decide, by rw [hs]; decide, by decide, by decide⟩, ⟨by unfold NoWrap; decide, ex_words, ex_vecs, by unfold NoWrap; decide,
-    by unfold NoWrap; rw [hs]; decide, by unfold NoWrap; decide, by unfold NoWrap; decide, by unfold NoWrap; decide +kernel, by decide⟩,
+    by unfold NoWrap; rw [hs]; decide, by unfold NoWrap; decide, by unfold NoWrap; decide, by unfold NoWrap; exact hnw, by decide⟩,
     ⟨fun i v h ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, ⟨ex_word (a := 0x10140) (by decide), ex_word (a := 0x10148) (by decide), ex_word (a := 0x10150) (by decide)⟩,
-      ex_big (by simp [exBufs, exAt, exD]), ?_, fun u hu hocc c hc e he i hi ↦ ?_, ex_big (by simp [exBufs, exAt]), fun i hi ↦ ?_, ⟨?_, by decide +kernel⟩, ?_, ?_, ?_⟩, ?_,
+      ex_big (by simp [exBufs, exAt, exD]), ?_, fun u hu hocc c hc e he i hi ↦ ?_, ex_big (by simp [exBufs, exAt]), fun i hi ↦ ?_, ⟨?_, hal⟩, ?_, ?_, ?_⟩, ?_,
     fun p hp hr ↦ ?_⟩
   · have hi : i < 10 := (List.getElem?_eq_some_iff.mp h).1
     have e : ∀ i < 10, (0x10000 + 8 * i, ([exAt.rowsP, exAt.stripP, exAt.occV, exAt.stageV, exAt.keepP, exAt.kP, exAt.lay, exAt.repP, exAt.keptP, exAt.winP].getD i 0).toNat) ∈ exWords := by
@@ -218,12 +239,12 @@ theorem ex_inv : SumInv exAt exD (exM w).dmem := by
   · have h := (by decide : ∀ i ≤ 2, (0x10240 + 8 * i, exD.first i) ∈ exWords) i hi
     have := ex_word (w := w) h
     rwa [show exAt.endsB + BitVec.ofNat 64 (8 * i) = BitVec.ofNat 64 (0x10240 + 8 * i) by rw [BitVec.ofNat_add]; rfl]
-  · rw [show addrOf ".LCPI695_0" = 0x1000 by decide +kernel]; exact ex_big (by simp [exBufs])
-  · rw [show addrOf ".LCPI689_0" = 0x1020 by decide +kernel]; exact ex_big (by simp [exBufs])
-  · rw [show addrOf ".LCPI689_1" = 0x1040 by decide +kernel]; exact ex_big (by simp [exBufs])
-  · rw [show addrOf ".LCPI689_2" = 0x1060 by decide +kernel]; exact ex_big (by simp [exBufs])
+  · rw [hl.addrOf (l := ".LCPI695_0") (by decide +kernel), show (exLab ".LCPI695_0").toBitVec = 0x1000 by decide +kernel]; exact ex_big (by simp [exBufs])
+  · rw [hl.addrOf (l := ".LCPI689_0") (by decide +kernel), show (exLab ".LCPI689_0").toBitVec = 0x1020 by decide +kernel]; exact ex_big (by simp [exBufs])
+  · rw [hl.addrOf (l := ".LCPI689_1") (by decide +kernel), show (exLab ".LCPI689_1").toBitVec = 0x1040 by decide +kernel]; exact ex_big (by simp [exBufs])
+  · rw [hl.addrOf (l := ".LCPI689_2") (by decide +kernel), show (exLab ".LCPI689_2").toBitVec = 0x1060 by decide +kernel]; exact ex_big (by simp [exBufs])
   · exact mapped_of (bs := zeros 49152) (ex_big (by simp [exBufs, exAt])) (by rw [zeros_len]; decide)
-  · have := ex_rd hr
+  · have := ex_rd hl hr
     have := ex_kept hp
     omega
 
@@ -236,11 +257,11 @@ theorem ex_stk (hw : w < 2) {p : BitVec 64} (hp : scratchRet (exM w) 65536 p) : 
   omega
 
 /-- **The premises of `SumStripsRun`'s claims hold together**, for both workers of a pool of two threads. -/
-theorem sumStrips_example (hw : w < 2) (vt : BitVec 64) (entry : Int64) : ClaimOf 2 64 (exC w) ∧
+theorem sumStrips_example [Host] (hl : LabelsAt exLab exNeeded) (hw : w < 2) (vt : BitVec 64) (entry : Int64) : ClaimOf 2 64 (exC w) ∧
     ClaimPre 65536 ⟨exAt.env, vt, 64, entry⟩ 0x11000 (fun d ↦ SumInv exAt exD d ∧ GotApart exAt.kept (24 * exD.keep)) (fun q ↦ sumBytes exAt exD q ∨ HeapGot q)
       (fun _ _ ↦ True) (exC w) (exM w) ∧ GotSeen (exM w) 65536 := by
   refine ⟨⟨show 32 * w < 32 * w + 32 by omega, show 32 * w + 32 ≤ 64 by omega, hw⟩, ⟨rfl, ?_, ?_, ⟨?_, ?_, ?_⟩, ?_, fun p hp h ↦ ?_, ?_,
-    ⟨ex_inv, ProverAsm.Witness.Commit.gotApart_at gotAddr_eq (by decide) (by decide) (.inl (by decide))⟩, trivial, rfl⟩, fun l hl ↦ ?_, fun q hq ↦ ?_⟩
+    ⟨ex_inv hl, ProverAsm.Witness.Commit.gotApart_at (gotAddr_eq hl) (by decide) (by decide) (.inl (by decide))⟩, trivial, rfl⟩, fun l hL ↦ ?_, fun q hq ↦ ?_⟩
   · show (BitVec.ofNat 64 (32 * w)).toNat = 32 * w
     rw [BitVec.toNat_ofNat]; omega
   · show (BitVec.ofNat 64 (32 * w + 32)).toNat = 32 * w + 32
@@ -254,18 +275,18 @@ theorem sumStrips_example (hw : w < 2) (vt : BitVec 64) (entry : Int64) : ClaimO
   · rcases (by omega : w = 0 ∨ w = 1) with rfl | rfl <;> decide
   · have h0 := ex_stk hw hp
     rcases h with (h | h) | h
-    · have := ex_rd h; omega
+    · have := ex_rd hl h; omega
     · have := ex_kept h; omega
-    · have := ex_got h; omega
+    · have := ex_got hl h; omega
   · have := wordAt8 (ex_holds (w := w) (a := 0x11000) (bs := wordBytes w.toUInt64) List.mem_cons_self)
     rwa [show w.toUInt64.toNat = w from Nat.mod_eq_of_lt (by omega)] at this
-  · have hj := runtimeSyms_idxOf_lt l hl
-    rw [gotAddr_eq l hl, show (Kraken.label! l).toBitVec.toNat = 0x1800 from (by decide +kernel : ∀ l ∈ runtimeSyms, (Kraken.label! l).toBitVec.toNat = 0x1800) l hl]
+  · have hj := runtimeSyms_idxOf_lt l hL
+    rw [gotAddr_eq hl l hL, show (Kraken.label! l).toBitVec.toNat = 0x1800 from (congrArg (fun x : Int64 ↦ x.toBitVec.toNat) (hl l (List.mem_append_left _ (List.mem_append_right _ hL)))).trans ((by decide +kernel : ∀ l ∈ runtimeSyms, (exLab l).toBitVec.toNat = 0x1800) l hL)]
     refine ⟨wordAt8 (w := 0x1800) (ex_holds (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, List.mem_range.mpr hj, rfl⟩))))), ?_⟩
     rw [NoWrap, BitVec.toNat_ofNat]; omega
   · have h0 := ex_stk hw hq
     have := q.isLt
-    exact ProverAsm.Witness.Commit.gotApart_at gotAddr_eq (by omega) (by decide) (.inl (by omega))
+    exact ProverAsm.Witness.Commit.gotApart_at (gotAddr_eq hl) (by omega) (by decide) (.inl (by omega))
 
 #guard_axioms sumStrips_example
 

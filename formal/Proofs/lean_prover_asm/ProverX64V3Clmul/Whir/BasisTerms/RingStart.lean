@@ -108,9 +108,8 @@ omit [Host] in
 theorem mem_rblk [Kraken.Labels] (hi : i < D.rings.length) {o : BitVec 64 × List UInt8} (ho : o ∈ ringBlks A (rg D i) i) : o ∈ blks A D :=
   List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, ho⟩)
 
-omit [Host] in
 /-- **The two words of a part of the entry.** -/
-theorem ring_word [Kraken.Labels] {env : Env} (hs : (jobN A D nB N).Src env.mem0) (hi : i < D.rings.length) {p : BitVec 64} {u v r : Nat} (ho : (p, [u, v]) ∈ ringObjs A (rg D i) i)
+theorem ring_word {env : Env} (hs : (jobN A D nB N).Src env.mem0) (hi : i < D.rings.length) {p : BitVec 64} {u v r : Nat} (ho : (p, [u, v]) ∈ ringObjs A (rg D i) i)
     (hb : env.base r = p) : (env.load r 0 8 = BitVec.ofNat 64 u ∧ u < 2 ^ 64) ∧ env.load r 8 8 = BitVec.ofNat 64 v ∧ v < 2 ^ 64 := by
   have h2 := (hs.1 _ (mem_ring (A := A) hi ho)).2
   have w0 : WordAt env.mem0 (p + BitVec.ofNat 64 0) 8 u := h2 0 (by show 0 < 2; decide)
@@ -223,8 +222,7 @@ theorem z_next (R : Rn tr rt k A D nB N c m S) (hA : At k A D nB N c m S cZ dT a
 
 /-! ## The ring's window -/
 
-omit [Host] in
-theorem Ent.keep [Kraken.Labels] {env : Env} (hE : Ent A i env.vars) (hσ : free σ [65, 66, 67, 68, 69] = true) : Ent A i (gOf σ env) := fun x hx ↦
+theorem Ent.keep {env : Env} (hE : Ent A i env.vars) (hσ : free σ [65, 66, 67, 68, 69] = true) : Ent A i (gOf σ env) := fun x hx ↦
   (gOf_none (Option.isNone_iff_eq_none.mp (List.all_eq_true.mp hσ x.1 (by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl <;> decide)))).trans (hE x hx)

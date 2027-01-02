@@ -200,14 +200,14 @@ theorem refused {c : Cut2} {new : List (BitVec 64 × Nat)} {P : (Nat → BitVec 
   rw [h.at2.pc, hi] at ha
   exact ⟨hex, ha⟩
 
-theorem exit232 (hp : Placed code k) (h : HAt x k c232 [] (fun g _ ↦ Base x v g) g st) : Eventually (step1 Host.exe) (fun st' ↦ VecExit st' ∧ Reaches st st') st := by
-  refine At2.walkReach hp h.at2 w232 ⟨rfl, trivial⟩ ⟨fun st2 hl2 hr2 ↦ .done _ ⟨⟨hl2.2.2.1, ?_⟩, hr2⟩, trivial⟩
+theorem exit232 (hp : Placed code k) (href : Host.refuses) (h : HAt x k c232 [] (fun g _ ↦ Base x v g) g st) : Eventually (step1 Host.exe) (fun st' ↦ VecExit st' ∧ Reaches st st') st := by
+  refine At2.walkReach hp h.at2 w232 ⟨rfl, trivial⟩ ⟨fun st2 hl2 hr2 ↦ .done _ ⟨⟨hl2.2.2.1, ?_, href⟩, hr2⟩, trivial⟩
   rw [show reg st2.data .rdi = _ from hl2.1.regs .rdi _ r232]
   show BitVec.ofNat 64 8 ≠ 0
   decide
 
-theorem exit236 (hp : Placed code k) {new : List (BitVec 64 × Nat)} (h : HAt x k c236 new (fun g _ ↦ Base x v g) g st) : Eventually (step1 Host.exe) (fun st' ↦ VecExit st' ∧ Reaches st st') st := by
-  refine At2.walkReach hp h.at2 w236 ⟨rfl, trivial⟩ ⟨fun st2 hl2 hr2 ↦ .done _ ⟨⟨hl2.2.2.1, ?_⟩, hr2⟩, trivial⟩
+theorem exit236 (hp : Placed code k) (href : Host.refuses) {new : List (BitVec 64 × Nat)} (h : HAt x k c236 new (fun g _ ↦ Base x v g) g st) : Eventually (step1 Host.exe) (fun st' ↦ VecExit st' ∧ Reaches st st') st := by
+  refine At2.walkReach hp h.at2 w236 ⟨rfl, trivial⟩ ⟨fun st2 hl2 hr2 ↦ .done _ ⟨⟨hl2.2.2.1, ?_, href⟩, hr2⟩, trivial⟩
   rw [show reg st2.data .rdi = _ from hl2.1.regs .rdi _ r236]
   show BitVec.ofNat 64 8 ≠ 0
   decide
@@ -256,7 +256,7 @@ theorem s24 (hp : Placed code k) (hv : Ok' x v) {Sm Sf : Nat} (hmal : MallocSpec
       .inl ⟨h.pc, h.rsp, h.saved, h.hp, h.out, h.w0, h.w1, h.w2, h.has, h.al8⟩
   refine At2.walkReach hp h2.at2 w29 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl hr ↦ ?_, fun st' hl _ ↦ ?_, fun st' hl _ ↦ ?_, trivial⟩
   · have e := isT q hl.2.1.1
-    refine (exit236 hp (h2.to hv.ok (good236 hv _) hv.F hl e29a fun hp1 hs ↦ ⟨f2.ro, f2.g4, f2.g5⟩)).mono fun st3 ⟨h3, h4⟩ ↦ .inr ?_
+    refine (exit236 hp (f2.got.resolve_right fun h ↦ h.1 e).2.2 (h2.to hv.ok (good236 hv _) hv.F hl e29a fun hp1 hs ↦ ⟨f2.ro, f2.g4, f2.g5⟩)).mono fun st3 ⟨h3, h4⟩ ↦ .inr ?_
     exact refused (i := 29) h2 rfl hans (g20.trans e) h3 (hr.trans h4)
   · have e := isF q hl.2.1.2.1
     have e1 := isT q1 hl.2.1.1
@@ -288,8 +288,8 @@ theorem s13 (hp : Placed code k) (hv : Ok' x v) {Sm Sf Ss : Nat} (hmal : MallocS
   have hv2 : Ok' x { v with sp := g 19 } := ⟨hv.ok, hv.F, hv.n, hv.r⟩
   refine At2.walkReach hp h.at2 w13 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl hr ↦ ?_, fun st' hl _ ↦ ?_, fun st' hl hr ↦ ?_, trivial⟩
   · have e := isT q hl.2.1.1
-    obtain rfl : new = [] := (f.got.resolve_right fun h ↦ h.1 e).2
-    refine (exit232 hp (h.to hv.ok (good232 hv _) hv.F hl e13a fun hp1 hs ↦ ⟨f.ro, f.g4, f.g5⟩)).mono fun st3 ⟨h3, h4⟩ ↦ .inr (.inl ?_)
+    obtain ⟨-, rfl, href⟩ := f.got.resolve_right fun h ↦ h.1 e
+    refine (exit232 hp href (h.to hv.ok (good232 hv _) hv.F hl e13a fun hp1 hs ↦ ⟨f.ro, f.g4, f.g5⟩)).mono fun st3 ⟨h3, h4⟩ ↦ .inr (.inl ?_)
     exact refused (i := 13) h rfl hans (g19.trans e) h3 (hr.trans h4)
   · have e := isF q hl.2.1.2.1
     have e0 := isT q0 hl.2.1.1

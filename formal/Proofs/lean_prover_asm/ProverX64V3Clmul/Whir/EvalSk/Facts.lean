@@ -76,8 +76,8 @@ structure Base (x : Fx) (v : Cx) (g : Nat → BitVec 64) : Prop where
   g5 : g 5 = v.r
 
 /-- After the first `malloc`: the block, or none. -/
-structure F13 (x : Fx) (v : Cx) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop extends Base x v g where
-  got : (g 19 = 0 ∧ new = []) ∨ (g 19 ≠ 0 ∧ (g 19).toNat % 8 = 0 ∧ new = [(g 19, 8 * (v.n + 1))])
+structure F13 [Host] (x : Fx) (v : Cx) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop extends Base x v g where
+  got : (g 19 = 0 ∧ new = [] ∧ Host.refuses) ∨ (g 19 ≠ 0 ∧ (g 19).toNat % 8 = 0 ∧ new = [(g 19, 8 * (v.n + 1))])
 
 /-- The values' buffer is there. -/
 structure B1 (x : Fx) (v : Cx) (g : Nat → BitVec 64) : Prop extends Base x v g where
@@ -93,9 +93,9 @@ structure F24 (x : Fx) (v : Cx) (g : Nat → BitVec 64) (d : MachineData) : Prop
   g22 : g 22 = at8 v.sp v.n
 
 /-- After the second `malloc`. -/
-structure F29 (x : Fx) (v : Cx) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop extends B1 x v g where
+structure F29 [Host] (x : Fx) (v : Cx) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop extends B1 x v g where
   n0 : 0 < v.n
-  got : (g 20 = 0 ∧ new = [v.sb]) ∨ (g 20 ≠ 0 ∧ (g 20).toNat % 8 = 0 ∧ new = [(g 20, 8 * v.n), v.sb] ∧ v.sb ≠ (g 20, 8 * v.n))
+  got : (g 20 = 0 ∧ new = [v.sb] ∧ Host.refuses) ∨ (g 20 ≠ 0 ∧ (g 20).toNat % 8 = 0 ∧ new = [(g 20, 8 * v.n), v.sb] ∧ v.sb ≠ (g 20, 8 * v.n))
 
 /-- **Both buffers are there**, with the first `c` values. -/
 structure B2 [Kraken.Labels] (x : Fx) (v : Cx) (c : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop extends B1 x v g where
@@ -319,10 +319,9 @@ theorem F24.good (hv : Ok' x v) : Good x k c24 [v.sb] (F24 x v) := fun g d h hp 
     (List.pairwise_pair.mpr (h1.sep 13 14 (g 19) 8 (g 22) 8 (by decide) (by decide) (by decide) rfl rfl (.inl (by decide)))),
     aliasOk ⟨h2 _ List.mem_cons_self, h2 _ (List.mem_cons_of_mem _ List.mem_cons_self), trivial⟩⟩
 
-omit [Host] in
-theorem F29.mem [Kraken.Labels] {new : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} (h : F29 x v new g d) : v.sb ∈ new := by
+theorem F29.mem {new : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} (h : F29 x v new g d) : v.sb ∈ new := by
   rcases h.got with h | h
-  · rw [h.2]; exact List.mem_singleton_self _
+  · rw [h.2.1]; exact List.mem_singleton_self _
   · rw [h.2.2.1]; exact List.mem_cons_of_mem _ (List.mem_singleton_self _)
 
 theorem F29.good (hv : Ok' x v) (new : List (BitVec 64 × Nat)) : Good x k c29 new (F29 x v new) := fun g _ h hp ↦

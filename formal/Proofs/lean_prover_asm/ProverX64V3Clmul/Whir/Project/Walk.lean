@@ -65,12 +65,12 @@ def Fr (q : BitVec 64) : Prop := (rspOf x.m0).toNat ≤ q.toNat + x.F ∧ q.toNa
 def Rd [Host] (q : BitVec 64) : Prop := x.c.R q ∨ HeapGot q
 
 /-- The outer memory of the cuts. -/
-def Out [Kraken.Labels] (q : BitVec 64) : Prop := ¬ (x.Fr q ∨ x.Rd q)
+def Out [Host] (q : BitVec 64) : Prop := ¬ (x.Fr q ∨ x.Rd q)
 
 end Fx
 
 /-- **What the call finds.** -/
-structure Ok [Kraken.Labels] (x : Fx) : Prop where
+structure Ok [Host] (x : Fx) : Prop where
   stk : StackOk x.m0 x.S1
   room : x.F ≤ x.S1
   al : (rspOf x.m0).toNat % 16 = 8
@@ -109,13 +109,13 @@ def Part (c : BitVec 64 × Nat) (b : BitVec 64) (n : Nat) : Prop := ∃ o, b = c
 def Bl (new : List (BitVec 64 × Nat)) (b : BitVec 64) (n : Nat) : Prop := ∃ c ∈ new, Part c b n
 
 /-- The bytes that the function may read at a state. -/
-def Live [Kraken.Labels] (x : Fx) (new : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop := x.Rd q ∨ x.Wr q ∨ ∃ c ∈ new, InRange c.1 c.2 q
+def Live [Host] (x : Fx) (new : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop := x.Rd q ∨ x.Wr q ∨ ∃ c ∈ new, InRange c.1 c.2 q
 
 /-- **The bytes that a step which writes `W` leaves as they were.** -/
-def Same [Kraken.Labels] (x : Fx) (new : List (BitVec 64 × Nat)) (d d' : DataMem) (W : BitVec 64 → Prop) : Prop := ∀ q, Live x new q → ¬ W q → d'.get? q = d.get? q
+def Same [Host] (x : Fx) (new : List (BitVec 64 × Nat)) (d d' : DataMem) (W : BitVec 64 → Prop) : Prop := ∀ q, Live x new q → ¬ W q → d'.get? q = d.get? q
 
 /-- **What a cut's regions are**: the frame; read-only bytes of the caller; bytes of the caller that the function writes, or parts of blocks. A region that is written is apart from the others. -/
-structure Regs [Kraken.Labels] (x : Fx) (A : Cut2) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop where
+structure Regs [Host] (x : Fx) (A : Cut2) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop where
   fr : A.rs[0]? = some (17, x.F + 8)
   lo : 0 ∉ A.born ∧ 0 ∉ A.ro
   dirty : A.dirty = [(0, 0, x.F)]
@@ -619,7 +619,7 @@ theorem HAt.leave (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Matc
 theorem HAt.walk (h : HAt x k A new P g st) (hx : Ok x) {code : List Directive} (hp : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hrun : run code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (x.c.tr (new ++ x.old)) R st') lv) : Eventually (x.c.tr (new ++ x.old)) R st :=
-  At2.walkR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp h.at2 (h.regs.within hx h.at2.fixed) hrun hret cont
+  At2.walkR (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))) hp h.at2 (h.regs.within hx h.at2.fixed) hrun hret cont
 
 end
 

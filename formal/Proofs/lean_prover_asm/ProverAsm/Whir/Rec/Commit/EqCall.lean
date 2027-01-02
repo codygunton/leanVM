@@ -112,12 +112,8 @@ theorem eqTable_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : R
     rcases hln i (hXT ▸ hi) q hq with h | h | h
     · exact .inl h
     · exact .inr (.inl h)
-    · rcases h with h | h | ⟨j, hj, h⟩
-      · have h1 := (hsi h.1).lines i (hXT ▸ hi) q hq
-        have h2 : RtMem σ' T lines' st.data.dmem q ∨ InRegions [] q := by rw [hXT] at h1; exact h1
-        exact h2.resolve_right fun ⟨r, hr, _⟩ ↦ absurd hr List.not_mem_nil
-      · exact absurd (.inr (.inl h)) (hD.linesApart i (hXT ▸ hi) q hq)
-      · exact .inr (.inr ⟨j, hXT ▸ hj, h⟩)
+    · obtain ⟨j, hj, h⟩ := h
+      exact .inr (.inr ⟨j, hXT ▸ hj, h⟩)
   have hsrc' : ∀ q, InRange buf (24 * 2 ^ z.length) q → σ'.own q ∨ (st.data.dmem.get? q).isNone := fun q hq ↦ by
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
     exact hsrc i hi

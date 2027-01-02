@@ -29,7 +29,7 @@ abbrev atCell (P : Prm) (cell : BitVec 64) : Prm := { P with cell := cell }
 
 /-- **What memory holds at the dispatch's start**: the job's data (`RecDrainInv`), for any place of the worker's number that is apart from the slots; no value in a slot; and the
 `tls_index` of the number's module is in no slot, which the contract for one thread does not say. -/
-structure RecIn [Kraken.Labels] (P : Prm) (e : DataMem) : Prop where
+structure RecIn [Host] (P : Prm) (e : DataMem) : Prop where
   inv : ∀ cell, NoWrap cell 8 → Apart cell 8 P.base (slotBytes * P.T) → (atCell P cell).Inv e
   empty : ∀ w < P.T, OptEAt e (P.slot w) none
   few : slotBytes * P.T < 2 ^ 62

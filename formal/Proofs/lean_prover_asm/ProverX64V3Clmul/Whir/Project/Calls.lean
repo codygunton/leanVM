@@ -50,7 +50,7 @@ def Good [Host] (x : Fx) (k : Nat) (B : Cut2) (new : List (BitVec 64 × Nat)) (F
   ∀ g d, F g d → Hp x new d → Regs x B new g ∧ AliasOk k B g d
 
 /-- **The bytes that a callee leaves**: of the frame and of the live bytes all but `W`. -/
-def Left [Kraken.Labels] (x : Fx) (kp : List (BitVec 64 × Nat)) (d d' : DataMem) (W : BitVec 64 → Prop) : Prop := ∀ q, x.Fr q ∨ Live x kp q → ¬ W q → d'.get? q = d.get? q
+def Left [Host] (x : Fx) (kp : List (BitVec 64 × Nat)) (d d' : DataMem) (W : BitVec 64 → Prop) : Prop := ∀ q, x.Fr q ∨ Live x kp q → ¬ W q → d'.get? q = d.get? q
 
 /-- **`malloc`'s result**: null and nothing new, or a new block. -/
 def Got (new new' : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop := (p = 0 ∧ new' = new) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new)
@@ -206,8 +206,7 @@ theorem HAt.wroteW {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {r
   ChunkWalk.wordAt_of_bytes fun i hi ↦ by rw [shift_add]; exact HAt.wrote hm hb ho hf i hi
 
 section
-omit [Host]
-variable [Kraken.Labels] {d d' : MachineData} {Sg : Nat}
+variable {d d' : MachineData} {Sg : Nat}
 
 theorem Ok.low (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (hS : Sg + x.F ≤ x.S1) {q : BitVec 64} :
     (scratch d Sg q → scratch x.m0 x.S1 q ∧ ¬ x.Fr q) ∧ (scratchRet d Sg q → scratchRet x.m0 x.S1 q) := by
@@ -299,7 +298,7 @@ theorem HAt.malloc (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Mat
   have hE := Eff.alloc hx hp1 hr hS (List.Sublist.refl new) hb
   rw [hn] at hb'
   have key : ∃ new', bs' = new' ++ x.old ∧ Got new new' (reg st2.data .rax) n ∧ Hp x new' st2.data := by
-    rcases hb' with ⟨e, rfl⟩ | ⟨e, ha, rfl⟩
+    rcases hb' with ⟨e, rfl, -⟩ | ⟨e, ha, rfl⟩
     · exact ⟨new, rfl, .inl ⟨e, rfl⟩, hE.eff.hp⟩
     · exact ⟨_, rfl, .inr ⟨e.ne, ha, rfl⟩, hE.eff.hp.cons e⟩
   obtain ⟨new', rfl, hg, hp2⟩ := key
@@ -334,9 +333,9 @@ theorem HAt.free (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
 /-- **A refused allocation**: from the cut at the call's return, the code runs to the exit that the call names. -/
 theorem HAt.null (h : HAt x k A new P g st) (hx : Ok x) {code : List Directive} (hp : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hrun : run code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {calls : List LibSite} {s : LibSite}
-    (hs : s ∈ calls) (hpc : Host.addrOf (k + A.i) = s.ret) (h0 : s.fails (reg st.data .rax))
+    (hs : s ∈ calls) (hpc : Host.addrOf (k + A.i) = s.ret) (h0 : s.fails (reg st.data .rax)) (href : Host.refuses)
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → s.exit st') lv) : Eventually (x.c.tr (new ++ x.old)) (ClaimNull calls) st :=
-  (ClaimNull.of_run hs (h.at2.pc.trans hpc) h0 (At2.walkR (fun _ _ h ↦ h) hp h.at2 (h.regs.within hx h.at2.fixed) hrun hret
+  (ClaimNull.of_run hs (h.at2.pc.trans hpc) h0 href (At2.walkR (fun _ _ h ↦ .single h) hp h.at2 (h.regs.within hx h.at2.fixed) hrun hret
     (ChunkWalk.allOf_of fun lf hlf st' hst ↦ .done _ (allOf_get cont lf hlf st' hst)))).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
 
 /-! ## The C library's memory functions -/
