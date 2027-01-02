@@ -1,5 +1,5 @@
 import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.Columns
-import ProverX64V3Clmul.Shim.ProveJoin.BusTables.Whole
+import ProverX64V3Clmul.Shim.ProveJoin.BusTables.WholeTarget
 import ProverAsm.Heavy
 
 /-!
