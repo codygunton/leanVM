@@ -80,7 +80,7 @@ def SelectedRowsBody [Host] : Prop :=
     let nLanes := w.length / rows
     let rw := rowWordsOf nLanes
     let lane := laneMsg w nLanes rw rows
-    ProverAsm.Runtime.SpecOr (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) (Kraken.label! rowsLabel)
+    ProverAsm.Runtime.SpecOr ProverX64V3Clmul.Runtime.MemoryAbort (Kraken.label! rowsLabel)
       (fun m => ProverAsm.Statement.Whir.ProverDataAt m.dmem packet b logN ρ w ∧
         L0RowsBacking m.dmem packet T N ρ rw nLanes ∧
         0 < nLanes ∧ nLanes ≤ rw ∧ w.length = nLanes * rows ∧ L0RowsMsg m.dmem packet w msg ∧
@@ -108,7 +108,7 @@ def SelectedRowsAtL0 [Host] : Prop :=
     let rw := rowWordsOf nLanes
     Eventually (step1 Host.exe) (fun entry => entry.pc = Kraken.label! rowsLabel ∧
       reg entry.data .rdi = frameAt m 256 ∧
-      Eventually (step1 Host.exe) (fun st => (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨ st.pc = Host.addrOf (k + 3293) ∧
+      Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.MemoryAbort st ∨ st.pc = Host.addrOf (k + 3293) ∧
         rspOf st.data = rspOf m ∧
         RowsPost rt S σ T pool wp cell sc (logN - 6 + ρ) ρ rw (laneMsg w nLanes rw rows)
           (l0Positions logN ρ w qs) entry.data st.data) entry) ⟨m, Host.addrOf (k + 3283)⟩
