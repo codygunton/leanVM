@@ -64,7 +64,7 @@ variable [Host] {c : TCall} {k i j Sm : Nat} {σ' : RtState} {lines : Nat → Bi
 
 omit [Host] in
 /-- Elements from their bytes, one by one. -/
-theorem es_each {dm : DataMem} {a : BitVec 64} : ∀ {xs : List E}, NoWrap a (24 * xs.length) → (∀ t (h : t < xs.length), BytesAt dm (off a (24 * t)) xs[t].toBytes) → Statement.Bus.EsAt dm a xs
+public theorem es_each {dm : DataMem} {a : BitVec 64} : ∀ {xs : List E}, NoWrap a (24 * xs.length) → (∀ t (h : t < xs.length), BytesAt dm (off a (24 * t)) xs[t].toBytes) → Statement.Bus.EsAt dm a xs
   | xs, hn, h => ⟨hn, by
     induction xs generalizing a with
     | nil => exact fun i hi ↦ absurd hi (Nat.not_lt_zero i)
@@ -81,7 +81,7 @@ theorem es_each {dm : DataMem} {a : BitVec 64} : ∀ {xs : List E}, NoWrap a (24
         exact this⟩
 
 /-- **The column** `t`: its entry of the slice, its words. -/
-theorem col_at (he : Entry c) (hi : i < 6) (ht : j < ncols c i) :
+public theorem col_at (he : Entry c) (hi : i < 6) (ht : j < ncols c i) :
     NoWrap (sliceOf c i) (16 * ncols c i) ∧ UsizeAt c.m0.dmem (off (sliceOf c i) (16 * j)) (colP c i j).toNat ∧ UsizeAt c.m0.dmem (off (sliceOf c i) (16 * j + 8)) (colOf c i j).length ∧
       KsAt c.m0.dmem (colP c i j) (colOf c i j) ∧ (colOf c i j).length = 2 ^ (inp c i).tau ∧
       (sliceOf c i, 16 * ncols c i) ∈ inputs c ∧ (colP c i j, 8 * (colOf c i j).length) ∈ inputs c := by
@@ -102,12 +102,12 @@ theorem col_at (he : Entry c) (hi : i < 6) (ht : j < ncols c i) :
   exact Prod.ext (List.getElem_eq_getD _) e
 
 /-- **What `mle_eval` reads is read-only data of the call or a held block**: its bytes are none of the runtime's, of the stack, of a GOT slot, or of `IN_TASK`. -/
-structure Rd (c : TCall) (σ' : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
+public structure Rd (c : TCall) (σ' : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
   wrap : NoWrap a n
   byte : ∀ q, InRange a n q → ¬ scratchRet c.m0 c.S q ∧ ¬ σ'.own q ∧ q ≠ itOf c ∧ (m.dmem.get? q).isSome
   got : GotApart a n
 
-theorem rd_ro (he : Entry c) (H : HomeC c) {f : Nat} {own : List (BitVec 64 × Nat)} (hk : KeptC c f σ' lines own (clr (itOf c) m)) (hi : (m.dmem.get? (itOf c)).isSome) {r : BitVec 64 × Nat}
+public theorem rd_ro (he : Entry c) (H : HomeC c) {f : Nat} {own : List (BitVec 64 × Nat)} (hk : KeptC c f σ' lines own (clr (itOf c) m)) (hi : (m.dmem.get? (itOf c)).isSome) {r : BitVec 64 × Nat}
     (hr : r ∈ inputs c ++ consts) : Rd c σ' m r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → m.dmem.get? q = c.m0.dmem.get? q := by
   have key := fun q (hq : InRange r.1 r.2 q) ↦ (⟨he.ro.now H hk ⟨r, hr, hq⟩, (he.ro.free q ⟨r, hr, hq⟩).2.2.2⟩ : _ ∧ _)
   refine ⟨⟨(he.ro.off r hr).1, fun q hq ↦ ?_, (he.regions.entry (inputs_sub hr)).2.2⟩, fun q hq ↦ ?_⟩
@@ -116,7 +116,7 @@ theorem rd_ro (he : Entry c) (H : HomeC c) {f : Nat} {own : List (BitVec 64 × N
   · obtain ⟨⟨a1, -⟩, a7⟩ := key q hq
     exact (clr_off a7).symm.trans a1
 
-theorem rd_own (H : HomeC c) {f : Nat} {own : List (BitVec 64 × Nat)} (hk : KeptC c f σ' lines own (clr (itOf c) m)) (hi : (m.dmem.get? (itOf c)).isSome) {b : BitVec 64 × Nat} (hb : b ∈ own) {n : Nat} (hn : n ≤ b.2) :
+public theorem rd_own (H : HomeC c) {f : Nat} {own : List (BitVec 64 × Nat)} (hk : KeptC c f σ' lines own (clr (itOf c) m)) (hi : (m.dmem.get? (itOf c)).isSome) {b : BitVec 64 × Nat} (hb : b ∈ own) {n : Nat} (hn : n ≤ b.2) :
     Rd c σ' m b.1 n := by
   have hw := (own_live hk hb).2.1
   unfold NoWrap at hw
@@ -126,7 +126,7 @@ theorem rd_own (H : HomeC c) {f : Nat} {own : List (BitVec 64 × Nat)} (hk : Kep
   exact ⟨hk.own_stk H hb (sub q hq), h1.2, fun e ↦ hk.own_task H hb (by have := sub q hq; rwa [e] at this), by have := h1.1; rwa [clr_some hi] at this⟩
 
 omit [Host] in
-theorem evals_tables : ∀ t ∈ ProverAsm.Contract.Commit.MleEvalPar.mleEvalTables, t ∈ tableRodata := by decide +kernel
+public theorem evals_tables : ∀ t ∈ ProverAsm.Contract.Commit.MleEvalPar.mleEvalTables, t ∈ tableRodata := by decide +kernel
 
 /-- **The entry of `mle_eval`** for column `j`. -/
 theorem mle_pre (he : Entry c) (H : HomeC c) {own : List (BitVec 64 × Nat)} (hk : KeptC c (depth c.m0 + 8) σ' lines own (clr (itOf c) m)) (hi : (m.dmem.get? (itOf c)).isSome) (hS : Sm + 3840 + 112 ≤ c.S)
@@ -208,7 +208,7 @@ theorem mle_pre (he : Entry c) (H : HomeC c) {own : List (BitVec 64 × Nat)} (hk
 
 omit [Host] in
 /-- The blocks that the thread's loop leaves: all but the values' buffer. -/
-theorem keep_blocks {own : List (BitVec 64 × Nat)} (hn : own.Nodup) (ho : own = P.blocks c.a.n ++ evalBlocks res cb (evp, ncols c i) ++ pv.block 1) {b : BitVec 64 × Nat}
+public theorem keep_blocks {own : List (BitVec 64 × Nat)} (hn : own.Nodup) (ho : own = P.blocks c.a.n ++ evalBlocks res cb (evp, ncols c i) ++ pv.block 1) {b : BitVec 64 × Nat}
     (hb : b ∈ P.blocks c.a.n ++ claimBlocks res cb ++ pv.block 1) : b ∈ own ∧ b ≠ (evp, 24 * ncols c i) := by
   subst ho
   refine ⟨mid_blocks hb, fun e ↦ ?_⟩
@@ -421,12 +421,13 @@ public theorem serial (he : Entry c) (hp : Placed tableCode k) (hmle : MleTaskSp
   have rg := fun {q v} (hx : wSer.S1.reg q = some v) ↦ tmpl_reg hl hx
   have tw := fun {o v} (hx : hasWord serT wSer.S1 0 (o + 8) v = true) ↦ tmpl_word H hrs hl (o := o) (v := v) hx
   have hM := h.mid.stay he H s1 k1 fun _ hb ↦ mid_blocks hb
-  refine loop he hp hmle hS (fun _ h ↦ .inr h) (fun st2 σ2 r2 h2 hpc2 ↦ ?_) _ 0 σ' st1 rfl n0 hl.2.2 ⟨⟨hM, i1, s1.word (os := [480]) (by decide) (by decide) h.tables⟩, rg (v := .var 21) (by decide +kernel),
-    (rg (v := .ptr 0 1544) (by decide +kernel)).trans (fp 1536), rg (v := .lit 0) (by decide +kernel), rg (v := .lit 0) (by decide +kernel), rg (v := .lit 0) (by decide +kernel),
-    (frame_busy H (by decide)).mpr (congrArg BitVec.toNat (fp 1536) ▸ (tw (o := 384) (v := .ptr 0 1544) (by decide +kernel) : FW c st1.data 384 ((Sym.ptr 0 ((1536 + 8 : Nat) : Int)).eval _).toNat)), (frame_busy H (by decide)).mpr ?_, fun t ht ↦ absurd ht (Nat.not_lt_zero t)⟩ r1
-  · have := tw (o := 192) (v := .var 24) (by decide +kernel)
+  have w192 : FW c st1.data 192 (24 * ncols c i) := by
+    have := tw (o := 192) (v := .var 24) (by decide +kernel)
     have e : ((Sym.var 24).eval (serT.envAt k (gh c [0, 0, BitVec.ofNat 64 i, P.tables, BitVec.ofNat 64 c.a.n, BitVec.ofNat 64 (24 * ncols c i), 0, X]) m)).toNat = 24 * ncols c i := ofNat_word (n := 24 * ncols c i) (by omega)
     exact e ▸ this
+  refine loop he hp hmle hS (fun _ h ↦ .inr h) (fun st2 σ2 r2 h2 hpc2 ↦ ?_) _ 0 σ' st1 rfl n0 hl.2.2 ⟨⟨hM, i1, s1.word (os := [480]) (by decide) (by decide) h.tables⟩, rg (v := .var 21) (by decide +kernel),
+    (rg (v := .ptr 0 1544) (by decide +kernel)).trans (fp 1536), rg (v := .lit 0) (by decide +kernel), rg (v := .lit 0) (by decide +kernel), rg (v := .lit 0) (by decide +kernel),
+    (frame_busy H (by decide)).mpr (congrArg BitVec.toNat (fp 1536) ▸ (tw (o := 384) (v := .ptr 0 1544) (by decide +kernel) : FW c st1.data 384 ((Sym.ptr 0 ((1536 + 8 : Nat) : Int)).eval _).toNat)), (frame_busy H (by decide)).mpr w192, fun t ht ↦ absurd ht (Nat.not_lt_zero t)⟩ r1
   -- The loop is over.
   have hb := h2.busy
   have k2 := hb.mid.keptC H
