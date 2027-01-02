@@ -473,6 +473,7 @@ theorem loop_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : 4096 ≤ S) (hS
       frame := ⟨fun q _ h ↦ mapd q h, ⟨σ, rfl, ⟨_, g.inv⟩, hU⟩, g.apart.addOwn hU, fun p hp ↦ same p (fun h ↦ hp (.inl (up h))) (fun h ↦ hp (.inr (.inl (.inl (.inl (he.stack_of_frame ?_)))))) fun h ↦ hp (.inr (.inl (.inl (.inr (.inl ?_))))),
         fun p h ↦ .inl (up' h), g.got.addOwn hU, ⟨s.threads.1, s.threads.2⟩⟩
       keep := fun b hb _ _ _ ↦ (s.live b).2 (.inr hb)
+      newLive := fun b hb hn p hp ↦ .inl (up ((bl b (((s.live b).1 hb).resolve_right hn)).2.1 p hp))
       blocks := fun b hb ↦ ⟨(bl b (bl' b hb)).1, fun p hp ↦ .inl (up ((bl b (bl' b hb)).2.1 p hp))⟩
       blOff := fun b hb p hp ↦ by
         have hc := (bl b (bl' b hb)).2.2.2 p hp

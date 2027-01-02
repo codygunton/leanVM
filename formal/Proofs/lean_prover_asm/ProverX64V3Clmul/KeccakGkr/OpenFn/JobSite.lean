@@ -671,7 +671,7 @@ theorem JobEnd.run {Q : Claim → DataMem → Prop} (he : OEntry c) (hK : SiteFi
   have hnotIn : ∀ {a b : Region} {x : BitVec 64}, a ∈ σ'.live → b ∈ σ'.live → a ≠ b → InRange a.1 a.2 x → ¬InRange b.1 b.2 x := fun {a b x} ha hb hne h1 h2 ↦
     ProverX64V3Clmul.Runtime.not_inRange_of_apart (hap b hb a ha (Ne.symm hne)) (hLA.2.2 b hb).2.1 (hLA.2.2 a ha).2.1 h1 h2
   have hRB : ∀ {x}, RtMem σc c.X.T lines d0.dmem x → Born σc d0.dmem x ∨ LineB c lines x := fun hx ↦ hx.elim (fun h ↦ .inl (.inl h)) fun hx ↦ hx.elim (fun h ↦ .inl (.inr h)) .inr
-  refine hr.siteO (nb := slotsB W c.X.T st1.data.dmem) hK he hf hrsp hdf E.site hBf E.keep
+  refine hr.siteO (nb := slotsB W c.X.T st1.data.dmem) hK he hf hrsp hdf E.site hBf E.keep (fun b hb ↦ or_iff_not_imp_left.mpr fun hn x hx ↦ hRB (E.born b hb hn x hx))
     (fun b hb ↦ ?_) (List.pairwise_flatMap.mpr ⟨fun w hw ↦ ?_, List.pairwise_lt_range.imp_of_mem fun {w w'} hw hw' hlt a ha b hb ↦ ?_⟩)
   · obtain ⟨w, hw, hb⟩ := List.mem_flatMap.mp hb
     have hw := List.mem_range.mp hw

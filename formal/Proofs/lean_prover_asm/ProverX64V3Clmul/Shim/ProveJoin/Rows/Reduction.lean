@@ -90,12 +90,13 @@ def ReductionBack [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
   ∃ σ' own op sp bytes, Back rt S c.σ c.X.T c.X.p c.X.wp tb cell ⟨c.X.tbs, off, c.lines⟩ (c.h.proof.block 1) ((reg c.m0 .rdi, 48) :: (reg c.m0 .rdx, ProverAsm.Statement.TranscriptTier.psSize) :: c.h.proof.block 1) c.m0 σ' own st ∧
     transcriptRun ((stageWitness steps col fun _ ↦ 0).prove stageLayer col c.output) c.sp = some (op, sp, bytes) ∧
     TranscriptNow own σ' st.data.dmem (reg c.m0 .rdx) ⟨c.sp, c.pf, c.os, c.h⟩ sp bytes ∧
-    VecHeld own st.data.dmem (reg c.m0 .rdi) op.point ∧ VecHeld own st.data.dmem (ProverAsm.Statement.Commit.off (reg c.m0 .rdi) 24) op.slices
+    VecHeld own st.data.dmem (reg c.m0 .rdi) op.point ∧ VecHeld own st.data.dmem (ProverAsm.Statement.Commit.off (reg c.m0 .rdi) 24) op.slices ∧
+    Named own (proofFree st.data.dmem (reg c.m0 .rdx) ++ ProverX64V3Clmul.DropGlue.vecFree st.data.dmem (reg c.m0 .rdi) ++ ProverX64V3Clmul.DropGlue.vecFree st.data.dmem (ProverAsm.Statement.Commit.off (reg c.m0 .rdi) 24))
 
 /-- **C9.17:wholeKeccak, the Keccak reduction**: the whole run of `Witness::prove`, over the twelve layers and the opening. The library's states have no data in the hole (`HoleOff`), as at C10.12:pcsOpen.
 
 At the return the transcript is the specification's after the reduction: the segment's challenges, the committed part of the claim, the layers, then the opening with its 64 slices. The result has the opening's point and
-slices. The witness, the column and the output claim are as they were.
+slices, each in a block of its own, which the caller can free. The witness, the column and the output claim are as they were.
 
 The one other end is a refused allocation, of this function, of one that it calls, or of a job. The rows C9.12 to C9.17 are places on this way, and their proofs are parts of this one. The cut is the return, so the run comes to
 it once. -/

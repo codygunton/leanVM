@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.KeccakTwo.Mem
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Reduction
 import ProverAsm.Bus.X64.Kit
+import ProverAsm.Witness.RowsL0Two
 import ProverAsm.Heavy
 
 /-!
@@ -289,7 +290,7 @@ theorem keccak_call_two (hF : HostFacts G C) (hT : ThreadFacts C) {B S : Nat} (h
     omega
   threads := fun i hi q h ⟨r, hr, hq⟩ ↦ by
     have h1 := (fixed_off hF hr hq).1
-    have h2 := tls_at hT hi h
+    have h2 := ProverAsm.Witness.TwoState.tls_at hT hi h
     omega
   ready := ready_two hF hT data_keccak
   inTask := by

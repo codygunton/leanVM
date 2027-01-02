@@ -228,7 +228,7 @@ theorem OpenEntry.model [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitV
   rw [h.eq]
   exact open_eq_openSent (i := a.input) (packLog_spec a.steps).1 rfl (by rw [show a.input.eq = eqTable a.inst from rfl, ProverAsm.Model.KeccakGkr.size_eqTable, h.inst]; rfl) h.instance_
 
-/-- **C9.17 gives `open`'s contract** (`OpenKSpec`'s postcondition) with a refused allocation as the one other end, and the opening's point has the steps' variables and six more, with 64 slices. -/
+/-- **C9.17 gives `open`'s contract** (`OpenKPost`) with a refused allocation as the one other end, and the opening's point has the steps' variables and six more, with 64 slices. -/
 theorem openReturn_shape [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {m' : MachineData} (hE : OpenEntry rt S tb cell off a m0)
     (h : OpenKPost rt S a.σ a.X a.lines a.shape a.col a.claim a.moved a.sponge a.proof a.openings a.heap m0 m') :
     ∃ x sp pf sp' pf', drive (a.input.openSlots qkeccakSlotBits) a.sponge a.proof = some (x, sp, pf) ∧ drive (Script.sendList x.slices) sp pf = some ((), sp', pf') ∧
