@@ -113,15 +113,15 @@ theorem Going.step {n N : Nat} {T : Table} {X : State} {Y : Nat → Nat → E} {
       omega
 
 /-- **The state is folded.** -/
-theorem Held.folded {X X' : State} {v : BitVec 64 × Nat} (he : Entry c) (H : HomeC c) (h : Held c r i (rowsAt c.a r) (weighted c r i d rk) σ' lines P d rk sp bytes pv m) (hb : (bufOf P i).state = some v)
-    (hX : (tabOf c.a r i d).state = some X) (t : Touch c L P pv i m m') (k1 : KeptC c (depth c.m0) σ'' lines' (P.blocks c.a.n ++ pv.block 1) m')
-    (hr : ∀ o k, o + k ≤ tableBytes → (o + k ≤ 168 ∨ 176 ≤ o) → Same m.dmem m'.dmem (off (recOf P i) o) k) (hl : UsizeAt m'.dmem (off (recOf P i) 168) (stateVecs (tabOf c.a r i d).form.width (rowsAt c.a (r + 1))))
-    (hle : stateVecs (tabOf c.a r i d).form.width (rowsAt c.a (r + 1)) ≤ stateVecs (tabOf c.a r i d).form.width (rowsAt c.a r))
-    (hv : ∀ u < stateVecs (tabOf c.a r i d).form.width (rowsAt c.a (r + 1)), X8At m'.dmem (off v.1 (192 * u)) (X' u)) (hc : heldClear L = true := by decide) :
-    Held c r i (rowsAt c.a (r + 1)) { weighted c r i d rk with state := some X' } σ'' lines' P d rk sp bytes pv m' := by
+theorem Held.folded {T : Table} {X X' : State} {v : BitVec 64 × Nat} (he : Entry c) (H : HomeC c) (h : Held c r i (rowsAt c.a r) T σ' lines P d rk sp bytes pv m) (hb : (bufOf P i).state = some v)
+    (hX : T.state = some X) (t : Touch c L P pv i m m') (k1 : KeptC c (depth c.m0) σ'' lines' (P.blocks c.a.n ++ pv.block 1) m')
+    (hr : ∀ o k, o + k ≤ tableBytes → (o + k ≤ 168 ∨ 176 ≤ o) → Same m.dmem m'.dmem (off (recOf P i) o) k) (hl : UsizeAt m'.dmem (off (recOf P i) 168) (stateVecs T.form.width (rowsAt c.a (r + 1))))
+    (hle : stateVecs T.form.width (rowsAt c.a (r + 1)) ≤ stateVecs T.form.width (rowsAt c.a r))
+    (hv : ∀ u < stateVecs T.form.width (rowsAt c.a (r + 1)), X8At m'.dmem (off v.1 (192 * u)) (X' u)) (hc : heldClear L = true := by decide) :
+    Held c r i (rowsAt c.a (r + 1)) { T with state := some X' } σ'' lines' P d rk sp bytes pv m' := by
   have hk := h.keptC H
   have hT := (h.table he).1
-  have hS : StateAt m.dmem (off (recOf P i) 152) (tabOf c.a r i d).form.width (rowsAt c.a r) (bufOf P i).state (some X) := hX ▸ hT.state
+  have hS : StateAt m.dmem (off (recOf P i) 152) T.form.width (rowsAt c.a r) (bufOf P i).state (some X) := hX ▸ hT.state
   rw [hb] at hS
   obtain ⟨⟨⟨cap, a1, a2, a3, a4, a5, a6, a7⟩, a8⟩, b2, b3, -⟩ := hS
   have as : ∀ a b : Nat, off (off (recOf P i) a) b = off (recOf P i) (a + b) := fun a b ↦ by rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
