@@ -63,12 +63,12 @@ theorem new_perm (b : TreeBufs) (q : BitVec 64) (V : Buf) (Z : List (BitVec 64 �
   refine List.Perm.trans ?_ List.perm_middle.symm
   exact List.Perm.cons _ (List.perm_append_comm_assoc _ _ _)
 
-variable [Host] {rt : Runtime} {k S Sr : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {g : ProductsArgs} {m0 : MachineData} {j r : Nat}
+variable [Host] {rt : Runtime} {k S Sr Sl : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {g : ProductsArgs} {m0 : MachineData} {j r : Nat}
 
 set_option maxHeartbeats 2000000 in
 /-- **A turn of the last round's loop** (`FoldParts.last`). -/
 public theorem last (H : Home rt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) (g.regions m0) m0) (hl : ∀ b ∈ psRest g, b ∈ σ.live) (hop : ∀ b ∈ openBlocks g.ps.heap, b ∈ σ.live) (hp : Placed productsCode k)
-    (Rt : RoAt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) m0 readOnly) (hT : TablesAt m0 S productsRodata) (hspec : LeaveGroupsSpec rt Sr) (Rc : RoAt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) m0 (tableRegions leaveGroupsRodata))
+    (Rt : RoAt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) m0 readOnly) (hT : TablesAt m0 S productsRodata) (hspec : LeaveGroupsSpec rt Sl) (hSl : Sl + 3184 ≤ S) (Rc : RoAt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) m0 (tableRegions leaveGroupsRodata))
     (hTl : TablesAt m0 S leaveGroupsRodata) (hG : ∀ r ∈ tableRegions leaveGroupsRodata, GotApart r.1 r.2) (hal : RustAllocSpec rt Sr) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hre' : RustReallocSpec rt Sr) (hfree : FreeSpec rt Sr)
     (hfw : FoldWindowSpec rt Sr) (hSr : Sr + 3184 ≤ S) (u : Nat) (hu : u < 3) :
     Part k 5485 (LastAt rt S σ T pool wp tb cell sc g m0 j r u)
@@ -102,7 +102,7 @@ public theorem last (H : Home rt S σ T pool wp tb cell sc (taken g) (Kit.writte
   -- The groups are left.
   obtain ⟨S1, hw1, l1, l2, l3, l4, l5, l6, l7⟩ := leave_run hu
   have b1 : reg st1.data .rdi = gf m0 (tr u) := r1.1.trans (frame_ptr H hrs _)
-  refine leave_tree H hr hl hp hspec hSr Rc hTl hG (o := 1808 + 104 * u) (t := t) rfl h1 hw1 ⟨l1, l2, l3, l4, l5⟩ (kr := [.rbx, .r14]) (fun p hp' ↦ ?_) (fun p hp' ↦ ?_) (G1.stop _ rfl) hs1 fun st2 σ2 L2 ls2 p2 h2 r2 k2 g2 e2 f2 _ s2 ↦ ?_
+  refine leave_tree H hr hl hp hspec hSl Rc hTl hG (o := 1808 + 104 * u) (t := t) rfl h1 hw1 ⟨l1, l2, l3, l4, l5⟩ (kr := [.rbx, .r14]) (fun p hp' ↦ ?_) (fun p hp' ↦ ?_) (G1.stop _ rfl) hs1 fun st2 σ2 L2 ls2 p2 h2 r2 k2 g2 e2 f2 _ s2 ↦ ?_
   · rw [List.mem_singleton.mp hp']
     exact b1.trans (frame_ptr (A := Leave.cut 5493 5495 [] [(.rdi, at0 (1808 + 104 * u))]) H (rs := []) rfl _).symm
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
