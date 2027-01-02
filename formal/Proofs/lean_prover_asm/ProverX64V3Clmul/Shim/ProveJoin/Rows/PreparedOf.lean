@@ -56,7 +56,7 @@ variable [Host] {r : Nat → MachineState} {b : Ctx} {x : Input} {R M : BitVec 6
 
 /-- RSP at the call of `cpu::prove`. -/
 private theorem core_rsp {st : MachineState} (h : CallKnown b tb off x R M t σ p bl st) : rspOf st.data = b.base := by
-  obtain ⟨-, -, -, -, _, _, _, _, _, -, -, -, -, hfr⟩ := h
+  obtain ⟨-, -, -, -, _, _, _, _, _, -, -, -, -, -, hfr⟩ := h
   obtain ⟨_, _, _, -, -, -, hA, -, -, -, -, hm, -, -, -⟩ := hfr
   exact (callProve_regs hA hm).1
 

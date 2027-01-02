@@ -376,7 +376,7 @@ theorem balance_inputs_two (hS : S ≤ 0x100000) : BalanceInputs rt S σ (argsB 
   exact {
     df := rfl
     align := show (0x20200008#64).toNat % 16 = 8 by decide
-    rt := H.rtPre hF A.inv rfl hs
+    rt := ProverAsm.Contract.Bus.Balance.loose_pre (H.rtPre hF A.inv rfl hs)
     result := A.mapped (a := 0x20201000#64) (by decide)
     top := show (0x20200008#64).toNat + 72 ≤ 2 ^ 64 by decide
     args := A.mapped (a := 0x20200010#64) (by decide)
