@@ -64,6 +64,26 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | WinInst.safe | owed by: the walks and the claims' safety (hardest, second) |
 | WinInst.outPh, atOut, avoid | owed by: the concrete Cls, `hsite`, `avoid*` |
 
+## Next: `WinInst.claims` (design, not started in Lean)
+
+- The claims' sequential facts are `SitePrem.claimsRun`'s `SeqOffLib.Claims`: from `ClaimPre` at `⟨m, job.entry⟩`,
+  `Eventually (RunStepOff lib Host.exe rt.loose Rd Wr) End` with `Rd = R ∨ W c ∨ scratchRet m S`, `Wr = W c ∨
+  scratchRet m S`. Their END is of the whole memory (`SameOutside (eff c m.dmem) m'.dmem (scratch m S)`), so
+  `Prog` cannot be "a state of that run": other threads change bytes outside the claim's footprint meanwhile.
+- Take the frame-stable form the window route already builds: `eventually_runStepIn` (Site/MemCall) with
+  `Lift.eventually_rel` turns the run into `Eventually (StepA lib Call Spawn tb F W Rd Rel Lg) Q` for a rely `Rel`
+  (`Site.site_claim` does it with drain's `relyC`). With `Rel := agreement on Rd ∪ Wr` (the claim's bytes `Xc c`,
+  here `P.rd := R` and `P.wr c := W c`, and the claimer's stack, inside `x64Pv`), set
+  `Prog c tb l m := ∃ s, At Rel ⟨l, tb, .run⟩ m s ∧ Eventually (StepA ..) Q s`: `Claims.frame` is `At.move`;
+  `step` is `StepAt`'s `EndIn`; `done` is `Q` at the return, with `Post c` the claim's effect on `W c` only.
+- Two gaps to close first: (1) `StepA` asks the library's state in a set `Lg` at each call; `Gen.Claims.step`
+  quantifies over every library state. Either `Gen.Claims` takes `Lg` and `Gen.Inv` is used only with
+  `S.lib ∈ Lg` (threaded from `LibFacts`' `lg_run`), or `Prog`'s calls are by `MemCalls` contracts that hold from
+  every state (check `MemCalls`). (2) `P.rd` must hold every byte the claims read that no thread writes (the GOT
+  slots `GotSeen` reads): `P.rd := R ∨ Got`.
+- `WinInst.safe` at the claim phases then comes from `StepA`'s step existence (`can_step_buf2` in Atom.lean's
+  `step_upto3` shows the pattern).
+
 ## Measured
 
 `Inv/`: 6,028 lines; `Gen/` 4,689 (`Frame.lean` 199), `Upto.lean` 233, `Window.lean` 138.
