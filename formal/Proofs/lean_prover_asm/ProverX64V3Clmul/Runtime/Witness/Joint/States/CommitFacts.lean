@@ -246,16 +246,11 @@ theorem columns_at (hW : Honest W) : colsB.map (·.1) = vecVecFree d (fA 1848) +
 
 /-- Each virtual column, as the code finds it. -/
 theorem virt_at (hW : Honest W) : ∀ s ∈ ProverX64V3Clmul.Shim.ProveJoin.BusInputs.virtSides, ∃ p : BitVec 64, VecAt d (fA s.1) p s.2.2 ∧ ∀ i < s.2.2, ∃ b : BitVec 64,
-    UsizeAt d (off p (24 * i + 8)) b.toNat ∧ UsizeAt d (off p (24 * i + 16)) (colL W (s.2.1 + i)).length ∧ b ≠ 0 ∧ b.toNat % 8 = 0 ∧ KsAt d b (colL W (s.2.1 + i)) ∧
-      ∃ n, (b, n) ∈ colsB ∧ 8 * (colL W (s.2.1 + i)).length ≤ n := by
+    VecKAt d (off p (24 * i)) b (colL W (s.2.1 + i)) ∧ ∃ n, (b, n) ∈ colsB ∧ 8 * (colL W (s.2.1 + i)).length ≤ n := by
   have key : ∀ {a : BitVec 64} {n c k : Nat}, HoldsAt d a (vecsB W n c k) → k + n ≤ 63 → c = 116 + k → (∀ i < n, (colP (k + i), 0x40000) ∈ colsB) → ∀ i < n, ∃ b : BitVec 64,
-      UsizeAt d (off a (24 * i + 8)) b.toNat ∧ UsizeAt d (off a (24 * i + 16)) (colL W (c + i)).length ∧ b ≠ 0 ∧ b.toNat % 8 = 0 ∧ KsAt d b (colL W (c + i)) ∧
-        ∃ n, (b, n) ∈ colsB ∧ 8 * (colL W (c + i)).length ≤ n := fun {a n c k} h hk hc hm i hi ↦ by
-    obtain ⟨⟨-, -, g1, g2, -, -, g3, g4⟩, -⟩ := vecs_at hW h hi hk
-    have e : ∀ j, off (off a (24 * i)) j = off a (24 * i + j) := fun j ↦ by unfold off; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    rw [e] at g1 g2
+      VecKAt d (off a (24 * i)) b (colL W (c + i)) ∧ ∃ n, (b, n) ∈ colsB ∧ 8 * (colL W (c + i)).length ≤ n := fun {a n c k} h hk hc hm i hi ↦ by
     have hl := colL_le hW (c + i)
-    exact ⟨_, g1, g2, g3, g4, by subst hc; rw [Nat.add_assoc]; exact col_at H hW (by omega), _, hm i hi, by omega⟩
+    exact ⟨_, ⟨(vecs_at hW h hi hk).1, by subst hc; rw [Nat.add_assoc]; exact col_at H hW (by omega)⟩, _, hm i hi, by omega⟩
   intro s hs
   simp only [ProverX64V3Clmul.Shim.ProveJoin.BusInputs.virtSides, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl
