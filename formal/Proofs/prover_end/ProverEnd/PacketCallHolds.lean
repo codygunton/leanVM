@@ -123,7 +123,6 @@ theorem packetCall_runs : ∃ c : PacketCall, c.Legal ∧ PoolUninit c.b.m0.dmem
     out := fun q hq ↦ ⟨(w6.apart.2.1 q hq).1, (w6.apart.2.1 q hq).2, (w6.own q (.inr (.inl hq))).1⟩
     buf := fun q hq ↦ ⟨w6.apart.2.2 q hq, (w6.own q (.inr (.inr (.inl hq)))).1⟩
     outWrap := w6.wrap
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := fun q hq ↦ got (hq.elim .inl fun hq ↦ hq.elim (fun hq ↦ .inr (.inl hq)) fun hq ↦ .inr (.inr (.inl hq)))
     live := fun _ h ↦ nomatch h }
   obtain ⟨t'', hI, hO, hM⟩ := hk.laterCalls h.legal h.objects hr.2.1 hr.2.2 b' wInput argR rfl ⟨⟨⟨rfl, rfl⟩, hr.2.1, fun _ _ ↦ rfl, fun q hq ↦ w5.quiet.own q (hK q (hq.imp_right .inl)), fun _ h _ ↦ h, fun _ h ↦ .inl h⟩, hk.hole, hr⟩ h.prove C
@@ -152,7 +151,6 @@ private theorem input_stack {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.State
   out := I.out
   buf := I.buf
   outWrap := I.outWrap
-  empty := I.empty
   got := I.got
   live := I.live
 
@@ -199,7 +197,7 @@ private theorem later_ret {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Stateme
   have ro : ∀ {q}, CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 (InMem R b.m0.dmem) b.buf b.cap b.m0 q → ¬ ProverAsm.Statement.Commit.X64.InRegions execOnly.readOnly q := fun hq ⟨r, hr, hx⟩ ↦ ((hO.held r hr).2 _ hx).2.2 hq
   have kept : ∀ {q}, KeptByte b.σ₀ tb M t q ∨ ProverAsm.Statement.Commit.X64.InRegions execOnly.readOnly q → ¬ scratchRet b.m0 (ProverX64V3Clmul.Shim.frameSize + b.S) q := fun hq hx ↦
     hq.elim (kept_off hI (.inr (.inr (.inr hx)))) (ro (.inr (.inr (.inr hx))))
-  have C : CallerInput b' x R := ⟨J.input, J.output, J.align, J.df, hr'.1, hr'.2.2.2.1, hr'.2.2.2.2.2, J.areas, J.out, J.buf, J.outWrap, J.empty, J.got, J.live⟩
+  have C : CallerInput b' x R := ⟨J.input, J.output, J.align, J.df, hr'.1, hr'.2.2.2.1, hr'.2.2.2.2.2, J.areas, J.out, J.buf, J.outWrap, J.got, J.live⟩
   refine ⟨retOf_word (wordAt_of_digits (BitVec.isLt _) fun i hi ↦ ?_), K.laterCalls hI hO hr.2.2.1 hr.2.2.2.2.1 b' x R rfl
     ⟨⟨⟨rfl, rfl⟩, hr'.2.2.1, fun q hq ↦ same q (kept hq), fun q hq ↦ (K.kept hr.2.2.1 hq).2, fun _ h _ ↦ h, fun _ h ↦ .inl h⟩, J.hole, hr'.2.1, hr'.2.2.1, hr'.2.2.2.2.1⟩ hk C
     fun q hq ↦ ⟨kept_off hI (mapped hq), ro (mapped hq)⟩⟩
