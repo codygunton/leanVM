@@ -130,8 +130,8 @@ theorem Stp.of (h : Stp D c b1 b2 b3 w z s0 s g) (e : ∀ i < 110, ¬ (56 ≤ i 
     (e 72 (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.g72,
     fun hz ↦ (h.dn hz).of fun q hq ↦ have ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩ := dt q hq; ⟨e _ h1 h2 h3 h4 h5, e50 _ (by omega)⟩⟩
 
-theorem Blk.of (h : Blk D c b1 b2 b3 w z s0 s j a a' g) (e : ∀ i < 110, i ≠ 57 → i ≠ 59 → i ≠ 60 → i ≠ 61 → i ≠ 78 → ¬ (80 ≤ i ∧ i < 86) → g' i = g i) : Blk D c b1 b2 b3 w z s0 s j a a' g' :=
-  have e' := fun i (h1 : i < 110 ∧ i ≠ 57 ∧ i ≠ 59 ∧ i ≠ 60 ∧ i ≠ 61 ∧ i ≠ 78 ∧ ¬ (80 ≤ i ∧ i < 86)) ↦ e i h1.1 h1.2.1 h1.2.2.1 h1.2.2.2.1 h1.2.2.2.2.1 h1.2.2.2.2.2.1 h1.2.2.2.2.2.2
+theorem Blk.of (h : Blk D c b1 b2 b3 w z s0 s j a a' g) (e : ∀ i < 110, i ≠ 57 → i ≠ 59 → i ≠ 60 → i ≠ 61 → i ≠ 78 → ¬ (80 ≤ i ∧ i < 86) → i ≠ 69 → g' i = g i) : Blk D c b1 b2 b3 w z s0 s j a a' g' :=
+  have e' := fun i (h1 : i < 110 ∧ i ≠ 57 ∧ i ≠ 59 ∧ i ≠ 60 ∧ i ≠ 61 ∧ i ≠ 78 ∧ ¬ (80 ≤ i ∧ i < 86) ∧ i ≠ 69) ↦ e i h1.1 h1.2.1 h1.2.2.1 h1.2.2.2.1 h1.2.2.2.2.1 h1.2.2.2.2.2.1 h1.2.2.2.2.2.2.1 h1.2.2.2.2.2.2.2
   ⟨h.toStp.of fun i h1 h2 h3 h4 _ ↦ e' i (by omega), (e' 56 (by decide)).trans h.g56, (e' 58 (by decide)).trans h.g58, (e' 67 (by decide)).trans h.g67, (e' 68 (by decide)).trans h.g68,
     fun hz ↦ (e' 92 (by decide)).trans (h.g92 hz)⟩
 
@@ -148,7 +148,7 @@ variable [Kraken.Labels]
 /-- **A block of the loops.** -/
 theorem Hd.bc (h : Hd A D c m S b1 b2 b3 w d) (hs : s < 10) (hj : j < 2 ^ (9 - s)) (hn : n ≤ cnt' D w) (t : BitVec 64) :
     BC A D c b1 b3 z s (3 * (2 * j * 2 ^ s)) t (fun g ↦ Blk D c b1 b2 b3 w z s0 s j a a' g ∧ g 78 = t) (Rst A D c b3 w f n) where
-  st := fun g g' e h ↦ ⟨h.1.of fun i h1 h2 h3 h4 h5 _ h7 ↦ e i h1 h2 h3 h4 h5 (by omega) (by omega), (e 78 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.2⟩
+  st := fun g g' e h ↦ ⟨h.1.of fun i h1 h2 h3 h4 h5 _ h7 _ ↦ e i h1 h2 h3 h4 h5 (by omega) (by omega), (e 78 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.2⟩
   q56 := fun g h ↦ h.1.g56
   q58 := fun g h ↦ h.1.g58
   q78 := fun g h ↦ h.2
