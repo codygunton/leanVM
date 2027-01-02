@@ -440,16 +440,24 @@ private theorem restarted_mask {PR : ProverAsm.Model.End.ProgramRepr} {σ' : RtS
   refine @Restarted.mk (H.mask N) _ _ _ _ _ _ _ _ _ _ _ _ _ _ (restart_mask a1) a2 ?_ ?_ (base_mask a5) ?_ ?_ ?_ ?_ ?_ a11 ?_
   all_goals rwa [mask_inst]
 
+private theorem sharedCall_mask {PR : ProverAsm.Model.End.ProgramRepr} {σs σ : RtState} {ms m : MachineData} {H' : BitVec 64 → Prop} {S : Nat} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+    (h : SharedCall PR tb cell off σs ms H' S σ program bl m) : @SharedCall (H.mask N) PR tb cell off σs ms H' S σ program bl m := by
+  obtain ⟨s1, s2, s3, s4, s5, s6⟩ := h
+  refine @SharedCall.mk (H.mask N) _ _ _ _ _ _ _ _ _ _ _ _ ⟨?_, s1.2⟩ s2 s3 ?_ ?_ s6
+  · have h1 := s1.1
+    unfold readyVocab readyShared tableShared Shared.and at h1 ⊢
+    dsimp only at h1 ⊢
+    rwa [mask_inst]
+  all_goals rwa [mask_inst]
+
 /-- **What is known at the call of `cpu::prove` is known at each masked host.** -/
 private theorem known_mask {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {st : MachineState} (K : CallKnown b tb off x R M t σ program bl st)
     (hld : @ExecLoaded (H.mask N) (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (callMem tb M t st.data.dmem) p) σ st.data tb off) : @CallKnown (H.mask N) ProverAsm.Model.End.Repr.shimShape b tb off x R M t σ program bl st := by
   obtain ⟨⟨a1, a2, a3, a4⟩, h2, -, h4, σ', m1, m, L, d, Z, z1, z2, z3, z4⟩ := K
   refine ⟨@AtProve.mk ProverAsm.Model.End.Repr.shimShape (H.mask N) _ _ _ _ _ _ _ _ _ _ a1 ?_ ?_ ?_, ?_, ?_, ?_, σ', m1, m, L, d, (by rw [mask_inst]; exact restarted_mask Z), ?_, ?_, z3, frame_mask z4⟩
   · rw [mask_inst]; exact a2
-  · rw [mask_inst]; exact a3
-  all_goals first
-    | rwa [mask_inst]
-    | exact hld
+  · rw [mask_inst]; exact sharedCall_mask a3
+  all_goals rwa [mask_inst]
 
 end
 

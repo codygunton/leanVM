@@ -120,7 +120,7 @@ theorem cold_no_build {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k k
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨hI, hO, hM⟩ := premisesFault (B := B) hostFacts2 hX hk
   obtain ⟨Sc, hL, c1, c2, c3⟩ := proveLibraryDf_of_stacks (T := 130160) hR (.of_contracts dfKept2 hR) (show max (B + 128448) (2 * B + 9936) ≤ 130160 by omega) hSw
-  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨(bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
+  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨(bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
   have hr := randomNoBuild_of_calls hb hT (by rw [hT0]; rfl) (hrkCalls_shut hb B B)
   exact ⟨bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, _, Sc, ke, _, _, _, _, T, k1, k2, k3, k4, k5, {
     fits := by decide +kernel

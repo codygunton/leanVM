@@ -108,7 +108,7 @@ private theorem pool_body (j : Nat) {l : String} {B : Program} (h : ProverAsm.St
 theorem poolInitEnd_kind {s0 q : MachineState} (h : PoolInitEnd s0 q) :
     AtStop q ∨ (∃ k, Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code k ∧ ∃ j ∈ [646, 657, 675, 694, 700], q.pc = Host.addrOf (k + j)) ∨ ∃ l ∈ poolEndLabels, q.pc = Kraken.label! l := by
   cases h with
-  | alloc h => exact .inl (h.elim (fun h ↦ ⟨_, by decide +kernel, h⟩) fun h ↦ ⟨_, by decide +kernel, h.1⟩)
+  | alloc h => exact .inl (AllocStop.atStop h)
   | thread code h => exact .inr (.inl ⟨_, code, h.elim (fun h ↦ ⟨_, by decide, h.1⟩) fun h ↦ ⟨_, by decide, h.1⟩⟩)
   | attr code h => exact .inr (.inl ⟨_, code, h.elim (fun h ↦ ⟨_, by decide, h.1⟩) fun h ↦ h.elim (fun h ↦ ⟨_, by decide, h.1⟩) fun h ↦ ⟨_, by decide, h.1⟩⟩)
   | ids _ h => exact .inr (.inr ⟨_, by simp [poolEndLabels], h⟩)

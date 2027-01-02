@@ -96,7 +96,7 @@ example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fu
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
   publication_ends (Block := Block) (Et := TopoOwn T b.rt tb) (Ep := PoolOwn T b.rt tb off) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid
-    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.base h.entry (startOnTrace_calls h.list h.library h.tables h.trace h.random h.legal.image h.mask) fun _ ↦ setupsEnd_run h.trace h.library
+    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.base h.entry (startOnTrace_calls h.list h.library h.tables h.trace h.base h.random h.legal.image h.mask) fun _ ↦ setupsEnd_run h.trace h.base h.library
 
 /-- The walk's code is one of the ingested functions. -/
 theorem walk_of_list (hl : ListPlaced) : ∃ i, Placed ExecuteMem.code i :=
@@ -137,7 +137,7 @@ theorem cold_entry {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks k
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨hI, hO, hM⟩ := premisesF (B := B) hostFacts2 hX hk
   obtain ⟨Sc, hL, c1, c2, c3⟩ := proveLibraryDf_of_stacks (T := 130160) hR (.of_contracts dfKept2 hR) (show max (B + 128448) (2 * B + 9936) ≤ 130160 by omega) hSw
-  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨(bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
+  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨(bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
   exact ⟨bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, _, Sc, ke, _, _, _, _, T, {
     fits := by decide +kernel
     list := list2
@@ -164,7 +164,7 @@ theorem cold_entry {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks k
     trace := hT
     base := by rw [hT0]; rfl
     entry := hT0
-    random := (hrkCalls_of_lib dfKept2 entropy2 libc_in B B).on hT
+    random := (hrkCalls_of_lib dfKept2 entropy2 libc_in B B).on hT (by rw [hT0]; rfl)
     mask := pathMask_of_legal hI
     tables := tables_pos windows2 }, CallInput.executes, congrArg wrt hB, k, hB ▸ rfl⟩
 

@@ -80,7 +80,7 @@ def ExecRepr.vecAt {Trace Block : Type} (XR : ExecRepr Trace Block) (d : DataMem
 blocks `bl`; the slot, the `Vec` and the program are apart from the GOT slots. `execute_with` needs it: it truncates
 the `Vec` and calls `execute_once` again with the program and the public input as they were. The `Vec`'s buffer is not
 null and 8-byte aligned, as `Vec::new` leaves it: a run with no `KECCAK` step returns it as it is. -/
-structure VecApart [Host] (bl : List HeapBlock) (m : MachineData) : Prop where
+structure VecApart [Kraken.Labels] (bl : List HeapBlock) (m : MachineData) : Prop where
   objs : ∀ o ∈ [((reg m .rdi, 296) : HeapBlock), (reg m .rsi, 216), (reg m .r8, 48)], Apart o.1 o.2 (reg m .r9) 24
   got : ∀ o ∈ [((reg m .rdi, 296) : HeapBlock), (reg m .r9, 24)], GotApart o.1 o.2
   blocks : ∀ b ∈ bl, ∀ i < b.2, ¬ InRange (reg m .r9) 24 (b.1 + BitVec.ofNat 64 i)
@@ -92,7 +92,7 @@ structure VecApart [Host] (bl : List HeapBlock) (m : MachineData) : Prop where
 RDX, RCX, R8, R9): `CpuProvePreGot`'s, without the rate, and an empty `Vec` (capacity and length `0`)
 at R9; the slot, the program, the public input and the `Vec` apart from the runtime's memory and
 the call's stack; RSP `8` off a multiple of 16. -/
-def ExecuteWithPre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
+def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) :
     Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8; let v := reg m .r9
