@@ -239,11 +239,230 @@ theorem msg_step {half : Nat} {one : Bool} {X : State} {s : Summand} {eqr : List
   have e0 : (gf c.m0 (q.toNat - ((rspOf c.m0).toNat - depth c.m0))).toNat = (rspOf c.m0).toNat - depth c.m0 + (q.toNat - ((rspOf c.m0).toNat - depth c.m0)) := H.gf_nat (by omega)
   exact ⟨q.toNat - ((rspOf c.m0).toNat - depth c.m0), by show _ < 3840; omega, BitVec.eq_of_toNat_eq (by rw [e0]; omega), _, .head _, by simp only; omega, by simp only; omega⟩
 
+omit [Host] in
+/-- **What `expand` gives for a small table**: the two messages. -/
+theorem got_small (h : 2 ^ varAt c.a r < 8) : (got c r i d).2.1 = (smallMsgOf c r i d false).1 ∧ (got c r i d).2.2.1 = (smallMsgOf c r i d true).1 ∧ (got c r i d).2.2.2 = (smallMsgOf c r i d false).2 := by
+  have e : got c r i d = expandSmall (tab d i).form (tab d i).cols d.eqr (2 ^ varAt c.a r) := by
+    unfold got expand
+    rw [ite_eq_left h]
+  unfold smallMsgOf
+  rw [e]
+  unfold expandSmall
+  exact ⟨rfl, rfl, rfl⟩
+
+omit [Host] in
+/-- The words of two elements from 704 of the frame. -/
+theorem two_words {d : DataMem} {x y : E} (h : Statement.Bus.EsAt d (gf c.m0 704) [x, y]) : (ProverAsm.Runtime.WordAt d (gf c.m0 704) 8 (F192.ofE x).c0.toNat ∧ ProverAsm.Runtime.WordAt d (gf c.m0 712) 8 (F192.ofE x).c1.toNat ∧
+    ProverAsm.Runtime.WordAt d (gf c.m0 720) 8 (F192.ofE x).c2.toNat) ∧ ProverAsm.Runtime.WordAt d (gf c.m0 728) 8 (F192.ofE y).c0.toNat ∧ ProverAsm.Runtime.WordAt d (gf c.m0 736) 8 (F192.ofE y).c1.toNat ∧ ProverAsm.Runtime.WordAt d (gf c.m0 744) 8 (F192.ofE y).c2.toNat := by
+  obtain ⟨a0, a1, a2⟩ := ProverAsm.Bus.X64.Table.Prove.Send.es_at h (j := 0) rfl
+  obtain ⟨b0, b1, b2⟩ := ProverAsm.Bus.X64.Table.Prove.Send.es_at h (j := 1) rfl
+  have e : ∀ o j, gf c.m0 o + BitVec.ofNat 64 j = gf c.m0 (o + j) := fun o j ↦ (gf_add _ _ _).symm
+  have z : off (gf c.m0 704) (24 * 0) = gf c.m0 704 := BitVec.add_zero _
+  have z1 : off (gf c.m0 704) (24 * 1) = gf c.m0 728 := e 704 24
+  rw [z] at a0 a1 a2
+  rw [z1] at b0 b1 b2
+  exact ⟨⟨a0, e 704 8 ▸ a1, e 704 16 ▸ a2⟩, b0, e 728 8 ▸ b1, e 728 16 ▸ b2⟩
+
+/-- The precondition, for the state in the body. -/
+theorem body_pre {one : Bool} {xb : List (BitVec 64 × Nat)} (he : Entry c) (H : HomeC c) (hSm : Sm + 3840 + 128 ≤ c.S) (hE : Ent c r i g q rs xb σ' lines P d sp bytes pv m) (hf : 2 ^ varAt c.a r < 8) (hv : (v, 192 * widthOf i d) ∈ xb)
+    (hX : ∀ j < widthOf i d, X8At m.dmem (off v (192 * j)) ((got c r i d).1 j)) {m1 : MachineData} (k1 : KeptC c (depth c.m0 + 24) σ' lines (ownE c i g q rs xb P d pv) m1) (same : ∀ q, ¬ scratchRet c.m0 c.S q → m1.dmem.get? q = m.dmem.get? q)
+    (hdi : reg m1 .rdi = gf c.m0 704) (hsi : reg m1 .rsi = off (recOf P i) 56) (hdx : reg m1 .rdx = v) (hcx : reg m1 .rcx = BitVec.ofNat 64 (widthOf i d)) (h8 : reg m1 .r8 = P.eqr.1)
+    (h9 : reg m1 .r9 = BitVec.ofNat 64 (2 ^ varAt c.a r)) (s1 : stackArg m1 1 = 2 ^ varAt c.a r) (s2 : stackArg m1 2 % 256 = if one then 1 else 0) (hpre : RtPre c.rt Sm σ' m1) (hrule : CallRule m1) :
+    MessageSmallPre c.rt Sm σ' (tab d i).form (got c r i d).1 d.eqr.toList (2 ^ varAt c.a r) one (fun p ↦ InRegions (ownE c i g q rs xb P d pv) p ∨ InRegions messageSmallRo p) m1 := by
+  have h0 := hE.act.turn
+  obtain ⟨hF, hib⟩ := hE.form he
+  have h4 : 2 ^ varAt c.a r ≤ 4 := by
+    have : varAt c.a r < 3 := by
+      by_contra hc
+      have : 2 ^ 3 ≤ 2 ^ varAt c.a r := Nat.pow_le_pow_right (by decide) (by omega)
+      omega
+    exact Nat.pow_le_pow_right (show 0 < 2 by decide) (show varAt c.a r ≤ 2 by omega)
+  refine msg_pre (i := i) he H hSm (h0.keptC H) h0.lt (ownE_base (List.mem_append_left _ (List.mem_append_left _ (.head _)))) hF (fun b hb ↦ ownE_base (Bind.bufs_mem (pv := pv) hib hb)) (ownE_more hv) hX h0.eqr (fun b hb ↦ ?_) (hE.eqr_size he) h4
+    k1 same hdi hsi hdx hcx h8 h9 s1 s2 hpre hrule
+  refine ownE_base (List.mem_append_left _ (List.mem_append_right _ ?_))
+  obtain ⟨h1, h2⟩ := List.mem_filter.mp hb
+  rw [List.mem_singleton.mp h1] at h2 ⊢
+  exact List.mem_filter.mpr ⟨.head _, h2⟩
+
+/-- **The first message**, its endpoint at zero. -/
+theorem msg_one (he : Entry c) (hp : Placed tableCode k) (hms : SmallMsg c.rt Sm) (hSm : Sm + 3840 + 128 ≤ c.S) (hS : 4016 ≤ c.S) :
+    Stretch k 1948 (Built c r i g q rs p v σ' lines P d sp bytes pv) (At k 1972 fun m ↦ ∃ σ'', OneAt c r i g q rs p v σ'' lines P d sp bytes pv m) := by
+  intro m h
+  have H : HomeC c := he.home (by omega)
+  have hE := h.buf.sm.ent
+  have h0 := hE.act.turn
+  have hk := h0.keptC H
+  have hh := he.half_lt r
+  have hsz := hE.eqr_size he
+  let w := widthOf i d
+  let half := 2 ^ varAt c.a r
+  let own := ownE c i g q rs [(p, 64 * ncols c i), (v, 192 * w)] P d pv
+  obtain ⟨F, hF⟩ : ∃ F, F = tf c.m0 704 := ⟨_, rfl⟩
+  let vs : List (BitVec 64) := [0, v, off (recOf P i) 56, BitVec.ofNat 64 w, P.eqr.1, BitVec.ofNat 64 half, BitVec.ofNat 64 half, F]
+  let g1 : Nat → BitVec 64 := @ghosts (wide area) c.m0 ((rspOf c.m0 - 8#64) :: vs)
+  have hrs : msgOneT.regions g1 = @frameReg (wide area) c.m0 :: [] := rfl
+  have fr : ∀ {o n : Nat}, FW c m o n → ByteWord m.dmem ((msgOneT.envAt k g1 m).base 0 + BitVec.ofNat 64 (o + 72)) 8 (BitVec.ofNat 64 n) := fun {o n} hw ↦ by
+    show ByteWord m.dmem ((@frameReg (wide area) c.m0).1 + BitVec.ofNat 64 (o + 72)) 8 _
+    rw [wide_base H o]
+    exact .ofNat hw
+  have w1024 : ByteWord m.dmem ((msgOneT.envAt k g1 m).base 0 + BitVec.ofNat 64 (1024 + 72)) 8 P.eqr.1 := by
+    have := fr h.buf.sm.args.weights.1
+    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+  refine pushed_frame (L := [(528, 536)]) (st := ⟨m, _⟩) (g := g1) H (by show 3840 + 176 ≤ c.S; omega) hk hp wMsgOne hrs rfl (fun p hp ↦ ?_) (fun w hw ↦ ?_) ⟨rfl, rfl, rfl, rfl⟩ rfl (Reaches.refl _) (by decide +kernel) (by decide +kernel) (by decide)
+    fun st1 hl r1 k1 f1 same1 ↦ ?_
+  · refine mem_of_allOf (l := msgOneT.regs) (P := fun p : Reg64 × Sym ↦ reg m p.1 = p.2.eval (msgOneT.envAt k g1 m)) ⟨?_, h0.body.rbp, h.buf.r15, h.buf.sm.rbx.trans hF.symm, h.buf.sm.r13, trivial⟩ hp
+    exact (hk.rsp.trans H.gf0.symm).trans (wide_base H 0).symm
+  · exact mem_of_allOf (l := msgOneT.words) (P := fun w : Write ↦ ByteWord m.dmem ((msgOneT.envAt k g1 m).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (msgOneT.envAt k g1 m)))
+      ⟨fr h.buf.cap, w1024, fr (by have := h.buf.sm.args.weights.2; rwa [hsz] at this), fr h.buf.sm.args.half, trivial⟩ hw
+  have hreg : (msgOneT.regions g1)[0]? = some (@frameReg (wide area) c.m0) := by rw [hrs]; rfl
+  have hsp1 : rspOf st1.data = (@frameReg (wide area) c.m0).1 + BitVec.ofNat 64 48 := hl.1.regs .rsp (.ptr 0 48) (by decide +kernel)
+  have arg : ∀ (j o : Nat) (w : Sym), 48 + 8 * j = o → hasWord msgOneT wMsgOne.S0 0 o w = true → stackArg st1.data j = (w.eval (msgOneT.envAt k g1 m)).toNat := fun j o w e hx ↦ by
+    have := (leaf_word hl.1 hx hreg).2
+    unfold stackArg
+    rw [off, hsp1, BitVec.add_assoc, ← BitVec.ofNat_add, e]
+    exact this
+  have s1 : Stay c [(528, 536)] own m st1.data := Stay.quiet H hk ((hl.1.regs .rbp (.var 18) (by decide +kernel)).trans h0.body.rbp.symm) f1 same1
+  have hdi : reg st1.data .rdi = gf c.m0 704 := (hl.1.regs .rdi (.var 26) (by decide +kernel)).trans hF
+  have w528 : FW c st1.data 528 v.toNat := by
+    have := leaf_word hl.1 (o := 600) (v := .var 20) (by decide +kernel) hreg
+    rw [show (600 : Nat) = 528 + 72 from rfl, wide_base H 528] at this
+    exact this
+  refine msg_step (Q := At k 1972 fun m ↦ ∃ σ'', OneAt c r i g q rs p v σ'' lines P d sp bytes pv m) H hms hSm k1 hl.2.2.1 hdi (fun h1 h2 ↦ body_pre (one := false) he H hSm hE h.buf.sm.few (.tail _ (.head _)) h.state k1 same1 hdi (hl.1.regs .rsi (.var 21) (by decide +kernel))
+    (hl.1.regs .rdx (.var 20) (by decide +kernel)) (hl.1.regs .rcx (.var 22) (by decide +kernel)) (hl.1.regs .r8 (.var 23) (by decide +kernel)) (hl.1.regs .r9 (.var 24) (by decide +kernel))
+    ((arg 1 56 (.var 25) rfl (by decide +kernel)).trans (ofNat_word (by omega))) (by rw [arg 2 64 (.lit 0) rfl (by decide +kernel)]; rfl) h1 h2) r1 fun st2 σ2 k2 s2 sv hval hpc r2 ↦ ?_
+  rw [Array.toArray_toList] at hval
+  obtain ⟨⟨x0, x1, x2⟩, y0, y1, y2⟩ := two_words hval
+  have s12 := s1.trans s2 fun _ h ↦ h
+  have z := fun {o v : Nat} (ho : o ∈ [432, 1024, 896]) (hw : FW c m o v) ↦ s12.word (os := [432, 1024, 896]) (by decide) ho hw
+  let X := F192.ofE (smallMsgOf c r i d false).1
+  let Y := F192.ofE (smallMsgOf c r i d false).2
+  let vs2 : List (BitVec 64) := [0, X.c0, X.c1, X.c2, Y.c0, Y.c1, Y.c2, v, off (recOf P i) 56, BitVec.ofNat 64 w, P.eqr.1, BitVec.ofNat 64 half, F]
+  have hrs2 : msgOneBackT.regions (gh c vs2) = frameReg c.m0 :: [] := rfl
+  have hsp2 : rspOf st2.data = (frameReg c.m0).1 + BitVec.ofInt 64 (-8) := by
+    rw [k2.rsp]
+    show _ = rspOf c.m0 - BitVec.ofNat 64 (depth c.m0 + 8) + _
+    rw [BitVec.ofNat_add, BitVec.ofNat_add, show BitVec.ofInt 64 (-8) = -(8#64) by decide, show BitVec.ofNat 64 16 = 8#64 + 8#64 by decide]
+    ring
+  have rv : ∀ q w, calleeSaved q = true → wMsgOne.S0.reg q = some w → reg st2.data q = w.eval (msgOneT.envAt k g1 m) := fun q w hq hx ↦ (sv q hq).trans (hl.1.regs q w hx)
+  refine popped_walk H k2 hp wMsgOneBack hrs2 (fun _ h ↦ by cases h) trivial (hpc.trans hl.2.2.2) (fun p hp ↦ ?_) (fun w hw ↦ ?_) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h)
+    (frame_bounds H hrs2 (bs := [(352, 16), (704, 16), (720, 16), (544, 16), (96, 16)]) (by decide)) ⟨trivial, trivial⟩ r2
+    ⟨⟨8, [(352, 368), (544, 560), (96, 112)], depth c.m0, by decide +kernel, by omega, fun st3 hl3 r3 k3 f3 same3 ↦ ?_⟩, trivial⟩
+  · exact mem_of_allOf (l := msgOneBackT.regs) (P := fun p : Reg64 × Sym ↦ reg st2.data p.1 = p.2.eval (msgOneBackT.envAt k (gh c vs2) st2.data)) ⟨hsp2, rv .rbp (.var 18) rfl (by decide +kernel), rv .rbx (.var 26) rfl (by decide +kernel),
+      rv .r13 (.var 21) rfl (by decide +kernel), trivial⟩ hp
+  · exact mem_of_allOf (l := msgOneBackT.words) (P := fun w : Write ↦ ByteWord st2.data.dmem ((msgOneBackT.envAt k (gh c vs2) st2.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (msgOneBackT.envAt k (gh c vs2) st2.data)))
+      ⟨frame_in H hrs2 (.of x0 rfl), frame_in H hrs2 (.of x1 rfl), frame_in H hrs2 (.of x2 rfl), frame_in H hrs2 (.of y0 rfl), frame_in H hrs2 (.of y1 rfl), frame_in H hrs2 (.of y2 rfl),
+        frame_in H hrs2 (.of (s2.word (os := [528]) (by decide) (by decide) w528) rfl), frame_in H hrs2 (.ofNat (z (by decide) h.buf.cap)), frame_in H hrs2 (.of (z (by decide) h.buf.sm.args.weights.1) rfl),
+        frame_in H hrs2 (.ofNat (z (by decide) (by have := h.buf.sm.args.weights.2; rwa [hsz] at this))), trivial⟩ hw
+  have rg := fun {q v} (hx : SState.reg _ q = some v) ↦ tmpl_reg hl3 hx
+  have tw := fun {o v} (hx : hasWord msgOneBackT _ 0 (o + 8) v = true) ↦ tmpl_word H hrs2 hl3 (o := o) (v := v) hx
+  have s3 : Stay c [(352, 368), (544, 560), (96, 112)] own st2.data st3.data := Stay.quiet H k2 ((rg (q := .rbp) (v := .var 18) (by decide +kernel)).trans (rv .rbp (.var 18) rfl (by decide +kernel)).symm) f3 same3
+  have s := s12.trans s3 fun _ h ↦ h
+  have s23 := s2.trans s3 fun _ h ↦ h
+  have rr := fun {q : Reg64} (hc : calleeSaved q = true) (hx : wMsgOneBack.S0.reg q = some (.reg q)) (hx1 : wMsgOne.S0.reg q = some (.reg q)) ↦ ((rg hx).trans (sv q hc)).trans (hl.1.regs q _ hx1)
+  have hE3 := hE.stay he H s k3 (fun _ hb ↦ ownE_base hb) (fun _ hb ↦ ownE_ent hb) (rr (q := .r14) rfl (by decide +kernel) (by decide +kernel)) (rr (q := .r12) rfl (by decide +kernel) (by decide +kernel))
+  have g8 : ∀ o, tf c.m0 o + 8#64 = tf c.m0 (o + 8) := fun o ↦ (gf_add c.m0 o 8).symm
+  exact .done _ (.inl ⟨hl3.2.2, σ2,
+    { st := ⟨hE3, h.buf.sm.few, ⟨s.word (os := [432]) (by decide) (by decide) h.buf.cap, s23.word (os := [528]) (by decide) (by decide) w528⟩, h.buf.align, fun j hj ↦ x8_keep (h.state j hj) ((s.blocks.same (ownE_more (.tail _ (.head _))) le_rfl).part _ _ (by simp only; omega))⟩
+      buf := ⟨s.word (os := [32]) (by decide) (by decide) h.buf.sm.buf.1, s.word (os := [160]) (by decide) (by decide) h.buf.sm.buf.2⟩
+      half := s.word (os := [1008]) (by decide) (by decide) h.buf.sm.args.half
+      rdi := (rg (v := .var 31) (by decide +kernel)).trans hF
+      rsi := rg (v := .var 27) (by decide +kernel)
+      rdx := rg (v := .var 26) (by decide +kernel)
+      rcx := rg (v := .var 28) (by decide +kernel)
+      r8 := rg (v := .var 29) (by decide +kernel)
+      r9 := rg (v := .var 30) (by decide +kernel)
+      endpoint := ⟨⟨tw (o := 352) (v := .var 20) (by decide +kernel), by rw [g8]; exact tw (o := 360) (v := .var 21) (by decide +kernel)⟩, tw (o := 544) (v := .var 22) (by decide +kernel)⟩
+      quadratic := ⟨⟨tw (o := 96) (v := .var 23) (by decide +kernel), by rw [g8]; exact tw (o := 104) (v := .var 24) (by decide +kernel)⟩, rg (v := .var 25) (by decide +kernel)⟩ }⟩)
+
+/-- **The second message**, its endpoint at one; the columns' values are freed. -/
+theorem msg_two (he : Entry c) (hp : Placed tableCode k) (hms : SmallMsg c.rt Sm) (hfree : FreeSpec c.rt Sr) (hSm : Sm + 3840 + 128 ≤ c.S) (hSr : Sr + 3840 + 112 ≤ c.S) (hS : 4016 ≤ c.S) :
+    Stretch k 1972 (OneAt c r i g q rs p v σ' lines P d sp bytes pv) (At k 1984 fun m ↦ ∃ σ'', TwoAt c r i g q rs v σ'' lines P d sp bytes pv m) := by
+  intro m h
+  have H : HomeC c := he.home (by omega)
+  have hE := h.st.ent
+  have h0 := hE.act.turn
+  have hk := h0.keptC H
+  have hh := he.half_lt r
+  obtain ⟨-, n0, n1, -⟩ := cols_few he hE
+  let w := widthOf i d
+  let half := 2 ^ varAt c.a r
+  let own := ownE c i g q rs [(p, 64 * ncols c i), (v, 192 * w)] P d pv
+  have hpm : own.Perm ((p, 64 * ncols c i) :: ownE c i g q rs [(v, 192 * w)] P d pv) := ownE_cons
+  let vs : List (BitVec 64) := [0, BitVec.ofNat 64 half]
+  let g1 : Nat → BitVec 64 := @ghosts (wide area) c.m0 ((rspOf c.m0 - 8#64) :: vs)
+  have hrs : msgTwoT.regions g1 = @frameReg (wide area) c.m0 :: [] := rfl
+  refine pushed_frame (L := []) (st := ⟨m, _⟩) (g := g1) H (by show 3840 + 176 ≤ c.S; omega) hk hp wMsgTwo hrs rfl (fun p hp ↦ ?_) (fun w hw ↦ ?_) ⟨rfl, rfl, rfl, rfl⟩ rfl (Reaches.refl _) (by decide +kernel) (by decide +kernel) (by decide)
+    fun st1 hl r1 k1 f1 same1 ↦ ?_
+  · refine mem_of_allOf (l := msgTwoT.regs) (P := fun p : Reg64 × Sym ↦ reg m p.1 = p.2.eval (msgTwoT.envAt k g1 m)) ⟨?_, h0.body.rbp, trivial⟩ hp
+    exact (hk.rsp.trans H.gf0.symm).trans (wide_base H 0).symm
+  · rw [List.mem_singleton.mp hw]
+    show ByteWord m.dmem ((@frameReg (wide area) c.m0).1 + BitVec.ofNat 64 (1008 + 72)) 8 _
+    rw [wide_base H 1008]
+    exact .ofNat h.half
+  have hreg : (msgTwoT.regions g1)[0]? = some (@frameReg (wide area) c.m0) := by rw [hrs]; rfl
+  have hsp1 : rspOf st1.data = (@frameReg (wide area) c.m0).1 + BitVec.ofNat 64 48 := hl.1.regs .rsp (.ptr 0 48) (by decide +kernel)
+  have arg : ∀ (j o : Nat) (w : Sym), 48 + 8 * j = o → hasWord msgTwoT wMsgTwo.S0 0 o w = true → stackArg st1.data j = (w.eval (msgTwoT.envAt k g1 m)).toNat := fun j o w e hx ↦ by
+    have := (leaf_word hl.1 hx hreg).2
+    unfold stackArg
+    rw [off, hsp1, BitVec.add_assoc, ← BitVec.ofNat_add, e]
+    exact this
+  have s1 : Stay c [] own m st1.data := Stay.quiet H hk ((hl.1.regs .rbp (.var 18) (by decide +kernel)).trans h0.body.rbp.symm) f1 same1
+  have ra := fun (q : Reg64) (hx : wMsgTwo.S0.reg q = some (.reg q)) ↦ (hl.1.regs q _ hx : reg st1.data q = reg m q)
+  have hdi : reg st1.data .rdi = gf c.m0 704 := (ra .rdi (by decide +kernel)).trans h.rdi
+  refine msg_step (Q := At k 1984 fun m ↦ ∃ σ'', TwoAt c r i g q rs v σ'' lines P d sp bytes pv m) H hms hSm k1 hl.2.2.1 hdi (fun h1 h2 ↦ body_pre (one := true) he H hSm hE h.st.few (.tail _ (.head _)) h.st.state k1 same1 hdi ((ra .rsi (by decide +kernel)).trans h.rsi)
+    ((ra .rdx (by decide +kernel)).trans h.rdx) ((ra .rcx (by decide +kernel)).trans h.rcx) ((ra .r8 (by decide +kernel)).trans h.r8) ((ra .r9 (by decide +kernel)).trans h.r9)
+    ((arg 1 56 (.var 20) rfl (by decide +kernel)).trans (ofNat_word (by omega))) (by rw [arg 2 64 (.lit 1) rfl (by decide +kernel)]; rfl) h1 h2) r1 fun st2 σ2 k2 s2 sv hval hpc r2 ↦ ?_
+  rw [Array.toArray_toList] at hval
+  obtain ⟨⟨x0, x1, x2⟩, -⟩ := two_words hval
+  have s12 := s1.trans s2 fun _ h ↦ h
+  have hsy : "free" ∈ runtimeSyms := by decide +kernel
+  let X := F192.ofE (smallMsgOf c r i d true).1
+  let vs2 : List (BitVec 64) := [0, X.c0, X.c1, X.c2, p, BitVec.ofNat 64 (ncols c i), gotAddr "free"]
+  have hrs2 : msgTwoBackT.regions (gh c vs2) = frameReg c.m0 :: [(gotAddr "free", 8)] := rfl
+  have hsp2 : rspOf st2.data = (frameReg c.m0).1 + BitVec.ofInt 64 (-8) := by
+    rw [k2.rsp]
+    show _ = rspOf c.m0 - BitVec.ofNat 64 (depth c.m0 + 8) + _
+    rw [BitVec.ofNat_add, BitVec.ofNat_add, show BitVec.ofInt 64 (-8) = -(8#64) by decide, show BitVec.ofNat 64 16 = 8#64 + 8#64 by decide]
+    ring
+  have hbp2 : reg st2.data .rbp = rspOf c.m0 - 8#64 := (sv .rbp rfl).trans (hl.1.regs .rbp (.var 18) (by decide +kernel))
+  refine popped_walk H k2 hp wMsgTwoBack hrs2 (fun r hr ↦ List.mem_singleton.mp hr ▸ got_seen H k2 hsy) ⟨trivial, trivial⟩ (hpc.trans hl.2.2.2) (fun p hp ↦ ?_) (fun w hw ↦ ?_) (fun p hp ↦ by rw [List.mem_singleton.mp hp]; rfl) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h)
+    (frame_bounds H hrs2 (bs := [(704, 16), (320, 16)]) (by decide)) ⟨trivial, rfl, trivial⟩ r2
+    ⟨⟨8, [(320, 336), (896, 904)], depth c.m0, by decide +kernel, by omega, fun st3 hl3 r3 k3 f3 same3 ↦ ?_⟩, ⟨0, [(320, 336), (896, 904)], depth c.m0 + 8, by decide +kernel, by omega, fun st3 hl3 r3 k3 f3 same3 ↦ ?_⟩, trivial⟩
+  · exact mem_of_allOf (l := msgTwoBackT.regs) (P := fun p : Reg64 × Sym ↦ reg st2.data p.1 = p.2.eval (msgTwoBackT.envAt k (gh c vs2) st2.data)) ⟨hsp2, hbp2, trivial⟩ hp
+  · exact mem_of_allOf (l := msgTwoBackT.words) (P := fun w : Write ↦ ByteWord st2.data.dmem ((msgTwoBackT.envAt k (gh c vs2) st2.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (msgTwoBackT.envAt k (gh c vs2) st2.data)))
+      ⟨frame_in H hrs2 (.of x0 rfl), frame_in H hrs2 (.of x1 rfl), frame_in H hrs2 (.of x2 rfl), frame_in H hrs2 (.of (s12.word (os := [32]) (by decide) (by decide) h.buf.1) rfl), frame_in H hrs2 (.ofNat (s12.word (os := [160]) (by decide) (by decide) h.buf.2)), by
+        show ByteWord st2.data.dmem (gotAddr "free" + BitVec.ofNat 64 0) 8 _
+        rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+        exact got_label k2 hsy, trivial⟩ hw
+  · have e' := hl3.2.1.1
+    change CmpOp.eq.apply .W64 (BitVec.ofNat 64 (ncols c i)) (BitVec.ofNat 64 0) = true at e'
+    rw [eq64, decide_eq_true_eq] at e'
+    have := congrArg BitVec.toNat e'
+    rw [ofNat_word (by omega)] at this
+    exact absurd this (by show ¬ ncols c i = 0; omega)
+  have rg := fun {q v} (hx : SState.reg _ q = some v) ↦ tmpl_reg hl3 hx
+  have tw := fun {o v} (hx : hasWord msgTwoBackT _ 0 (o + 8) v = true) ↦ tmpl_word H hrs2 hl3 (o := o) (v := v) hx
+  have s3 : Stay c [(320, 336), (896, 904)] own st2.data st3.data := Stay.quiet H k2 ((rg (q := .rbp) (v := .var 18) (by decide +kernel)).trans hbp2.symm) f3 same3
+  refine free_regs H hfree hSr k3 hpm hl3.2.2.1 (rg (q := .rdi) (v := .var 23) (by decide +kernel)) r3 fun st4 σ4 k4 s4 p4 r4 s4r ↦ ?_
+  have s34 := s3.trans s4 fun b hb ↦ hpm.mem_iff.mpr (.tail _ hb)
+  have s := s12.trans s34 fun b hb ↦ hpm.mem_iff.mpr (.tail _ hb)
+  have rr := fun {q : Reg64} (hc : calleeSaved q = true) (hx : wMsgTwoBack.S1.reg q = some (.reg q)) (hx1 : wMsgTwo.S0.reg q = some (.reg q)) ↦ (((s4r q hc).trans (rg hx)).trans (sv q hc)).trans (ra q hx1)
+  have g8 : ∀ o, tf c.m0 o + 8#64 = tf c.m0 (o + 8) := fun o ↦ (gf_add c.m0 o 8).symm
+  obtain ⟨e1, e2, e3⟩ := got_small (c := c) (r := r) (i := i) (d := d) h.st.few
+  have z := fun {o v : Nat} (ho : o ∈ [320, 328, 896]) (hw : FW c st3.data o v) ↦ s4.word (os := [320, 328, 896]) (by decide) ho hw
+  exact .done _ (.inl ⟨p4.trans hl3.2.2.2, σ4,
+    { st := h.st.stay (xb' := []) he H s k4 (fun _ h ↦ h) (rr (q := .r14) rfl (by decide +kernel) (by decide +kernel)) (rr (q := .r12) rfl (by decide +kernel) (by decide +kernel))
+      zero := by rw [e1]; exact ⟨low_stay h.endpoint.1 s, s.word (os := [544]) (by decide) (by decide) h.endpoint.2⟩
+      one := by rw [e2]; exact ⟨⟨z (by decide) (tw (o := 320) (v := .var 20) (by decide +kernel)), by rw [g8]; exact z (by decide) (tw (o := 328) (v := .var 21) (by decide +kernel))⟩, z (by decide) (tw (o := 896) (v := .var 22) (by decide +kernel))⟩
+      quadratic := by rw [e3]; exact ⟨low_stay h.quadratic.1 s, (rr (q := .r15) rfl (by decide +kernel) (by decide +kernel)).trans h.quadratic.2⟩ }⟩)
+
 end
 
 end
 
 #guard_axioms msg_pre
 #guard_axioms msg_step
+#guard_axioms msg_one
+#guard_axioms msg_two
 
 end ProverAsm.Bus.X64.Table.Prove.Msg
