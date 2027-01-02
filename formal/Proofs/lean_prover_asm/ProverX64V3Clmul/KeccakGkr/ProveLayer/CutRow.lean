@@ -82,7 +82,7 @@ theorem Row.LayerEntry.entry (h : LayerEntry rt S tb cell off a dd m0) (hS : lay
   image := h.image
   link := h.link
   room := by
-    have : layerStack S0 = 74536 + 8 + 34816 + S0 := rfl
+    have : layerStack S0 = 108664 + S0 := rfl
     show 74552 + 32768 ≤ S
     omega
 
