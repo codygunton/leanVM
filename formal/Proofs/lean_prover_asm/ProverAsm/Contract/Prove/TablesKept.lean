@@ -81,6 +81,10 @@ theorem tables_shared (h : (readyVocab tb cell off σs ms).Sh.At σ d H) (hq : I
   obtain ⟨H₁, H₂, ⟨⟨M, -, hH₁⟩, -⟩, -, -, hH⟩ := h
   exact (hH q).mpr (.inl ((hH₁ q).mpr (.inr (stat_ready (l := (gPowTablesLabel, 56)) (by decide +kernel) hq))))
 
+/-- Each static of `start` is in the image, and is not `TABLES`. -/
+theorem startStatics_apart : ∀ l ∈ startStatics, (Obj.static l).In proveImageAll ∧ Obj.static l ≠ .static (gPowTablesLabel, 56) := by
+  decide +kernel
+
 /-- **`execute_with` writes no byte of `TABLES`**, where none is in a live block. -/
 theorem tables_not_written (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0)
     (hq : InRange (addrOf gPowTablesLabel) 56 q) (hl : ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) :
@@ -92,11 +96,43 @@ theorem tables_not_written (himg : CallImage proveImageAll σ0 tb off n unit R b
   have cl : ∀ (l : Label × Nat), (Obj.cell l).In proveImageAll → ¬ InRange (tb + addrOf l.1) l.2 q := fun l ha ↦
     ob ha fun e ↦ Obj.noConfusion e
   have hss : ¬ StartStatic q := fun ⟨l, hl, hx⟩ ↦ by
-    have hn : ∀ l ∈ startStatics, (Obj.static l).In proveImageAll ∧ Obj.static l ≠ .static (gPowTablesLabel, 56) := by
-      sorry
-    exact st l (hn l hl).1 (hn l hl).2 hx
+    exact st l (startStatics_apart l hl).1 (startStatics_apart l hl).2 hx
   have hstill : ∀ {d}, Still tb d q := .inr (.inl ⟨(gPowTablesLabel, 56), by decide +kernel, hq⟩)
-  sorry
+  rintro ((⟨-, hp | hp⟩ | ⟨-, hp | hp | hp | ⟨line, hl1, hp⟩⟩ | ⟨T, pool, wp, sc, h2, hn, hp⟩) | ⟨-, hp⟩)
+  · exact st (topologyLabel, 24) (by decide +kernel) (by decide +kernel) hp
+  · obtain ⟨r, hr, hx⟩ := hp
+    simp only [topoStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact st (envLockLabel, 12) (by decide +kernel) (by decide +kernel) hx
+    · exact st (statxStateLabel, 1) (by decide +kernel) (by decide +kernel) hx
+    · exact cl (keysDtpoffLabel, 24) (by decide +kernel) hx
+    · exact st (hrkOsFunctions, 8) (by decide +kernel) (by decide +kernel) hx
+    · exact st (hrkDevice, 8) (by decide +kernel) (by decide +kernel) hx
+    · exact st (hrkAvail, 1) (by decide +kernel) (by decide +kernel) hx
+    · exact st (hrkInsecure, 1) (by decide +kernel) (by decide +kernel) hx
+  · exact st (poolLabel, 16) (by decide +kernel) (by decide +kernel) hp
+  · obtain ⟨r, hr, hx⟩ := hp
+    rcases List.mem_append.mp hr with hr | hr
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl | rfl
+      · exact st (spawnMinLabel, 8) (by decide +kernel) (by decide +kernel) hx
+      · exact st (minStackDlsymLabel, 8) (by decide +kernel) (by decide +kernel) hx
+      · exact st (envLockLabel, 12) (by decide +kernel) (by decide +kernel) hx
+      · exact cl (spawnHooksDtpoffLabel, 16) (by decide +kernel) hx
+    · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
+      exact hss ⟨l, hl, hx⟩
+  · exact hss hp
+  · rcases hp with hp | hp
+    · unfold scratchCell at hp
+      rw [show BitVec.ofNat 64 off = addrOf scratchDtpoffLabel from himg.loader.scratch] at hp
+      exact cl (scratchDtpoffLabel, scratchCellBytes) (by decide +kernel) hp
+    · have h0 : 0 < line.2 := Nat.pos_of_ne_zero fun h0 ↦ by simp [InRange, lineBlock, h0] at hp
+      exact hl _ ((hl1.1 0 Nat.one_pos).2.1 h0) hp
+  · rcases hp with hp | hp | hp
+    · exact (hn.2.2.2.2 q (.inl hp)).2 hstill
+    · exact (lateMem_iff.mp hp).elim (fun hp ↦ (hn.2.2.2.2 q (.inr (.inr (.inr ⟨h2, hp⟩)))).2 hstill) hss
+    · exact (hn.2.2.2.2 q (.inr (.inl hp))).2 hstill
+  · exact st (tableLabel, tableBytes) (by decide +kernel) (by decide +kernel) hp
 
 /-- **A call that writes and frees none of `TABLES`' bytes keeps it built.** -/
 theorem SharedStep.built {V : ExecVocab} {rt : Runtime} {S : Nat} {σ' : RtState} {H' W : BitVec 64 → Prop}
