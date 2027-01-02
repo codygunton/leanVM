@@ -44,7 +44,7 @@ open ProverAsm.Contract.Bus.Rows Deployment.C2.Target
 
 - `kept`: the frame, the runtime, the pool, and what may have changed since the entry (`ExecKept`);
 - `transcript`: the `ProverState` at 960 with the sponge `sp` and the proof `bytes` longer than where the bus started;
-- `commitment`: the stack at 1824, and the commitment with its out-of-domain claim at 2192, for the opening (`CommitmentKept`).
+- `commitment`: the stack at 1824, and the commitment with its out-of-domain claim at 2192, for the opening, with the plan that it was made with (`CommitmentKept`).
 
 The blocks that the opening and the drops at the end free are in `own`. -/
 structure LateHeld [Kraken.Labels] (x : ProverAsm.Statement.Input) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches)
@@ -52,7 +52,7 @@ structure LateHeld [Kraken.Labels] (x : ProverAsm.Statement.Input) (rt : Runtime
     (bufs : DataBufs) (zb : BitVec 64) (sp : Sponge) (bytes : List UInt8) (δ : Nat) (m : MachineData) : Prop where
   kept : ExecKept rt S σ cold T pool wp tb cell off sc ebl kbl mx σ' T' pool' wp' sc' own δ m
   transcript : ∃ h, TranscriptNow own σ' m.dmem (xf mx 960) ⟨v.sp0, v.ps.proof, [], h⟩ sp bytes
-  commitment : CommitmentKept own x v.W v.z mx q stack bufs zb m
+  commitment : CommitmentKept own T' x v.W v.z mx q stack bufs zb m
 
 /-- **The opening's claims at `p`**: a `Vec` of them, its buffer `b` and the claims' points held. -/
 def SlotsHeld (own : List (BitVec 64 × Nat)) (d : DataMem) (p b : BitVec 64) (ptrs : List (BitVec 64)) (μ : Nat) (cs : List ClaimDesc) : Prop :=

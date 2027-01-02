@@ -34,7 +34,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState}
 /-- **One or two coordinates**: from `L33`, `fold_low_k` into a fresh buffer, `fold_ladder`,
 `ret`. -/
 theorem pathB_task (G : ρ.Heap rt Sc) (hg : TaskIn ρ S table.length point.length m0) (hp : Placed code k)
-    (hfold : FoldLadderFn ρ rt Sc) (hF : ∀ s ∈ mleCalls k kp, ∀ st, FailAt ρ s st → F st) (hS : Sc + 240 ≤ S)
+    (hfold : FoldLadderFn ρ rt Sc) (hF : ∀ s ∈ mleSites k kp, ∀ st, FailAt ρ s st → F st) (hS : Sc + 240 ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0)
     {st : MachineState} (H : AtHead k m0 165 st) (hn1 : 1 ≤ (reg m0 .r8).toNat) (hn2 : (reg m0 .r8).toNat ≤ 2) :
     Eventually ρ.tr (TGoal rt S σ table point m0 F) st := by

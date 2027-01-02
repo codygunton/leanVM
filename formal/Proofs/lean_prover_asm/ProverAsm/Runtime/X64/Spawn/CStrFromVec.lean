@@ -141,7 +141,7 @@ theorem Entry.live (he : Entry rt S σ0 p cap n m0) (h0 : cap ≠ 0) :
     rw [blk_pos h0]
     exact List.mem_singleton_self _))
   have := he.ok.1.1.2.2.1.2.2 _ hl
-  exact ⟨hl, this.1, this.2.1, this.2.2.2.1⟩
+  exact ⟨hl, this.1, this.2.1, Nat.lt_trans this.2.2.2.1 (by decide)⟩
 
 /-- The numbers: the length at most the capacity, below `2 ^ 63`. -/
 theorem Entry.num (he : Entry rt S σ0 p cap n m0) : n ≤ cap ∧ cap < 2 ^ 63 := by
