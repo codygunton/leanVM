@@ -203,12 +203,13 @@ structure WordsZ (c : TCall) (m : MachineData) : Prop where
   ptr : FW c m 1712 (reg c.m0 .rdx).toNat
   len : FW c m 672 c.a.zeta.length
 
-/-- **The words from the rounds on**: the `Vec` of the tables, the capacity and the address of the weights, the point's buffer with its capacity; `isize::MAX / 24`, which a test of an allocation's size reads. -/
+/-- **The words from the rounds on**: the `Vec` of the tables, the capacity and the address of the weights, the point's buffer with its capacity; `isize::MAX / 24`, which a test of an allocation's size reads. The weights' buffer is aligned for a `u64`. -/
 structure Words1 (c : TCall) (P : Ptrs) (m : MachineData) : Prop where
   tables : FW c m 1344 6 ∧ FW c m 1352 P.tables.toNat ∧ FW c m 1360 6
   eqr : FW c m 1280 P.eqr.2 ∧ FW c m 1288 P.eqr.1.toNat
   chi : FW c m 312 P.chi.toNat ∧ FW c m 1264 c.a.n
   limit : FW c m 1904 384307168202282325
+  align : P.eqr.1.toNat % 8 = 0
 
 /-- **The words that every round reads**: `IN_TASK`'s address, `ps + 8`, `n - 1`, the bus's point. -/
 structure Words2 [Kraken.Labels] (c : TCall) (m : MachineData) : Prop where
