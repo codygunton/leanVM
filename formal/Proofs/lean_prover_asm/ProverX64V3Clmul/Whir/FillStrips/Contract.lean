@@ -179,7 +179,8 @@ def SortUsizeIn [Host] (rt : Runtime) (Q : Nat) : Prop :=
       ⟨m, Kraken.label! ProverAsm.Contract.Sort.ipnsortUsizeLabel⟩
 
 /-- **To prove: the closure meets the contract**, on `1136` bytes of stack and its callees': the C library's, and the sort's `Q`.
-It calls the allocator twice, and four times for each occupied window. Its only stops are its refused allocations (`hstop`). -/
+It calls the allocator twice, and four times for each occupied window. Its only stops are its refused allocations (`hstop`).
+No GOT slot lies in `stage`. -/
 def FillStripsRun [Host] : Prop :=
   ∀ k, Placed TransposeForwardNttSparseExtClosure1.code k →
     ∀ (rt : Runtime) (S Q T : Nat) (tbs : Nat → BitVec 64) (ids : Prop) (vt cell : BitVec 64) (A : FillAt) (D : FillData) (stop : MachineState → Prop),
@@ -187,7 +188,7 @@ def FillStripsRun [Host] : Prop :=
       (∀ st, ClaimNull [.c "malloc" (Host.addrOf (k + 26)) VecExit, .c "malloc" (Host.addrOf (k + 302)) VecExit,
         .c "malloc" (Host.addrOf (k + 342)) VecExit] st → stop st) →
       ClaimRunAlloc rt S T tbs ids ⟨A.env, vt, D.wins, Kraken.label! fillLabel⟩ cell
-        (fun d ↦ FillInv A D d ∧ ∀ l ∈ ["malloc", "free", "memcpy"], WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
+        (fun d ↦ FillInv A D d ∧ GotApart A.stage (24 * 2 ^ D.dim))
         (fun q ↦ fillBytes A D q ∨ HeapGot q) (fillEff A D) (fillW A D) (RdGot fun _ ↦ fillRd A D) (fun c ↦ 2 + 4 * (c.stop - c.start)) stop
 
 end
