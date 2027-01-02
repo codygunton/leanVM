@@ -116,7 +116,7 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
     {box tp dp p wp np : BitVec 64} {num nl : Nat}
     (hS : Start.StartSafe lib Call Spawn rt L S0 Lg (StartR (StartKept L i box tp dp p wp np nl num) tp) F)
     (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
-    (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
+    (hSO : SpawnOk Call Spawn rt L) (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
     (hown : ∀ g, Lg g → ∀ q, StartKept L i box tp dp p wp np nl num q ∨ DtorsB q ∨ InRange tp 8 q → ¬ Call.own g q)
     {t0 : Thr MachineState} {sp : BitVec 64} {x0 : Nat}
     (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 4 < 2 ^ 63)
@@ -132,7 +132,7 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
       fun m ↦ StartRl (StartKept L i box tp dp p wp np nl num) tp (BoxKb r i sp box m) :=
   ⟨sp, t0.tb, wp, x0, num, rfl, hcura, hq56, hx0, href, fun m hR ↦
     ⟨fun _ h ↦ absurd h (Nat.not_lt_zero _), fun M _ hM ↦
-      hS hTA hLM hOA r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl (fun _ ↦ x0) (Nat.zero_le _)
+      hS hTA hLM hOA hSO r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl (fun _ ↦ x0) (Nat.zero_le _)
         (startR_hyp hown) hF (by omega) hal ht0 hrun hstk htls hsa hca hba hwa hmid
         (fun k' _ hk hn _ ↦ (hR k' (by omega) hn).1) (Nat.le_refl _)
         (countOn_of_keeps fun k' hk hn q hq ↦ (hR k' (by omega) hn).2 q (.inl (.inr hq)))

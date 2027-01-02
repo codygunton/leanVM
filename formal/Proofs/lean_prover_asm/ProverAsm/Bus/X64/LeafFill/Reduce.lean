@@ -100,8 +100,8 @@ theorem le_writes (hx : Ok x) {s : Nat} (hA : At k x bf le (LeQ x bf s) g st) {S
       · exact hi.2.2.2 hw
 
 /-- **The reduction**, then the next turn or the release. -/
-theorem le_step (hp : Placed code k) (hx : Ok x) {s : Nat} (hA : At k x bf le (LeQ x bf s) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf fr (fun g d ↦ LnQ x g d ∧ BufG x bf g) g' st' ∨ At k x bf lq (LG x bf (s + 1)) g' st') st := by
+theorem le_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {s : Nat} (hA : At k x bf le (LeQ x bf s) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf fr (fun g d ↦ LnQ x g d ∧ BufG x bf g) g' st' ∨ At k x bf lq (LG x bf (s + 1)) g' st') st := by
   obtain ⟨-, hL, hS⟩ := hA.p
   have hro := hL.rows hx
   have hlt := hL.lt
@@ -160,7 +160,7 @@ theorem le_step (hp : Placed code k) (hx : Ok x) {s : Nat} (hA : At k x bf le (L
       (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) ⟨⟨hL.g4.trans ?_, hL.g30, hL.tm, hL.kg, ?_⟩, hL.buf⟩⟩
     · exact BitVec.eq_of_toNat_eq (by rw [hx.z0, nat64 (by have := hx.z0lt; omega)])
     · rw [lanes_eq, ← he]; exact hsl
-  refine At2.walk hp hA wLe ⟨trivial, trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wLe ⟨trivial, trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have h0 := hend.symm.trans (holds_cond h (b := true) (by decide +kernel))
     have h1 := hfl.symm.trans (holds_cond h (b := true) (by decide +kernel))
     rw [decide_eq_true_eq] at h0
@@ -187,14 +187,14 @@ theorem le_step (hp : Placed code k) (hx : Ok x) {s : Nat} (hA : At k x bf le (L
     exact .done _ ⟨g', .inr h'⟩
 
 /-- **All the turns.** -/
-theorem lanes_loop (hp : Placed code k) (hx : Ok x) {n : Nat} : ∀ {s : Nat} {g : Nat → BitVec 64} {st : MachineState}, x.n / 4 - s = n →
+theorem lanes_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {n : Nat} : ∀ {s : Nat} {g : Nat → BitVec 64} {st : MachineState}, x.n / 4 - s = n →
     At k x bf lq (LG x bf s) g st →
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf fr (fun g d ↦ LnQ x g d ∧ BufG x bf g) g' st') st := by
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf fr (fun g d ↦ LnQ x g d ∧ BufG x bf g) g' st') st := by
   induction n with
   | zero => intro s g st hn hA; have := hA.p.2.lt; omega
   | succ n ih =>
     intro s g st hn hA
-    refine (lq_step hp hx hA).bind fun st1 ⟨g1, h1⟩ ↦ (le_step hp hx h1).bind fun st2 ⟨g2, h2⟩ ↦ ?_
+    refine (lq_step hr hp hx hA).bindR fun st1 ⟨g1, h1⟩ ↦ (le_step hr hp hx h1).bindR fun st2 ⟨g2, h2⟩ ↦ ?_
     rcases h2 with h2 | h2
     · exact .done _ ⟨g2, h2⟩
     · exact ih (by omega) h2

@@ -235,7 +235,7 @@ theorem fc_claim (hp : Placed code k) {kL kLin : Nat} (hpL : Placed ProverX64V3C
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (he : e.Ok S S') {rt : Runtime} (hbud : rt.budget ≤ S')
     (hgot : ∀ p, e.J p → GotApart p 1) {T : Nat} {tbs : Nat → BitVec 64} {vt cell : BitVec 64}
     {stop : MachineState → Prop} (hstop : ∀ st, ClaimNull (fcCalls k) st → stop st) : e.Claims rt S T tbs vt cell stop := by
-  intro cl hcl m hpre hgs _
+  intro cl hcl m hpre hgs _ _
   have hx := FcEnv.ok (tb := tbs cl.worker) (ids := False) he hbud hgot hcl hpre hgs
   have hentry : (forEachJob fromCommittedTrampoline e.data vt e.written).entry = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hentry]

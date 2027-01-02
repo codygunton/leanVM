@@ -10,7 +10,7 @@ import ProverAsm.Runtime.X64.CallRuleTac
 
 `tail_task`: from 261 (`At261`), `free(p)`, the pops and `ret`, with the value at the result (`TRet`).
 `pathC_task`: from `L11`, `packed_eq` (`call_task`), the rows (`rows_task`), `fold_ladder` (`fold_task`)
-and the epilogue, or an allocation failure.
+and the epilogue, or an allocation that failed.
 -/
 
 namespace ProverX64V3Clmul.Mle.MleEval.Task
@@ -18,26 +18,26 @@ namespace ProverX64V3Clmul.Mle.MleEval.Task
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
   ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
   ProverX64V3Clmul.Field.MultilinearMleEval
-open NativeRustcX64.Sym.Cfg (freePre_live)
+open NativeRustcX64.Sym.Cfg (call_leafR)
 open ProverX64V3Clmul.Mle.SerialRun
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalTaskPre mleValue)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Born)
 open ProverX64V3Clmul.Mle.EqEval (EAt)
-open ProverX64V3Clmul.Mle.FoldLadder (pushedAt FoldLadderSpec)
-open ProverX64V3Clmul.Mle.PackedEq (PackSerSpec)
+open ProverX64V3Clmul.Mle.FoldLadder (pushedAt FoldLadderFn)
+open ProverX64V3Clmul.Mle.PackedEq (PackSerFn)
 
 
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {table : List K} {point : List E}
-  {m0 : MachineData} {p : BitVec 64}
+  {m0 : MachineData} {p : BitVec 64} {ρ : RunCfg} {F : MachineState → Prop} {kp : Nat}
 
 /-- **The epilogue**: from 261, `free(p)`, the pops and `ret`. -/
-theorem tail_task (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : taskStack Sc ≤ S)
+theorem tail_task (G : ρ.Heap rt Sc) (hg : TaskIn ρ S table.length point.length m0) (hp : Placed code k) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0) {st : MachineState}
     (H : At261 k rt S σ table point m0 σc p st) (hn3 : 3 ≤ (reg m0 .r8).toNat) :
-    Eventually (step1 Host.exe) (TGoal rt S σ table point m0) st := by
+    Eventually ρ.tr (TGoal rt S σ table point m0 F) st := by
   unfold taskStack at hS
   have hpre0 := hpre
   obtain ⟨-, hal, hrt, -⟩ := hpre0
@@ -68,7 +68,8 @@ theorem tail_task (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : taskStack 
     unfold wOf
     have : 2 ^ lowOf n ≤ 2 ^ 10 := Nat.pow_le_pow_right (by decide) (Nat.min_le_right _ _)
     omega
-  refine walk_then hp wFree hwf1 (by simp [AllOf, Stop.RetOk, env1, gotEnv]) H.pc hm1
+  refine G.acc.walk hp wFree hwf1 (.of ⟨rwIn (hg.frm G.acc g _),
+    roIn (by simp [env1, gotEnv]) fun _ hi ↦ G.got_in hmIn (by decide) _ hi, trivial⟩) (by simp [AllOf, Stop.RetOk, env1, gotEnv]) H.pc hm1
     ⟨fun st1 h ↦ ?_, fun st1 h ↦ ?_, trivial⟩
   · -- `W = 0`: never.
     obtain ⟨-, hc, -⟩ := h
@@ -103,10 +104,10 @@ theorem tail_task (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : taskStack 
   have hpOff : ∀ i < 192 * wOf n, ¬ scratchRet mc Sc (p + BitVec.ofNat 64 i) := fun i hi hs ↦ by
     rw [KeccakGkr.scratchRet_iff (by rw [hrspc, hfbN]; omega) (by rw [hrspc, hfbN]; omega), hrspc, hfbN] at hs
     exact stack_not_born hrt (hsr.mpr ⟨by omega, by omega⟩) (H.pBorn i hi)
-  refine call_leaf hpc2 (hfree σc (192 * wOf n)) ⟨freePre_live hrtc
-      (by show (reg mc .rdi, _) ∈ _; rw [hrdic]; exact hpLive)
+  refine call_leafR hpc2 (G.free σc (192 * wOf n)).spec ⟨⟨hrtc,
+      (by show (reg mc .rdi, _) ∈ _; rw [hrdic]; exact hpLive),
       (by show ∀ i < _, ¬ scratchRet mc Sc (reg mc .rdi + _); rw [hrdic]; exact hpOff),
-    (by call_rule hm2.df.trans H.df)⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
+    (by call_rule hm2.df.trans H.df), fun _ _ ↦ G.thaw _ _⟩, fun q hq ↦ hg.stk q (g.sub hrspc (by omega) q hq)⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
   obtain ⟨⟨σf, hfp⟩, hdf3⟩ := hpost3
   rw [hrdic] at hfp
   obtain ⟨-, hfp⟩ := hfp.1.resolve_left fun h ↦ hpM.2.2.1 h.1
@@ -144,7 +145,7 @@ theorem tail_task (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : taskStack 
   let env6 : Env := Env.ofMachine m3 [(fb m0, 168)] (fun _ ↦ 0) 0
   obtain ⟨hwf6, hm6⟩ : env6.WFRo ∧ Match env6 callS m3 := env_call g hal (Run.stack_kept C2 hrt) hrsp3' _
   obtain ⟨hmE, hspE, hpopE⟩ := epi_out wRet.S0 (by simp)
-  refine walk_then hp wRet hwf6 (by simp [AllOf, Stop.RetOk]) (by rw [hpc3]) hm6 ⟨fun st7 h ↦ ?_, trivial⟩
+  refine G.acc.walk hp wRet hwf6 (.of ⟨rwIn (hg.frm G.acc g _), trivial⟩) (by simp [AllOf, Stop.RetOk]) (by rw [hpc3]) hm6 ⟨fun st7 h ↦ ?_, trivial⟩
   obtain ⟨hm7, -, hpc7⟩ := h
   set mf := st7.data with hmfdef
   have hdf7 : mf.dmem = m3.dmem := hm7.dmem_eq_ro hwf6 hmE
@@ -190,14 +191,14 @@ theorem tail_task (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : taskStack 
     exact ProverX64V3Clmul.Calib.frame_rsp (m0 := m0) (m := m3) (rest := []) 160 8
 
 /-- **Three or more coordinates**: from `L11`, `packed_eq`, the rows, `fold_ladder`, `free`, `ret`; or an
-allocation failure. -/
-theorem pathC_task (hp : Placed code k) (hPE : PackSerSpec rt Sc) (hmal : MallocSpec rt Sc)
-    (hfold : FoldLadderSpec rt Sc) (hfree : FreeSpec rt Sc) (hS : taskStack Sc ≤ S)
+allocation that failed. -/
+theorem pathC_task (G : ρ.Heap rt Sc) (hg : TaskIn ρ S table.length point.length m0) (hp : Placed code k) (hPE : PackSerFn ρ kp rt Sc)
+    (hfold : FoldLadderFn ρ rt Sc) (hF : ∀ s ∈ mleCalls k kp, ∀ st, FailAt ρ s st → F st) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0) {st : MachineState} (H : AtHead k m0 25 st)
-    (hn3 : 3 ≤ (reg m0 .r8).toNat) : Eventually (step1 Host.exe) (TGoal rt S σ table point m0) st :=
-  call_task hp hPE hS hpre H hn3 (fun _ h ↦ .inr h) fun _ _ _ H1 ↦
-    rows_task hp hmal hS hpre H1 hn3 (fun _ h ↦ .inr h) fun _ _ _ H2 ↦
-      fold_task hp hfold hS hpre H2 hn3 fun _ _ H3 ↦ tail_task hp hfree hS hpre H3 hn3
+    (hn3 : 3 ≤ (reg m0 .r8).toNat) : Eventually ρ.tr (TGoal rt S σ table point m0 F) st :=
+  call_task G hg hp hPE hS hpre H hn3 (fun s hs st h ↦ .inr (hF s (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hs)) st h)) fun _ _ _ H1 ↦
+    rows_task G hg hp hS hpre H1 hn3 (fun s hs st h ↦ .inr (hF s hs st h)) fun _ _ _ H2 ↦
+      fold_task G hg hp hfold hS hpre H2 hn3 fun _ _ H3 ↦ tail_task G hg hp hS hpre H3 hn3
 
 end
 

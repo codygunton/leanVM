@@ -64,6 +64,35 @@ theorem ofNat_toNat' (a : BitVec 64) : BitVec.ofNat 64 a.toNat = a := by
 section
 variable [Host] {k : Nat} {x : Ctx}
 
+/-- A region that is read only, of input bytes. -/
+theorem InRun.ro {ρ : RunCfg} (hρ : InRun ρ x) {d : DataMem} {ro : List Nat} {r n : Nat} {b b' : BitVec 64} (hr : r ∈ ro) (e : b = b')
+    (h : ∀ i < n, x.y.inputs (b' + BitVec.ofNat 64 i)) : ∀ i < n, ρ.Rd d (b + BitVec.ofNat 64 i) ∧ (r ∉ ro → ρ.Wr d (b + BitVec.ofNat 64 i)) :=
+  roIn hr fun i hi ↦ by rw [e]; exact hρ.inp _ _ (h i hi)
+
+/-- **A cut's regions are the run's**, given its regions after the common ones: the frame is the claim's stack's, the others are read only. -/
+theorem InRun.cut {ρ : RunCfg} (hρ : InRun ρ x) (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 fsz x.Out NoH c P g st (rtRel x.σ0.own)) {l : List (Nat × Nat)} (hrs : c.rs = rs4 ++ l) (h1 : 1 ∈ c.ro) (h2 : 2 ∈ c.ro) (h3 : 3 ∈ c.ro)
+    (hl : c.labels = labsAt) {d : DataMem} (hin : RegsIn (ρ.Rd d) (ρ.Wr d) c.ro 4 (l.map fun p ↦ (g p.1, p.2))) : c.In (ρ.Rd d) (ρ.Wr d) g := by
+  have h17 : g 17 = x.fb := hA.fixed.base_eq
+  have h5 : g 5 = x.y.data := (hA.fixed.regs .rdi).trans hx.rdi
+  have hb : ∀ r, ((c.envAt k g st.data).base r) = ((((rs4 ++ l).map fun p ↦ (g p.1, p.2))[r]?).map (·.1)).getD 0 := fun r ↦ by
+    show (((c.regions g)[r]?).map (·.1)).getD 0 = _
+    unfold Cut.regions; rw [hrs]
+  have h18 : g 18 = gotAddr "memcpy" := by
+    have := hA.m.labels (gotLabel "memcpy") 2 (by show List.lookup _ c.labels = _; rw [hl]; rfl)
+    rwa [hb 2] at this
+  have h19 : g 19 = addrOf oneL := by
+    have := hA.m.labels oneL 3 (by show List.lookup _ c.labels = _; rw [hl]; rfl)
+    rwa [hb 3] at this
+  have h0 : RegsIn (ρ.Rd d) (ρ.Wr d) c.ro 0 (c.regions g) := by
+    unfold Cut.regions
+    rw [hrs]
+    exact ⟨rwIn fun i hi ↦ by show ρ.Rd d (g 17 + _) ∧ ρ.Wr d (g 17 + _); rw [h17]; exact hρ.acc.stk _ _ (hρ.stk _ (hx.frameByte hi).2), hρ.ro h1 h5 fun i hi ↦ hx.dataIn hi,
+      roIn h2 fun i hi ↦ by show ρ.Rd d (g 18 + _); rw [h18]; exact hρ.acc.got d _ memcpy_mem (by decide) _ (inRange_at _ hi), hρ.ro h3 h19 fun i hi ↦ hx.oneIn hi, hin⟩
+  intro r b n hb i hi
+  have := h0.get r b n hb i hi
+  rwa [Nat.zero_add] at this
+
 /-- **An edge between frame cuts.** -/
 theorem frameEdge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own))

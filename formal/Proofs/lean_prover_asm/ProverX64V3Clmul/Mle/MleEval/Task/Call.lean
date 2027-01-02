@@ -9,7 +9,7 @@ import ProverAsm.Runtime.X64.CallRuleTac
 # `mle_eval` with three or more coordinates, on any thread: the call of `packed_eq` (x86-64)
 
 `call_task`: from `L11` (25, `wC`), `packed_eq` on the point's first `L = min(|point|, 10)`
-coordinates, below its parallel length, so without a dispatch (`PackedEq.PackSerSpec`), to the return at
+coordinates, below its parallel length, so without a dispatch (`PackedEq.PackSerFn`), to the return at
 35 (`At35`) with `packed_eq`'s block `p` live, or to an allocation failure.
 -/
 
@@ -24,7 +24,8 @@ open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Born)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 spill32Word)
 open ProverX64V3Clmul.Mle.EqEval (spillWord)
-open ProverX64V3Clmul.Mle.PackedEq (PackSerPre PackSerSpec)
+open ProverX64V3Clmul.Mle.PackedEq (PackSerPre PackSerFn PackIn)
+open NativeRustcX64.Sym.Cfg (call_leafR call_leafSR)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 @[expose] public section
@@ -104,15 +105,15 @@ theorem task_consts (h : MleEvalTaskPre rt S σ table point m0) :
 end
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {table : List K} {point : List E}
-  {m0 : MachineData}
+  {m0 : MachineData} {ρ : RunCfg} {kp : Nat}
 
-/-- **The call of `packed_eq`**: from `L11`, the machine reaches 35 (`At35`) or an allocation failure. -/
-theorem call_task (hp : Placed code k) (hPE : PackSerSpec rt Sc) (hS : taskStack Sc ≤ S)
+/-- **The call of `packed_eq`**: from `L11`, the run reaches 35 (`At35`) or is back from an allocation that failed. -/
+theorem call_task (G : ρ.Heap rt Sc) (hg : TaskIn ρ S table.length point.length m0) (hp : Placed code k) (hPE : PackSerFn ρ kp rt Sc) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0)
     {st : MachineState} (H : AtHead k m0 25 st) (hn3 : 3 ≤ (reg m0 .r8).toNat)
-    {R : MachineState → Prop} (hR : ∀ st, AtAllocFailure st → R st)
-    (cont : ∀ σc p st', At35 k rt S σ point m0 σc p st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    {R : MachineState → Prop} (hR : ∀ s ∈ PackedEq.packedCalls kp, ∀ st, FailAt ρ s st → R st)
+    (cont : ∀ σc p st', At35 k rt S σ point m0 σc p st' → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   unfold taskStack at hS
   have hpre0 := hpre
   obtain ⟨hdf0, hal, hrt, -, -, -, hpt, hpl, -, -, -, -⟩ := hpre0
@@ -129,7 +130,7 @@ theorem call_task (hp : Placed code k) (hPE : PackSerSpec rt Sc) (hS : taskStack
   let env : Env := Env.ofMachine d [(fb m0, 168)] (fun _ ↦ 0) (Host.addrOf (k + 35)).toBitVec
   obtain ⟨hwf, hm⟩ : env.WFRo ∧ Match env callS d := env_call g hal (fun q hq ↦ H.kept q (stack_mapped hrt hq)) H.rsp _
   obtain ⟨hmC, hspC, hdiC, hsiC, hdxC, h13C, hkC⟩ := c_out
-  refine walk_then hp wC hwf (by simp [AllOf, Stop.RetOk, env]) H.pc hm ⟨fun st1 h ↦ ?_, trivial⟩
+  refine G.acc.walk hp wC hwf (.of ⟨rwIn (hg.frm G.acc g _), trivial⟩) (by simp [AllOf, Stop.RetOk, env]) H.pc hm ⟨fun st1 h ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1⟩ := h
   set mc := st1.data with hmcdef
   have hreg1 : ∀ r v, wC.S0.reg r = some v → reg mc r = v.eval env := fun r v hv ↦ hm1.regs r v hv
@@ -224,8 +225,21 @@ theorem call_task (hp : Placed code k) (hPE : PackSerSpec rt Sc) (hS : taskStack
     ap16 := apV hs16A }
   have hfind : ∀ t < 8, findWrite 0 (16 + t) wC.S0.mem = some (.reg .rcx, t) ∧
       findWrite 0 (24 + t) wC.S0.mem = some (.reg .rdi, t) := by rw [hmC]; decide
-  refine call_leafS (l := Field.MultilinearPackedEq.entryLabel) hpc1 (hPE (S - 160) σ (point.take lv)) hPP
-    (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st h ↦ .done _ (hR _ h)
+  have hl32 : layersShuffleBytes.length = 32 := by decide
+  have hl16 : reduceShuffleBytes.length = 16 := by decide
+  have hPI : PackIn ρ (S - 160) (point.take lv).length mc := {
+    stk := fun q hq ↦ hg.stk q (g.sub hrspc (by omega) q hq)
+    out := by
+      rw [hout]
+      exact fun d i hi ↦ by rw [FillDbl.addr_ofNat_add]; exact hg.frm G.acc g d _ (by omega)
+    rR := by rw [hrsi1, hlen]; exact fun d i hi ↦ hg.point_in d (by omega)
+    one := fun d i hi ↦ hg.const_in d (l := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51")
+      (bs := LeanVM.Protocol.KeccakHash.wordBytes 1 ++ List.replicate 16 0) (by simp [mleEvalTables])
+      (by simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega)
+    s32 := fun d i hi ↦ hg.const_in d (l := ".LCPI758_0") (bs := layersShuffleBytes) (by simp [mleEvalTables]) (by rwa [hl32])
+    s16 := fun d i hi ↦ hg.const_in d (l := ".LCPI758_1") (bs := reduceShuffleBytes) (by simp [mleEvalTables]) (by rwa [hl16]) }
+  refine call_leafSR (l := Field.MultilinearPackedEq.entryLabel) hpc1 (hPE (S - 160) σ (point.take lv)) ⟨hPP, hPI⟩
+    (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st ⟨s, hs, h⟩ ↦ .done _ (hR s hs st h)
   obtain ⟨hsv2, hdf2, σp, p, Fp, h0, h8, h16, hwts, -, -, hlive, hborn⟩ := hpost
   set m2 := st2.data with hm2def
   have hW : 2 ^ (point.take lv).length / 8 = wOf n := by rw [hlen]
