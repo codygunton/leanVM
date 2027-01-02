@@ -173,7 +173,7 @@ theorem LRun.weightAt (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) {i : N
   have hin : ∀ j < 24, InRange c.wb.1 (24 * c.wb.2) (c.wb.1 + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 j) := fun j hj ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact inRange_of_lt _ (show _ < 24 * c.wb.2 by omega)
-  have key := fun j hj ↦ (h.claim_get he ⟨_, hb, hin j hj⟩).1
+  have key := fun j hj ↦ (h.claim_same he ⟨_, hb, hin j hj⟩).1
   obtain ⟨e0, e1, e2⟩ := hel i hi
   have ep : BitVec.ofNat 64 (c.wb.1.toNat + 24 * i) = c.wb.1 + BitVec.ofNat 64 (24 * i) := by rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   rw [ep] at e0 e1 e2
