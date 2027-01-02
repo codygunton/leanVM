@@ -52,7 +52,7 @@ def vmsgSite : SiteC where
   fin := 3651
   pR := .r15
   slots := [40]
-  regs := [(.r13, .kept), (.rbx, .wsav 40 0), (.r14, .sav 56)]
+  regs := [(.rbp, .kept), (.r13, .kept), (.rbx, .wsav 40 0), (.r14, .sav 56)]
   lk := none
   lslot := some 160
   frW := [(160, 8), (48, 4), (56, 8), (40, 8)]
@@ -78,7 +78,7 @@ def rmsSite : SiteC where
   fin := 3965
   pR := .r15
   slots := []
-  regs := [(.r13, .kept), (.r14, .sav 464), (.r15, .rel 160)]
+  regs := [(.rbp, .kept), (.r13, .kept), (.r14, .sav 464), (.r15, .rel 160)]
   lk := none
   lslot := some 1440
   frW := [(40, 4), (1440, 8), (464, 8)]

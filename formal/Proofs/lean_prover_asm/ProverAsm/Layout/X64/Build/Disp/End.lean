@@ -298,9 +298,7 @@ theorem job_of (hC : C.tkO = none ∧ C.cert.wr = []) (h : BuildPreAt .none rt�
   reads := hJ.reads
   writes := hJ.writes
   wr := fun q hq ↦ by rw [entryM_dmem m0]; exact wr_ok (C := C) h hS8 hT hv P (hJ.wr q hq)
-  run := fun {_ _ _ _ _ _} ↦ by
-    rw [show ProverAsm.Runtime.X64.DispSite.PrivW C (rspOf m0) = fun _ ↦ False from funext fun _ ↦ eq_false fun ⟨_, hx, _⟩ ↦ by rw [hC.2] at hx; exact absurd hx List.not_mem_nil]
-    exact hJ.run
+  run := hJ.run
   loc := hJ.loc
 
 /-- **The point after a site.** -/
