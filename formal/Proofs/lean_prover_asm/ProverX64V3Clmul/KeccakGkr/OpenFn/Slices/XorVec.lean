@@ -43,7 +43,7 @@ abbrev xvSe : SState := withB [] (withV [] (vS [] [] ((.rsp, .ptr 0 16) :: xvB) 
 abbrev xvZ (i : Nat) : SBool := .cmp .eq .W64 (.bin .and .W64 (.var i) (.var i)) (.lit 0)
 abbrev xvE1 : SBool := .cmp .eq .W64 (.var 1) (.reg .r14)
 abbrev xvE2 : SBool := .cmp .eq .W64 (.var 2) (.reg .rcx)
-abbrev xvKept : List Reg64 := [.rax, .rbx, .rcx, .r12, .r14]
+abbrev xvKept : List Reg64 := [.rax, .rbx, .rcx, .rdi, .rbp, .r12, .r14]
 abbrev xvKp : List (Reg64 × Sym) := xvKept.map fun r ↦ (r, .reg r)
 abbrev xvW (o : Nat) : Nat × Nat × Sym := (1, o, .bin .xor .W64 (.load 1 o 8) (.load 2 o 8))
 /-- After an element: the next chunk starts at `a` and `b`. -/
