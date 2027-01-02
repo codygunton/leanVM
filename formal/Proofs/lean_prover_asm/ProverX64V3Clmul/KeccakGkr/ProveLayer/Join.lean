@@ -162,15 +162,15 @@ theorem layer_tables_of (F : FirstTableStretch rt S0 Sw tb cell off) (L : LastSt
     · refine (eventually_reaches (R.atRound F h4 hr (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc)).mono fun st ⟨hst, hre⟩ ↦ hst.imp (fun ⟨g, lines, P, _, x, ch, _, _, _, _, _, sp, pf, pv, σ, H, hal⟩ _ ↦ ?_) (·.row hj rfl hre)
       have hb : (P.point, 24 * a.claim.point.length) ∈ P.blocks a.claim.point.length := List.mem_append_left _ (List.mem_append_right _ (by simp))
       exact ⟨by rw [g, tableBound_isCall.1], σ, lines, _, _, sp, pf, H.body.kept h hS, H.drive, H.body.transcript,
-        point_held H.body.run H.words3 (by have h1 := layerAt_length (show r + 1 ≤ _ from hr) H.drive; show (x.rs ++ [ch]).length ≤ _; omega) hb (List.mem_append_right _ hb) hal, value_held he H.value⟩
+        point_held H.body.run H.words3 ((layerAt_length (show r + 1 ≤ _ from hr) H.drive).le.trans hr) hb (List.mem_append_right _ hb) hal, value_held he H.value⟩
     · exact .done _ (.inl fun h ↦ absurd h hr)
   · have h783 : Kraken.label! ".LProverProveLayer_783" = Host.addrOf (k + 8263) := hp.label (j := 8263) (by decide +kernel)
     refine (eventually_reaches (R.atRow F (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc)).mono fun st ⟨hst, hre⟩ ↦ hst.imp (fun ⟨g, lines, P, row, x, sp, pf, pv, σ, H, hal⟩ ↦ ?_) (·.row hj rfl hre)
     have hb : (P.point, 24 * a.claim.point.length) ∈ P.blocks a.claim.point.length ++ [(row, 38400)] := List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (by simp)))
     have hr : (row, 38400) ∈ P.blocks a.claim.point.length ++ [(row, 38400)] := List.mem_append_right _ (List.mem_singleton_self _)
-    have hx : x.row.length = 1600 := by simp [LayerState.row]
+    have hx : x.row.length = 1600 := by simp [LayerState.row]; rfl
     refine ⟨g.trans h783.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, H.drive, H.body.transcript, point_held H.body.run H.words3 (layerAt_length (Nat.le_refl _) H.drive).le hb (List.mem_append_right _ hb) hal,
-      row, usize_word H.rowPtr, .inr ⟨_, List.mem_append_right _ hr, rfl, Nat.le_refl _⟩, ?_, elemsAt_bytes.mp (by rw [hx]; exact H.rowIs)⟩
+      row, H.rowPtr, .inr ⟨_, List.mem_append_right _ hr, rfl, Nat.le_refl _⟩, ?_, elemsAt_bytes.mp (by rw [hx]; exact H.rowIs)⟩
     rw [hx]
     exact (H.body.run.frame.2.2.1.2.2 _ (H.body.run.blocks _ hr).1).2.1
   · refine (eventually_reaches (bindR (R.atRow F (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc) fun _ ⟨g, _, _, _, _, _, _, _, _, H, hal⟩ _ ↦ L R H hal g)).mono fun st ⟨hst, hre⟩ ↦ hst.imp_right (·.row hj rfl hre)
