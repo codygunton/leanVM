@@ -25,7 +25,7 @@ section
 variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {r : Nat} {m : MachineData}
 
 /-- **The claim's blocks keep their bytes** along the run, and a stretch keeps them. -/
-theorem LRun.claim_get (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) {q : BitVec 64} (hq : InRegions (claimBlocks c.pb c.wb) q) : m.dmem.get? q = c.m0.dmem.get? q ∧ Keep c σ m.dmem q := by
+theorem LRun.claim_same (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) {q : BitVec 64} (hq : InRegions (claimBlocks c.pb c.wb) q) : m.dmem.get? q = c.m0.dmem.get? q ∧ Keep c σ m.dmem q := by
   obtain ⟨b, hb, hin⟩ := hq
   have hmem : b ∈ c.rs := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ hb)))
   have hrs : InRegions c.rs q := ⟨b, hmem, hin⟩
@@ -96,7 +96,7 @@ theorem LRun.pointAt (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) (hr : r
     have := (he.rsOk _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ hb))))).1
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact ProverX64V3Clmul.KeccakGkr.Prove.inRange_of_lt _ (show _ < 24 * c.pb.2 by omega)
-  have key := fun j hj ↦ h.claim_get he ⟨_, hb, hin j hj⟩
+  have key := fun j hj ↦ h.claim_same he ⟨_, hb, hin j hj⟩
   have hnw' : NoWrap (c.pb.1 + BitVec.ofNat 64 (24 * i)) 24 := by
     unfold NoWrap
     rw [NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]

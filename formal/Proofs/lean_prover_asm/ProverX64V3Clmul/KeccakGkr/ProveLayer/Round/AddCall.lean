@@ -50,7 +50,7 @@ public section
 variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState} {S : Nat} {R : MachineState → Prop}
 
 /-- **A call of `Round::add`.** -/
-theorem LRun.add (hadd : AddSpec c.rt S) (hSi : S + addFrame ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
+theorem LRun.add (hadd : AddSpec c.rt S) (hSi : Fits c (S + addFrame)) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! roundAddLabel) {A : Args} {F : PowerField} {tb : ℕ → ℕ → Limbs} {a k : ℕ → ℕ} {t : Fin 4 → ℕ → ℕ} {sums : Fin 8 → ℕ → ℕ} {eq : F192}
     (hD : AddData A F tb a k t sums eq st.data) {os : Nat} (hsp : A.sp = c.l + BitVec.ofNat 64 os) (ho : 16 ≤ os ∧ os + 576 ≤ 74480) (hrd : ∀ r ∈ A.reads, ReadR c σc st.data.dmem os r)
     (cont : ∀ st', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LRun c lines bl sp' pf' pv σc st'.data →

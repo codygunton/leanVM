@@ -26,7 +26,7 @@ variable {d : DataMem} {p : BitVec 64}
 /-- **An element's words are its bytes.** -/
 theorem elemAt_bytes {x : E} : ElemAt d p x ↔ BytesAt d p x.toBytes := by
   have hl : x.toBytes.length = 24 := ProverAsm.Bus.X64.ProductsInto.E.toBytes_length x
-  have hb : ∀ k (hk : k < 3) t (ht : t < 8), x.toBytes[8 * k + t]'(by omega) = byteOf (x.limb ⟨k, hk⟩).lane.toBitVec t := fun k hk t ht ↦ by
+  have hb : ∀ k (hk : k < 3) t (ht : t < 8), x.toBytes[8 * k + t]'(by omega) = NativeRustcX64.Sym.byteOf (x.limb ⟨k, hk⟩).lane.toBitVec t := fun k hk t ht ↦ by
     have := ProverAsm.Bus.X64.ProductsInto.E.toBytes_getElem? x hk ht
     rw [List.getElem?_eq_getElem (by omega)] at this
     exact Option.some.inj this
@@ -35,7 +35,7 @@ theorem elemAt_bytes {x : E} : ElemAt d p x ↔ BytesAt d p x.toBytes := by
   · rintro ⟨h0, h1, h2⟩ i hi
     have key : ∀ k (hk : k < 3) t (ht : t < 8), d.get? (p + BitVec.ofNat 64 (8 * k + t)) = some (x.toBytes[8 * k + t]'(by omega)) := fun k hk t ht ↦ by
       rw [hb k hk t ht, ← hs]
-      have w : ∀ {v : BitVec 64} {q : BitVec 64}, KeccakF.WordAt d q v → d.get? (q + BitVec.ofNat 64 t) = some (byteOf v t) := fun h ↦ (h t (by simpa using ht)).trans (by simp)
+      have w : ∀ {v : BitVec 64} {q : BitVec 64}, KeccakF.WordAt d q v → d.get? (q + BitVec.ofNat 64 t) = some (NativeRustcX64.Sym.byteOf v t) := fun h ↦ (h t (by simpa using ht)).trans (by simp)
       match k, hk with
       | 0, _ => exact (congrArg (fun q ↦ d.get? (q + BitVec.ofNat 64 t)) (BitVec.add_zero p)).trans (w h0)
       | 1, _ => exact w h1

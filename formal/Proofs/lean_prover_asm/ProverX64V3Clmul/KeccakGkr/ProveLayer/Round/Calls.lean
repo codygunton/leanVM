@@ -37,7 +37,7 @@ theorem LRun.inv (hinv : InvTablesSpec invStack) (he : LEntry c) (h : LRun c lin
     (cont : ∀ st', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LRun c lines bl sp' pf' pv σc st'.data →
       LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σc st'.data → reg st'.data .rax = inv64 (reg st.data .rdi) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  have hSi : invStack ≤ 32760 := by decide
+  have hSi : Fits c invStack := Nat.le_trans (by decide) he.room
   obtain ⟨hrt, hcr, hSi'⟩ := h.callPre he hr hdf hSi
   have hpre : InvTablesPre invStack st.data := by
     refine ⟨hrt.1, Nat.le_refl _, hcr.1, fun t ht ↦ ?_⟩

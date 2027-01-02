@@ -61,7 +61,7 @@ end
 variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState} {S : Nat} {R : MachineState → Prop}
 
 /-- **A call of `bind`** on the coefficients `cs`. Its other end is a failed allocation. -/
-theorem LRun.bind (hbind : BindAt c.rt S) (hSi : bindStack S ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
+theorem LRun.bind (hbind : BindAt c.rt S) (hSi : Fits c (bindStack S)) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! bindLabel) {oo oc ov op : Nat} (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 oo) (hsi : reg st.data .rsi = c.ps) (hdx : reg st.data .rdx = c.l + BitVec.ofNat 64 oc)
     (hcx : reg st.data .rcx = c.l + BitVec.ofNat 64 ov) (h8 : reg st.data .r8 = c.l + BitVec.ofNat 64 op)
     (hfs : ∀ f ∈ [(oc, 72), (ov, 24), (op, 24), (oo, 24)], 16 ≤ f.1 ∧ 0 < f.2 ∧ f.1 + f.2 ≤ 74480)
