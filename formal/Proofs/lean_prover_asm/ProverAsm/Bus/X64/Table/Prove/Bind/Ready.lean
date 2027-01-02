@@ -44,6 +44,7 @@ structure Ready [Kraken.Labels] (c : TCall) (r i : Nat) (σ' : RtState) (lines :
   r8 : reg m .r8 = P.eqr.1
   r9 : reg m .r9 = BitVec.ofNat 64 (2 ^ varAt c.a r / 2)
   one : (reg m .r13).setWidth 8 = if oneOf c r then 1#8 else 0#8
+  byte : m.dmem.get? (gf c.m0 1016) = some (if oneOf c r then 1 else 0)
 
 /-- What the fold of an active table gives. -/
 abbrev foldOf (c : TCall) (r i : Nat) (d : Driver) (rk : E) (X : State) : State × E × E := foldAndMessage (tabOf c.a r i d).form X rk (2 ^ varAt c.a r) (shrinkEqHigh d.eqr) (oneOf c r)
@@ -181,9 +182,9 @@ public theorem ready (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S
     let vs2 : List (BitVec 64) := [recOf P i, off P.tables (tableBytes * 6), P.eqr.1, BitVec.ofNat 64 (2 ^ varAt c.a r / 2), (F192.ofE rk).c0, (F192.ofE rk).c1, (F192.ofE rk).c2, BitVec.ofNat 64 v.2, BitVec.ofNat 64 (varAt c.a r), reg st1.data .r13]
     have hrs2 : copyT.regions (gh c vs2) = frameReg c.m0 :: [(recOf P i, 224)] := rfl
     have fin : ∀ (S : SState) (st2 : MachineState) (lim : List (Nat × Nat)), Match (copyT.envAt k (gh c vs2) st1.data) S st2.data → (S.reg .r14 = some (.lit 10293942005418276) ∧ S.reg .r15 = some (.ptr 1 0) ∧ S.reg .r12 = some (.var 20) ∧
-        S.reg .r8 = some (.var 21) ∧ S.reg .r9 = some (.var 22) ∧ S.reg .r13 = some (.var 28)) → (hasWord copyT S 0 984 (.var 23) = true ∧ hasWord copyT S 0 992 (.var 24) = true ∧ hasWord copyT S 0 1000 (.var 25) = true) →
+        S.reg .r8 = some (.var 21) ∧ S.reg .r9 = some (.var 22) ∧ S.reg .r13 = some (.var 28)) → (hasWord copyT S 0 984 (.var 23) = true ∧ hasWord copyT S 0 992 (.var 24) = true ∧ hasWord copyT S 0 1000 (.var 25) = true) → ProverX64V3Clmul.Runtime.wroteAt 0 1024 1 (.un .trunc .W8 (.var 28)) S.mem = true →
         heldClear lim = true → KeptC c (depth c.m0) σ' lines (P.blocks c.a.n ++ pv.block 1) st2.data → Stay c lim (P.blocks c.a.n ++ pv.block 1) st1.data st2.data → Ready c r i σ' lines P d rk sp bytes pv st2.data := by
-      intro S st2 lim hM ⟨a1, a2, a3, a4, a5, a6⟩ ⟨b0, b1, b2⟩ hcl2 k2 s2
+      intro S st2 lim hM ⟨a1, a2, a3, a4, a5, a6⟩ ⟨b0, b1, b2⟩ hb1 hcl2 k2 s2
       have hreg : (copyT.regions (gh c vs2))[0]? = some (frameReg c.m0) := by rw [hrs2]; rfl
       have w0 := leaf_word hM b0 hreg
       have w1 := leaf_word hM b1 hreg
@@ -193,10 +194,17 @@ public theorem ready (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S
       rw [show (992 : Nat) = 984 + 8 from rfl, sl] at w1
       rw [show (1000 : Nat) = 992 + 8 from rfl, sl] at w2
       refine ⟨h1.stay he H s2 k2 hcl2, ⟨(hM.regs _ _ a1).trans (show BitVec.ofNat 64 10293942005418276 = _ from rfl), (hM.regs _ _ a2).trans (add_ofInt_zero _), (hM.regs _ _ a3).trans (show gh c vs2 20 = _ from rfl)⟩, h0, hact,
-        ⟨w0, ?_, ?_⟩, hM.regs _ _ a4, hM.regs _ _ a5, ?_⟩
+        ⟨w0, ?_, ?_⟩, hM.regs _ _ a4, hM.regs _ _ a5, ?_, ?_⟩
       · rw [show tf c.m0 976 + 8#64 = gf c.m0 984 from gz 976 8]; exact w1
       · rw [show tf c.m0 976 + 16#64 = gf c.m0 992 from gz 976 16]; exact w2
       · rw [show reg st2.data .r13 = reg st1.data .r13 from hM.regs _ _ a6]; exact h13
+      · have hb := hM.bytesAt_write hreg (show 1024 + 1 ≤ 3848 by decide) (ProverX64V3Clmul.Runtime.wroteAt_get hb1) 0 (by rw [List.length_map, List.length_range]; exact Nat.one_pos)
+        rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, show (1024 : Nat) = 1016 + 8 from rfl, sl, List.getElem_map, List.getElem_range] at hb
+        rw [hb]
+        have e8 : (gh c vs2 28).setWidth 8 = (if oneOf c r then 1#8 else 0#8) := h13
+        show some (Sym.byteOf (BitVec.setWidth 64 ((gh c vs2 28).setWidth 8)) 0) = _
+        rw [e8]
+        split <;> rfl
     refine table_walk H k1 (s1.rbp.trans h.rounds.body.rbp) hp wCopy hrs2 ⟨t1, trivial⟩ ⟨trivial, trivial⟩ hpc rfl ⟨g1.r14, g1.r15.trans (add_ofInt_zero _).symm, g1.r12, rfl, trivial⟩
       ⟨frame_in H hrs2 (.of h1.rounds.words1.eqr.2 rfl), frame_in H hrs2 (.ofNat e1), frame_in H hrs2 (.of hC.1 rfl), frame_in H hrs2 (.of (gz 448 8 ▸ hC.2.1) rfl), frame_in H hrs2 (.of (gz 448 16 ▸ hC.2.2) rfl),
         .ofNat (ProverAsm.Bus.X64.wordAt_of_usizeAt hcap), frame_in H hrs2 (.ofNat h1.words.var.2), trivial⟩ trivial trivial (fun _ h ↦ by cases h) (bs := [(448, 16), (976, 16)]) rfl (by decide) ⟨trivial, trivial, trivial, trivial, trivial⟩ r1
@@ -210,16 +218,16 @@ public theorem ready (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S
       omega
     · change (!CmpOp.ult.apply .W32 (BitVec.ofNat 64 (varAt c.a r)) (BitVec.ofNat 64 4)) = true at ec
       rw [ult32 (by omega) (by decide), Bool.not_eq_true', decide_eq_false_iff_not] at ec
-      exact .done _ (.inl (.inl ⟨hl.2.2, fin _ st2 _ hl.1 (by decide +kernel) (by decide +kernel) (by decide) k2 s2, by omega⟩))
+      exact .done _ (.inl (.inl ⟨hl.2.2, fin _ st2 _ hl.1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) k2 s2, by omega⟩))
     · have ec2 := hl.2.1.2.1
       change (!CmpOp.eq.apply .W32 (BitVec.ofNat 64 (varAt c.a r)) (BitVec.ofNat 64 3)) = true at ec
       change (!CmpOp.ult.apply .W32 (BitVec.ofNat 64 (varAt c.a r)) (BitVec.ofNat 64 4)) = false at ec2
       rw [eq32 (by omega) (by decide), Bool.not_eq_true', decide_eq_false_iff_not] at ec
       rw [ult32 (by omega) (by decide), Bool.not_eq_false', decide_eq_true_eq] at ec2
-      exact .done _ (.inl (.inr (.inr ⟨hl.2.2, fin _ st2 _ hl.1 (by decide +kernel) (by decide +kernel) (by decide) k2 s2, by omega⟩)))
+      exact .done _ (.inl (.inr (.inr ⟨hl.2.2, fin _ st2 _ hl.1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) k2 s2, by omega⟩)))
     · change (!CmpOp.eq.apply .W32 (BitVec.ofNat 64 (varAt c.a r)) (BitVec.ofNat 64 3)) = false at ec
       rw [eq32 (by omega) (by decide), Bool.not_eq_false', decide_eq_true_eq] at ec
-      exact .done _ (.inl (.inr (.inl ⟨hl.2.2, fin _ st2 _ hl.1 (by decide +kernel) (by decide +kernel) (by decide) k2 s2, ec⟩)))
+      exact .done _ (.inl (.inr (.inl ⟨hl.2.2, fin _ st2 _ hl.1 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) k2 s2, ec⟩)))
   have bw2 : ∀ (o : Nat) {x : BitVec 64}, ProverAsm.Runtime.WordAt m.dmem (q + BitVec.ofNat 64 o) 8 x.toNat → ByteWord m.dmem (q + BitVec.ofNat 64 o) 8 x := fun _ _ hw ↦ .of hw rfl
   have hor : ∀ x y : BitVec 64, x ||| y = 0#64 → y = 0#64 ∧ x = 0#64 := fun x y h ↦ by
     refine ⟨BitVec.eq_of_getLsbD_eq fun j _ ↦ ?_, BitVec.eq_of_getLsbD_eq fun j _ ↦ ?_⟩ <;> have := congrArg (·.getLsbD j) h <;> simp only [BitVec.getLsbD_or, BitVec.getLsbD_zero, Bool.or_eq_false_iff] at this ⊢ <;> tauto

@@ -105,7 +105,7 @@ theorem one_word [Host] {c : TCall} (he : Entry c) (H : HomeC c) {f : Nat} {σ' 
 
 /-- The places after this stretch: the head of the first round, or the end of no rounds. -/
 @[expose] public def Next [Host] (c : TCall) (k : Nat) (pv : VecHdr) (st : MachineState) : Prop :=
-  At k 1303 (fun m ↦ ∃ σ' lines P, RoundCut c 0 σ' lines P (driver0 c.a) c.a.ps.sponge [] pv m) st ∨ At k 5066 (fun m ↦ ∃ σ' lines P, FinalCut c σ' lines P (driver0 c.a) c.a.ps.sponge [] pv m) st
+  At k 1303 (fun m ↦ ∃ σ' lines P, RoundCut c 0 σ' lines P (driver0 c.a) c.a.ps.sponge [] pv m) st ∨ c.a.n = 0 ∧ At k 5066 (fun m ↦ ∃ σ' lines P, FinalCut c σ' lines P (driver0 c.a) c.a.ps.sponge [] pv m) st
 
 /-- What the walk before `eq_table` says at the call. -/
 theorem forms_ok : (QuietAt wForms.S1 0 [(1344, 1368)] && decide (wForms.S1.reg .rdi = some (.ptr 0 1288)) && decide (wForms.S1.reg .rsi = some (.var 20)) && decide (wForms.S1.reg .r14 = some (.var 23)) &&
@@ -161,7 +161,7 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
     · exact es_keep hz0 fun i hi ↦ by omega
     · exact es_keep hz0 (.of_range (he.ro_seen H k1 hzm (by simp only; omega)).2)
   refine eq_table_step (r := r) (o := 1280) H he.eqEntry heq hSc hSe k1 hl1.2.2.1 ((rg1 odi).trans (frame_ptr H hrs1 1280)) (by decide) ((rg1 odx).trans ?_) (by omega) (by rw [hsi]; exact es_take hz1 _)
-    (by rw [hsi]; exact he.zeta_area H k1 hSe (by omega)) ?_ r1 (fun st' hr' hab ↦ .inr (refused_sub eq_sub r1 hl1.2.2.1 hr' hab)) fun st2 σ2 lines2 buf k2 a2 w0 w1 w2 hes _ _ ↦ ?_
+    (by rw [hsi]; exact he.zeta_area H k1 hSe (by omega)) ?_ r1 (fun st' hr' hab ↦ .inr (refused_sub eq_sub r1 hl1.2.2.1 hr' hab)) fun st2 σ2 lines2 buf k2 a2 w0 w1 w2 hes _ hal8 ↦ ?_
   · rw [hrl]; exact num_pred _ hn
   · rw [hsi]
     by_cases h0 : r.length = 0
@@ -187,7 +187,7 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
   -- No round.
   · have hrs3 : noneT.regions (gh c vs2) = frameReg c.m0 :: [] := rfl
     refine table_walk H k2 rbp2 hp wNone hrs3 trivial trivial hpc2 rfl ⟨r142, rbx2.trans (congrArg (BitVec.ofNat 64) h0), trivial⟩ ⟨frame_in H hrs3 (.ofNat (h0 ▸ n2)), trivial⟩ trivial trivial (fun _ h ↦ by cases h) (bs := []) rfl rfl
-      ⟨trivial, trivial⟩ (Reaches.refl _) ⟨⟨8, [(1904, 1912), (312, 320), (1264, 1272)], depth c.m0, by decide +kernel, by omega, fun st3 hl3 _ k3 s3 ↦ .done _ (.inl (.inr ⟨hl3.2.2, σ2, lines2, { P with eqr := (buf, 2 ^ (c.a.n - 1)), chi := 8#64 }, ?_⟩))⟩, trivial⟩
+      ⟨trivial, trivial⟩ (Reaches.refl _) ⟨⟨8, [(1904, 1912), (312, 320), (1264, 1272)], depth c.m0, by decide +kernel, by omega, fun st3 hl3 _ k3 s3 ↦ .done _ (.inl (.inr ⟨h0, hl3.2.2, σ2, lines2, { P with eqr := (buf, 2 ^ (c.a.n - 1)), chi := 8#64 }, ?_⟩))⟩, trivial⟩
     have tw := fun {o v} (hx : hasWord noneT wNone.S0 0 (o + 8) v = true) ↦ tmpl_word H hrs3 hl3 (o := o) (v := v) hx
     have s := s12.trans (s3.sub b2) fun _ h ↦ h
     have s23 := s2.trans (s3.sub b2) fun _ h ↦ h
@@ -202,7 +202,7 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
       exact List.perm_middle
     have hB3 := hB.stay he H s (k3.perm hpm) fun _ hb ↦ List.mem_append_right _ hb
     refine ⟨by rw [h0]; rfl, ⟨hB3, h.words0.stay s, ⟨⟨s23.word (os := [1344]) (by decide) (by decide) t1344, s23.word (os := [1352]) (by decide) (by decide) t1352, s23.word (os := [1360]) (by decide) (by decide) t1360⟩,
-      ⟨s3.word (os := [1280]) (by decide) (by decide) w0, s3.word (os := [1288]) (by decide) (by decide) w1⟩, ⟨tw (o := 312) (v := .lit 8) (by decide +kernel), ?_⟩, tw (o := 1904) (v := .lit 384307168202282325) (by decide +kernel)⟩, ?_, ?_⟩, ?_⟩
+      ⟨s3.word (os := [1280]) (by decide) (by decide) w0, s3.word (os := [1288]) (by decide) (by decide) w1⟩, ⟨tw (o := 312) (v := .lit 8) (by decide +kernel), ?_⟩, tw (o := 1904) (v := .lit 384307168202282325) (by decide +kernel), hal8⟩, ?_, ?_⟩, ?_⟩
     · have := tw (o := 1264) (v := .lit 0) (by decide +kernel)
       rw [h0]; exact this
     · exact tables_fresh ((tables_stay h.tables h6.le s fun _ hb ↦ List.mem_append_left _ hb :) : TablesAt st3.data.dmem P.tables c.a P.bufs _ _)
@@ -352,7 +352,7 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
   have e8 : ∀ o, tf c.m0 o + 8#64 = gf c.m0 (o + 8) := fun o ↦ (gf_add c.m0 o 8).symm
   refine ⟨hpos, rfl, ⟨hB8, h.words0.stay s, ⟨⟨s18.word (os := [1344]) (by decide) (by decide) t1344, s18.word (os := [1352]) (by decide) (by decide) t1352, s18.word (os := [1360]) (by decide) (by decide) t1360⟩,
       ⟨s28.word (os := [1280]) (by decide) (by decide) w0, s28.word (os := [1288]) (by decide) (by decide) w1⟩, ⟨s58.word (os := [312]) (by decide) (by decide) t312, s58.word (os := [1264]) (by decide) (by decide) t1264⟩,
-      s38.word (os := [1904]) (by decide) (by decide) t1904⟩, ⟨?_, ?_, ?_, h.zeta.stay s⟩, ?_, ⟨?_, hsz.le, ?_⟩, ?_⟩,
+      s38.word (os := [1904]) (by decide) (by decide) t1904, hal8⟩, ⟨?_, ?_, ?_, h.zeta.stay s⟩, ?_, ⟨?_, hsz.le, ?_⟩, ?_⟩,
     rg (v := .lit 0) (by decide +kernel), rg (v := .var 19) (by decide +kernel), rg (v := .lit 1) (by decide +kernel), ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨⟨?_, ?_⟩, ?_⟩⟩, rg (v := .lit 0) (by decide +kernel), rg (v := .lit 0) (by decide +kernel)⟩
   · have := tw (o := 88) (v := .bin .add .W64 (.var 21) (.label inTaskDtpoffLabel)) (by decide +kernel)
     exact (congrArg (fun x : BitVec 64 ↦ ProverAsm.Runtime.WordAt st8.data.dmem (gf c.m0 88) 8 x.toNat) (add64 c.tb (addrOf inTaskDtpoffLabel))).mp this
