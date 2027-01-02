@@ -109,11 +109,11 @@ theorem prod_place : ∀ r ∈ rsP, (0x20000000 ≤ r.1.toNat ∨ r = (qT, 64)) 
 
 theorem blk_place : ∀ b ∈ blkP, 0x20000000 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x28000000 ∧ 0 < b.2 ∧ b.2 < 2 ^ 56 := by decide
 
-theorem prod_quiet : ∀ l ∈ partsP.map (·.1), ∀ s ∈ busyStatics, s.1 ≠ l := by decide +kernel
+theorem prod_quiet : ∀ l ∈ partsP.map (·.1), ∀ s ∈ busyStatics, s.1 ≠ l := by heavy_decide
 
-theorem prodTables_mem : ∀ t ∈ productsRodata, t ∈ proveImageAll.tables := by decide +kernel
+theorem prodTables_mem : ∀ t ∈ productsRodata, t ∈ proveImageAll.tables := by heavy_decide
 
-theorem prodSlots : ∀ v ∈ gkrVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+theorem prodSlots : ∀ v ∈ gkrVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 
 theorem prod_parts : ∀ p ∈ partsP, p.1 ∈ proveLabels ∧ p.2.1 + p.2.2 ≤ 0x4000 := fun p hp => by
   rcases List.mem_append.mp hp with hp | hp
@@ -132,7 +132,7 @@ theorem prod_parts : ∀ p ∈ partsP, p.1 ∈ proveLabels ∧ p.2.1 + p.2.2 ≤
       exact ⟨tls_label oodIndex_mem.2, by decide⟩
 
 /-- The objects are in windows apart from each other. -/
-theorem prod_nodup : (partsP.map (·.1)).Nodup := by decide +kernel
+theorem prod_nodup : (partsP.map (·.1)).Nodup := by heavy_decide
 
 theorem leavesOf_two : LeavesOf #[1, 1] 1 leaves2 := by
   refine ⟨rfl, ⟨by decide, by decide, fun i hi ↦ ?_⟩, fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),

@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the reads: one iteration's walks
@@ -149,20 +150,20 @@ public section
 
 /-! ## The loop -/
 
-theorem ok_En : EdgeChk σEn En E 3 wEn.S0 limEn = true := by decide +kernel
+theorem ok_En : EdgeChk σEn En E 3 wEn.S0 limEn = true := by heavy_decide
 
 /-- **Each read's end** passes `xChk`. -/
 theorem ok_X : (List.range 17).all (fun i ↦ xChk i (run code jt [E.i, D.i] X.i (Xs i))) = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The entry: `ensure`, the own test -/
 
 theorem ok_E_P : EdgeChk (σPageOf hiS ++ σown) E P 3 wE.S0 [(1, 248, 256)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem ok_E_O : overLeafOk [(0, 0, 8), (1, 248, 256)] E O T wE.S1 = true ∧
     overLeafOk [(0, 0, 8), (1, 248, 256)] E O T wE.S2 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem used_E : UsedW wE.S0 ∧ UsedW wE.S1 ∧ UsedW wE.S2 := by unfold UsedW; decide +kernel
 
@@ -178,11 +179,11 @@ theorem rsp_read : E.S.reg .rsp = some (.ptr 0 8) ∧ P.S.reg .rsp = some (.ptr 
     E.S.reg .r15 = some (.var 15) ∧ R0.S.reg .r15 = some (.var 15) ∧
     X.S.reg .r15 = some (.var 15) ∧ W.S.reg .r15 = some (.var 15) ∧
     D.S.reg .r15 = some (.var 15) ∧ R1.S.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The cell and its copy -/
 
-theorem ok_P_Co : EdgeChk (σCellOf offS) P Co 3 wP.S0 [] = true := by decide +kernel
+theorem ok_P_Co : EdgeChk (σCellOf offS) P Co 3 wP.S0 [] = true := by heavy_decide
 
 theorem ok_Co_R0 : EdgeChk σlanes Co R0 3 wCo.S0 limCopy = true ∧ CopyW (.var 43) wCo.S0 := by
   unfold CopyW; decide +kernel
@@ -193,32 +194,32 @@ theorem ok_O_R0 : EdgeChk σlanesO O R0 3 wO.S0 limCopy = true ∧ CopyW usedS w
 /-! ## `bump(cell)` from the copy -/
 
 theorem ok_R0_S2 : EdgeChk (σPageOf hiS ++ []) R0 S2 3 wR0.S2 [(1, 248, 256)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem ok_R0_R1 : EdgeChk [] R0 R1 3 wR0.S0 [(0, 40, 48)] = true ∧
     EdgeChk [] R0 R1 3 wR0.S1 [(0, 40, 48)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem ok_R1_O2 : overLeafOk [(0, 0, 8), (1, 248, 256)] R1 O2 T wR1.S0 = true ∧
     writesWithin wR1.S0 [(0, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The leaf to the own cell's page writes nothing. -/
 theorem keep_R0 : writesWithin wR0.S2 [] = true := by
-  decide +kernel
+  heavy_decide
 
-theorem ok_S2_C2 : EdgeChk (σCellOf offS) S2 C2 3 wS2.S0 [] = true := by decide +kernel
+theorem ok_S2_C2 : EdgeChk (σCellOf offS) S2 C2 3 wS2.S0 [] = true := by heavy_decide
 
 theorem ok_C2 : EdgeChk RowKit.σCnt C2 X 3 (fixS wC2.S0) limCl = true ∧
     EdgeChk RowKit.σCnt C2 W 3 (fixS wC2.S0) limCl = true := by
-  decide +kernel
+  heavy_decide
 
 theorem mem_C2 : (∀ i < 4, findWrite 3 (24 + i) (fixS wC2.S0).mem = some (cntS, i)) ∧
     (∀ i < 4, findWrite 1 (260 + i) (fixS wC2.S0).mem = some (.un .trunc .W32 countsS, i)) ∧
     (∀ i < 1, findWrite 1 (265 + i) (fixS wC2.S0).mem = some (nbumpW.v, i)) := by
-  decide +kernel
+  heavy_decide
 
-theorem ok_O2_G : EdgeChk σPend O2 G 3 (fixS wO2.S0) limOv = true := by decide +kernel
+theorem ok_O2_G : EdgeChk σPend O2 G 3 (fixS wO2.S0) limOv = true := by heavy_decide
 
 theorem ok_O2_grow :
     callOk2 σPend [] [] O2 Gr 3 (fixS wO2.S1) ((0, 0, 8) :: limOv) climOverGrow [] = true ∧
@@ -227,26 +228,26 @@ theorem ok_O2_grow :
       (covered σPend [] O2 Gr) = true ∧
     highBorn O2 (O2.dirty ++ (0, 0, 8) :: limOv ++ climOverGrow) = true ∧
     wO2.S1.reg .rdi = some (.ptr 1 48) ∧ wO2.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 theorem mem_O2 : (∀ i < 4, findWrite 3 (24 + i) (fixS wO2.S0).mem = some (cntS, i)) ∧
     (∀ i < 4, findWrite 3 (24 + i) (fixS wO2.S1).mem = some (cntS, i)) := by
-  decide +kernel
+  heavy_decide
 
-theorem ok_G_H : EdgeChk σPendS G H 3 wG.S0 [] = true := by decide +kernel
+theorem ok_G_H : EdgeChk σPendS G H 3 wG.S0 [] = true := by heavy_decide
 
-theorem ok_Gr_H : EdgeChk σPendS Gr H 3 wGr.S0 [] = true := by decide +kernel
+theorem ok_Gr_H : EdgeChk σPendS Gr H 3 wGr.S0 [] = true := by heavy_decide
 
 theorem ok_H : EdgeChk σpushX H X 3 wH.S0 limPendS = true ∧
     EdgeChk σpushX H W 3 wH.S0 limPendS = true := by
-  decide +kernel
+  heavy_decide
 
 theorem mem_H :
     (∀ i < 8, findWrite 1 (64 + i) wH.S0.mem = some (.bin .add .W64 (.var 36) (.lit 1), i)) ∧
     (∀ i < 1, findWrite 3 (0 + i) wH.S0.mem = some (nbH, i)) ∧
     (∀ i < 4, findWrite 3 (4 + i) wH.S0.mem = some (.un .trunc .W32 (.var 30), i)) ∧
     (∀ i < 1, findWrite 1 (265 + i) wH.S0.mem = some (nbumpW.v, i)) := by
-  decide +kernel
+  heavy_decide
 
 end
 

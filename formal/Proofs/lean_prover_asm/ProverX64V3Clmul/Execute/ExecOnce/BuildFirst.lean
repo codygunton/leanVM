@@ -7,6 +7,7 @@ import ProverAsm.Contract.Prove.ReadyNames
 import ProverX64V3Clmul.Execute.ExecOnce.ExitUnmask
 import ProverX64V3Clmul.Execute.ExecOnce.EntryTrace
 import ProverAsm.Heavy
+public meta import ProverAsm.Runtime.X64.MaskedCall
 
 /-!
 # The build in one execution, with the first arrival at each cut (x86-64)
@@ -37,7 +38,7 @@ open ProverX64V3Clmul.Prove (CpuProveExecution.code)
 private def calleeBodies : List (List Directive) :=
   [ProverX64V3Clmul.Pool.Closure0Closure0.code, ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code, ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code, ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code, ProverX64V3Clmul.Keccak.WitnessXor.code, ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code, ProverX64V3Clmul.Witness.Closure5Closure2.code, ProverX64V3Clmul.Runtime.ReserveCore.code, ProverX64V3Clmul.Runtime.FinishGrowCore.code, ProverX64V3Clmul.Witness.SplitStackClosure1Closure0.code, ProverX64V3Clmul.Witness.SplitStackClosure1Closure05.code, ProverX64V3Clmul.Witness.SplitStackClosure1Closure03.code, ProverX64V3Clmul.Witness.SplitStackClosure1Closure04.code, ProverX64V3Clmul.Witness.SplitStackClosure1Closure02.code, ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code, ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code, ProverX64V3Clmul.Isa.RustcRustAlloc.code, ProverX64V3Clmul.Witness.TableFill.code, ProverX64V3Clmul.Witness.TableFill2.code, ProverX64V3Clmul.Witness.TableFill3.code, ProverX64V3Clmul.Witness.TableFill4.code, ProverX64V3Clmul.Witness.TableFill5.code, ProverX64V3Clmul.Witness.Closure0Closure22.code, ProverX64V3Clmul.Witness.Closure0Closure23.code, ProverX64V3Clmul.Witness.Closure2Closure2.code, ProverX64V3Clmul.Witness.Closure0Closure24.code, ProverX64V3Clmul.Witness.Closure0Closure2.code, ProverX64V3Clmul.Keccak.Keccak256KeccakF.code, ProverX64V3Clmul.Verifier.FieldClmul.code, ProverX64V3Clmul.Field.F64Inv.code, ProverX64V3Clmul.Field.Gf264Frobenius.code, ProverX64V3Clmul.Witness.TablePadding3.code, ProverX64V3Clmul.Witness.TablePadding4.code, ProverX64V3Clmul.Witness.TablePadding2.code, ProverX64V3Clmul.Witness.TablePadding5.code, ProverX64V3Clmul.Witness.TablePadding.code, ProverX64V3Clmul.Witness.TableNCommittedColumns5.code, ProverX64V3Clmul.Witness.TableNCommittedColumns.code, ProverX64V3Clmul.Witness.TableNCommittedColumns2.code, ProverX64V3Clmul.Witness.TableNCommittedColumns3.code, ProverX64V3Clmul.Witness.TableNCommittedColumns4.code]
 
-private theorem callee_apart : (calleeBodies.all fun F ↦ apart F CpuProveExecution.code) = true := by decide +kernel
+private theorem callee_apart : (calleeBodies.all fun F ↦ apart F CpuProveExecution.code) = true := by heavy_decide
 
 public section
 

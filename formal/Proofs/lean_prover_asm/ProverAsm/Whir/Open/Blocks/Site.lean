@@ -53,14 +53,14 @@ def site : SiteC where
 
 end
 
-theorem c_pub : site.pubOk = true := by decide +kernel
-theorem c_opn : Open.check site.cert site.fins site.code site.hd 60 site.openI (Open.openSt site.pR [] site.cert) = true := by decide +kernel
-theorem c_fixed : site.fins.fixed site.cert = true := by decide +kernel
-theorem c_fin : site.finOk = true := by decide +kernel
-theorem c_chk : Quiet.check site.pR site.slots site.wcode site.out (Quiet.start site.known) = true := by decide +kernel
-theorem c_wait : site.waitOk = true := by decide +kernel
-theorem c_last : Quiet.isInstr site.wcode[site.out - 1]? = true := by decide +kernel
-theorem c_rel : site.relOk = true := by decide +kernel
+theorem c_pub : site.pubOk = true := by heavy_decide
+theorem c_opn : Open.check site.cert site.fins site.code site.hd 60 site.openI (Open.openSt site.pR [] site.cert) = true := by heavy_decide
+theorem c_fixed : site.fins.fixed site.cert = true := by heavy_decide
+theorem c_fin : site.finOk = true := by heavy_decide
+theorem c_chk : Quiet.check site.pR site.slots site.wcode site.out (Quiet.start site.known) = true := by heavy_decide
+theorem c_wait : site.waitOk = true := by heavy_decide
+theorem c_last : Quiet.isInstr site.wcode[site.out - 1]? = true := by heavy_decide
+theorem c_rel : site.relOk = true := by heavy_decide
 
 /-- **The checks.** -/
 public theorem site_ok : site.Ok :=

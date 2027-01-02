@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotDrop.Slots
 public meta import ProverX64V3Clmul.KeccakGkr.SlotDrop.Slots
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsVec2
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsVec2
+import ProverAsm.Heavy
 
 /-!
 # The drop of a vector of one-vector `Sums` slots (x86-64)
@@ -228,8 +229,6 @@ theorem drop_spec (hp : Placed code k)
 
 end
 
-/-- info: 'ProverX64V3Clmul.KeccakGkr.SlotDrop.SumsVec2.drop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_spec
+#guard_axioms drop_spec
 
 end ProverX64V3Clmul.KeccakGkr.SlotDrop.SumsVec2

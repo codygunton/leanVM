@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
+import ProverAsm.Heavy
 
 /-!
 # `leaf::prove_balance`'s panic blocks
@@ -102,10 +103,10 @@ sym_walk wStop5998 := run code jumpTargets [] 5998 (init [fsz + 72] [(.rsp, .ptr
 sym_walk wStop6003 := run code jumpTargets [] 6003 (init [fsz + 72] [(.rsp, .ptr 0 8)])
 
 /-- The layout that a refused allocation's block passes to `handle_error`: after `__rust_alloc`, R15's; after `malloc(432)`, `8`. -/
-theorem wStop3818_rdi : wStop3818.S0.reg .rdi = some (.reg .r15) := by decide +kernel
-theorem wStop4747_rdi : wStop4747.S0.reg .rdi = some (.lit 8) := by decide +kernel
-theorem wStop4749_rdi : wStop4749.S0.reg .rdi = some (.lit 8) := by decide +kernel
-theorem wStop4751_rdi : wStop4751.S0.reg .rdi = some (.lit 8) := by decide +kernel
+theorem wStop3818_rdi : wStop3818.S0.reg .rdi = some (.reg .r15) := by heavy_decide
+theorem wStop4747_rdi : wStop4747.S0.reg .rdi = some (.lit 8) := by heavy_decide
+theorem wStop4749_rdi : wStop4749.S0.reg .rdi = some (.lit 8) := by heavy_decide
+theorem wStop4751_rdi : wStop4751.S0.reg .rdi = some (.lit 8) := by heavy_decide
 
 end
 

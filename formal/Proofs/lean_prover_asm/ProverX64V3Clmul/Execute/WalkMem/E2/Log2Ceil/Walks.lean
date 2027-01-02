@@ -14,6 +14,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.ErrExit
 public import ProverX64V3Clmul.Execute.WalkMem.E2.PutCell
 public meta import ProverX64V3Clmul.Execute.WalkMem.E2.PutStates
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp.Walks
+public meta import ProverX64V3Clmul.Execute.GPowLoop
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `Log2Ceil` handler (x86-64): the walks (`Log2Ceil.States`)
@@ -97,7 +99,7 @@ theorem ent_leaf :
     wEnt.S4.reg .rsp = some (.ptr 0 0) ∧ wEnt.S4.reg .rdi = some (.ptr 0 152) ∧
     wEnt.S4.reg .rsi = some (.ptr 2 0) ∧ wEnt.S4.reg .rdx = some fpOffS ∧
     wEnt.S4.reg .rbx = some (.load 5 8 4) ∧ wEnt.S4.reg .r14 = some (.ptr 5 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w1100`'s leaves**, back from `heap_base`: its error (`S0`, 7510, EAX its tag), the run past
 `MAX_CELLS` (`S1`, 7094), nothing written; else the base `k` (slot `148`) to slot `1352`, `nbits`
@@ -112,7 +114,7 @@ theorem w1100_leaf :
       S.reg .rsp = some (.ptr 0 8) ∧ S.reg .rbp = some (.ptr 2 0) ∧ S.reg .r14 = some (.ptr 5 0)) ∧
     w1100.S2.reg .rax = some (.load 0 156 4) ∧ w1100.S2.reg .rbx = some (.load 5 8 4) ∧
     w1100.S3.reg .rax = some (.lit 0) ∧ w1100.S3.reg .rdx = some (.lit 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The `OutOfMemory`'s call** (7094, `.LBB484_1042`): tag `6`. -/
 theorem oom_leaf : FaultCall wOom.S0 (.lit 6) := by unfold FaultCall; decide +kernel
@@ -131,7 +133,7 @@ theorem heapErr_leaf : wHeapErr.S0.reg .rdi = some (.ptr 0 152) ∧
     (List.range 4).all (fun t ↦
       findWrite 0 (472 + t) wHeapErr.S0.mem == some (.un .trunc .W32 (.reg .rax), t)) = true ∧
     dxOk wHeapErr.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The fault's return** (`.LBB484_1028`, from 7529). -/
 theorem faultRet_leaf : FaultRet wFaultRet.S0 [] := by unfold FaultRet; decide +kernel
@@ -148,7 +150,7 @@ theorem w1241_leaf : w1241.S0.mem = [] ∧ w1241.S0.reg .rsp = some (.ptr 0 8) �
     w1241.S0.reg .r9 = some (.un .trunc .W32 (.reg .rbx)) ∧
     w1241.S0.reg .r10 = some (.un .trunc .W32 (.reg .rax)) ∧
     w1241.S0.reg .rbp = some (.ptr 2 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- The registers the word's loop keeps: the bits' words, `j`, `used`, the pages, `nbits`, the
 base, the `Mem`. -/
@@ -163,7 +165,7 @@ base, the `Mem`. -/
 /-- **`w1259`'s leaf** (1263 or 1275), nothing written: R11 the cell `b + j`. -/
 theorem w1259_leaf : w1259.S0.mem = [] ∧ w1259.S0.reg .rsp = some (.ptr 0 8) ∧
     w1259.S0.reg .r11 = some cellJ ∧ keeps loopRegs w1259.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The cell's page is past the pages' count (RSI): `panic_bounds_check`. -/
 @[expose] def pageC : SBool := (SBool.cmp .ult .W64 (.bin .shr .W32 cellR (.lit 16)) (.reg .rsi)).not
@@ -175,12 +177,12 @@ theorem w1259_leaf : w1259.S0.mem = [] ∧ w1259.S0.reg .rsp = some (.ptr 0 8) �
 it) or null (`S2`), nothing written, the loop's registers kept. -/
 theorem w1263_leaf : w1263.S1.mem = [] ∧ w1263.S1.reg .rsp = some (.ptr 0 8) ∧
     w1263.S1.reg .r11 = some cellL ∧ keeps loopRegs w1263.S1 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w1275`'s leaf**: R11 `Cell::UNWRITTEN`'s word, nothing written. -/
 theorem w1275_leaf : w1275.S0.mem = [] ∧ w1275.S0.reg .rsp = some (.ptr 0 8) ∧
     w1275.S0.reg .r11 = some (.label zeroWordLabel) ∧ keeps loopRegs w1275.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The last bit: `j + 1 = nbits` (R9). -/
 @[expose] def lastC : SBool := .cmp .eq .W64 (.reg .r9) (.bin .add .W64 (.reg .rcx) (.lit 1))
@@ -201,7 +203,7 @@ theorem w1282_leaf :
     keeps [.rax, .rdx] w1282.S0 = true ∧
     w1282.S1.reg .rdx = some (.bin .or .W64 (.reg .rdx) bitLo) ∧
     w1282.S1.reg .rax = some (.bin .or .W64 (.reg .rax) bitHi) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## `cl`, the destination, `g_pow` -/
 
@@ -213,7 +215,7 @@ R13 the destination's cell, R14 the hint; RBP kept. -/
 theorem w1116_leaf : w1116.S0.mem = [] ∧ w1116.S0.reg .rsp = some (.ptr 0 8) ∧
     w1116.S0.reg .rbx = some muS ∧ w1116.S0.reg .r13 = some dstS ∧
     w1116.S0.reg .r14 = some (.ptr 5 0) ∧ keeps [.rbp] w1116.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wErr`'s leaf**: `ExecError::new` with `OutOfMemory`, the program from slot `72`. -/
 theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
@@ -221,12 +223,12 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
     wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr.S0 = true := by decide +kernel
+    dxOk wErr.S0 = true := by heavy_decide
 
 /-- **`wErrRet`'s error leaf** (7658): the result's 104 bytes copied from slot `144`. -/
 theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w1150`'s leaves**, nothing written, R14 `1`: `max(cl, floor) = 0` (`S0`, 2359), else
 `g_pow`'s loop (`S1`, 1183), RAX the exponent, RCX `0`, RDX `2`; RBP, R13 kept. -/
@@ -235,7 +237,7 @@ theorem w1150_leaf :
       S.reg .r14 = some (.lit 1) ∧ keeps [.rbp, .r13] S = true) ∧
     w1150.S1.reg .rax = some (.un .trunc .W32 (.reg .rbx)) ∧
     w1150.S1.reg .rcx = some (.lit 0) ∧ w1150.S1.reg .rdx = some (.lit 2) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`g_pow`'s loop** in `Log2Ceil`: the bit's test 1183, the square 1159, the end 2359; the
 base RDX, the result R14; RBP, R13 kept. -/
@@ -264,7 +266,7 @@ theorem w2359_leaf :
     (∀ i < 8, findWrite 0 (1048 + i) w2359.S0.mem = some (.lit 0, i)) ∧
     w2359.S0.reg .rsp = some (.ptr 0 8) ∧ w2359.S0.reg .rbx = some (.un .trunc .W32 (.reg .r13)) ∧
     keeps [.r13, .r14] w2359.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The inlined put's code** in `Log2Ceil`: grow `3129` (`.LBB484_526`)/`3134`, lookup `2367`
 (`.LBB484_391`, the `Mem` loaded into RSI), the store's cut `2396` (AL the `linked` flag),

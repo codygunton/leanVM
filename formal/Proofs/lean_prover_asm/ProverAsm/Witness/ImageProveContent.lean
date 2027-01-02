@@ -3,6 +3,10 @@ module
 public import ProverAsm.Witness.ImageProveFits
 public import ProverAsm.Witness.ImageSplit
 import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Prove.ImageListsAll
+public meta import ProverAsm.Witness.ImageContent
+public meta import ProverAsm.Witness.ImageProveFits
+public meta import ProverAsm.Witness.ImageSplit
 
 /-!
 # The combined witness, part 2: Prove's lists agree
@@ -75,7 +79,7 @@ theorem frob_prove : FrobOnly proveImageAll.tables :=
 /-- The other pieces are of other labels. -/
 theorem frob_others : ∀ p ∈ proveImageAll.parts.map (·.1) ++ (proveImageAll.slots.map (·.1) ++
     (proveImageAll.jumps.map (·.1) ++
-    proveImageAll.onces.map (·.1))), labelKey p ≠ frobKey := by decide +kernel
+    proveImageAll.onces.map (·.1))), labelKey p ≠ frobKey := by heavy_decide
 
 /-- `FROBENIUS`'s piece. -/
 def frobPiece : Piece := ⟨Commit.X64.frobeniusLabel, 0, .bytes Commit.X64.frobeniusBytes⟩
@@ -154,7 +158,7 @@ def coveredBy (P : List Piece) (ks : List Nat) : Bool := P.all fun p ↦ ks.any 
 
 /-- The kernel's check of `prove_covered`, on numbers only. -/
 theorem covered_split : coverSplit 8 (((pieces proveImageAll).map fun p ↦ labelKey p.label).filter fun k ↦
-    !(proveImageAll.onces.map fun o ↦ labelKey o.1).any (Nat.beq k)) writtenKeys = true := by decide +kernel
+    !(proveImageAll.onces.map fun o ↦ labelKey o.1).any (Nat.beq k)) writtenKeys = true := by heavy_decide
 
 /-- **The lists written from the assembly name each read-only object of the image**, but for the three. -/
 theorem prove_covered : coveredBy ((pieces proveImageAll).filter fun p ↦

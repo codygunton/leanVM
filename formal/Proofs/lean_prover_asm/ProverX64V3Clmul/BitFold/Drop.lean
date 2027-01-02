@@ -8,6 +8,7 @@ public import Bridge.ProverX64V3Clmul.Code.Field.BitFoldBitFoldBitFold
 public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Field.BitFoldBitFoldBitFold
 import ProverAsm.Runtime.X64.CallRuleTac
+import ProverAsm.Heavy
 
 /-!
 # The drop of a `BitFold` (x86-64)
@@ -827,8 +828,6 @@ end
 
 end
 
-/-- info: 'ProverX64V3Clmul.BitFold.Drop.drop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_spec
+#guard_axioms drop_spec
 
 end ProverX64V3Clmul.BitFold.Drop

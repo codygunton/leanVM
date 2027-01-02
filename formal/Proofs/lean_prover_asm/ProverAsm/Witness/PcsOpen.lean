@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.WhirPre
 public import ProverAsm.Contract.Whir.PcsEntry
 public import ProverAsm.Heavy
+public meta import ProverAsm.Witness.WhirPre
 
 /-!
 # `pcs::open`'s entry hypotheses hold together
@@ -78,7 +79,7 @@ theorem hold_arr (i : Nat) (h : i < 35) : HoldsAt dm (arrAddr i) (arr i).2 :=
 theorem arr_facts : ∀ i < 35, (Kraken.label! (arr i).1).toBitVec = arrAddr i ∧ 0x10000 ≤ (arrAddr i).toNat ∧
     (arrAddr i).toNat + (arr i).2.length ≤ 0x11000 ∧
       (arrAddr i).toNat % ProverAsm.Statement.tableAlign (arr i).1 = 0 := by
-  decide +kernel
+  heavy_decide
 
 theorem mem_arr {t : Label × List UInt8} (ht : t ∈ pcsOpenTables) : ∃ i < 35, arr i = t := by
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
@@ -136,7 +137,7 @@ theorem queriesAt : QueriesAt dm := by
       (wordOf_at h (16 * k + 8) 8 (by show _ ≤ queriesBytes.length; omega)).trans (hv k hk).2⟩
 
 /-- The array of the instance's query counts is at `0x10000`, 24 bytes. -/
-theorem array_eq : pa.queryArray = (0x10000, 24) := by decide +kernel
+theorem array_eq : pa.queryArray = (0x10000, 24) := by heavy_decide
 
 theorem arrayPre [H : Host] (hl : @instLabelsOfHost H = labelsW) : QueryArrayPre σ0 1 0x4000 0x5000 tbW 0x6000 scW pa dm := by
   unfold QueryArrayPre

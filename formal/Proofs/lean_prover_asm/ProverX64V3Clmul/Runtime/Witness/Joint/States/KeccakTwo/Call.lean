@@ -37,7 +37,7 @@ def constsK : List Label := [oneConst, spill32, spill16, SlotWeights.tableLabel,
 def ObjK (q : BitVec 64) : Prop :=
   ((0x20002000 ≤ q.toNat ∧ q.toNat < 0x20090000) ∨ (0x21000000 ≤ q.toNat ∧ q.toNat < 0x21800000)) ∨ ∃ l ∈ constsK, Win l q
 
-theorem consts_place : ∀ l ∈ constsK, l ∈ proveLabels ∧ (∀ s ∈ busyStatics, s.1 ≠ l) ∧ l ∉ readLabels := by decide +kernel
+theorem consts_place : ∀ l ∈ constsK, l ∈ proveLabels ∧ (∀ s ∈ busyStatics, s.1 ≠ l) ∧ l ∉ readLabels := by heavy_decide
 
 /-- The number in the first `n` bytes. -/
 def valOf (n : Nat) (bs : List UInt8) : Nat := ((List.range n).map fun i ↦ (bs.getD i 0).toNat * 256 ^ i).sum
@@ -46,9 +46,9 @@ def valOf (n : Nat) (bs : List UInt8) : Nat := ((List.range n).map fun i ↦ (bs
 def tableB (l : Label) (n v : Nat) : Bool := (proveImageAll.tables.find? fun t ↦ t.1 == l).any fun t ↦ decide (n ≤ t.2.length) && (valOf n t.2 == v)
 
 theorem tables_const : tableB oneConst 16 1 = true ∧ tableB spill32 32 spill32Word = true ∧ tableB spill16 16 spillWord = true ∧ tableB SlotWeights.tableLabel 16 spillWord = true ∧
-    tableB redLabel 16 spillWord = true ∧ tableB permLabel 512 permValue = true ∧ ∀ N ∈ FoldGroup.chunkCounts, tableB (FoldGroup.maskLabel N) 1 15 = true := by decide +kernel
+    tableB redLabel 16 spillWord = true ∧ tableB permLabel 512 permValue = true ∧ ∀ N ∈ FoldGroup.chunkCounts, tableB (FoldGroup.maskLabel N) 1 15 = true := by heavy_decide
 
-theorem slots_const : ((foldsVt, 40, foldsTramp) : Label × Nat × Label) ∈ proveImageAll.slots ∧ (sumsVt, 40, sumsTramp) ∈ proveImageAll.slots ∧ (vVt, 40, vTramp) ∈ proveImageAll.slots := by decide +kernel
+theorem slots_const : ((foldsVt, 40, foldsTramp) : Label × Nat × Label) ∈ proveImageAll.slots ∧ (sumsVt, 40, sumsTramp) ∈ proveImageAll.slots ∧ (vVt, 40, vTramp) ∈ proveImageAll.slots := by heavy_decide
 
 theorem got_sub : gotSyms.Sublist runtimeSyms := by decide
 

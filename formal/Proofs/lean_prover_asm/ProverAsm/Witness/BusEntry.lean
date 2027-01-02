@@ -4,6 +4,8 @@ public import ProverAsm.Witness.Bus
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Contract.Bus.Balance
 public import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Bus.Balance
+public meta import ProverAsm.Witness.Bus
 
 /-!
 # The bus's entry points' preconditions hold together
@@ -314,9 +316,9 @@ def entsE : List Ent := [
   -- slots, each vtable's 48 bytes are data memory); the inputs.
   ([frobEntE] ++ balConsts ++ (balStack ++ vtHeads 0x92000 vtE.length) ++ inEnts)
 
-theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
+theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
 
-theorem entsE_len : ∀ e ∈ entsE, e.2.2.length = e.2.1 := by decide +kernel
+theorem entsE_len : ∀ e ∈ entsE, e.2.2.length = e.2.1 := by heavy_decide
 
 /-- The memory. Irreducible: unifying a state's memory with it would unfold `storeAll`; `dmE_eq` opens it. -/
 @[irreducible] def dmE : DataMem := storeAll {} entsE

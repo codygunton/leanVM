@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Skip.CofactorExec
 public meta import ProverX64V3Clmul.KeccakGkr.Skip.CofactorExec
 public import ProverAsm.Model.KeccakGkr.Clmul.SkipGroup
+import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
 
@@ -91,7 +92,7 @@ def extRegion (i : Nat) : Nat :=
   else if i < 88 then 0 else if i < 92 then 1 else 0
 
 theorem extW_regions : (∀ i < 120, (extW i).r = extRegion i) ∧ ext.out.mem.length = 120 := by
-  decide +kernel
+  heavy_decide
 
 open ProverAsm.Model.KeccakGkr.Clmul in
 set_option linter.unusedSimpArgs false in

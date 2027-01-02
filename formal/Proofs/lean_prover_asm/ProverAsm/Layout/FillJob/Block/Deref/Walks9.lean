@@ -7,6 +7,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverAsm.Layout.FillJob.Block.Deref.Cuts
 public meta import ProverAsm.Layout.FillJob.Block.Deref.Walks
+import ProverAsm.Heavy
 
 /-!
 # `DEREF`'s block closure: the walks from site 9's value
@@ -67,15 +68,15 @@ theorem wLo9_edges :
 
 theorem wG9_frame :
     (frameOk1 false wG9.S0) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wR9_frame :
     (frameOk1 false wR9.S0) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLo9_frame :
     (frameOk1 false wLo9.S0) = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ### `wG9`'s stores, site 9's value the `gpow[x]` word: one kernel check per column -/
 

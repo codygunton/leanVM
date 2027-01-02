@@ -6,6 +6,9 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
+public meta import ProverAsm.Bus.X64.Fams.Step
+public meta import ProverAsm.Bus.X64.Products.Closure.KitKinds
+import ProverAsm.Heavy
 
 /-!
 # `fold_and_message_scalar`'s task: the first search
@@ -96,16 +99,16 @@ def σFin : List (Nat × Sym) := [(36, finS row0)]
 /-- The regions' kinds at a probe. -/
 def ksP : List Kd := ksB ++ [.rd]
 
-theorem eF0 : edgeOk2 σF0 f e1 17 wF.S0 [(7, 0, 3784)] = true := by decide +kernel
-theorem eF1 : edgeOk2 σF1 f f1 17 wF.S1 [(7, 0, 3784)] = true := by decide +kernel
-theorem eF2 : edgeOk2 σF2 f p1 17 wF.S2 [(7, 0, 3784)] = true := by decide +kernel
-theorem eP0 : edgeOk2 σP0 p1 p1 17 wP1.S0 [(7, 0, 3784)] = true := by decide +kernel
-theorem eP1 : edgeOk2 σP1 p1 f1 17 wP1.S1 [(7, 0, 3784)] = true := by decide +kernel
-theorem eE : edgeOk2 σFin f1 e1 17 wF1.S0 [(7, 0, 3784)] = true := by decide +kernel
+theorem eF0 : edgeOk2 σF0 f e1 17 wF.S0 [(7, 0, 3784)] = true := by heavy_decide
+theorem eF1 : edgeOk2 σF1 f f1 17 wF.S1 [(7, 0, 3784)] = true := by heavy_decide
+theorem eF2 : edgeOk2 σF2 f p1 17 wF.S2 [(7, 0, 3784)] = true := by heavy_decide
+theorem eP0 : edgeOk2 σP0 p1 p1 17 wP1.S0 [(7, 0, 3784)] = true := by heavy_decide
+theorem eP1 : edgeOk2 σP1 p1 f1 17 wP1.S1 [(7, 0, 3784)] = true := by heavy_decide
+theorem eE : edgeOk2 σFin f1 e1 17 wF1.S0 [(7, 0, 3784)] = true := by heavy_decide
 
-theorem p1_kinds : kindsOk p1 ksP 17 = true := by decide +kernel
-theorem f1_kinds : kindsOk f1 ksP 17 = true := by decide +kernel
-theorem e1_kinds : kindsOk e1 ksB 17 = true := by decide +kernel
+theorem p1_kinds : kindsOk p1 ksP 17 = true := by heavy_decide
+theorem f1_kinds : kindsOk f1 ksP 17 = true := by heavy_decide
+theorem e1_kinds : kindsOk e1 ksB 17 = true := by heavy_decide
 
 /-! ## The task's facts -/
 

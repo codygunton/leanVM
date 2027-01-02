@@ -77,11 +77,11 @@ public section
 
 /-! ## The image's objects -/
 
-theorem tablesB : ∀ t ∈ balanceRodata, t ∈ proveImageAll.tables := by decide +kernel
+theorem tablesB : ∀ t ∈ balanceRodata, t ∈ proveImageAll.tables := by heavy_decide
 
-theorem slotsB : ∀ v ∈ vtB, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+theorem slotsB : ∀ v ∈ vtB, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 
-theorem jumpsB : (pushTermsJT, pushTermsArms) ∈ proveImageAll.jumps ∧ (accumulateFormJT, accumulateFormArms) ∈ proveImageAll.jumps := by decide +kernel
+theorem jumpsB : (pushTermsJT, pushTermsArms) ∈ proveImageAll.jumps ∧ (accumulateFormJT, accumulateFormArms) ∈ proveImageAll.jumps := by heavy_decide
 
 theorem rs_place : ∀ r ∈ rsB, (0x20000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x28000000) ∧ (r.1.toNat + r.2 ≤ 0x20100000 ∨ 0x20200008 + 8 ≤ r.1.toNat) := by decide
 

@@ -60,49 +60,49 @@ end
 public section
 
 theorem c0 : goS (gotP "malloc" 1440 (frL L0)) [117] 0 (.call "malloc" 22) 22 [.rax, .rbx, .rdi, .rsp, .r12, .r13] [(.rsp, .ptr 0 0), (.rdi, sizeS), (.r12, .reg .rcx), (.r13, .reg .rdx)] mem0
-    [(isZ (.reg .rcx), true)] [] [] = true := by decide +kernel
+    [(isZ (.reg .rcx), true)] [] [] = true := by heavy_decide
 theorem c22 : goS (gotP "free" 8 (frL [(8, 16), (120, 128)])) [30, 1051] 22 (.at 30) 0 [.rbx, .rcx] [(.rsp, .ptr 0 8), (.rbx, .lit 184), (.rcx, .reg .r12)] [(8, .reg .rax), (120, .reg .r12)]
-    [(isZ (.reg .rax), true)] [] [] = true := by decide +kernel
-theorem c22' : goS (gotP "free" 8 (frL [])) [30, 1051] 22 (.at 1051) 0 [] [(.rsp, .ptr 0 8)] [] [(isZ (.reg .rax), false)] [] [] = true := by decide +kernel
-theorem c1051 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1051 (.call errL 1054) 1054 [.rsp, .rdi, .rsi] [(.rsp, .ptr 0 0), (.rdi, .lit 8)] [] [] [] [] = true := by decide +kernel
-theorem c1055 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1055 (.call errL 1058) 1058 [.rsp, .rdi, .rsi] [(.rsp, .ptr 0 0), (.rdi, .lit 64)] [] [] [] [] = true := by decide +kernel
-theorem c1060 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1060 (.call errL 1063) 1063 [.rsp, .rdi, .rsi] [(.rsp, .ptr 0 0), (.rdi, .lit 64)] [] [] [] [] = true := by decide +kernel
-theorem c30 : goS cpP [105] 30 (.at 105) 0 cpCh [(.rsp, .ptr 0 8)] [] [] (vecTab 1 0 (·)) (esTab 2 0) = true := by decide +kernel
-theorem c105 : goS (gotP "posix_memalign" 8 (frL [])) [30] 105 (.at 30) 113 [.rbx, .rcx] [(.rsp, .ptr 0 8), (.rbx, incS .rbx), (.rcx, decS .rcx)] [] [(moreB .rcx, false)] [] [] = true := by decide +kernel
+    [(isZ (.reg .rax), true)] [] [] = true := by heavy_decide
+theorem c22' : goS (gotP "free" 8 (frL [])) [30, 1051] 22 (.at 1051) 0 [] [(.rsp, .ptr 0 8)] [] [(isZ (.reg .rax), false)] [] [] = true := by heavy_decide
+theorem c1051 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1051 (.call errL 1054) 1054 [.rsp, .rdi, .rsi] [(.rsp, .ptr 0 0), (.rdi, .lit 8)] [] [] [] [] = true := by heavy_decide
+theorem c1055 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1055 (.call errL 1058) 1058 [.rsp, .rdi, .rsi] [(.rsp, .ptr 0 0), (.rdi, .lit 64)] [] [] [] [] = true := by heavy_decide
+theorem c1060 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1060 (.call errL 1063) 1063 [.rsp, .rdi, .rsi] [(.rsp, .ptr 0 0), (.rdi, .lit 64)] [] [] [] [] = true := by heavy_decide
+theorem c30 : goS cpP [105] 30 (.at 105) 0 cpCh [(.rsp, .ptr 0 8)] [] [] (vecTab 1 0 (·)) (esTab 2 0) = true := by heavy_decide
+theorem c105 : goS (gotP "posix_memalign" 8 (frL [])) [30] 105 (.at 30) 113 [.rbx, .rcx] [(.rsp, .ptr 0 8), (.rbx, incS .rbx), (.rcx, decS .rcx)] [] [(moreB .rcx, false)] [] [] = true := by heavy_decide
 theorem c105' : goS (gotP "posix_memalign" 8 (frL [(0, 8), (248, 256)])) [30] 105 (.call "posix_memalign" 113) 113 [.rbx, .rcx, .rdx, .rsi, .rdi, .rsp]
-    [(.rsp, .ptr 0 0), (.rdx, .load 0 88 8), (.rsi, .lit 64), (.rdi, .ptr 0 248)] [] [(moreB .rcx, true)] [] [] = true := by decide +kernel
-theorem c113 : goS (gotP "free" 8 (frL [])) [126] 113 (.at 126) 0 [.r13] [(.rsp, .ptr 0 8), (.r13, .load 0 248 8)] [] [(failB, true)] [] [] = true := by decide +kernel
-theorem c113' : goS (gotP "free" 8 (frL [])) [126] 113 (.at 126) 0 [.r13] [(.rsp, .ptr 0 8), (.r13, .lit 0)] [] [(failB, false)] [] [] = true := by decide +kernel
+    [(.rsp, .ptr 0 0), (.rdx, .load 0 88 8), (.rsi, .lit 64), (.rdi, .ptr 0 248)] [] [(moreB .rcx, true)] [] [] = true := by heavy_decide
+theorem c113 : goS (gotP "free" 8 (frL [])) [126] 113 (.at 126) 0 [.r13] [(.rsp, .ptr 0 8), (.r13, .load 0 248 8)] [] [(failB, true)] [] [] = true := by heavy_decide
+theorem c113' : goS (gotP "free" 8 (frL [])) [126] 113 (.at 126) 0 [.r13] [(.rsp, .ptr 0 8), (.r13, .lit 0)] [] [(failB, false)] [] [] = true := by heavy_decide
 theorem c126 : goS (gotP "free" 8 (frL [])) [135, 1055] 126 (.at 135) 0 [.rbx, .rbp, .r12, .r14, .r15]
-    [(.rsp, .ptr 0 8), (.rbx, .load 0 152 8), (.rbp, .load 0 120 8), (.r12, .ptr 0 1448), (.r14, .lit 0), (.r15, .ptr 0 64)] [] [(isZ (.reg .r13), true)] [] [] = true := by decide +kernel
-theorem c126' : goS (gotP "free" 8 (frL [])) [135, 1055] 126 (.at 1055) 0 [.rbx] [(.rsp, .ptr 0 8)] [] [(isZ (.reg .r13), false)] [] [] = true := by decide +kernel
+    [(.rsp, .ptr 0 8), (.rbx, .load 0 152 8), (.rbp, .load 0 120 8), (.r12, .ptr 0 1448), (.r14, .lit 0), (.r15, .ptr 0 64)] [] [(isZ (.reg .r13), true)] [] [] = true := by heavy_decide
+theorem c126' : goS (gotP "free" 8 (frL [])) [135, 1055] 126 (.at 1055) 0 [.rbx] [(.rsp, .ptr 0 8)] [] [(isZ (.reg .r13), false)] [] [] = true := by heavy_decide
 theorem c135 : goS (gotP "free" 8 (frL [(0, 8), (48, 56), (64, 88)])) [] 135 (.call fnL 147) 147 [.rax, .rsi, .rdi, .rsp] (fnRg (.reg .r15))
-    [(48, rowS), (64, .reg .r12), (72, .ptr 0 48), (80, .label messageSmallAVtableLabel)] [] [] [] = true := by decide +kernel
-theorem c147 : goS (vsP .r13) [179] 147 (.at 179) 0 [] [(.rsp, .ptr 0 8)] [] [] (esTab 0 248) (vecTab 1 0 (·)) = true := by decide +kernel
-theorem c179 : goS (gotP "posix_memalign" 8 (frL [])) [135] 179 (.at 135) 188 [.rbp, .r14] [(.rsp, .ptr 0 8), (.r14, incS .r14), (.rbp, decS .rbp)] [] [(moreB .rbp, false)] [] [] = true := by decide +kernel
+    [(48, rowS), (64, .reg .r12), (72, .ptr 0 48), (80, .label messageSmallAVtableLabel)] [] [] [] = true := by heavy_decide
+theorem c147 : goS (vsP .r13) [179] 147 (.at 179) 0 [] [(.rsp, .ptr 0 8)] [] [] (esTab 0 248) (vecTab 1 0 (·)) = true := by heavy_decide
+theorem c179 : goS (gotP "posix_memalign" 8 (frL [])) [135] 179 (.at 135) 188 [.rbp, .r14] [(.rsp, .ptr 0 8), (.r14, incS .r14), (.rbp, decS .rbp)] [] [(moreB .rbp, false)] [] [] = true := by heavy_decide
 theorem c179' : goS (gotP "posix_memalign" 8 (frL [(0, 8), (248, 256)])) [135] 179 (.call "posix_memalign" 188) 188 [.rbp, .r14, .rdx, .rsi, .rdi, .rsp]
-    [(.rsp, .ptr 0 0), (.rdx, .load 0 88 8), (.rsi, .lit 64), (.rdi, .ptr 0 248)] [] [(moreB .rbp, true)] [] [] = true := by decide +kernel
-theorem c188 : goS (gotP "free" 8 (frL [])) [195] 188 (.at 195) 0 [.rbp] [(.rsp, .ptr 0 8), (.rbp, .load 0 248 8)] [] [(failB, true)] [] [] = true := by decide +kernel
-theorem c188' : goS (gotP "free" 8 (frL [])) [195] 188 (.at 195) 0 [.rbp] [(.rsp, .ptr 0 8), (.rbp, .lit 0)] [] [(failB, false)] [] [] = true := by decide +kernel
-theorem c195 : goS (gotP "free" 8 (frL [])) [201, 1060] 195 (.at 201) 0 [.r14, .r15] [(.rsp, .ptr 0 8), (.r14, .lit 0), (.r15, .load 0 120 8)] [] [(isZ (.reg .rbp), true)] [] [] = true := by decide +kernel
-theorem c195' : goS (gotP "free" 8 (frL [])) [201, 1060] 195 (.at 1060) 0 [] [(.rsp, .ptr 0 8)] [] [(isZ (.reg .rbp), false)] [] [] = true := by decide +kernel
+    [(.rsp, .ptr 0 0), (.rdx, .load 0 88 8), (.rsi, .lit 64), (.rdi, .ptr 0 248)] [] [(moreB .rbp, true)] [] [] = true := by heavy_decide
+theorem c188 : goS (gotP "free" 8 (frL [])) [195] 188 (.at 195) 0 [.rbp] [(.rsp, .ptr 0 8), (.rbp, .load 0 248 8)] [] [(failB, true)] [] [] = true := by heavy_decide
+theorem c188' : goS (gotP "free" 8 (frL [])) [195] 188 (.at 195) 0 [.rbp] [(.rsp, .ptr 0 8), (.rbp, .lit 0)] [] [(failB, false)] [] [] = true := by heavy_decide
+theorem c195 : goS (gotP "free" 8 (frL [])) [201, 1060] 195 (.at 201) 0 [.r14, .r15] [(.rsp, .ptr 0 8), (.r14, .lit 0), (.r15, .load 0 120 8)] [] [(isZ (.reg .rbp), true)] [] [] = true := by heavy_decide
+theorem c195' : goS (gotP "free" 8 (frL [])) [201, 1060] 195 (.at 1060) 0 [] [(.rsp, .ptr 0 8)] [] [(isZ (.reg .rbp), false)] [] [] = true := by heavy_decide
 theorem c201 : goS (gotP "free" 8 (frL [(0, 8), (48, 88)])) [] 201 (.call fnL 214) 214 [.rax, .rsi, .rdi, .rsp] (fnRg (.ptr 0 64))
-    [(48, rowS), (56, .reg .r12), (64, .reg .r12), (72, .ptr 0 48), (80, .label messageSmallBVtableLabel)] [] [] [] = true := by decide +kernel
-theorem c214 : goS (vsP .rbp) [246] 214 (.at 246) 0 [] [(.rsp, .ptr 0 8)] [] [] (esTab 0 248) (vecTab 1 0 (·)) = true := by decide +kernel
-theorem c246 : goS (gotP "free" 8 (frL [])) [201, 249] 246 (.at 201) 0 [.r15, .r14] [(.rsp, .ptr 0 8), (.r14, incS .r14), (.r15, decS .r15)] [] [(moreB .r15, false)] [] [] = true := by decide +kernel
-theorem c246' : goS (gotP "free" 8 (frL [])) [201, 249] 246 (.at 249) 0 [.r15, .r14] [(.rsp, .ptr 0 8)] [] [(moreB .r15, true)] [] [] = true := by decide +kernel
+    [(48, rowS), (56, .reg .r12), (64, .reg .r12), (72, .ptr 0 48), (80, .label messageSmallBVtableLabel)] [] [] [] = true := by heavy_decide
+theorem c214 : goS (vsP .rbp) [246] 214 (.at 246) 0 [] [(.rsp, .ptr 0 8)] [] [] (esTab 0 248) (vecTab 1 0 (·)) = true := by heavy_decide
+theorem c246 : goS (gotP "free" 8 (frL [])) [201, 249] 246 (.at 201) 0 [.r15, .r14] [(.rsp, .ptr 0 8), (.r14, incS .r14), (.r15, decS .r15)] [] [(moreB .r15, false)] [] [] = true := by heavy_decide
+theorem c246' : goS (gotP "free" 8 (frL [])) [201, 249] 246 (.at 249) 0 [.r15, .r14] [(.rsp, .ptr 0 8)] [] [(moreB .r15, true)] [] [] = true := by heavy_decide
 theorem c249 : goS (gotP "free" 8 (frL [(0, 8), (48, 88)])) [] 249 (.call fnL 267) 267 [.rax, .rsi, .rdi, .rsp, .r8, .r9, .r12, .r14, .r15]
     (fnRg (.ptr 0 64) ++ [(.r12, .load 0 120 8), (.r14, .load 0 120 8), (.r15, .load 0 8 8)])
-    [(48, .load 0 936 8), (56, .load 0 184 8), (64, .ptr 0 1448), (72, .ptr 0 48), (80, .label messageSmallCVtableLabel)] [] [] [] = true := by decide +kernel
+    [(48, .load 0 936 8), (56, .load 0 184 8), (64, .ptr 0 1448), (72, .ptr 0 48), (80, .label messageSmallCVtableLabel)] [] [] [] = true := by heavy_decide
 theorem c267 : goS (argP L267) [337, 578, 1065] 267 (.at 337) 0 [.rax, .rcx, .rdx, .rsi, .rdi] [(.rsp, .ptr 0 8), (.rdi, .lit 1), (.rsi, .lit 272), (.rdx, .un .neg .W64 grpS), (.rcx, oneS)] []
-    [(noGrpB, true)] (esTab 0 248) (eqTab 0 ++ zeroT) = true := by decide +kernel
+    [(noGrpB, true)] (esTab 0 248) (eqTab 0 ++ zeroT) = true := by heavy_decide
 theorem c267' : goS (argP L267) [337, 578, 1065] 267 (.at 578) 0 [.rax, .rcx, .rdx, .rsi, .rdi] [(.rsp, .ptr 0 8), (.rcx, oneS)] []
-    [(noGrpB, false), (isZ (.reg .r14), true)] (esTab 0 248) (eqTab 0 ++ zeroT) = true := by decide +kernel
-theorem c1017 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1017 (.call "free" 1021) 1021 [.rbx, .rdi, .rsp] [(.rsp, .ptr 0 0), (.rbx, .label "free"), (.rdi, .reg .rbp)] [] [] [] [] = true := by decide +kernel
-theorem c1021 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1021 (.callAt (.reg .rbx) 1023) 1023 [.rdi, .rsp] [(.rsp, .ptr 0 0), (.rdi, .reg .r13)] [] [] [] [] = true := by decide +kernel
+    [(noGrpB, false), (isZ (.reg .r14), true)] (esTab 0 248) (eqTab 0 ++ zeroT) = true := by heavy_decide
+theorem c1017 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1017 (.call "free" 1021) 1021 [.rbx, .rdi, .rsp] [(.rsp, .ptr 0 0), (.rbx, .label "free"), (.rdi, .reg .rbp)] [] [] [] [] = true := by heavy_decide
+theorem c1021 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1021 (.callAt (.reg .rbx) 1023) 1023 [.rdi, .rsp] [(.rsp, .ptr 0 0), (.rdi, .reg .r13)] [] [] [] [] = true := by heavy_decide
 theorem c1023 : goS (gotP "free" 8 (frL [(0, 8)])) [] 1023 (.call "free" 1027) 1027 [.rbx, .rdi, .rsp, .rbp, .r12, .r13, .r14, .r15] [(.rsp, .ptr 0 0), (.rdi, .reg .r15)] [] [(isZ (.reg .r12), true)] [] [] = true := by
-  decide +kernel
-theorem c1027 : goS (gotP "free" 8 (frL [])) [] 1027 (.ret (.load 0 1440 8)) 0 [.rsp, .rbx, .rbp, .r12, .r13, .r14, .r15] outRg [] [] [] [] = true := by decide +kernel
+  heavy_decide
+theorem c1027 : goS (gotP "free" 8 (frL [])) [] 1027 (.ret (.load 0 1440 8)) 0 [.rsp, .rbx, .rbp, .r12, .r13, .r14, .r15] outRg [] [] [] [] = true := by heavy_decide
 
 end
 

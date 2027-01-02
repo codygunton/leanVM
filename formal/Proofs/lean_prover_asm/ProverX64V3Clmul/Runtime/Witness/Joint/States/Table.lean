@@ -104,9 +104,9 @@ abbrev roT [Kraken.Labels] : List (BitVec 64 × Nat) :=
   tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions tableRodata ++ vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
 
-theorem blocks_eq : blocksAt bump0 sizesT = blocksT := by decide +kernel
+theorem blocks_eq : blocksAt bump0 sizesT = blocksT := by heavy_decide
 
-theorem ents_ok : (∀ e ∈ esT, e.2.2.length = e.2.1) ∧ Commit.LayOk (esT.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
+theorem ents_ok : (∀ e ∈ esT, e.2.2.length = e.2.1) ∧ Commit.LayOk (esT.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
 
 theorem ents_place : ∀ e ∈ esT, (0x20000000 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x28000000) ∨ ∃ b ∈ blocksT, Within (e.1, e.2.1) b := by
   unfold Within
@@ -127,7 +127,7 @@ theorem stack_tab {S : Nat} {d : DataMem} (hS : S ≤ 0x100008) : StackAt (mTab 
 theorem tab_addr : ∀ i < 6, (HdrOk 2 (coT i) 2 ∧ HdrOk 1 (prT i) 1) ∧ (off (atT i) 0x200 ≠ 0 ∧ (off (atT i) 0x200).toNat % 8 = 0) ∧
     (off (atT i) 0x300 ≠ 0 ∧ (off (atT i) 0x300).toNat % 8 = 0) ∧ (off (atT i) 0x400 ≠ 0 ∧ (off (atT i) 0x400).toNat % 8 = 0) ∧ (off (atT i) 0x400).toNat + 128 ≤ 2 ^ 64 ∧
     (coT i).toNat + 48 ≤ 2 ^ 64 ∧ (off (atT i) 0x300).toNat + 128 ≤ 2 ^ 64 ∧ (off (atT i) 0x200).toNat + 32 ≤ 2 ^ 64 ∧ (prT i).toNat + 40 ≤ 2 ^ 64 := by
-  decide +kernel
+  heavy_decide
 
 theorem tableTables_mem : ∀ t ∈ tableRodata, t ∈ proveImageAll.tables := fun t ht => by
   refine List.mem_append_right _ ?_
@@ -135,7 +135,7 @@ theorem tableTables_mem : ∀ t ∈ tableRodata, t ∈ proveImageAll.tables := f
   simp only [List.mem_append]
   simp only [ht, true_or, or_true]
 
-theorem tableSlots : ∀ v ∈ tableVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+theorem tableSlots : ∀ v ∈ tableVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 
 theorem tab_shape : ∀ t ∈ argsT.ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
     ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length := fun t ht => by

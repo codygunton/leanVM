@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.G3
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: `g2`'s walk and its edges' checks
@@ -44,7 +45,7 @@ theorem g2_probe : edgeOk2 σG3P g2 p3 15 wG2.S4 dirtyB = true ∧
 
 theorem g2_regs : wG2.S2.reg .rdi = some (.ptr 8 7168) ∧ wG2.S2.reg .rdx = some (.lit 1536) ∧
     wG2.S2.reg .rsp = some (.ptr 8 (-8)) ∧ wG2.S2.reg .rsi = some (grpS y1) := by
-  decide +kernel
+  heavy_decide
 
 end
 

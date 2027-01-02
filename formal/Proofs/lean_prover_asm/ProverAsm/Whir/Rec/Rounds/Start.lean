@@ -30,7 +30,7 @@ theorem oneR : OneRegion atR recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h
 theorem oneM : OneRegion atM recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, rfl, fun _ h ↦ absurd h List.not_mem_nil⟩
 
 theorem callee_round : "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir13round_msg_lsb" ∈ recCallees := callee_of_site 2278 (by decide +kernel) (by decide +kernel)
-theorem site_alloc : (2260, some rustAllocLabel) ∈ callsIn recCode 0 recCode.length := by decide +kernel
+theorem site_alloc : (2260, some rustAllocLabel) ∈ callsIn recCode 0 recCode.length := by heavy_decide
 
 theorem and_same (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by simp [BinOp.apply, ext_W64, low_W64]
 

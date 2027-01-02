@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.ReadyHead
 import ProverX64V3Clmul.KeccakGkr.ProveLayer.PhaseModel
+import ProverAsm.Heavy
 
 /-!
 # The premises of `skip_sums`' dispatch on the joint host (C9.13, C9.14)
@@ -394,17 +395,17 @@ theorem nat_job {A n : Nat} (h1 : 0x22000000 ≤ A) (h2 : A + n ≤ 0x24000000) 
   exact .inr (by omega)
 
 omit [End] in
-theorem lcpi_mem : ∀ n ∈ lcpiNs, (lcpi n, lcpiBytes n) ∈ proveImageAll.tables := by decide +kernel
+theorem lcpi_mem : ∀ n ∈ lcpiNs, (lcpi n, lcpiBytes n) ∈ proveImageAll.tables := by heavy_decide
 
 omit [End] in
 theorem jump_mem : ∀ t < 2, (skipJt t, (skipJtTargets t).map fun j ↦ ".LSkipClmulSkipBlockClosure1_" ++ toString j) ∈ proveImageAll.jumps := by
-  decide +kernel
+  heavy_decide
 
 omit [End] in
-theorem idx_mem : workerIdTlsIndexLabel ∈ proveImageAll.tls := by decide +kernel
+theorem idx_mem : workerIdTlsIndexLabel ∈ proveImageAll.tls := by heavy_decide
 
 omit [End] in
-theorem lcpi_len : ∀ n ∈ lcpiNs, (lcpiBytes n).length ≤ 32 := by decide +kernel
+theorem lcpi_len : ∀ n ∈ lcpiNs, (lcpiBytes n).length ≤ 32 := by heavy_decide
 
 omit [End] in
 theorem consts_job {q : BitVec 64} (h : SkipConstFp q) : JobB q := by
@@ -468,7 +469,7 @@ end
 
 /-! ## The state before the dispatch -/
 
-theorem vtK_slot : (skipK.vt, vtableCall, skipK.tramp) ∈ proveImageAll.slots := by decide +kernel
+theorem vtK_slot : (skipK.vt, vtableCall, skipK.tramp) ∈ proveImageAll.slots := by heavy_decide
 
 theorem vtK_quiet : TwoState.Quiet skipK.vt := by
   unfold TwoState.Quiet

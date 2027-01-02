@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Shim.StartK.RandomStateFalse
 import ProverAsm.Contract.Prove.KeysPreChanged
 import ProverAsm.Runtime.LibcWitness.Steps
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.CallLabels
+public meta import ProverAsm.Witness.EntryProve
 
 /-!
 # `RandomStateSpec` is false on a closed host (x86-64)
@@ -128,17 +130,17 @@ private theorem win_off0 {l l' : Label} (hl : l ∈ callLabels) (hl' : l' ∈ ca
   win_off hl hl' hne (o := 0) (n := n) (by omega) hk (by rw [show addrOf l + BitVec.ofNat 64 0 = addrOf l from BitVec.add_zero _]; exact h)
 
 private theorem labels_in : ∀ l ∈ [ProverAsm.Statement.Build.X64.gPowTablesLabel, keysTlsIndexLabel, hrkDeviceVtable, hrkOsTable, ".LJTI1119_0", ".LJTI1119_1", hrkAvail, hrkInsecure],
-    l ∈ callLabels ∧ l ≠ maskL ∧ l ≠ hrkDevice := by decide +kernel
+    l ∈ callLabels ∧ l ≠ maskL ∧ l ≠ hrkDevice := by heavy_decide
 
-private theorem two_in : maskL ∈ callLabels ∧ hrkDevice ∈ callLabels ∧ maskL ≠ hrkDevice := by decide +kernel
+private theorem two_in : maskL ∈ callLabels ∧ hrkDevice ∈ callLabels ∧ maskL ≠ hrkDevice := by heavy_decide
 
-private theorem got_in : ∀ l ∈ hrkLibcSyms ++ ["getrandom", "open64"], l ∈ slotLabels := by decide +kernel
+private theorem got_in : ∀ l ∈ hrkLibcSyms ++ ["getrandom", "open64"], l ∈ slotLabels := by heavy_decide
 
-private theorem objs_in : (hrkDevice, 8) ∈ proveImageAll.statics ∧ (maskL, 16) ∈ setupImage.reads ∧ (keysDtpoffLabel, 24) ∈ proveImageAll.locals := by decide +kernel
+private theorem objs_in : (hrkDevice, 8) ∈ proveImageAll.statics ∧ (maskL, 16) ∈ setupImage.reads ∧ (keysDtpoffLabel, 24) ∈ proveImageAll.locals := by heavy_decide
 
-private theorem keys_ne : ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (keysDtpoffLabel, 24) := by decide +kernel
+private theorem keys_ne : ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (keysDtpoffLabel, 24) := by heavy_decide
 
-private theorem compiled_in : ProverX64V3Clmul.Shim.ProgramNew.compiledDropJt ∈ proveImageAll.jumps := by decide +kernel
+private theorem compiled_in : ProverX64V3Clmul.Shim.ProgramNew.compiledDropJt ∈ proveImageAll.jumps := by heavy_decide
 
 /-- The call of `Witness/FirstEntry.lean` on this host. -/
 abbrev b3 (k B : Nat) : ProverX64V3Clmul.Shim.Ctx := bF k B slotOf (startOf cellsAt)

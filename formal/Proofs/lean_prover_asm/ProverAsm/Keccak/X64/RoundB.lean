@@ -4,6 +4,7 @@ public import ProverAsm.Keccak.X64.Rebase
 public meta import ProverAsm.Keccak.X64.Rebase
 public import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
 public meta import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
+import ProverAsm.Heavy
 
 /-!
 # The second round of an iteration of the 4-way Keccak-f loop, through the symbolic executor
@@ -102,13 +103,13 @@ public theorem chainB : ∀ k < 11,
     (outB k).regions[1]? = some 192 ∧
     (∀ i < 22, loadSym (outB k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
     writesWithin (outB k) loopLim = true ∧ keepRegs.all (fun r => (outB k).reg r == some (.reg r)) :=
-  by decide +kernel
+  by heavy_decide
 
 theorem nfB_beq : ∀ k < 11, ∀ j < 4,
     (∀ i (h : i < 25), NF.beq (toNF (outSym (outB k) j inLoc[i])) (modelB k j).1[i]) ∧
     ∀ x (h : x < 5), NF.beq (toNF (vlaneAt (((outB k).vreg parReg[x]).getD []) j))
       (parities (nfOps .zero) (modelB k j).1)[x] :=
-  by decide +kernel
+  by heavy_decide
 
 /-- **Each output lane's normal form is the model's round.** -/
 public theorem nfB (k : Nat) (hk : k < 11) (j : Nat) (hj : j < 4) (i : Nat) (h : i < 25) :

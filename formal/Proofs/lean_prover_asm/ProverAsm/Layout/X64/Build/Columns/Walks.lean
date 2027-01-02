@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.X64.Build.Columns.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+import ProverAsm.Heavy
 
 /-!
 # `Witness::columns` inlined into `cpu::prove_execution`: the walks
@@ -44,15 +45,15 @@ def copyOk (S : SState) (lo n : Nat) : Bool :=
       (findWrite 2 (lo + i) S.mem).map (fun q => (whole q.1, q.2)) ==
         some (.load 1 (24 * (i / 16) + 8 + 8 * (i % 16 / 8)) 8, i % 8)
 
-theorem wO_copy : copyOk wO.S0 1856 36 = true := by decide +kernel
+theorem wO_copy : copyOk wO.S0 1856 36 = true := by heavy_decide
 
 theorem wO2_copy : (copyOk wO2.S0 1856 36 && copyOk wO2.S1 1856 36 && copyOk wO2.S2 1856 36) = true := by
-  decide +kernel
+  heavy_decide
 
-theorem wI_copy : copyOk wI.S0 2432 27 = true := by decide +kernel
+theorem wI_copy : copyOk wI.S0 2432 27 = true := by heavy_decide
 
 theorem wI2_copy : (copyOk wI2.S0 2432 27 && copyOk wI2.S1 2432 27 && copyOk wI2.S2 2432 27) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `n` cut to 61 bits, as the code computes it. -/
 def bzS (n : Nat) : Sym := .bin .bzhi .W64 (.lit n) (.bin .merge .W8 (.reg .r11) (.lit 61))
@@ -67,9 +68,9 @@ def midOk (S : SState) (lo n r : Nat) : Bool :=
     (.rax, .ptr 1 0), (.rcx, .lit (3 * n)), (.rsi, .ptr 1 0), (.r8, .lit N), (.r9, minS (bzS N) r), (.r10, .lit r),
     (.rdx, bzS N), (.rdi, .ptr 2 lo)].all (fun q => S.reg q.1 == some q.2) && S.mem.isEmpty
 
-theorem wO_mid : midOk wO.S1 1856 36 94 = true := by decide +kernel
+theorem wO_mid : midOk wO.S1 1856 36 94 = true := by heavy_decide
 
-theorem wI_mid : midOk wI.S1 2432 27 58 = true := by decide +kernel
+theorem wI_mid : midOk wI.S1 2432 27 58 = true := by heavy_decide
 
 /-! ## The loop over the placements -/
 
@@ -93,7 +94,7 @@ def lenS : Sym := .bin .shl .W64 (.lit 1) (.un (.zext .W8) .W32 (.un (.bytes 0 1
 
 theorem wR_turn : (turnOk wR.S2 (slotS 18446744073709551593) (.var 1) && turnOk wR.S3 (.lit 8) (.lit 0) &&
     turnOk wR.S5 placeS lenS && turnOk wR.S9 (slotS 18446744073709551525) (.var 1)) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The registers and the write of the start's end. -/
 def startOk (S : SState) : Bool :=
@@ -102,7 +103,7 @@ def startOk (S : SState) : Bool :=
     (.rbx, .bin .shl .W64 (.lit 1) (.bin .and .W32 (.var 12) (.lit 63))), (.rbp, .lit 0)].all (fun q =>
       S.reg q.1 == some q.2) && S.mem == [⟨0, 120, 8, .ptr 2 0⟩]
 
-theorem wS_start : startOk wS.S1 = true := by decide +kernel
+theorem wS_start : startOk wS.S1 = true := by heavy_decide
 
 end
 

@@ -44,7 +44,7 @@ public section
 
 /-- **The data of `tables()`.** -/
 theorem rows_ok : ∀ t ∈ tablesRs, ∀ fss ∈ [t.flushes.push, t.flushes.pull], fss.length ≤ 64 ∧ ∀ r ∈ fss, RowOk r := by
-  decide +kernel
+  heavy_decide
 
 theorem Buf.place {T : List Blk} {b : Buf} (hT : Blks T) (hb : ∀ x ∈ b.block 24, x ∈ T) {i : Nat} (hi : i < b.cap) :
     InT T (off b.ptr (24 * i)) 24 := by

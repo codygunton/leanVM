@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Linear.Store
 public import ProverAsm.Witness.X64.Lanes.Call
+import ProverAsm.Heavy
 
 /-!
 # `positions::linear` meets its contract
@@ -189,8 +190,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Witness.X64.Linear.linear_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms linear_spec
+#guard_axioms linear_spec
 
 end ProverAsm.Witness.X64.Linear

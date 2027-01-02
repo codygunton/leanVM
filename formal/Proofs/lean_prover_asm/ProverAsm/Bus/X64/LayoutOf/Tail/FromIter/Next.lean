@@ -6,6 +6,10 @@ import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafCoordFromIter
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Climb
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Down
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Kit
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Words
 
 /-!
 # The next entry, after the first coordinate
@@ -46,22 +50,22 @@ sym_walk w359 := run code (jumpTable code) cuts (pk c359 (.var 50) 0 544).i (pk 
 sym_walk w369 := run code (jumpTable code) cuts (pk c369 (.var 52) 0 544).i (pk c369 (.var 52) 0 544).S
 sym_walk w381 := run code (jumpTable code) cuts (pk c381 (.var 54) 0 8).i (pk c381 (.var 54) 0 8).S
 
-theorem k3_0 : ldCk (u3 0) (u3 1) 0 = true := by decide +kernel
-theorem k3 : ∀ j < 7, 1 ≤ j → ldCk (u3 j) (u3 (j + 1)) 544 = true := by decide +kernel
-theorem k3_7 : endCk8 (u3 7) (u3 0) c338 [(50, ldN), (48, less8)] [(50, ldS), (51, .lit 0)] = true := by decide +kernel
+theorem k3_0 : ldCk (u3 0) (u3 1) 0 = true := by heavy_decide
+theorem k3 : ∀ j < 7, 1 ≤ j → ldCk (u3 j) (u3 (j + 1)) 544 = true := by heavy_decide
+theorem k3_7 : endCk8 (u3 7) (u3 0) c338 [(50, ldN), (48, less8)] [(50, ldS), (51, .lit 0)] = true := by heavy_decide
 
 theorem k349 : (pkCk 272 c349 (.var 50) 0 544 && rdOk 272 c349 c117 (.var 50) 0 544 σm w349.S0 &&
     rdOk 272 c349 c502 (.var 50) 0 544 [] w349.S1 &&
     rdOk 272 c349 c338 (.var 50) 0 544 [(52, .var 50), (53, .var 51), (51, inc 51)] w349.S3 &&
-    rdOk 272 c349 c359 (.var 50) 0 544 [(49, .lit 0), (69, one8)] w349.S4) = true := by decide +kernel
+    rdOk 272 c349 c359 (.var 50) 0 544 [(49, .lit 0), (69, one8)] w349.S4) = true := by heavy_decide
 theorem k359 : (pkCk 272 c359 (.var 50) 0 544 && rdOk 272 c359 c369 (.var 50) 0 544
-    [(52, ldS), (53, zx 536), (49, inc 49), (70, .var 49), (71, t32), (69, i32)] w359.S1) = true := by decide +kernel
+    [(52, ldS), (53, zx 536), (49, inc 49), (70, .var 49), (71, t32), (69, i32)] w359.S1) = true := by heavy_decide
 theorem k369 : (pkCk 272 c369 (.var 52) 0 544 && rdOk 272 c369 c359 (.var 52) 0 544 [(50, .var 52)] w369.S0 &&
     rdOk 272 c369 (u3 0) (.var 52) 0 544 [(50, slotS), (48, .var 49)] w369.S2 &&
-    rdOk 272 c369 c381 (.var 52) 0 544 [(54, slotS), (46, .lit 0), (47, b7)] w369.S4) = true := by decide +kernel
+    rdOk 272 c369 c381 (.var 52) 0 544 [(54, slotS), (46, .lit 0), (47, b7)] w369.S4) = true := by heavy_decide
 theorem k381 : (pkCk 272 c381 (.var 54) 0 8 && rdOk 272 c381 c381 (.var 54) 0 8 [(54, ldN), (46, inc 46)] w381.S0 &&
     rdOk 272 c381 c338 (.var 54) 0 8 [(50, ldS), (51, .lit 0)] w381.S1 &&
-    rdOk 272 c381 (u3 0) (.var 54) 0 8 [(50, ldN), (48, restS 49)] w381.S2) = true := by decide +kernel
+    rdOk 272 c381 (u3 0) (.var 54) 0 8 [(50, ldN), (48, restS 49)] w381.S2) = true := by heavy_decide
 
 end
 

@@ -4,6 +4,8 @@ public import ProverAsm.Keccak.X64.HashMany.Blocks
 public meta import ProverAsm.Keccak.X64.HashMany.Blocks
 public import ProverAsm.Keccak.X64.HashMany.Lin
 public import ProverAsm.Keccak.X64.HashMany.Lanes
+public meta import ProverAsm.Keccak.X64.HashMany.Lanes
+import ProverAsm.Heavy
 
 /-!
 # From a whole block's head to the 4-way Keccak-f
@@ -67,16 +69,16 @@ sym_walk wBlock := run code (jumpTable code) [490] blockC.i blockC.S
 theorem block_full_ok : edgeOk2 [] blockC fullC 14 wBlock.S136 [(9, 0, 3136)] = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
 
-theorem block_writes : writesWithin wBlock.S136 [(9, 0, 3136)] = true := by decide +kernel
+theorem block_writes : writesWithin wBlock.S136 [(9, 0, 3136)] = true := by heavy_decide
 
-theorem block_lanes : lanesChk wBlock.S136 expS Full.inLoc = true := by decide +kernel
+theorem block_lanes : lanesChk wBlock.S136 expS Full.inLoc = true := by heavy_decide
 
-theorem block_par : parChk wBlock.S136 expS Full.parReg = true := by decide +kernel
+theorem block_par : parChk wBlock.S136 expS Full.parReg = true := by heavy_decide
 
 theorem block_dirty : ∀ j < 4, ∀ q ∈ blockC.dirty, q.1 ≠ 10 + j ∧ q.1 ∉ blockC.ro ∧
-    q.2.2 ≤ sizeAt blockC.toCut q.1 := by decide +kernel
+    q.2.2 ≤ sizeAt blockC.toCut q.1 := by heavy_decide
 
-theorem block_born : ∀ j < 4, 10 + j ∉ blockC.born := by decide +kernel
+theorem block_born : ∀ j < 4, 10 + j ∉ blockC.born := by heavy_decide
 
 /-! ## An input's word -/
 
