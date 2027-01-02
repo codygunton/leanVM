@@ -124,6 +124,9 @@ def OCall.tabs (c : OCall) : List Region := [vecBlock c.mv.cb, vecBlock c.mv.bb]
 
 /-! ## The cuts -/
 
+/-- **The blocks `bl` hold what they held at the call**: the code reads and frees them, and writes none of their bytes. -/
+def HeldAs (c : OCall) (bl : List Region) (m : MachineData) : Prop := ∀ b ∈ bl, ∀ q, InRange b.1 b.2 q → m.dmem.get? q = c.m0.dmem.get? q
+
 /-- **`γ` is drawn and the inputs' step sums are made** (directive 737). R13, RBP and RBX have the addresses of `eq`, of the `AtInstance` and of the claim, R14 the variables of the steps. The groups of slots and
 their folds are freed. -/
 structure SumsCut [Kraken.Labels] (c : OCall) (lines : Nat → BitVec 64 × Nat) (inP suP : BitVec 64) (gamma : E) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop where
@@ -138,6 +141,7 @@ structure SumsCut [Kraken.Labels] (c : OCall) (lines : Nat → BitVec 64 × Nat)
   sums : FW c m 712 c.n ∧ FW c m 720 suP.toNat ∧ FW c m 728 c.n
   inputs : EsAt m.dmem inP c.inputsT.toList
   sumsAt : EsAt m.dmem suP c.inSums.toList
+  held : HeldAs c c.mv.taken m
   drive : drive Script.sampleE c.sp c.pf = some (gamma, sp, pf)
 
 /-- The heap blocks of a round over the step: the inputs' weights, their sums, the packs' table, the point, the rows. -/
@@ -179,6 +183,7 @@ structure RoundCut [Kraken.Labels] (c : OCall) (r : Nat) (lines : Nat → BitVec
   inputs : EsAt m.dmem P.inP c.inputsT.toList
   pointAt : EsAt m.dmem P.ptP x.rs
   rowsAt : EsAt m.dmem P.rwP (x.rows (2 ^ (c.nv - r)))
+  held : HeldAs c c.tabs m
   drive : drive (c.input.openSteps r) c.sp c.pf = some (x, sp, pf)
 
 /-- **The rounds over the step are done** (directive 1883). Of the one row that is left the frame has the two weights. -/
@@ -192,6 +197,7 @@ structure StepsCut [Kraken.Labels] (c : OCall) (lines : Nat → BitVec 64 × Nat
   onInputs : SplitW c m 64 168 ((x.rows 1).getD 0 0)
   onInstance : SplitW c m 240 568 ((x.rows 1).getD 1 0)
   inputs : EsAt m.dmem inP c.inputsT.toList
+  held : HeldAs c c.tabs m
   drive : drive (c.input.openSteps c.nv) c.sp c.pf = some (x, sp, pf)
 
 /-- **The slices are reduced** (directive 2497): the `64` slices of each of the `64` slots at the steps' point, in the buffer at `slP`. R13 has their number, R15 the length of a table of weights, RBX the

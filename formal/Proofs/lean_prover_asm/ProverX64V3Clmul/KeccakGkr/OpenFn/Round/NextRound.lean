@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # A round over the step (x86-64)
 
-- `es_of`, `RowsDone.next`: the new rows in memory are the next state's;
+- `RowsDone.next`: the new rows in memory are the next state's;
 - `NextEnd.reduce`: the sums are reduced to the next message's values, and the code goes to the next round or, with one row left, to the end of the rounds (directives `1664` to `1224` or `1840`);
 - `DrawnCut.next`: a round from its challenge on (directive `1273`);
 - `RoundCut.rounds`: all rounds over the step, to the state `StepsCut`.
@@ -67,30 +67,6 @@ theorem rdRun : ∃ lv, run code jumpTargets [1224, 1840, 3119] 1664 (withB [frA
 
 theorem sp_mem : (spLbl, spillBytes) ∈ proveImageAll.tables ∧ (spLbl, 16) ∈ proveImageAll.aligns := by decide +kernel
 
-/-- **Elements in memory**, from the claims' contract's form. -/
-theorem es_of {d : DataMem} {a : BitVec 64} {xs : List E} {f : ℕ → F192} (hn : NoWrap a (24 * xs.length)) (h : F192sAt d a xs.length f) (hf : ∀ j < xs.length, f j = lE (xs.getD j 0)) : EsAt d a xs := by
-  refine ⟨hn, fun i hi ↦ ?_⟩
-  have hl : (xs.flatMap E.toBytes).length = 24 * xs.length := ProverAsm.Bus.X64.LayoutTables.esBytes_length xs
-  have hk : i / 24 < xs.length := by omega
-  have ht : i % 24 < 24 := Nat.mod_lt _ (by decide)
-  have e : i = 24 * (i / 24) + i % 24 := by omega
-  have h1 := h (i / 24) hk (i % 24) ht
-  rw [← e] at h1
-  rw [h1]
-  have h2 : (xs.flatMap E.toBytes)[i] = (xs[i / 24]'hk).toBytes[i % 24]'(by rw [ProverAsm.Bus.X64.ProductsInto.E.toBytes_length]; exact ht) := by
-    have := ProverAsm.Bus.X64.BalanceCallees.FoldHalves.flatMap_toBytes_getElem xs hk ht
-    simp only [← e] at this
-    exact this
-  rw [h2, hf _ hk, show xs.getD (i / 24) 0 = xs[i / 24]'hk by simp [List.getD, List.getElem?_eq_getElem hk]]
-  generalize xs[i / 24]'hk = y
-  refine congrArg some ?_
-  have h3 : ∀ q < 3, ∀ o < 8, y.toBytes[8 * q + o]? = some (f192Byte (lE y) (8 * q + o)) := fun q hq o ho ↦ by
-    rw [f192Byte_limb _ hq ho, ProverAsm.Bus.X64.ProductsInto.E.toBytes_getElem? y hq ho]
-    interval_cases q <;> rfl
-  have h4 := h3 (i % 24 / 8) (by omega) (i % 24 % 8) (by omega)
-  rw [show 8 * (i % 24 / 8) + i % 24 % 8 = i % 24 by omega, List.getElem?_eq_getElem (by rw [ProverAsm.Bus.X64.ProductsInto.E.toBytes_length]; exact ht)] at h4
-  exact (Option.some.inj h4).symm
-
 section
 variable [Host] {k k1 S r : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {s st : MachineState} {A : MachineState → Prop} {P : StepPtrs} {x : StepState} {ch : E} {rwN sl : BitVec 64} {pe ef : Nat} {vt2 : Label}
 
@@ -104,26 +80,8 @@ theorem next_elem {m : Nat} (hs : Shaped (2 ^ (m + 1)) x.st) {t : Nat} (ht : t <
 omit [Host] in
 /-- **The new rows in memory are the next state's.** -/
 theorem RowsDone.next {m T : Nat} {d : DataMem} (hs : Shaped (2 ^ (m + 1)) x.st) (D : RowsDone (nextE c rwN sl) (nextSrc c P x ch (2 ^ (m + 1)) (2 ^ m)) T (2 ^ m) d) (hn : NoWrap rwN (96 * 2 ^ m)) :
-    EsAt d rwN ((nextStep x ch).rows (2 ^ m)) := by
-  have hl : ((nextStep x ch).rows (2 ^ m)).length = 4 * 2 ^ m := by simp [StepState.rows, List.length_flatMap, Nat.mul_comm]
-  unfold NoWrap at hn
-  refine es_of (f := fun j ↦ (nextSrc c P x ch (2 ^ (m + 1)) (2 ^ m)).row (j / 4) ⟨j % 4, Nat.mod_lt _ (by decide)⟩) (by rw [hl]; unfold NoWrap; omega) (fun j hj i hi ↦ ?_) fun j hj ↦ ?_
-  · rw [hl] at hj
-    have hlt : 24 * j + i < 96 * 2 ^ m := by omega
-    have e : (rwN + BitVec.ofNat 64 (24 * j + i) - rwN).toNat = 24 * j + i := by rw [BitVec.add_comm, BitVec.add_sub_cancel, nat64 (by omega)]
-    have h := D.rows (rwN + BitVec.ofNat 64 (24 * j + i)) (show (_ - rwN).toNat < _ by rw [e]; exact hlt)
-    refine h.trans (congrArg some ?_)
-    unfold rowsVal
-    rw [show (nextE c rwN sl).rowsP = rwN from rfl, e]
-    unfold rowByte
-    have e1 : (24 * j + i) / 96 = j / 4 := by omega
-    have e2 : (24 * j + i) % 96 / 24 % 4 = j % 4 := by omega
-    have e3 : (24 * j + i) % 96 % 24 = i := by omega
-    simp only [e1, e2, e3]
-  · rw [hl] at hj
-    have := next_elem (c := c) (P := P) (ch := ch) hs (t := j / 4) (by omega) ⟨j % 4, Nat.mod_lt _ (by decide)⟩
-    refine this.trans ?_
-    simp only [Nat.div_add_mod]
+    EsAt d rwN ((nextStep x ch).rows (2 ^ m)) :=
+  D.es (by simp [StepState.rows, List.length_flatMap, Nat.mul_comm]) hn fun _ ht j ↦ next_elem hs ht j
 
 /-- **The sums are reduced**, and the next round begins; or the last round is done. -/
 theorem NextEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (hT : 128 * c.X.T < 2 ^ 63) (H : NextEnd c r lines P x ch sp pf pv σ rwN sl pe ef st.data) (hpc : st.pc = Host.addrOf (k + 1539)) (h0 : Reaches s st) :
@@ -180,12 +138,12 @@ theorem NextEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (h
   have rowsN : EsAt s1.data.dmem rwN ((nextStep x ch).rows (2 ^ m)) := Y1.blk mR (by show 24 * ((nextStep x ch).rows (2 ^ m)).length ≤ 96 * 2 ^ m; simp [StepState.rows, List.length_flatMap]; omega) (D.next hs hnw)
   -- What both ends have.
   have fin : ∀ {i : Nat} {b : Bool} {l : List (Reg64 × Sym)} {s2 : MachineState}, Went k c lines ((P.next rwN).blocks c (2 ^ m)) sp pf pv σ1 env (toR i b l) s1 s2 → RoundWords c (P.next rwN) (nextStep x ch).gamma (r + 1) s2.data ∧ FW c s2.data 16 rwN.toNat ∧
-      EsAt s2.data.dmem P.inP c.inputsT.toList ∧ EsAt s2.data.dmem P.ptP (x.rs ++ [ch]) ∧ EsAt s2.data.dmem rwN ((nextStep x ch).rows (2 ^ m)) := fun {i b l s2} W ↦ by
+      EsAt s2.data.dmem P.inP c.inputsT.toList ∧ EsAt s2.data.dmem P.ptP (x.rs ++ [ch]) ∧ EsAt s2.data.dmem rwN ((nextStep x ch).rows (2 ^ m)) ∧ HeldAs c c.tabs s2.data := fun {i b l s2} W ↦ by
     have Y2 : Stay c ((P.next rwN).blocks c (2 ^ m)) [(0, 16)] s1.data.dmem s2.data.dmem := stay_of he R1 W.lst (fun _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩
     have Y := Y1.trans (Y2.mono (fun _ h ↦ h) (by decide))
     have W2 := H.words.keep Y (by decide)
     refine ⟨⟨W2.wordsA, W2.wordsB, W2.wordsC, W2.wordsD, W2.lim, W2.pos, W2.point, W2.sumsV, W2.packV, W2.inSumsV⟩, Y.fw (by decide) H.rows.2.1, Y.blk (b := (P.inP, 98304)) (by simp [StepPtrs.blocks, StepPtrs.next]) (by rw [hz]) H.inputs,
-      Y.blk (b := (P.ptP, 24 * c.nv)) (by simp [StepPtrs.blocks, StepPtrs.next]) (by rw [hrl]; show 24 * (r + 1) ≤ 24 * c.nv; omega) H.pointAt, Y2.blk mR (by show 24 * ((nextStep x ch).rows (2 ^ m)).length ≤ 96 * 2 ^ m; simp [StepState.rows, List.length_flatMap]; omega) rowsN⟩
+      Y.blk (b := (P.ptP, 24 * c.nv)) (by simp [StepPtrs.blocks, StepPtrs.next]) (by rw [hrl]; show 24 * (r + 1) ≤ 24 * c.nv; omega) H.pointAt, Y2.blk mR (by show 24 * ((nextStep x ch).rows (2 ^ m)).length ≤ 96 * 2 ^ m; simp [StepState.rows, List.length_flatMap]; omega) rowsN, Y.held tabs_blocks H.held⟩
   refine A1.goW hp he [(addrOf spLbl, 16)] (fun _ ↦ 0) (ro := [1]) (dead := [(orC, false)]) rdRun ⟨rfl, trivial⟩ rfl ⟨R1.table_reg he sp_mem.1 (by decide), trivial⟩ (ap_one _ _) trivial ⟨by show WordAt _ (env.base 1 + BitVec.ofNat 64 0) 8 _; rw [hb1]; exact tw.1, by show WordAt _ (env.base 1 + BitVec.ofNat 64 8) 8 _; rw [hb1]; exact tw.2, trivial⟩
     ⟨by show addrOf spLbl = env.base 1 + BitVec.ofInt 64 0; rw [hb1]; exact (BitVec.add_zero _).symm, trivial⟩ trivial ⟨frAl_ok he, align_eval (b := addrOf spLbl) (sz := 16) (k := 4) rfl rfl (by decide) (by rw [show addrOf spLbl + BitVec.ofNat 64 0 = addrOf spLbl from BitVec.add_zero _]; exact he.link.align _ sp_mem.2), trivial⟩
     ⟨?_, trivial⟩ ⟨ours0 rfl, ours0 rfl, trivial⟩ ⟨fun s2 A2 W ↦ .done _ ⟨r1.trans W.reach, σ1, .inl ⟨A2.pc, ?_⟩⟩, fun s2 A2 W ↦ .done _ ⟨r1.trans W.reach, σ1, .inr ⟨A2.pc, ?_⟩⟩, trivial⟩
@@ -194,7 +152,7 @@ theorem NextEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (h
     decide
   · -- The next round.
     have h1 : 1 ≤ m := of_decide_eq_true (cE.symm.trans (W.conds (mrC, true) (by simp [toR])))
-    obtain ⟨w1, w2, w3, w4, w5⟩ := fin W
+    obtain ⟨w1, w2, w3, w4, w5, w6⟩ := fin W
     have hsum : sumsE (accN st.data.dmem (nextE c rwN sl) c.X.T) = (zeroOf (nextStep x ch).st, infOf (nextStep x ch).st) := by
       rw [accN_sums, D.sums]
       exact fold_sums hs h1 fun t _ ↦ by
@@ -244,12 +202,13 @@ theorem NextEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (h
         inputs := w3
         pointAt := w4
         rowsAt := by rw [em]; exact w5
+        held := w6
         drive := H.drive }
   · -- One row is left.
     have h1 : ¬1 ≤ m := of_decide_eq_false (cE.symm.trans (W.conds (mrC, false) (by simp [toR])))
     obtain rfl : m = 0 := by omega
     have er : r + 1 = c.nv := by omega
-    obtain ⟨w1, w2, w3, w4, w5⟩ := fin W
+    obtain ⟨w1, w2, w3, w4, w5, w6⟩ := fin W
     exact
       { body := A2.body
         words := er ▸ w1
@@ -257,6 +216,7 @@ theorem NextEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (h
         inputs := w3
         pointAt := w4
         rowsAt := w5
+        held := w6
         drive := er ▸ H.drive }
 
 /-- **What the rounds over the step need** besides the entry: the code of `open` and of its two claim closures, the C library and the transcript's functions with their stacks, the pool's `drain` and its stack, the linked file, and that `128` bytes for each

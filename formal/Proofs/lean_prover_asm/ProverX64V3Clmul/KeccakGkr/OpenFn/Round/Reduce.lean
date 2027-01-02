@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.RowsSums.SlotKit
 public import ProverX64V3Clmul.KeccakGkr.OpenFn.Vars
 public import ProverX64V3Clmul.Field.Powers.Exec
 public import ProverAsm.Field.F192Lanes
+public import ProverAsm.Bus.X64.ProductsInto.Facts
 import ProverAsm.Heavy
 
 /-!
@@ -13,7 +14,8 @@ import ProverAsm.Heavy
 - `sumW`: the twelve words of two sums that are not reduced, and where a slot has them (`slot_word`);
 - `accN`: the sums of the first slots, which the code adds up before it reduces them;
 - `fA`, `fB`: a lane of the code's reduction, in its two orders, and its value (`fA_eval`, `fB_eval`);
-- `uE_limbs`: an element's words from its sum's.
+- `uE_limbs`: an element's words from its sum's;
+- `es_of`, `RowsDone.es`: elements in memory, and the rows that a dispatch leaves, as a list.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.OpenFn
@@ -25,6 +27,7 @@ open ProverAsm.FieldE
 open ProverX64V3Clmul.Field.Powers (gSpillLo gSpillHi)
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 open LeanVM.Parameters
+open ProverAsm.Statement.Bus (EsAt)
 
 set_option Elab.async false
 
@@ -131,6 +134,53 @@ theorem slot_word {d : DataMem} {a : BitVec 64} (hm : ∀ i < 128, (d.get? (a + 
   · have := unred_word (h1 56 (by decide)) (i := i - 6) (by omega)
     rw [Prove.add_add_ofNat, show 56 + 8 * (i - 6) = 8 + 8 * i by omega] at this
     exact this
+
+/-! ## Elements -/
+
+/-- **Elements in memory**, from the claims' contract's form. -/
+theorem es_of {d : DataMem} {a : BitVec 64} {xs : List LeanVM.Parameters.E} {f : ℕ → F192} (hn : NoWrap a (24 * xs.length)) (h : F192sAt d a xs.length f) (hf : ∀ j < xs.length, f j = ProverAsm.Mle.F192.ofE (xs.getD j 0)) : EsAt d a xs := by
+  refine ⟨hn, fun i hi ↦ ?_⟩
+  have hl : (xs.flatMap LeanVM.Parameters.E.toBytes).length = 24 * xs.length := ProverAsm.Bus.X64.LayoutTables.esBytes_length xs
+  have hk : i / 24 < xs.length := by omega
+  have ht : i % 24 < 24 := Nat.mod_lt _ (by decide)
+  have e : i = 24 * (i / 24) + i % 24 := by omega
+  have h1 := h (i / 24) hk (i % 24) ht
+  rw [← e] at h1
+  rw [h1]
+  have h2 : (xs.flatMap LeanVM.Parameters.E.toBytes)[i] = (xs[i / 24]'hk).toBytes[i % 24]'(by rw [ProverAsm.Bus.X64.ProductsInto.E.toBytes_length]; exact ht) := by
+    have := ProverAsm.Bus.X64.BalanceCallees.FoldHalves.flatMap_toBytes_getElem xs hk ht
+    simp only [← e] at this
+    exact this
+  rw [h2, hf _ hk, show xs.getD (i / 24) 0 = xs[i / 24]'hk by simp [List.getD, List.getElem?_eq_getElem hk]]
+  generalize xs[i / 24]'hk = y
+  refine congrArg some ?_
+  have h3 : ∀ q < 3, ∀ o < 8, y.toBytes[8 * q + o]? = some (f192Byte (ProverAsm.Mle.F192.ofE y) (8 * q + o)) := fun q hq o ho ↦ by
+    rw [f192Byte_limb _ hq ho, ProverAsm.Bus.X64.ProductsInto.E.toBytes_getElem? y hq ho]
+    interval_cases q <;> rfl
+  have h4 := h3 (i % 24 / 8) (by omega) (i % 24 % 8) (by omega)
+  rw [show 8 * (i % 24 / 8) + i % 24 % 8 = i % 24 by omega, List.getElem?_eq_getElem (by rw [ProverAsm.Bus.X64.ProductsInto.E.toBytes_length]; exact ht)] at h4
+  exact (Option.some.inj h4).symm
+
+/-- **The rows after the dispatch**, as a list of elements. -/
+theorem RowsDone.es {E : RsEnv} {src : RowSrc} {T n : Nat} {d : DataMem} {xs : List LeanVM.Parameters.E} (D : RowsDone E src T n d) (hl : xs.length = 4 * n) (hn : NoWrap E.rowsP (96 * n)) (hx : ∀ t < n, ∀ j : Fin 4, src.row t j = ProverAsm.Mle.F192.ofE (xs.getD (4 * t + j.val) 0)) :
+    EsAt d E.rowsP xs := by
+  unfold NoWrap at hn
+  refine es_of (f := fun j ↦ src.row (j / 4) ⟨j % 4, Nat.mod_lt _ (by decide)⟩) (by rw [hl]; unfold NoWrap; omega) (fun j hj i hi ↦ ?_) fun j hj ↦ ?_
+  · rw [hl] at hj
+    have hlt : 24 * j + i < 96 * n := by omega
+    have e : (E.rowsP + BitVec.ofNat 64 (24 * j + i) - E.rowsP).toNat = 24 * j + i := by rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    have h := D.rows (E.rowsP + BitVec.ofNat 64 (24 * j + i)) (show (_ - E.rowsP).toNat < _ by rw [e]; exact hlt)
+    refine h.trans (congrArg some ?_)
+    unfold rowsVal
+    rw [e]
+    unfold rowByte
+    have e1 : (24 * j + i) / 96 = j / 4 := by omega
+    have e2 : (24 * j + i) % 96 / 24 % 4 = j % 4 := by omega
+    have e3 : (24 * j + i) % 96 % 24 = i := by omega
+    simp only [e1, e2, e3]
+  · rw [hl] at hj
+    refine (hx (j / 4) (by omega) ⟨j % 4, Nat.mod_lt _ (by decide)⟩).trans ?_
+    simp only [Nat.div_add_mod]
 
 /-! ## The reduction -/
 

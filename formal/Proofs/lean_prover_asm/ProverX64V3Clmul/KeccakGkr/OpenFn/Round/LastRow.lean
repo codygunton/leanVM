@@ -42,6 +42,7 @@ structure LastRow [Kraken.Labels] (c : OCall) (lines : Nat → BitVec 64 × Nat)
   inputs : EsAt m.dmem P.inP c.inputsT.toList
   pointAt : EsAt m.dmem P.ptP x.rs
   rowsAt : EsAt m.dmem P.rwP (x.rows 1)
+  held : HeldAs c c.tabs m
   drive : drive (c.input.openSteps c.nv) c.sp c.pf = some (x, sp, pf)
 
 /-! ## The walks' ends -/
@@ -162,6 +163,27 @@ theorem ORun.eaWord {bl : List Region} {m : MachineData} (he : OEntry c) (h : OR
     rw [OCall.argP, BitVec.add_assoc]
     exact w
 
+/-- The address of the claim among the arguments, as a word of a walk. -/
+theorem ORun.caWord {bl : List Region} {m : MachineData} (he : OEntry c) (h : ORun c lines bl sp pf pv σ m) : Reg1 c.dc m (c.argP, 8) ∧ WordAt m.dmem c.argP 8 c.ca.toNat := by
+  obtain ⟨-, w, -⟩ := he.pre
+  have hm : ∀ i < 8, InRange c.argP 24 (c.argP + BitVec.ofNat 64 i) := fun i hi ↦ inRange_of_lt _ (by omega)
+  obtain ⟨-, hl⟩ := he.l_ok
+  obtain ⟨h1, r2, -, -, r5⟩ := he.rsp_toNat
+  have h16 := he.rsp16
+  refine ⟨⟨by show 0 < 8; decide, fun i hi ↦ by rw [h.args_get he (hm i hi)]; exact he.args_mapped (hm i hi), ?_, fun q hq hin ↦ ?_⟩, w.of_agree fun i hi ↦ h.args_get he (hm i hi)⟩
+  · show c.argP.toNat + 8 ≤ 2 ^ 64
+    unfold OCall.argP
+    generalize rspOf c.m0 = x at *
+    bv_omega
+  · have hin' : InRange c.l 840 q := hin
+    have hq' : InRange c.argP 8 q := hq
+    have h2 : c.argP.toNat + 8 ≤ 2 ^ 64 ∧ (c.argP.toNat < 24 ∨ (rspOf c.m0).toNat < c.argP.toNat) := by
+      unfold OCall.argP
+      generalize rspOf c.m0 = x at *
+      constructor <;> bv_omega
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hin' hq'
+    omega
+
 /-- **One row left, to the end of the rounds.** -/
 theorem LastRow.finish (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (H : LastRow c lines P x sp pf pv σ st.data) (hpc : st.pc = Host.addrOf (k + 1840)) (h0 : Reaches s st)
     (cont : ∀ st' σ', StepsCut c lines P.inP P.ptP x sp pf pv σ' st'.data → st'.pc = Host.addrOf (k + 1883) → Reaches s st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
@@ -275,6 +297,13 @@ theorem LastRow.finish (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (H
   have Y18 : Stay c [(P.inP, 98304), (P.ptP, 24 * c.nv)] [(0, 16)] s1.data.dmem s8.data.dmem :=
     ((Y13.trans Y4).mono (i8 (by simp) (by simp)) fun _ h ↦ h).trans ((Y5.mono (i8 (by simp) (by simp)) fun _ h ↦ h).trans ((Y6.mono (i8 (by simp) (by simp)) fun _ h ↦ h).trans ((Y7.mono (i8 (by simp) (by simp)) fun _ h ↦ h).trans (Y8.mono (i8 (by simp) (by simp)) fun _ h ↦ h))))
   have Y08 := (Y1.mono (bl' := [(P.inP, 98304), (P.ptP, 24 * c.nv)]) (i8 (by simp [StepPtrs.blocks]) (by simp [StepPtrs.blocks])) fun _ h ↦ h).trans (Y18.mono (fun _ h ↦ h) (by decide))
+  have t8 : ∀ {l : List Region}, vecBlock c.mv.cb ∈ l → vecBlock c.mv.bb ∈ l → ∀ b ∈ c.tabs, b ∈ l := fun h1 h2 b hb ↦ by
+    simp only [OCall.tabs, List.mem_cons, List.not_mem_nil, or_false] at hb
+    rcases hb with rfl | rfl
+    · exact h1
+    · exact h2
+  have Y0t : Stay c c.tabs lastR st.data.dmem s8.data.dmem := (Y1.mono tabs_blocks fun _ h ↦ h).trans (((Y13.trans Y4).mono (t8 (by simp [Prove.OpenMoved.taken]) (by simp [Prove.OpenMoved.taken])) (by decide)).trans
+    ((Y5.mono (t8 (by simp) (by simp)) (by decide)).trans ((Y6.mono (t8 (by simp) (by simp)) (by decide)).trans ((Y7.mono (t8 (by simp) (by simp)) (by decide)).trans (Y8.mono (t8 (by simp) (by simp)) (by decide))))))
   have W8 := H.words.rest Y08 (by decide)
   have hrl : x.rs.length = c.nv := ProverAsm.Model.KeccakGkr.Stage.openSteps_length H.drive
   have hz : c.inputsT.toList.length = 4096 := by
@@ -290,6 +319,7 @@ theorem LastRow.finish (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (H
       point := ⟨Y18.fw rfl f368, Y18.fw rfl f80, Y18.fw rfl f120, Y08.blk (b := (P.ptP, 24 * c.nv)) (by simp) (by rw [hrl]) H.pointAt⟩
       onInputs := ⟨Y18.fw rfl e0.1, Y18.fw rfl e0.2.1, Y18.fw rfl e0.2.2⟩
       onInstance := ⟨Y18.fw rfl e1.1, Y18.fw rfl e1.2.1, Y18.fw rfl e1.2.2⟩
+      held := Y0t.held (fun _ h ↦ h) H.held
       inputs := Y08.blk (b := (P.inP, 98304)) (by simp) (by rw [hz]) H.inputs
       drive := H.drive }
 
