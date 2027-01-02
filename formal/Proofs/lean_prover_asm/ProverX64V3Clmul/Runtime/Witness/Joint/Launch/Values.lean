@@ -51,9 +51,70 @@ theorem grow_size {t : GPow} {k : Nat} : (t.growTo k).strides.size ≤ max t.str
   · rw [extend_size]; omega
   · omega
 
+/-! ## The exponents in the slots are short -/
+
+/-- Each slot's exponent, also an empty one's, is below `2 ^ 32`. -/
+def Short (t : ProverAsm.Model.Hints.Index) : Prop := ∀ e ∈ t.slots, e.2 < 2 ^ 32
+
+theorem short_place {t : ProverAsm.Model.Hints.Index} {x : K} {k : Nat} (h : Short t) (hk : k < 2 ^ 32) : Short (t.place x k) := fun e he ↦ by
+  unfold ProverAsm.Model.Hints.Index.place at he
+  simp only [Array.set!_eq_setIfInBounds] at he
+  rcases Array.mem_or_eq_of_mem_setIfInBounds he with he | rfl
+  · exact h e he
+  · exact hk
+
+theorem short_zero (n : Nat) (g : Array UInt8) : Short ⟨Array.replicate n (0, 0), g, 0⟩ := fun e he ↦ by
+  rw [(Array.mem_replicate.1 he).2]
+  exact (by decide : (0 : Nat) < 2 ^ 32)
+
+theorem short_insert {t : ProverAsm.Model.Hints.Index} {x : K} {k : Nat} (h : Short t) (hk : k < 2 ^ 32) : Short (t.insert x k) := by
+  unfold ProverAsm.Model.Hints.Index.insert
+  refine short_place ?_ hk
+  split
+  · have key : ∀ (l : List (K × Nat)) (u : ProverAsm.Model.Hints.Index), (∀ e ∈ l, e.2 < 2 ^ 32) → Short u → Short (l.foldl (fun t e ↦ t.place e.1 e.2) u) := by
+      intro l
+      induction l with
+      | nil => exact fun _ _ h ↦ h
+      | cons a l ih => exact fun u hl hu ↦ ih _ (fun e he ↦ hl e (List.mem_cons_of_mem _ he)) (short_place hu (hl a List.mem_cons_self))
+    dsimp only
+    rw [← Array.foldl_toList]
+    refine key _ _ (fun e he ↦ h e ?_) (short_zero _ _)
+    exact (Array.mem_filter.1 (Array.mem_toList_iff.1 he)).1
+  · exact h
+
+/-- Both indices. -/
+def ShortG (t : GPow) : Prop := Short t.index ∧ Short t.coarse
+
+theorem short_extend (x : K) : ∀ (n : Nat) (t : GPow), ShortG t → (t.strides.size + n) * 64 ≤ 2 ^ 32 → ShortG (GPow.extendLoop x n t)
+  | 0, _, h, _ => by rw [GPow.extendLoop]; exact h
+  | n + 1, t, h, hn => by
+    rw [GPow.extendLoop]
+    refine short_extend x n _ ⟨h.1, short_insert h.2 ?_⟩ (by simp only [Array.size_push]; omega)
+    rw [ProverAsm.Model.Hints.stride_eq]
+    omega
+
+theorem short_grow {t : GPow} {k : Nat} (h : ShortG t) (hk : k < 2 ^ 31) : ShortG (t.growTo k) := by
+  unfold GPow.growTo GPow.extend
+  rw [ProverAsm.Model.Hints.stride_eq]
+  split
+  · exact short_extend _ _ _ h (by omega)
+  · exact h
+
+theorem short_note {t : GPow} {k : Nat} (h : ShortG t) (hk : k < 2 ^ 31) : ShortG (t.note k) := by
+  have h1 := short_grow h hk
+  rw [GPow.note.eq_1]
+  split
+  · exact ⟨short_insert h1.1 (by omega), h1.2⟩
+  · exact h1
+
+theorem short_new {n : Nat} (hn : n < 2 ^ 31) : ShortG (GPow.new n) := by
+  have h : Short ProverAsm.Model.Hints.Index.new := short_zero _ _
+  unfold GPow.new
+  exact short_grow ⟨h, short_insert h (by decide)⟩ hn
+
 /-- **A table** that covers `n`, has announced the exponents `l` and no other, and has few strides. -/
-theorem exists_table {n : Nat} (hn : n < ProverAsm.Model.Hints.maxIndex) (l : List Nat) (hl : ∀ k ∈ l, k ≤ n) :
-    ∃ t : GPow, t.Inv ∧ t.covers n = true ∧ (∀ y j, t.index.Mem y j ↔ j ∈ l ∧ y = g ^ j) ∧ t.strides.size ≤ n / 64 + 1 := by
+theorem exists_table {n : Nat} (hn : n < ProverAsm.Model.Hints.maxIndex) (h31 : n < 2 ^ 31) (l : List Nat) (hl : ∀ k ∈ l, k ≤ n) :
+    ∃ t : GPow, (t.Inv ∧ t.covers n = true ∧ (∀ y j, t.index.Mem y j ↔ j ∈ l ∧ y = g ^ j) ∧ t.strides.size ≤ n / 64 + 1) ∧ ShortG t := by
   have h0 := GPow.Inv.new hn
   have hs0 : (GPow.new n).strides.size ≤ n / 64 + 1 := by
     unfold GPow.new
@@ -90,7 +151,12 @@ theorem exists_table {n : Nat} (hn : n < ProverAsm.Model.Hints.maxIndex) (l : Li
         · exact .inl (.inr ⟨rfl, rfl⟩)
         · exact .inr ⟨h, rfl⟩
   obtain ⟨h1, h2, h3, h4⟩ := step l _ h0.1 h0.2.1 hs0 hl
-  exact ⟨_, h1, h2, fun y j ↦ (h3 y j).trans ⟨fun h ↦ h.resolve_left (h0.2.2 y j), .inr⟩, h4⟩
+  have hsh : ∀ (l : List Nat) (t : GPow), ShortG t → (∀ k ∈ l, k ≤ n) → ShortG (l.foldl GPow.note t) := by
+    intro l
+    induction l with
+    | nil => exact fun _ h _ ↦ h
+    | cons a l ih => exact fun t h hl ↦ ih _ (short_note h (Nat.lt_of_le_of_lt (hl a (by simp)) h31)) fun k hk ↦ hl k (by simp [hk])
+  exact ⟨_, ⟨h1, h2, fun y j ↦ (h3 y j).trans ⟨fun h ↦ h.resolve_left (h0.2.2 y j), .inr⟩, h4⟩, hsh l _ (short_new h31) hl⟩
 
 theorem F_le {k : Nat} (h : k ∈ 0 :: (List.range 23).map F) : k ≤ N0 := by
   have : k = 0 ∨ ∃ a < 23, F a = k := by simpa using h
@@ -98,11 +164,11 @@ theorem F_le {k : Nat} (h : k ∈ 0 :: (List.range 23).map F) : k ≤ N0 := by
   unfold N0
   omega
 
-theorem table0 : ∃ t : GPow, t.Inv ∧ t.covers N0 = true ∧ (∀ y j, t.index.Mem y j ↔ j ∈ 0 :: (List.range 23).map F ∧ y = g ^ j) ∧ t.strides.size ≤ N0 / 64 + 1 :=
-  exists_table (by decide) _ fun _ ↦ F_le
+theorem table0 : ∃ t : GPow, (t.Inv ∧ t.covers N0 = true ∧ (∀ y j, t.index.Mem y j ↔ j ∈ 0 :: (List.range 23).map F ∧ y = g ^ j) ∧ t.strides.size ≤ N0 / 64 + 1) ∧ ShortG t :=
+  exists_table (by decide) (by decide) _ fun _ ↦ F_le
 
 /-- The table with its facts. Opaque, so that no check evaluates it. -/
-noncomputable opaque T0pkg : { t : GPow // t.Inv ∧ t.covers N0 = true ∧ (∀ y j, t.index.Mem y j ↔ j ∈ 0 :: (List.range 23).map F ∧ y = g ^ j) ∧ t.strides.size ≤ N0 / 64 + 1 } :=
+noncomputable opaque T0pkg : { t : GPow // (t.Inv ∧ t.covers N0 = true ∧ (∀ y j, t.index.Mem y j ↔ j ∈ 0 :: (List.range 23).map F ∧ y = g ^ j) ∧ t.strides.size ≤ N0 / 64 + 1) ∧ ShortG t } :=
   ⟨table0.choose, table0.choose_spec⟩
 
 /-- The table: it covers the heap's start, and has announced `0` and each frame. -/
@@ -142,7 +208,10 @@ public section
 
 /-! ## The table -/
 
-theorem T0_inv : T0.Inv ∧ T0.covers N0 = true ∧ (∀ y j, T0.index.Mem y j ↔ j ∈ 0 :: (List.range 23).map F ∧ y = g ^ j) ∧ T0.strides.size ≤ N0 / 64 + 1 := T0pkg.2
+theorem T0_inv : T0.Inv ∧ T0.covers N0 = true ∧ (∀ y j, T0.index.Mem y j ↔ j ∈ 0 :: (List.range 23).map F ∧ y = g ^ j) ∧ T0.strides.size ≤ N0 / 64 + 1 := T0pkg.2.1
+
+/-- Its slots' exponents are short. -/
+theorem T0_short : ShortG T0 := T0pkg.2.2
 
 /-- Each index of the table has few slots. -/
 theorem T0_slots : T0.index.slots.size ≤ 2 ^ 19 ∧ T0.coarse.slots.size ≤ 2 ^ 19 := by

@@ -83,7 +83,7 @@ theorem go_extend {o q : Nat} {b : BitVec 64 × Nat} {out : List E} {fs : List F
     (hpc : c.pc = Kraken.label! ProverX64V3Clmul.Whir.BasisExtendTable.entryLabel) (hdi : reg c.data .rdi = ofr m0 o) (hsi : reg c.data .rsi = off b.1 q) (hdx : reg c.data .rdx = BitVec.ofNat 64 fs.length)
     (hr : Reaches s0 c)
     (cont : ∀ r σ'' own', r.pc = retOf c.data → (∀ g, calleeSaved g = true → reg r.data g = reg c.data g) → Reaches s0 r → CallKept rt S σ T pool wp tb cell sc openFrame taken a.ps m0 σ'' lines own' r.data →
-      Same m0 a.ps (L ++ [(o, o + 24)]) (own.filter (· ∉ vecBlock m.dmem (ofr m0 o) 24)) m.dmem r.data.dmem → Swaps own own' x x (vecBlock m.dmem (ofr m0 o) 24) (vecBlock r.data.dmem (ofr m0 o) 24) →
+      Same m0 a.ps (L ++ [(o, o + 24)]) (own.filter (· ∉ vecBlock m.dmem (ofr m0 o) 24)) m.dmem r.data.dmem → FrSame m0 openFrame (openFrame + 24) [(o, o + 24)] c.data.dmem r.data.dmem → Swaps own own' x x (vecBlock m.dmem (ofr m0 o) 24) (vecBlock r.data.dmem (ofr m0 o) 24) →
       VecEOf r.data.dmem (ofr m0 o) (extendTable out.toArray fs).toList → Eventually (step1 Host.exe) R r)
     (stop : ∀ z, StageStop (openStage k calls) s0 z → R z) : Eventually (step1 Host.exe) R c := by
   have hF : openFrame = 18056 := rfl
@@ -104,7 +104,7 @@ theorem go_extend {o q : Nat} {b : BitVec 64 × Nat} {out : List E} {fs : List F
     exact facs_same hs1.held (hxo b hb) (by omega) (hfs i hi)
   subst hn
   rw [hbe] at hk2 hfr hst
-  refine cont r σ2 _ hpc2 hst.saved hr2 hk2 ⟨hs1.frame.trans hst.fr, fun b hb q hq ↦ ?_, fun q hq ↦ (hst.ps q hq).trans (hs1.state q hq)⟩ ⟨fun b hb hn ↦ ?_, fun b hb ↦ ?_, ?_, fun b hb ↦ ?_⟩ hv2
+  refine cont r σ2 _ hpc2 hst.saved hr2 hk2 ⟨hs1.frame.trans hst.fr, fun b hb q hq ↦ ?_, fun q hq ↦ (hst.ps q hq).trans (hs1.state q hq)⟩ hst.fr ⟨fun b hb hn ↦ ?_, fun b hb ↦ ?_, ?_, fun b hb ↦ ?_⟩ hv2
   · obtain ⟨h1, h2⟩ := List.mem_filter.mp hb
     exact (hst.own b h1 (of_decide_eq_true h2) q hq (hoff b h1 q hq)).trans (hs1.held b h1 q hq)
   · exact mem_swapped.mpr (.inr ⟨hb, fun h ↦ hn (List.mem_append_right _ h)⟩)
@@ -151,7 +151,7 @@ theorem append_gamma (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hx : Ext
   refine go_extend (calls := calls) (o := 5248) (q := 320) (b := (b, 32 * a.μ)) (fs := midF a i) (out := (claimsAfter a i).1.toList) E hx hSr (by omega) B hc (by decide +kernel) B.terms.1 (fun b hb ↦ B.held (List.mem_append_left _ (mem_termsBlocks.mpr (.inl hb))))
     List.mem_cons_self (by rw [hml]; simp only; omega) (fun j hj ↦ ?_) (by omega) (by rw [hml, Array.length_toList, hsz]; have := Nat.mul_le_mul (show i ≤ 511 by omega) hp2; omega) hl.2.2.1
     (go_reg hl .rdi (.ptr 0 5256) (by decide +kernel) (Blocks.ofr_ptr 5248)) (go_reg hl .rsi (.bin .add .W64 (.var 18) (.var 20)) (by decide +kernel) (addW _ _))
-    (by rw [hml]; exact go_reg hl .rdx (.var 21) (by decide +kernel) rfl) hz (fun r σ2 own2 hpc2 hsv hr2 hk2 hs2 hw2 hv2 ↦ .done _ (.inr ⟨hr2, hpc2.trans hl.2.2.2, σ2, own2, ?_, fun j hj ↦ ?_, h.align, ?_, ?_⟩)) fun z hz ↦ .inl hz
+    (by rw [hml]; exact go_reg hl .rdx (.var 21) (by decide +kernel) rfl) hz (fun r σ2 own2 hpc2 hsv hr2 hk2 hs2 _ hw2 hv2 ↦ .done _ (.inr ⟨hr2, hpc2.trans hl.2.2.2, σ2, own2, ?_, fun j hj ↦ ?_, h.align, ?_, ?_⟩)) fun z hz ↦ .inl hz
   · obtain ⟨h', e1⟩ := midF_get b1 hj
     rw [e1, show 320 + 32 * j = 32 * (10 + j) by omega]
     exact h.facs _ h'
@@ -190,7 +190,7 @@ theorem append_lanes (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hx : Ext
   refine go_extend (calls := calls) (o := 11864) (q := 32 * openLane a) (b := (b, 32 * a.μ)) (fs := laneF a i) (out := (claimsAfter a i).2.1.toList) E hx hSr (by omega) B hc (by decide +kernel) B.lanes hold
     List.mem_cons_self (by rw [hml]; simp only; omega) (fun j hj ↦ ?_) (by omega) (by rw [hml, Array.length_toList, hsz]; omega) hl.2.2.1
     (go_reg hl .rdi (.ptr 0 11872) (by decide +kernel) (Blocks.ofr_ptr 11864)) (go_reg hl .rsi (.bin .add .W64 (.var 18) (.var 21)) (by decide +kernel) (addW _ _))
-    (by rw [hml]; exact go_reg hl .rdx (.var 23) (by decide +kernel) rfl) hz (fun r σ2 own2 hpc2 hsv hr2 hk2 hs2 hw2 hv2 ↦ .done _ (.inr ⟨hr2, hpc2.trans hl.2.2.2, σ2, own2, ⟨?_, fun j hj ↦ ?_, h.align, ?_, ?_⟩, ?_, ?_⟩)) fun z hz ↦ .inl hz
+    (by rw [hml]; exact go_reg hl .rdx (.var 23) (by decide +kernel) rfl) hz (fun r σ2 own2 hpc2 hsv hr2 hk2 hs2 _ hw2 hv2 ↦ .done _ (.inr ⟨hr2, hpc2.trans hl.2.2.2, σ2, own2, ⟨?_, fun j hj ↦ ?_, h.align, ?_, ?_⟩, ?_, ?_⟩)) fun z hz ↦ .inl hz
   · obtain ⟨h', e1⟩ := laneF_get b1 hj
     rw [e1, show 32 * openLane a + 32 * j = 32 * (openLane a + j) by omega]
     exact h.facs _ h'

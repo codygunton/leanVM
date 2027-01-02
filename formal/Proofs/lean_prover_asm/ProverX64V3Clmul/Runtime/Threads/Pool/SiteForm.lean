@@ -106,18 +106,21 @@ def calleeB : Reg64 → Bool
 theorem mem_callee {r : Reg64} (h : calleeB r = true) : r ∈ Open.callee := by
   cases r <;> simp_all [calleeB, Open.callee]
 
-/-- **A landed site's kit checks**, one `decide` per site (each kit's `open_check`, `open_fixed`, `open_pool`,
-`open_bit`, `wait_check`): `drain`'s call just before `ret`, no own slot and no slot holding the pool, the opening's
-check from the row's start, its finals fixed, the pool one more in its register at the call, each register of known
-value at the wait callee-saved and that value at the call, and the wait's check. -/
-def SiteRow.KitOk (P : SiteRow) : Bool :=
-  P.ret == P.C.call + 1 && P.offs.isEmpty && P.ps.isEmpty && P.C.rd.isEmpty && P.C.wr.isEmpty &&
+/-- **A site's kit checks**, one `decide` per site (each kit's `open_check`, `open_fixed`, `open_pool`,
+`open_bit`, `wait_check`): `drain`'s call just before `ret`, no slot that the window uses and none holding the pool, the
+opening's check from the row's start, its finals fixed, the pool one more in its register at the call, each register of
+known value at the wait callee-saved and that value at the call, and the wait's check. The wait may read own slots. -/
+def SiteRow.KitSlotsOk (P : SiteRow) : Bool :=
+  P.ret == P.C.call + 1 && P.ps.isEmpty && P.C.rd.isEmpty && P.C.wr.isEmpty &&
     Open.check P.C P.fin P.code P.head P.M P.o P.start && P.fin.fixed P.C &&
     calleeB P.pR && decide (P.fin.regs.lookup P.pR = some (.var 1)) &&
     Sym.allRegs.all (fun r ↦ match P.kn.lookup r with
       | some v => calleeB r && decide (P.fin.regs.lookup r = some (.lit v))
       | none => true) &&
     Quiet.check P.pR P.offs P.wait P.n (Quiet.start P.kn)
+
+/-- **A landed site's kit checks**: those, and no own slot. -/
+def SiteRow.KitOk (P : SiteRow) : Bool := P.offs.isEmpty && P.KitSlotsOk
 
 /-- The opening checker's context at the opening `o`: the pool `p`, the workers' array `wp`, the frame `F`, `S` bytes
 of stack for the claims (each landed kit's `openCtx`). -/
@@ -203,10 +206,9 @@ structure SiteAtOpen [Host] (P : SiteRow) (k : Nat) (rt : Runtime) (S T : Nat) (
   top : ∀ q, InRange F 8 q → (o.data.dmem.get? q).isSome
   jobAt : JobAt m.dmem
 
-/-- `SiteRow.KitOk`'s parts. -/
+/-- `SiteRow.KitSlotsOk`'s parts. -/
 structure SiteRow.Kit (P : SiteRow) : Prop where
   ret : P.ret = P.C.call + 1
-  offs : P.offs = []
   ps : P.ps = []
   rd : P.C.rd = []
   wr : P.C.wr = []
@@ -217,10 +219,10 @@ structure SiteRow.Kit (P : SiteRow) : Prop where
   kn : ∀ r v, P.kn.lookup r = some v → r ∈ Open.callee ∧ P.fin.regs.lookup r = some (.lit v)
   quiet : Quiet.check P.pR P.offs P.wait P.n (Quiet.start P.kn) = true
 
-theorem SiteRow.kit_of {P : SiteRow} (h : P.KitOk = true) : P.Kit := by
-  simp only [SiteRow.KitOk, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hret, hoffs⟩, hps⟩, hrd⟩, hwr⟩, hc⟩, hfix⟩, hcal⟩, hpool⟩, hkn⟩, hq⟩ := h
-  refine ⟨hret, hoffs, hps, hrd, hwr, hc, hfix, mem_callee hcal, hpool, fun r v hv ↦ ?_, hq⟩
+theorem SiteRow.kit_of {P : SiteRow} (h : P.KitSlotsOk = true) : P.Kit := by
+  simp only [SiteRow.KitSlotsOk, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hret, hps⟩, hrd⟩, hwr⟩, hc⟩, hfix⟩, hcal⟩, hpool⟩, hkn⟩, hq⟩ := h
+  refine ⟨hret, hps, hrd, hwr, hc, hfix, mem_callee hcal, hpool, fun r v hv ↦ ?_, hq⟩
   have := List.all_eq_true.mp hkn r (Sym.mem_allRegs r)
   rw [hv] at this
   simp only [Bool.and_eq_true, decide_eq_true_eq] at this
@@ -237,12 +239,42 @@ variable [Host] {P : SiteRow} {k : Nat} {rt : Runtime} {S T : Nat} {tbs : Nat �
   {cell : BitVec 64} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {p wp F : BitVec 64} {job : Job}
   {J Z : BitVec 64 → Prop} {JobAt : DataMem → Prop} {o : MachineState}
 
-/-- **The one adapter**: a landed site, its row's kit checks holding (`SiteRow.KitOk`), is a dispatch for the pool's
+omit [Host] in
+/-- **The pool's bytes with the site's own slots**: a slot that the site keeps (`Disp.SlotsOk`) is one more byte that no
+claim writes, and it is off `drain`'s stack and the runtime. -/
+theorem barFix_slots [Kraken.Labels] {m : MachineData} {slot none : BitVec 64 → Prop} {st₁ st₂ : MachineState → Prop} {stk : Nat → BitVec 64} {mem : DataMem}
+    (h : BarFix (dispOf rt S T tbs off job cell σ lines 0 m none (fun _ ↦ False) st₁ stk mem))
+    (hs : (dispOf rt S T tbs off job cell σ lines 0 m slot (fun _ ↦ False) st₂ stk mem).SlotsOk) :
+    BarFix (dispOf rt S T tbs off job cell σ lines 0 m slot (fun _ ↦ False) st₂ stk mem) := by
+  refine ⟨h.bar, ?_, h.got⟩
+  rintro q (h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1)
+  · exact h.fix q (.inl h1)
+  · exact h.fix q (.inr (.inl h1))
+  · exact h.fix q (.inr (.inr (.inl h1)))
+  · exact h.fix q (.inr (.inr (.inr (.inl h1))))
+  · exact h.fix q (.inr (.inr (.inr (.inr (.inl h1)))))
+  · exact h.fix q (.inr (.inr (.inr (.inr (.inr (.inl h1))))))
+  · exact h.fix q (.inr (.inr (.inr (.inr (.inr (.inr (.inl h1)))))))
+  · obtain ⟨a, b, -, -, ⟨c, -, d⟩, -⟩ := hs q (.inl h1)
+    refine ⟨fun hx ↦ b ?_, fun hx ↦ ?_, fun w hw hx ↦ d w hw (.inl hx)⟩
+    · unfold scratch at hx; unfold scratchRet; unfold InRange at hx ⊢; omega
+    · rcases hx with hx | hx | ⟨w, hw, hx⟩
+      · exact c hx
+      · have a : (m.dmem.get? q).isSome := a
+        have hx : (m.dmem.get? q).isNone := hx
+        rw [← Option.not_isSome, a] at hx
+        cases hx
+      · exact d w hw (.inr hx)
+
+/-- **The one adapter**: a site, its row's kit checks holding (`SiteRow.KitSlotsOk`), is a dispatch for the pool's
 contract from its opening to the end of its wait, for any set of stops `Stp` a dispatch may have, given the pool's
 half (`PoolAtOpen`, the window's) and the function's half (`SiteAtOpen`, the site's) at the row's view of the call.
-The common body of each kit's `AtOpen.dispatchAtTo`. -/
-theorem dispatchAt_of {Stp : MachineState → Prop} (hStp : StopsOk Stp) (hP : P.KitOk = true)
-    (hp : NativeRustcX64.Placed P.code k)
+The common body of each kit's `AtOpen.dispatchAtTo`. Where the site's wait reads own slots, they are in the frame (`hfr`) and the site
+keeps them (`hsl`). -/
+theorem dispatchAt_slots {Stp : MachineState → Prop} (hStp : StopsOk Stp) (hP : P.KitSlotsOk = true)
+    (hp : NativeRustcX64.Placed P.code k) (hfr : ∀ x ∈ P.offs, F.toNat + x + 8 ≤ 2 ^ 64)
+    (hsl : ∀ stk mem, (dispOf rt S T tbs off job cell σ lines 0 (P.view k S T p wp F σ.thr o.data)
+      (P.waitCtx p (P.view k S T p wp F σ.thr o.data)).Slot (fun _ ↦ False) Stp stk mem).SlotsOk)
     (hA : PoolAtOpen rt S T tbs off cell σ lines p wp job J Z o (P.view k S T p wp F σ.thr o.data))
     (h : SiteAtOpen P k rt S T cell p F job JobAt o (P.view k S T p wp F σ.thr o.data)) :
     DispatchAt rt S T tbs off job cell σ lines wp o (P.view k S T p wp F σ.thr o.data)
@@ -291,9 +323,11 @@ theorem dispatchAt_of {Stp : MachineState → Prop} (hStp : StopsOk Stp) (hP : P
   have hfrag : Quiet.Frag P.code k := by
     have := Quiet.Frag.of_placed hp 0 P.code.length
     rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
-  have hoffs : ∀ x, ¬ x ∈ (P.waitCtx p m).offs := fun x ho ↦ by
-    rw [show (P.waitCtx p m).offs = [] from hk.offs] at ho; cases ho
-  have hKS : ∀ q, ¬ (P.waitCtx p m).Slot q := fun q ⟨_, ho, _⟩ ↦ hoffs _ ho
+  have hKF : (P.waitCtx p m).sp = F := by
+    show rspOf m + 8#64 = F
+    rw [hsp, BitVec.sub_add_cancel]
+  have hin : ∀ x ∈ P.offs, ∀ i < 8, (P.waitCtx p m).Slot (F + BitVec.ofNat 64 x + BitVec.ofNat 64 i) := fun x hx i hi ↦
+    ⟨x, hx, by rw [hKF]; exact inRange_ofNat hi (by decide)⟩
   have hF16 : KO.F.toNat % 16 = 0 := by
     have h1 := h.pre.2.1
     have h2 := h.room
@@ -316,7 +350,20 @@ theorem dispatchAt_of {Stp : MachineState → Prop} (hStp : StopsOk Stp) (hP : P
     show p.toNat + (poolExited + 8) ≤ 2 ^ 64
     unfold NoWrap poolBytes at hpn
     unfold poolExited
-    omega, fun _ ho ↦ (hoffs _ ho).elim, fun _ ho ↦ (hoffs _ ho).elim, fun _ ho ↦ (hoffs _ ho).elim⟩
+    omega, fun x hx ↦ ?_, fun x hx i hi ↦ ?_, fun x hx ↦ ?_⟩
+  rotate_left
+  · have hx : x ∈ P.offs := hx
+    have := hfr x hx
+    rw [hKF, show (F + BitVec.ofNat 64 x).toNat = F.toNat + x from Sym.toNat_add_ofNat _ _ (by omega)]
+    omega
+  · rw [hKF]
+    exact (hsl (fun _ ↦ 0) ∅ _ (.inl (hin x hx i hi))).1
+  · rw [hKF]
+    refine ProverX64V3Clmul.Trace.apart_symm (ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hx' ↦ ?_)
+    refine (hsl (fun _ ↦ 0) ∅ _ (.inl ⟨x, hx, by rw [hKF]; exact hx'⟩)).2.2.2.1 (.inl ?_)
+    show InRange (reg m .rdi) poolBytes _
+    rw [hdi, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact inRange_ofNat (by have : poolEntry = 256 := rfl; unfold poolBytes; omega) (by decide)
   have hquiet : QuietWait Host.exe p (P.waitCtx p m).Slot m (P.JO k S T p wp F σ.thr o.data)
       (Host.addrOf (k + P.out)) (Quiet.Inv (P.waitCtx p m) (k + P.ret) P.table) := by
     rw [show k + P.out = k + P.ret + P.n from (Nat.add_assoc _ _ _).symm]
@@ -360,8 +407,23 @@ theorem dispatchAt_of {Stp : MachineState → Prop} (hStp : StopsOk Stp) (hP : P
     opened := ⟨_, hopen⟩
     quiet := by rw [hdi]; exact hquiet
     stops := hStp
-    slots := fun _ _ q hq ↦ hq.elim (fun h ↦ (hKS q h).elim) False.elim
-    pool := fun stk mem ↦ (hA.bar _ hKS stk mem).setStop }
+    slots := hsl
+    pool := fun stk mem ↦ barFix_slots (hA.bar (fun _ ↦ False) (fun _ ↦ id) stk mem) (hsl stk mem) }
+
+/-- `dispatchAt_slots` for a site with no own slot (`SiteRow.KitOk`). -/
+theorem dispatchAt_of {Stp : MachineState → Prop} (hStp : StopsOk Stp) (hP : P.KitOk = true)
+    (hp : NativeRustcX64.Placed P.code k)
+    (hA : PoolAtOpen rt S T tbs off cell σ lines p wp job J Z o (P.view k S T p wp F σ.thr o.data))
+    (h : SiteAtOpen P k rt S T cell p F job JobAt o (P.view k S T p wp F σ.thr o.data)) :
+    DispatchAt rt S T tbs off job cell σ lines wp o (P.view k S T p wp F σ.thr o.data)
+      (P.waitCtx p (P.view k S T p wp F σ.thr o.data)).Slot (fun _ ↦ False) (Host.addrOf (k + P.out))
+      (P.JO k S T p wp F σ.thr o.data) (Quiet.Inv (P.waitCtx p (P.view k S T p wp F σ.thr o.data)) (k + P.ret) P.table)
+      Stp := by
+  obtain ⟨h0, h1⟩ := Bool.and_eq_true_iff.mp hP
+  have h0 := List.isEmpty_iff.mp h0
+  have hn : ∀ x, ¬ x ∈ P.offs := fun x hx ↦ by rw [h0] at hx; cases hx
+  exact dispatchAt_slots hStp h1 hp (fun x hx ↦ (hn x hx).elim)
+    (fun _ _ q hq ↦ hq.elim (fun ⟨_, hx, _⟩ ↦ (hn _ hx).elim) False.elim) hA h
 
 end
 

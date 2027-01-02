@@ -151,6 +151,23 @@ theorem opening_reached {x : ProverAsm.Statement.Input} {v : LateVals} {e : E} {
   simp only [Option.map_map]
   exact congrArg (Option.map · _) (funext fun r ↦ by simp only [Function.comp_apply, List.append_assoc, List.nil_append])
 
+end ProverEnd.Values
+
+namespace Deployment.C11.Target
+
+open ProverEnd ProverEnd.Values
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open ProverAsm.Statement.Bus (transcriptRun)
+open ProverAsm.Contract.Whir (PcsOpenArgs)
+open ProverX64V3Clmul.Shim.ProveJoin.Rows
+
+/-- **C11.08**: for each valid input, the verifier accepts the opening's own script, at every state of the stages before it. The same definition is the join's premise. -/
+def OpeningAccepted : Prop := ProverX64V3Clmul.Shim.ProveJoin.Rows.OpeningAccepted
+
+/-- **C11.10, the stages' runs**: for each valid input, the specification's proof is what the opening's run sends after the stages before it. The same definition is the join's premise. -/
+def RunIsProof : Prop := ProverX64V3Clmul.Shim.ProveJoin.Rows.RunIsProof
+
 attribute [local irreducible] runFrom ProverAsm.Model.Transcript.proveFrom ringSwitch verifyStackedOpening openingFast ringFast Reaches verifyBusBalance tablePhase publicInputPhase keccakPhase busFast tableFast KeccakGkr.keccakPhaseProve Script.alongside in
 /-- **C11.08: the verifier accepts the opening's script.** -/
 theorem openingAccepted : OpeningAccepted := by
@@ -184,8 +201,8 @@ theorem runIsProof : RunIsProof := by
   rw [hp]
   exact (run_proveFrom (ps := transcriptState a.sponge a.proof a.openings) (grindsOk_opening _ _ _ _ _ _) a.script hh hs h.transcript.2.2 a.trees).symm
 
-#guard_axioms opening_reached
+#guard_axioms ProverEnd.Values.opening_reached
 #guard_axioms openingAccepted
 #guard_axioms runIsProof
 
-end ProverEnd.Values
+end Deployment.C11.Target

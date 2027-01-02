@@ -37,7 +37,7 @@ def PLy [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : B
 
 /-- **`leaf::layout`'s contract with its ends named**: it returns as `LeafLayoutPost` says, or ends at a state of `Stp`.
 
-Open premise, with `AllocAbort` for `Stp`. Writer: the proof of `leaf::layout`. -/
+With `AllocAbort` for `Stp` it is proved from the placed code (`leafLayout_abort`). -/
 def LeafLayoutOr [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ bs m, LeafLayoutPre rt S σ bs m → Eventually (step1 Host.exe) (fun st ↦
     (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LeafLayoutPost rt S σ bs m st.data) ∨ Stp st) ⟨m, Kraken.label! leafLayoutLabel⟩
