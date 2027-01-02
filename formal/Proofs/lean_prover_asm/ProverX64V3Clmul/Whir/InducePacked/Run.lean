@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Whir.InducePacked.Packs
+public import ProverX64V3Clmul.Whir.FnDisp.Alone
 
 /-!
 # `induce_basis`' packed weights: the trampoline meets its contract
@@ -15,13 +16,10 @@ open ProverAsm.Field.Lanes (tab0 tab1 tabV rp)
 
 public section
 
-/-- **`induce_basis`' packed weights: the trampoline meets the family's contract.** -/
-theorem inducePacked_run [Host] : InducePackedRun := by
-  intro k hp rt S T vt cell A weights high m lo Stp hS
-  have he : Kraken.label! inducePackedLabel = Host.addrOf k := hp.label (j := 0) rfl
-  rw [he]
-  refine chunksRun_of (L := L) (A := cH) (X := cX) (G := Gj A weights high m lo) (Q := fun t g ↦ g 50 = BitVec.ofNat 64 t) (QX := fun _ ↦ True)
-    (inducePacked_ok A weights high m lo) hS (fun d hd q hq ↦ inducePacked_mapped d hd q hq) fun c m0 h tr hl _ ↦ ?_
+/-- **The claim's loop.** -/
+theorem loop [Host] {k : Nat} (hp : Placed code k) {A : InducePackedAt} {weights : List E} {high : Array K} {m lo : Nat} {c : Claim} {m0 : MachineData} {S : Nat} (h : Ok L.F (Cx A weights high m lo c m0 S))
+    {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀ s P, step1Acc (Cx A weights high m lo c m0 S).Rd (Cx A weights high m lo c m0 S).Wr Host.exe s P → tr s P) :
+    Loop (Cx A weights high m lo c m0 S) L k tr (Gj A weights high m lo) cH cX (fun t g ↦ g 50 = BitVec.ofNat 64 t) fun _ ↦ True := by
   have hN := nums h.inv
   have hC := conOk (c := c) (m0 := m0) (S := S) h.inv
   have hG0 := (hN.chunk (t := 0) (Nat.two_pow_pos _)).2.1
@@ -54,6 +52,21 @@ theorem inducePacked_run [Host] : InducePackedRun := by
       exact .done _ (leave hA hm hpc hk)
     · cases hk
 
+/-- **`induce_basis`' packed weights: the trampoline meets the family's contract.** -/
+theorem inducePacked_run [Host] : InducePackedRun := by
+  intro k hp rt S T vt cell A weights high m lo Stp hS
+  have he : Kraken.label! inducePackedLabel = Host.addrOf k := hp.label (j := 0) rfl
+  rw [he]
+  exact chunksRun_of (L := L) (inducePacked_ok A weights high m lo) hS (fun d hd q hq ↦ inducePacked_mapped d hd q hq) fun c m0 h tr hl _ ↦ loop hp h hl
+
+/-- **The trampoline called alone** makes all packed weights. -/
+theorem inducePacked_alone [Host] {k : Nat} (hp : Placed code k) {A : InducePackedAt} {weights : List E} {high : Array K} {m lo : Nat} {S : Nat} (hS : L.F ≤ S) (hn : 0 < (inducePackedJob A weights high m lo).n) (hw : 0 < (inducePackedJob A weights high m lo).w) :
+    (inducePackedJob A weights high m lo).Alone S (Kraken.label! inducePackedLabel) := by
+  have he : Kraken.label! inducePackedLabel = Host.addrOf k := hp.label (j := 0) rfl
+  rw [he]
+  exact FnDisp.alone_of (L := L) (inducePacked_ok A weights high m lo) hS (fun d hd q hq ↦ inducePacked_mapped d hd q hq) hn hw fun c m0 h tr hl ↦ loop hp h hl
+
+#guard_axioms inducePacked_alone
 #guard_axioms inducePacked_run
 
 end

@@ -66,13 +66,13 @@ section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 : MachineData} {d1 : DataMem} {own own1 : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {k : Nat} {s0 : MachineState} {L : List (Nat × Nat)}
 
-/-- **A refused allocation**: a block that calls `handle_error` with the alignment 8. -/
+/-- **A refused allocation**: a block that calls `handle_error` with the alignment `d`. -/
 theorem refused_at {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hS : recFrame + 8 ≤ S)
-    (hp : Placed recCode k) {st : MachineState} (hk : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ' lines' own st.data) {A : Cut2} {S0 : SState} {i1 : Nat}
-    (hw : run recCode jt cuts A.i A.S = some [⟨[], S0, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" i1⟩])
+    (hp : Placed recCode k) {st : MachineState} (hk : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ' lines' own st.data) {jt' : List (Nat × Nat)} {cuts' : List Nat} {A : Cut2} {S0 : SState} {i1 d : Nat}
+    (hw : run recCode jt' cuts' A.i A.S = some [⟨[], S0, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" i1⟩])
     (hrs : (A.rs = [(17, recFrame + 16)] ∧ A.words = [] ∧ A.labels = [] ∧ A.aliases = [] ∧ A.vregs = [] ∧ A.bounds = [])) (hret : A.ret = i1)
-    (hregs : ∀ p ∈ A.regs, p = (.rsp, .ptr 0 8) ∨ ∃ n, p.2 = .lit n ∧ reg st.data p.1 = BitVec.ofNat 64 n) (hdi : S0.reg .rdi = some (.lit 8)) (hpc : st.pc = Host.addrOf (k + A.i)) (hr : Reaches s0 st)
-    {R : MachineState → Prop} (stop : ∀ st', Reaches s0 st' → RefusedExit st' → R st') : Eventually (step1 Host.exe) R st := by
+    (hregs : ∀ p ∈ A.regs, p = (.rsp, .ptr 0 8) ∨ ∃ n, p.2 = .lit n ∧ reg st.data p.1 = BitVec.ofNat 64 n) (hdi : S0.reg .rdi = some (.lit d)) (hpc : st.pc = Host.addrOf (k + A.i)) (hr : Reaches s0 st)
+    {R : MachineState → Prop} (stop : ∀ st', Reaches s0 st' → RefusedExit st' → R st') (hd : BitVec.ofNat 64 d ≠ 0 := by decide) : Eventually (step1 Host.exe) R st := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hrs
   let g := gv st.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) []
   have hA : WideAt m0 recFrame [] A g := by
@@ -84,7 +84,7 @@ theorem refused_at {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} (H : Home
     (fun p hp' ↦ absurd (h4 ▸ hp') List.not_mem_nil) (fun p hp' ↦ absurd (h5 ▸ hp') List.not_mem_nil) (fun p hp' ↦ absurd (h6 ▸ hp') List.not_mem_nil)
     ⟨by show (Host.addrOf (k + A.ret)).toBitVec = _; rw [hret], trivial⟩ hr ⟨fun st3 hl3 hr3 ↦ .done _ (stop st3 hr3 (.inl ⟨hl3.2.2.1, ?_⟩)), trivial⟩
   rw [show reg st3.data .rdi = _ from hl3.1.regs .rdi _ hdi]
-  exact (show BitVec.ofNat 64 8 ≠ 0 by decide)
+  exact hd
 
 /-- **The folds of a row's copy `c`**, from the challenge `j` on. -/
 theorem chal_loop (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hS : recFrame + 8 ≤ S) (hp : Placed recCode k)

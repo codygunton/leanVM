@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # The glue: the width of a chunk and the number of the chunks (x86-64)
 
-- `div_go`: a division of the recursive prover's code, as a step that keeps the memory.
+- `div_rest`, `div_go`: a division of the recursive prover's code, as a step that keeps the memory; with its rest, and without.
 - `share`: from a 32nd part of a thread's share (directives 6336 and 6341) to the number of the chunks (6380), by either division.
 - `glue_chunks`: from the return of `powers` (6296) to there: the two tests of the tables' lengths do not fail.
 -/
@@ -109,10 +109,11 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 : MachineData} {d1 : DataMem} {own own1 : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {k n i : Nat} {b : BitVec 64} {L : List (Nat × Nat)} {st s0 : MachineState} {R : MachineState → Prop}
 
-/-- **A division** of the recursive prover's code at directive `i`. -/
-theorem div_go (hp : Placed recCode k) {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} (hi : recCode[i]? = some (divDir w r)) (hpc : st.pc = Host.addrOf (k + i)) (hdx : reg st.data .rdx = 0)
+/-- **A division** of the recursive prover's code at directive `i`, with its rest. -/
+theorem div_rest (hp : Placed recCode k) {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} (hi : recCode[i]? = some (divDir w r)) (hpc : st.pc = Host.addrOf (k + i)) (hdx : reg st.data .rdx = 0)
     (hne : low w (reg st.data r) ≠ 0) (hr : Reaches s0 st) (cont : ∀ st', st'.pc = Host.addrOf (k + (i + 1)) → st'.data.dmem = st.data.dmem → st'.data.df = st.data.df → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      rspOf st'.data = rspOf st.data → reg st'.data .rax = udivW w (reg st.data .rax) (reg st.data r) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      rspOf st'.data = rspOf st.data → reg st'.data .rax = udivW w (reg st.data .rax) (reg st.data r) → reg st'.data .rdx = umodW w (reg st.data .rax) (reg st.data r) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨m, pc⟩ := st
   change pc = _ at hpc
   subst hpc
@@ -121,7 +122,13 @@ theorem div_go (hp : Placed recCode k) {w : Width} (hw : w = .W32 ∨ w = .W64) 
   have h := step_div hw (i := 0) (j := 1) (placed_infix hp hi) hm (by rw [show m.regs.get64 .rdx = 0 from hdx]; rcases hw with rfl | rfl <;> rfl) hne rfl rfl
   refine (eventually_reaches h).bind fun s ⟨⟨h1, h2⟩, hr'⟩ ↦ ?_
   have hk : ∀ r, calleeSaved r = true → (afterDiv 0 1 (init [])).reg r = some (.reg r) := by intro r; cases r <;> decide
-  exact cont s h1 (h2.dmem_eq (Env.wf_nil _ _ _) rfl) h2.df (fun r hr ↦ h2.regs r _ (hk r hr)) (h2.regs .rsp (.reg .rsp) rfl) (h2.regs .rax (.var 0) rfl) (hr.trans hr')
+  exact cont s h1 (h2.dmem_eq (Env.wf_nil _ _ _) rfl) h2.df (fun r hr ↦ h2.regs r _ (hk r hr)) (h2.regs .rsp (.reg .rsp) rfl) (h2.regs .rax (.var 0) rfl) (h2.regs .rdx (.var 1) rfl) (hr.trans hr')
+
+/-- **A division** of the recursive prover's code at directive `i`. -/
+theorem div_go (hp : Placed recCode k) {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} (hi : recCode[i]? = some (divDir w r)) (hpc : st.pc = Host.addrOf (k + i)) (hdx : reg st.data .rdx = 0)
+    (hne : low w (reg st.data r) ≠ 0) (hr : Reaches s0 st) (cont : ∀ st', st'.pc = Host.addrOf (k + (i + 1)) → st'.data.dmem = st.data.dmem → st'.data.df = st.data.df → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
+      rspOf st'.data = rspOf st.data → reg st'.data .rax = udivW w (reg st.data .rax) (reg st.data r) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st :=
+  div_rest hp hw hi hpc hdx hne hr fun st' h1 h2 h3 h4 h5 h6 _ h8 ↦ cont st' h1 h2 h3 h4 h5 h6 h8
 
 /-- **A step that keeps the memory and the stack.** -/
 theorem _root_.ProverAsm.Whir.Rec.Commit.Mid.still (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hS : 48 ≤ S) (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines' own L st.data) {m' : MachineData}
