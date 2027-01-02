@@ -59,7 +59,7 @@ def DataAt (σ0 σ : RtState) (T : Nat) (sc : Scratches) (lines : Nat → BitVec
 
 /-- `CommitPost` with its witnesses named: the runtime at `σ'`, the table's two buffers `ev` and `tb`, the tree's nodes
 at `np`. -/
-def CommitPostAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def CommitPostAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : CommitLoc) (msg : List K) (ev tb np : BitVec 64) (m m' : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m; let N := logN - 6 + ρ
   let nLanes := msg.length / 2 ^ (logN - 6); let rw := X64.rowWordsOf nLanes
@@ -79,7 +79,7 @@ def CommitPostAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (p
     ∃ n, 32 * (cutNodes N (cutOf N) word).length ≤ n ∧ FreshD S σ σ' T sc.lines m m' np n
 
 /-- **`commit_keeping`'s end**: `CommitPost`, the result's blocks `Made` and pairwise apart, and the hole left alone. -/
-def CommitEnd [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def CommitEnd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 d : MachineData) : Prop :=
   ∃ σ lines ev tb np, CommitPostAt rt S σ0 σ T pool wp cell sc proveCommitLoc msg ev tb np m0 d ∧
     DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧

@@ -703,7 +703,7 @@ label and its bytes: `TOPOLOGY`, `POOL`, std's `DTORS` key and `ThreadId` counte
 only fill a gap between two sections are in no section, so the gaps (where the heap, the threads' stacks and the
 library are) are not the image; `Host.secs_law` makes each section the bytes of directives of the program.
 
-At the recorded host (`ProverAsm/P03/HostImage.lean`) this is the image's 2322 pieces with a byte, below `0x1a6da8`
+At the recorded host (`ProverAsm/P03/HostImage.lean`) this is the image's 3665 pieces with a byte (1320896 bytes), below `0x1a6da8`
 (the end of `.bss`): no byte of a template of thread-locals (`.tdata` has no piece, `.tbss` no address of its own),
 and the piece `[0, 16)` of the thread-locals' `@TLSLD` labels, below any mapping, so no block and no owned byte is
 there. Each static the pool's threads use is a piece, so in the image, but the pool's statics are deliberately not

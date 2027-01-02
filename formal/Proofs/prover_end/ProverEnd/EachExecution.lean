@@ -139,10 +139,10 @@ end
 
 /-- **Where each execution of a call of Prove stands, in a process that loaded a checked file.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_each_execution_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_each_execution_on_loaded {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) (hmask : pathMaskFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {V : Seen} {eno : BitVec 64} {e : Nat → MachineState}
       -- The call starts at Prove's place.
@@ -163,7 +163,7 @@ theorem prove_each_execution_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} 
       ∃ kc, Placed ProverX64V3Clmul.Prove.CpuProve.code kc ∧
         (PublicationEnds e Unit PagesOf (TopoOwn e b.rt tb) (PoolOwn e b.rt tb off) (LayoutStop e b.rt (execStack b) cd) kc cd b tb off R M t (PoolStartAt e b cd tb off x) x ∨
           ∃ n, StartRefusedAt b V eno e n ∨ StartEndlessAt b eno e n ∨ StartBlockedAt b e n) := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t V eno e hk hld hrule P C hMx hRC hdk hge hL hS hSw hf hv hrate ht h0
@@ -171,10 +171,10 @@ theorem prove_each_execution_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} 
 
 /-- **The same for the first call of a process.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_each_execution_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_each_execution_on_loaded_first {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) (hmask : pathMaskFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb : BitVec 64} {off Sw : Nat}
       {V : Seen} {eno : BitVec 64} {e : Nat → MachineState}
       -- The call starts at Prove's place.
@@ -195,7 +195,7 @@ theorem prove_each_execution_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLa
       ∃ kc, Placed ProverX64V3Clmul.Prove.CpuProve.code kc ∧
         (PublicationEnds e Unit PagesOf (TopoOwn e b.rt tb) (PoolOwn e b.rt tb off) (LayoutStop e b.rt (execStack b) cd) kc cd b tb off (InMem R b.m0.dmem) (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none
           (PoolStartAt e b cd tb off x) x ∨ ∃ n, StartRefusedAt b V eno e n ∨ StartEndlessAt b eno e n ∨ StartBlockedAt b e n) := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb off Sw V eno e hk hld P hF hrule hP I hRC hdk hge hL hS hSw hf hv hrate ht h0
@@ -204,10 +204,10 @@ theorem prove_each_execution_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLa
 /-- **A later call of Prove with `POOL` set up, in a process that loaded a checked file**: on each execution, a case of `PublicationEnds` with no end inside a setup, or a place where the random
 bytes were refused, are asked for again for ever, or a request has no return.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_warm_at_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_warm_at_on_loaded {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) (hmask : pathMaskFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {V : Seen} {eno : BitVec 64} {e : Nat → MachineState}
       -- The call starts at Prove's place.
@@ -228,7 +228,7 @@ theorem prove_warm_at_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : Li
       ∃ kc, Placed ProverX64V3Clmul.Prove.CpuProve.code kc ∧
         (PublicationEnds e Unit PagesOf (fun _ ↦ False) (fun _ ↦ False) (LayoutStop e b.rt (execStack b) cd) kc cd b tb off R M t (PoolStartAt e b cd tb off x) x ∨
           ∃ n, StartRefusedAt b V eno e n ∨ StartEndlessAt b eno e n ∨ StartBlockedAt b e n) := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t V eno e hk hld hrule P C hMx hwarm hRC hdk hge hL hS hSw hf hv hrate ht h0
