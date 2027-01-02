@@ -44,16 +44,16 @@ abbrev partCuts (l : List Nat) : List Nat := l ++ [730] ++ (jumpTargets.map Prod
   tramp := "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTTINtNtCsgFX3jaOk65H_5alloc3vec3VecANtNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul6prover4Partj640_EIBM_AB1j_jc0_EEIBM_NtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x313F192UnreducedEENCINvB4_21map_reduce_with_stateBK_B2v_NCNvMs0_B1l_NtB1l_5Layer21pack_products_buckets0NCB4q_s_0NCB4q_s0_0NCB4q_s1_0E0Es_0B1n_"
   slots := [(40, 8, .it), (80, 8, .lock), (176, 4, .zero)]
   hslots := [(40, 8, .it)]
-  callRegs := []
-  outRegs := [(.r12, .word 272)]
+  callRegs := [(.rbp, .kept .rbp)]
+  outRegs := [(.r12, .word 272), (.rbp, .kept .rbp)]
   headRegs := [(.r12, .word 272)]
   itO := 40
 
 /-- The head's registers at the inline path and the pool. -/
-@[expose] def partRs : List (Reg64 × Sym) := [(.r13, partK.nS), (.rbx, partK.itS), (.r12, .reg .r12)]
+@[expose] def partRs : List (Reg64 × Sym) := [(.r13, partK.nS), (.rbx, partK.itS), (.r12, .reg .r12), (.rbp, .reg .rbp)]
 
 /-- The wake loop's registers. -/
-@[expose] def partR : WakeRegs := ⟨.r13, .rbx, .r15, .rbp, [.r12]⟩
+@[expose] def partR : WakeRegs := ⟨.r13, .rbx, .r15, .r14, [.r12, .rbp]⟩
 
 /-- The pool's path's cuts. -/
 abbrev partPool : List Nat := partCuts [2382, 658, 2392, 664, 675, 680, 741]
@@ -152,29 +152,29 @@ theorem partH_ok : leafOk partK partRs kpHead.S2 = true ∧ leafOk partK partRs 
   saved := by decide
 
 omit [Kraken.Labels] in
-theorem partD_okL : leavesOk (lockGood partK partRs .r12 .rbx [] 2382 .rdx false) lockBad
+theorem partD_okL : leavesOk (lockGood partK partRs .r12 .rbx [.rbp] 2382 .rdx false) lockBad
     (leavesOf (run code jumpTargets partPool 620 (lockS 74480))) = true := by
   rw [kpLock]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem partD_okS : setupOk partR .r12 .rbx (krW [] .rdx false) (DispWake.got partW).sysR (DispWake.got partW).head
+theorem partD_okS : setupOk partR .r12 .rbx (krW [.rbp] .rdx false) (DispWake.got partW).sysR (DispWake.got partW).head
     (leavesOf (run code jumpTargets partPool 2382 (wake0S .r12))) = true := by
   rw [kpSetup]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem partD_okC : callOk .r12 (krW [] .rdx false) partK.back (leavesOf (run code jumpTargets partPool 658 (callS 74480))) = true := by
+theorem partD_okC : callOk .r12 (krW [.rbp] .rdx false) partK.back (leavesOf (run code jumpTargets partPool 658 (callS 74480))) = true := by
   rw [kpCall]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem partD_okJ : j0Ok .r12 [] 664 .rdx false (leavesOf (run code jumpTargets partPool 661 (joinS .r12))) = true := by
+theorem partD_okJ : j0Ok .r12 [.rbp] 664 .rdx false (leavesOf (run code jumpTargets partPool 661 (joinS .r12))) = true := by
   rw [kpJ0]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem partD_okCl : leavesOk (closeGood .r12 [] 680 .rdx) (closeBad .rdx) (leavesOf (run code jumpTargets partPool 664 (joinS .r12))) = true := by
+theorem partD_okCl : leavesOk (closeGood .r12 [.rbp] 680 .rdx) (closeBad .rdx) (leavesOf (run code jumpTargets partPool 664 (joinS .r12))) = true := by
   rw [kpClose]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem partD_okU : leavesOk (unlockGood partK []) unlockBad
+theorem partD_okU : leavesOk (unlockGood partK [.rbp]) unlockBad
     (leavesOf (run code jumpTargets partPool 680 (unS 74480 40 80 .r12))) = true := by
   rw [kpUn]; heavy_decide
 
@@ -186,7 +186,7 @@ theorem partD_okU : leavesOk (unlockGood partK []) unlockBad
   cuts := partPool
   pR := .r12
   lim := .rbx
-  kr := []
+  kr := [.rbp]
   wake0 := 2382
   lvL := leavesOf (run code jumpTargets partPool 620 (lockS 74480))
   wL := kpLock.trans (by rw [kpLock]; rfl)
@@ -222,12 +222,12 @@ theorem partD_okU : leavesOk (unlockGood partK []) unlockBad
   okCs := by decide
 
 omit [Kraken.Labels] in
-theorem partI_okI : inlOk partK [(.rbx, .it), (.r12, .kept .r12)]
+theorem partI_okI : inlOk partK [(.rbx, .it), (.r12, .kept .r12), (.rbp, .kept .rbp)]
     (leavesOf (run code jumpTargets (partCuts [739, 741]) 732 (inlS 74480))) = true := by
   rw [kpInl]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem partI_okT : clrOk partK [(.rbx, .it), (.r12, .kept .r12)]
+theorem partI_okT : clrOk partK [(.rbx, .it), (.r12, .kept .r12), (.rbp, .kept .rbp)]
     (leavesOf (run code jumpTargets (partCuts [739, 741]) 739 (clrS partK [.rbx]))) = true := by
   rw [kpClr]; heavy_decide
 
@@ -235,7 +235,7 @@ theorem partI_okT : clrOk partK [(.rbx, .it), (.r12, .kept .r12)]
 @[expose] def partI : InlCode code partK partRs where
   jt := jumpTargets
   cuts := partCuts [739, 741]
-  tr := [(.rbx, .it), (.r12, .kept .r12)]
+  tr := [(.rbx, .it), (.r12, .kept .r12), (.rbp, .kept .rbp)]
   itR := [.rbx]
   lvI := leavesOf (run code jumpTargets (partCuts [739, 741]) 732 (inlS 74480))
   wI := kpInl.trans (by rw [kpInl]; rfl)
@@ -257,7 +257,7 @@ theorem partOpen : run code jumpTargets (partCuts [649]) partH.pool (lockS 74480
   kpOpen.trans (by rw [kpOpen]; rfl)
 
 omit [Kraken.Labels] in
-theorem partOpen_ok : leavesOk (fun lf ↦ lockCore partK partRs .r12 649 lf && (openRest lf && ([] : List Reg64).all fun r ↦ decide (lf.S.reg r = some (.reg r)))) lockBad
+theorem partOpen_ok : leavesOk (fun lf ↦ lockCore partK partRs .r12 649 lf && (openRest lf && [Reg64.rbp].all fun r ↦ decide (lf.S.reg r = some (.reg r)))) lockBad
     (leavesOf (run code jumpTargets (partCuts [649]) 620 (lockS 74480))) = true := by
   rw [kpOpen]; heavy_decide
 
@@ -267,7 +267,7 @@ theorem partOpen_ok : leavesOk (fun lf ↦ lockCore partK partRs .r12 649 lf && 
   opn := 649
   fuel := 60
   pR := .r12
-  keep := []
+  keep := [.rbp]
   len := 20
   over := 19
 

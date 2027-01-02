@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.ProveLayer.RunDisp
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.JobBytes
 public import ProverX64V3Clmul.Runtime.DispKit.SiteCert
 public import ProverAsm.Contract.Prove.ImageAll
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.RunVec
 import ProverAsm.Heavy
 
 /-!
@@ -26,7 +27,7 @@ open ProverAsm.Statement.TranscriptTier (Region VecHdr InRegions psSize)
 open ProverAsm.Contract.Prove.EntryImage (proveImageAll)
 open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
-open ProverX64V3Clmul.KeccakGkr.Prove (Used used_shared used_poolBytes eq_add_of_inRange inRange_of_lt not_unm_of_isSome add_add_ofNat gotApart_one)
+open ProverX64V3Clmul.KeccakGkr.Prove (Used used_shared used_poolBytes eq_add_of_inRange inRange_of_lt not_unm_of_isSome gotApart_one)
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
 @[expose] public section
@@ -43,11 +44,12 @@ structure RoB [Kraken.Labels] (c : LCall) (q : BitVec 64) : Prop where
   used : ¬Used c.X c.lines c.m0.dmem q
   got : GotApart q 1
 
-/-- **The site's numbers fit the function**: its frame, its slots in it, and its vtable's `call` word in the file. -/
-structure SiteFit (K : DispSite) : Prop where
+/-- **The site's numbers fit the function**: its frame, its slots in it, and its vtable in the file. -/
+structure SiteFit [Kraken.Labels] (K : DispSite) : Prop where
   fsz : K.fsz = 74480
   slots : ∀ s ∈ K.slots, s.1 + s.2.1 ≤ 74480
   vt : (K.vt, vtableCall, K.tramp) ∈ proveImageAll.slots
+  vtN : NoWrap (addrOf K.vt) (vtableCall + 8)
 
 /-- **A byte of a job at the head**, in the state `d` of the run: none that the pool or its threads use, none of the runtime's or of its GOT slots, data memory, off what the dispatch's own code writes, and
 off the callees' stack. -/
@@ -152,7 +154,7 @@ theorem LRun.headInv (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun
     fun l hl i hi hq ↦ (h.got_off he hl hi).1 (hst hq), h.frame.rtAt, hdisp.pub, hdisp.pool, hdisp.tls, fun q hs ↦ hdisp.own q (used_shared (shared_used hs)), fun q hs ↦ hdisp.mapped q (used_shared (shared_used hs)),
     fun i hi q hq hx ↦ hdisp.linesApart i hi q hq (fixed_disp hx), ⟨?_, fun i hi ↦ ⟨fun hs ↦ (hvt i hi).stk (hst hs), fun hs ↦ (h.ro_get he (hvt i hi)).2.2 (shared_used hs)⟩⟩⟩
   have hw := he.image.1.slot _ hK.vt
-  exact hw.of_agree fun i hi ↦ (h.ro_get he (hvt i hi)).1
+  exact ⟨hw.of_agree fun i hi ↦ (h.ro_get he (hvt i hi)).1, hK.vtN⟩
 
 /-- **What an opened dispatch asks of the head.** -/
 theorem LRun.openPre (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) (hT : 2 ≤ c.X.T) (hr : rspOf d = c.l + 16#64) : OpenPre K c.dc σc lines d := by
@@ -173,7 +175,11 @@ theorem LRun.openPre (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun
     have htop := hfr.top
     have hS8 := hfr.S8
     have e : (rspOf d).toNat = c.dc.base.toNat + 16 := by rw [hr]; exact NativeRustcX64.Sym.toNat_add_ofNat c.dc.base 16 (by omega)
-    sorry
+    have hal := hfr.al
+    have e1 : (rspOf d - BitVec.ofNat 64 (c.dc.S + 8)).toNat = (rspOf d).toNat - (c.dc.S + 8) := by
+      rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]; omega
+    refine ⟨⟨by rw [e]; omega, by rw [e]; omega, fun i hi ↦ I.stkMapped _ (hscr _ ?_)⟩, hinv, hla, fun q hq ↦ I.stkOwn q (hscr q hq), hgs, fun l hl i hi hq ↦ I.stkGot l hl i hi (hscr _ hq)⟩
+    exact inRange_of_lt _ (by omega)
   have hlateW : ∀ {q}, LateMem σc c.X.T c.X.tbs q → c.X.PoolW d.dmem q := fun hq ↦ ⟨hT, .inr ((Disp.late_iff hdisp.thr).mpr hq)⟩
   have hWS : ∀ {q}, c.X.PoolW d.dmem q → c.X.Shared lines d.dmem q := fun hq ↦ .inl (.inl hq)
   refine ⟨hthere.entryOk hrt hdisp (fun q hq ↦ hst (hscr q hq)) fun q hq ↦ ?_, fun q hq hl ↦ (h.ro_get he (hK.vtRo he hf hq)).2.2 (.inl (.inl (hlateW hl))), fun q hq ↦ ?_, fun i hi q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
@@ -197,6 +203,139 @@ theorem LRun.openPre (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun
 
 end
 
+/-! ## The bytes of a job -/
+
+section
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d o m : MachineData} {q : BitVec 64} {K : DispSite} {n Sd : Nat}
+
+/-- **What a dispatch of the site does not write**: a byte that is neither used by the pool nor the runtime's, off the frame's lowest bytes, the site's slots and the callees' stack. -/
+theorem off_disp (h : LRun c lines bl sp' pf' pv σc d) (hS : ¬Used c.X lines d.dmem q) (ho : ¬σc.own q) (hm : (d.dmem.get? q).isSome) (h16 : ¬InRange c.l 16 q)
+    (hsl : ∀ s ∈ K.slots, ¬InRange (c.l + BitVec.ofNat 64 s.1) s.2.1 q) (hlo : ¬InRange c.dc.lo (c.dc.S - 8) q) :
+    ¬(DispW K c.dc d q ∨ (2 ≤ c.X.T ∧ LateFree σc c.X.wp c.X.T c.X.tbs q) ∨ RtMem σc c.X.T lines d.dmem q) := by
+  have hdisp := h.disp
+  rintro ((h | h | ⟨s, hs, h⟩ | ⟨hT, h⟩ | h) | ⟨hT, h⟩ | h | h | h)
+  · exact hS (.inr (.inl (.inr (.inl (by rw [h]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)))))
+  · exact h16 h
+  · exact hsl s hs h
+  · exact hS (.inl (.inl ⟨hT, .inl h⟩))
+  · exact hlo h
+  · rcases h with h | ⟨i, -, hi, h⟩
+    · exact hS (.inl (.inl ⟨hT, .inr ((Disp.late_iff hdisp.thr).mpr h)⟩))
+    · refine hS (.inl (.inl ⟨hT, .inl ⟨hT, .inr (.inl ?_)⟩⟩))
+      have hpnw := (ProverX64V3Clmul.Runtime.PoolAt.array (hdisp.pool hT).pool).2
+      have h1 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
+      unfold NoWrap workerBytes at hpnw
+      unfold InRange workerBytes at h ⊢
+      unfold workerBytes at h1
+      bv_omega
+  · exact ho h
+  · exact not_isNone_of_isSome hm h
+  · obtain ⟨i, hi, h⟩ := h
+    exact hS (.inl (.inr (.inr ⟨i, hi, h⟩)))
+
+/-- A byte off the call's stack is none of what the dispatch writes there. -/
+theorem off_stack (hK : SiteFit K) (he : LEntry c) (hns : ¬scratchRet c.m0 c.N q) : ¬InRange c.l 16 q ∧ (∀ s ∈ K.slots, ¬InRange (c.l + BitVec.ofNat 64 s.1) s.2.1 q) ∧ ¬InRange c.dc.lo (c.dc.S - 8) q := by
+  have hf := he.frameOk.1
+  have hS : ∀ {q}, skipK.Stk c.dc q → scratchRet c.m0 c.N q := fun h ↦ he.stk_ret h
+  refine ⟨fun h ↦ hns (hS (hf.frame_stk (by show InRange c.l 74480 q; unfold InRange at h ⊢; omega))), fun s hs h ↦ hns (hS (hf.frame_stk ?_)), fun h ↦ hns (hS (hf.out_stack h).1)⟩
+  exact inRange_sub h (hK.slots s hs)
+
+/-- A byte of a block of the run. -/
+theorem site_block (hK : SiteFit K) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) {b : Region} (hb : b ∈ bl) (hq : InRange b.1 b.2 q) : SiteByte K c lines σc d q := by
+  have hoff := h.live_off (h.blocks b hb).1 hq
+  have hm : (d.dmem.get? q).isSome := Option.isSome_iff_ne_none.mpr fun e ↦ hoff (.inr (by rw [e]; rfl))
+  have hns := (h.block_off he hb hq).1
+  have hS : ¬Used c.X lines d.dmem q := fun hu ↦ (h.blOff b hb q hq).1 (used_shared hu)
+  obtain ⟨o1, o2, o3⟩ := off_stack hK he hns
+  exact ⟨hS, fun ho ↦ hoff (.inl ho), hm, gotApart_one (h.frame.rtAt.2.2.2.1 b (h.blocks b hb).1) hq, off_disp h hS (fun ho ↦ hoff (.inl ho)) hm o1 o2 o3, fun hs ↦ absurd (he.stk_ret hs) hns⟩
+
+/-- A byte of the frame from `16` on, off the site's slots. -/
+theorem site_frame (hK : SiteFit K) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) {o : Nat} (h1 : 16 ≤ o) (h2 : o < 74480) (hs : ∀ s ∈ K.slots, o < s.1 ∨ s.1 + s.2.1 ≤ o) :
+    SiteByte K c lines σc d (c.l + BitVec.ofNat 64 o) := by
+  have hf := he.frameOk.1
+  have hst := hf.frame_stack (o := o) h2
+  have hsr := he.stk_ret hst
+  have htop := hf.top
+  have hlo := hf.lo
+  have e74 : skipK.fsz = 74480 := rfl
+  have e : ∀ {j : Nat}, j < 74480 → (c.l + BitVec.ofNat 64 j).toNat = c.l.toNat + j := fun hj ↦ hf.base_add hj
+  have hl : c.dc.base = c.l := rfl
+  rw [hl] at htop hlo
+  have hS : ¬Used c.X lines d.dmem (c.l + BitVec.ofNat 64 o) := fun hu ↦ h.stackX _ (.inl hsr) (used_shared hu)
+  have ho : ¬σc.own (c.l + BitVec.ofNat 64 o) := fun ho ↦ h.fix_off he (.inl hsr) (.inl ho)
+  have hm := h.stackMapped he hsr
+  refine ⟨hS, ho, hm, fun l hl' i hi hin ↦ (h.got_off he hl' hi).1 ?_, off_disp h hS ho hm ?_ (fun s hs' hin ↦ ?_) ?_, fun _ ↦ by rw [e h2]; omega⟩
+  · rw [ProverX64V3Clmul.Runtime.eq_of_inRange_one hin]; exact hsr
+  · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e h2]; omega
+  · have h3 := hK.slots s hs'
+    obtain ⟨j, hj, e'⟩ := eq_add_of_inRange hin
+    have h5 := congrArg BitVec.toNat e'
+    rw [Prove.add_add_ofNat, e h2, e (by omega)] at h5
+    have := hs s hs'
+    omega
+  · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e h2]; omega
+
+/-- A byte that the call only reads. -/
+theorem site_ro (hK : SiteFit K) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hq : RoB c q) : SiteByte K c lines σc d q := by
+  obtain ⟨h1, h2, h3⟩ := h.ro_get he hq
+  have hm : (d.dmem.get? q).isSome := by rw [h1]; exact hq.map
+  obtain ⟨o1, o2, o3⟩ := off_stack hK he hq.stk
+  exact ⟨h3, h2, hm, hq.got, off_disp h h3 h2 hm o1 o2 o3, fun hs ↦ absurd (he.stk_ret hs) hq.stk⟩
+
+/-- **What the publication leaves of the job's memory.** -/
+theorem SiteByte.pub (hK : SiteFit K) {sl : List (Nat × Nat × DVal)} {d' : DataMem} (hk : PubKeep K c.dc sl d d') (hq : SiteByte K c lines σc d q) : d'.get? q = d.dmem.get? q := by
+  by_cases hin : InRange c.l 74480 q
+  · exact hk.frame q (fun h ↦ hq.disp (.inl h)) (by rw [hK.fsz]; exact hin)
+  · refine hk.same q fun h ↦ hq.disp (.inl ?_)
+    rcases h with h | h | h | h
+    · exact .inl h
+    · exact absurd (by rw [hK.fsz] at h; exact h) hin
+    · exact .inr (.inr (.inr (.inl h)))
+    · exact .inr (.inr (.inr (.inr h)))
+
+theorem SiteByte.notPool (h : LRun c lines bl sp' pf' pv σc d) (hq : SiteByte K c lines σc d q) : ¬PoolBytes σc c.X.T c.X.p c.X.wp c.X.cell c.X.tbs d.dmem q := fun hb ↦ hq.used (used_poolBytes h.disp.thr hb)
+
+/-- **The job's bytes at `drain`'s call** `m`, as the pool's contract asks. -/
+theorem SiteByte.off (hK : SiteFit K) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hT : 2 ≤ c.X.T) (hSd : Sd + drainFrame + 8 ≤ c.dc.S) (HP : OpenPre K c.dc σc lines d) (OF : OpenFacts K c.dc σc lines n Sd d o m)
+    (hq : SiteByte K c lines σc d q) {stop : MachineState → Prop} (slot : BitVec 64 → Prop) (stk mem) :
+    let D := dispOf c.rt Sd c.X.T c.X.tbs c.X.off (K.job c.dc n) c.X.cell σc lines 0 m slot (fun _ ↦ False) stop stk mem
+    ¬scratch D.m (D.S + drainFrame) q ∧ ¬D.Id q ∧ ¬D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q := by
+  have hf := hK.frameOk he
+  have hlo := hf.lo; have htop := hf.top; have hS8 := hf.S8; have hfs := hK.fsz
+  have hrsp : rspOf m = c.dc.base + 8#64 := OF.rsp
+  obtain ⟨f1, f2⟩ := free_byte (rt := c.rt) (S' := Sd) (job := K.job c.dc n) (c0 := 0) (stk := stk) (mem := mem) (slot := slot)
+    (priv := fun _ ↦ False) (stop := stop) (sc := ⟨c.X.tbs, c.X.off, lines⟩) hT HP.E OF.sinceV OF.rdi (hq.notPool h) hq.got fun h ↦ h
+  refine ⟨fun hs ↦ ?_, f2, f1, hq.own, hq.got, fun i hi hs ↦ hq.used (hs.elim (fun hs ↦ .inr (.inr (.inl ⟨i, hi, hs⟩))) fun hs ↦ .inl (.inr (.inr ⟨i, hi, hs⟩)))⟩
+  have hs : scratch m (Sd + drainFrame) q := hs
+  have hsR : scratchRet m (Sd + drainFrame) q := by unfold scratch at hs; unfold scratchRet; unfold InRange at hs ⊢; omega
+  have h1 := hq.stack ((hK.stk_iff he).mp (OF.scr q hsR))
+  have h1 : c.dc.base.toNat + 16 ≤ q.toNat := h1
+  have h8 : (c.dc.base + 8#64).toNat = c.dc.base.toNat + 8 := NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)
+  have e1 : (c.dc.base + 8#64 - BitVec.ofNat 64 (Sd + drainFrame)).toNat = c.dc.base.toNat + 8 - (Sd + drainFrame) := by
+    rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat, h8]; omega), h8, BitVec.toNat_ofNat]; omega
+  unfold scratch at hs
+  rw [hrsp, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1] at hs
+  omega
+
+/-- **The bytes of a block that the claims write** are none that the pool's code reads. -/
+theorem SiteByte.fixed (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) (hT : 2 ≤ c.X.T) (OF : OpenFacts K c.dc σc lines n Sd d o m) {b : Region} (hb : b ∈ bl) (hin : InRange b.1 b.2 q)
+    {stop : MachineState → Prop} {slot : BitVec 64 → Prop} (hsl : ∀ q, ¬slot q) (stk mem) :
+    ¬(dispOf c.rt Sd c.X.T c.X.tbs c.X.off (K.job c.dc n) c.X.cell σc lines 0 m slot (fun _ ↦ False) stop stk mem).Fixed q := by
+  have hq := site_block hK he h hb hin
+  have hfr := hK.frameOk he
+  refine free_write (rt := c.rt) (S' := Sd) (σ := σc) (sc := ⟨c.X.tbs, c.X.off, lines⟩) (md := m) (job := K.job c.dc n) (lines := lines) (c0 := 0) (stk := stk) (mem := mem) (slot := slot) (priv := fun _ ↦ False) (stop := stop)
+    (hq.notPool h) hq.got (fun hv ↦ ?_) (fun hs ↦ ?_) (hsl q) fun ht ↦ (h.blOff b hb q hin).1 (Disp.shared_of_ro hT ht)
+  · exact (hK.vtRo he hf hv).prov ((h.blocks b hb).2.2 q hin)
+  · rw [show rspOf m = c.dc.base + 8#64 from OF.rsp] at hs
+    refine (h.block_off he hb hin).1 (he.stk_ret (he.frameOk.1.frame_stk ?_))
+    exact inRange_sub (o := 8) hs (by show 8 + 8 ≤ 74480; decide)
+
+end
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.ProveLayer
+
+#guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.openPre
+#guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.SiteByte.off
+#guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.SiteByte.fixed

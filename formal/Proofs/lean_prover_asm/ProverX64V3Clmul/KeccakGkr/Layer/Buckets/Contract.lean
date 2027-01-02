@@ -154,15 +154,17 @@ def lcpiBytes : Nat → List UInt8
   | 24 => [0, 1, 8, 9, 0, 1, 8, 9, 2, 3, 10, 11, 2, 3, 10, 11, 20, 21, 28, 29, 20, 21, 28, 29, 22, 23, 30, 31, 22, 23, 30, 31]
   | _ => [15]
 
-/-- The constants' numbers. -/
-def lcpiNs : List Nat := List.range 26
+/-- The numbers of the constants that the code names: all but `1` and `20`. -/
+def lcpiNs : List Nat := (List.range 26).filter fun n ↦ n ≠ 1 && n ≠ 20
 
-/-- **The constants in `d`**: each `.LCPI231_<n>` holds its bytes, aligned to its size when that is
-`8`, `16` or `32` (`.p2align`), not wrapping around. -/
+/-- The constants whose alignment the code needs: those of `16` and `32` bytes but `.LCPI231_0`. -/
+def lcpiAl (n : Nat) : Bool := n ≠ 0 && decide ((lcpiBytes n).length ∈ [16, 32])
+
+/-- **The constants in `d`**: each `.LCPI231_<n>` that the code names holds its bytes, aligned to its size where the code needs it, not wrapping around. -/
 def PartConstsAt [Kraken.Labels] (d : DataMem) : Prop :=
   ∀ n ∈ lcpiNs, BytesAt d (addrOf (lcpi n)) (lcpiBytes n) ∧
     NoWrap (addrOf (lcpi n)) (lcpiBytes n).length ∧
-    ((lcpiBytes n).length ∈ [8, 16, 32] → (addrOf (lcpi n)).toNat % (lcpiBytes n).length = 0)
+    (lcpiAl n = true → (addrOf (lcpi n)).toNat % (lcpiBytes n).length = 0)
 
 /-- The constants' bytes. -/
 def PartConstFp [Kraken.Labels] (p : BitVec 64) : Prop :=
@@ -316,11 +318,11 @@ def PartPlace [Kraken.Labels] (E : PartEnv) (M : PartModel) (D : Disp) : Prop :=
 
 /-- **What the job leaves** in the memory `d` when the site's wait is over, for the dispatch `D`: there are claims `cs` that tile the tasks, so that worker `w`'s slot is
 empty if it ran none of them, and else holds the sums of the tasks of its own, in their order. The full slots' blocks are live blocks in memory that the runtime could hand
-out at the dispatch's start. -/
+out at the dispatch's start; no two slots share one, and none is a worker's scratch line. -/
 def PartLeft [Kraken.Labels] (E : PartEnv) (M : PartModel) (D : Disp) (d : DataMem) : Prop :=
   ∃ cs γ, Tiles D.T 0 M.tasks cs ∧
     (∀ w < D.T, (partSlot E M).After w (cs.filter (·.worker == w)) d ∧ ∀ b ∈ (partSlot E M).slots.H w d, b ∈ γ.rt.live ∧
-      ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧
+      (∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧ (∀ w' < D.T, w' ≠ w → b ∉ (partSlot E M).slots.H w' d) ∧ ∀ w' < D.T, b ∉ lineTok (D.lines w')) ∧
     LocalReal D False ((partSlot E M).Wr fun _ _ ↦ False) (fun _ _ _ ↦ True) γ d
 
 end
@@ -403,8 +405,8 @@ theorem part_dispatch (hruns : PartRuns) (hp : Placed code k) (hpL : Placed Witn
     (hhu : HoleUnmapped m.dmem) (hnw : ∀ w < M.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       PartLeft E M (dispOf rt S M.T tbs off (partJob E M vt (Host.addrOf (k + 0))) cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) st.data.dmem) o := by
-  refine (h.ok.dispatch hd hA (hruns hp hpL hst h) (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, cs, γ, h4, _, h6, h7⟩ ↦
-    ⟨h1, h2, h3, cs, γ, h4, h6, h7⟩
+  refine (ClaimRunSlots.dispatch hd hA (hruns hp hpL hst h) h.ok.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦
+    ⟨h1, h2, h3, h4.outS.imp fun _ h ↦ ⟨γ, h⟩⟩
   obtain ⟨P1, P2⟩ := hJ stk mem
   refine ⟨fun q hq ↦ (P1 q hq).1, fun q hq ↦ (P1 q hq).2, fun _ q _ hq ↦ .inl (.inl hq), fun c q hc hq ↦ ?_⟩
   have := h.line_slots hc.2.2 (hq.resolve_right id)
