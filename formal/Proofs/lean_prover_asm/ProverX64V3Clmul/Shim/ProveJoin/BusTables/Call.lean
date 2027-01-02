@@ -231,7 +231,7 @@ theorem call_regions (C : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx 
   have arrR : ∀ c ∈ rest, c ≠ (arr, 576) := fun c hc e ↦ nA (e ▸ List.mem_append_right _ hc)
   have coR : ∀ c ∈ b.columns, c ∈ rest := fun c hc ↦ l1 c (hco c hc)
   have IR : ∀ c ∈ inputBlocks (busLoop a s xi P b pow) g 6, c ∈ rest → False := fun c hc hc' ↦ nIR c hc c hc' rfl
-  have busL : zc ∉ b.all a.cols.length := (N.sub zc hzc).2
+  have busL : zc ∉ b.all a.cols.length := (N.sub zc hzc).2.1
   have slco : (b.slices, 16 * a.cols.length) ∉ b.columns := fun hx ↦ (List.nodup_cons.mp (List.nodup_cons.mp l2).2).1 (List.mem_append_left _ (List.mem_append_right _ hx))
   have dis : ∀ i j c, i < j → Q i c → Q j c → False := by
     intro i j c hij hi hj
