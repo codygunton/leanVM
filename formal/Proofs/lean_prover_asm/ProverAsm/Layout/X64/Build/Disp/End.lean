@@ -298,11 +298,7 @@ theorem job_of (hC : SiteB C) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell t
   reads := hJ.reads
   writes := hJ.writes
   wr := fun q hq ↦ by rw [entryM_dmem m0]; exact wr_ok (C := C) h hS8 hT hv P (hJ.wr q hq)
-  run := by
-    have e : ProverAsm.Runtime.X64.DispSite.PrivW C (rspOf m0) = fun _ ↦ False := funext fun _ ↦ eq_false fun ⟨_, ho, _⟩ ↦ by rw [hC.wr] at ho; cases ho
-    rw [e]
-    intro o m slot out J₀ I h1 h2 h3 h4
-    exact hJ.run h1 h2 h3 h4
+  run := hJ.run
   loc := hJ.loc
 
 /-- **The point after a site.** -/
