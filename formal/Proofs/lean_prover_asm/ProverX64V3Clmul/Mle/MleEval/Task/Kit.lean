@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Mle.PackedEq.Serial
 `mle_eval` without a dispatch (`MleEvalTaskPre`): the state of a run from the entry `m0` is
 `SerialRun.Run`, and no thread pool is in it.
 
-- `TGoal`: the end of a run, back with the value at the result, or at a stop. `mleCalls`: the allocations that may fail.
+- `TGoal`: the end of a run, back with the value at the result, or at a stop. `mleSites`: the allocations that may fail.
 - `TaskIn`: the bytes that `mle_eval` takes of its run.
 - `areaOut`, `areaTable`, `areaPoint`, `areaConst`: the precondition's regions as `FoldLadder.Area`s,
   each of those only read apart from the result.
@@ -47,8 +47,8 @@ def TGoal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (table : List K) (point
 
 /-- **The allocations of `mle_eval` that may fail**, its code at `km` and `packed_eq`'s at `kp`: its own `malloc`s, back at directives 48 and 178, and
 `packed_eq`'s. -/
-def mleCalls [Host] (km kp : Nat) : List LibSite :=
-  .c "malloc" (Host.addrOf (km + 48)) VecExit :: .c "malloc" (Host.addrOf (km + 178)) VecExit :: PackedEq.packedCalls kp
+def mleSites [Host] (km kp : Nat) : List LibSite :=
+  .c "malloc" (Host.addrOf (km + 48)) VecExit :: .c "malloc" (Host.addrOf (km + 178)) VecExit :: PackedEq.packedSites kp
 
 /-- **The bytes that `mle_eval` takes of its run `ρ`**, on a table of `a` words and a point of `b` coordinates: its stack, the result, and the regions
 that it only reads. -/

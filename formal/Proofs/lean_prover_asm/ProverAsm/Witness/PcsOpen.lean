@@ -155,7 +155,7 @@ theorem arrayPre : QueryArrayPre σ0 1 0x4000 0x5000 tbW 0x6000 scW pa dm := by
 
 /-- The entries that hold the `Committed`, in order: the group and the index. -/
 def committedEnts : List (Nat × Nat) :=
-  (List.range 7).map (4, ·) ++ [(18, 8)] ++ (List.range 12).map (4, 7 + ·) ++ (List.range 7).map (18, ·)
+  (List.range 7).map (4, ·) ++ [(18, 8)] ++ [(18, 9)] ++ (List.range 12).map (4, 7 + ·) ++ (List.range 7).map (18, ·)
 
 /-- An entry's address and length. -/
 def entAt (q : Nat × Nat) : BitVec 64 × Nat := ((layGroups.getD q.1 []).getD q.2 (0, 0))
@@ -178,11 +178,12 @@ theorem committed_mapped : Mapped dm aData committedBytes := by
       (groups[q.1][q.2].1, groups[q.1][q.2].2.1) = entAt q := by
     intro q hq
     simp only [committedEnts, List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at hq
-    rcases hq with ((⟨i, hi, rfl⟩ | rfl) | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩
+    rcases hq with (((⟨i, hi, rfl⟩ | rfl) | rfl) | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩
     · exact ⟨show 4 < groups.length by decide, by change i < 19; omega, by interval_cases i <;> rfl⟩
     · exact ⟨by decide, by decide, rfl⟩
+    · exact ⟨by decide, by decide, rfl⟩
     · exact ⟨show 4 < groups.length by decide, by change 7 + i < 19; omega, by interval_cases i <;> rfl⟩
-    · exact ⟨show 18 < groups.length by decide, by change i < 9; omega, by interval_cases i <;> rfl⟩
+    · exact ⟨show 18 < groups.length by decide, by change i < 10; omega, by interval_cases i <;> rfl⟩
   exact mapped_follow (committedEnts.map entAt) aData (by decide +kernel) fun r hr ↦ by
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hr
     obtain ⟨hk, hi, he⟩ := h q hq
@@ -264,6 +265,7 @@ theorem pcs_entry : PcsEntry rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP wher
   once := ⟨claimOnceVtableAt_dm, ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
     by unfold scratchRet InRange; decide⟩⟩
   links := ⟨by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
+  backing := dataBacking
 
 /-- The stacks of the three entries are enough for the rows that start there. -/
 theorem entry_stacks : openNeed rt.budget ≤ S0 ∧ pcsNeed rt.budget ≤ Sp := by decide

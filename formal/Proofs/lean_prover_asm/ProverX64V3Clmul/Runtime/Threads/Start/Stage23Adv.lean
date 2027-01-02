@@ -24,7 +24,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 `lock decq`; RBX `syscall`, RBP `__errno_location`, R13 `0`, the frame's word at 16 `CURRENT`'s address (R15 plus
 its `@DTPOFF`), its word at 56 kept, no byte outside the frame changed; or the start runs at `M`. -/
 theorem hd_back (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : LibOffProg lib)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -54,7 +54,7 @@ theorem hd_back (hsys : lib (Kraken.label! "syscall"))
   have hfl := stkFrame f.stack (o := 376) (len := 128) (by decide) (by decide)
   have hok : ∀ pc, HeadPc pc → StartPlace lib pc := fun _ ⟨k, j, hp, hj, he⟩ ↦ place_head hp hj he
   -- 251 → 34
-  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok
+  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) hok
       (eventually_keepOk (cOnceRet_run hkl hfl.2.2 hat)) hp hmM hc (hKi := KeptIn.a) with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨⟨hat1, hregs1, hdf1, hfk1⟩, hso1⟩, hp1, hc1, hd1⟩
   · exact .inl hrun
@@ -66,7 +66,7 @@ theorem hd_back (hsys : lib (Kraken.label! "syscall"))
   have h0 : ∀ j < 8, s1.data.dmem.get? (sp - 376#64 + BitVec.ofNat 64 (24 + j)) = some 0 := fun j hj ↦ by
     rw [hmem1, BitVec.ofNat_add, ← BitVec.add_assoc]
     exact ProverX64V3Clmul.Runtime.wordAt_zero_iff.mp hslot j hj
-  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok
+  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) hok
       (eventually_keepOk (cBack0_run hkl hfl.2.2 hat1 h0)) hp1 hm1M hc1 (hKi := KeptIn.a) with
     hrun | ⟨m2, s2, hm2, hm2M, ⟨⟨hat2, -, -, -, hdf2, hw16, hk56, -⟩, hso2⟩, hp2, hc2, hd2⟩
   · exact .inl hrun
@@ -77,7 +77,7 @@ theorem hd_back (hsys : lib (Kraken.label! "syscall"))
   have hle : "__errno_location" ∈ threadSyms := by simp [threadSyms]
   have hsl2 := wa_tr (f.rtGot _ hls) (by decide) fun q hq ↦ himg q (.inr (.inl ⟨_, hls, hq⟩))
   rcases roO_upto_st hsys hsp hlib hy hG hcnt hown (a := gotAddr "syscall") (len := 8)
-      (fun q hq ↦ KeptIn.a.img q (.inr (.inl ⟨_, hls, hq⟩))) (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok
+      (fun q hq ↦ KeptIn.a.img q (.inr (.inl ⟨_, hls, hq⟩))) (Ok₀ := HeadPc) hok
       (fun _ _ ↦ trivial)
       (got_run hkl (.inl ⟨rfl, rfl, rfl⟩) hat2.pc hsl2 hsl2.1 (hgn _ (List.mem_append_right _ hls)))
       hp2 hm2M hc2 (hKi := KeptIn.a) with
@@ -86,7 +86,7 @@ theorem hd_back (hsys : lib (Kraken.label! "syscall"))
   have herr3 := wa_tr (f.image.1 _ hle) (by decide) fun q hq ↦
     (hmem3 q).trans (himg q (.inl ⟨_, hle, hq⟩))
   rcases roO_upto_st hsys hsp hlib hy hG hcnt hown (a := gotAddr "__errno_location") (len := 8)
-      (fun q hq ↦ KeptIn.a.img q (.inl ⟨_, hle, hq⟩)) (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok (fun _ _ ↦ trivial)
+      (fun q hq ↦ KeptIn.a.img q (.inl ⟨_, hle, hq⟩)) (Ok₀ := HeadPc) hok (fun _ _ ↦ trivial)
       (got_run hkl (.inr ⟨rfl, rfl, rfl⟩) (hpc3.trans (congrArg Host.addrOf (by omega))) herr3 herr3.1
         (hgn _ (List.mem_append_left _ hle)))
       hp3 hm3M hc3 (hKi := KeptIn.a) with
@@ -99,7 +99,7 @@ theorem hd_back (hsys : lib (Kraken.label! "syscall"))
       (hregs4 .r14 (by decide)).trans ((hregs3 .r14 (by decide)).trans hat2.r14),
       mp_tr hat2.mapped (by decide) fun q _ ↦ hm42 q⟩
   -- 50 → 51: R13 `0`
-  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok
+  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) hok
       (eventually_keepOk (sGot_run' hkl hfl.2.2 hat4)) hp4 hm4M hc4 (hKi := KeptIn.a) with
     hrun | ⟨m5, s5, hm5, hm5M, ⟨⟨hat5, hr13_5, hregs5, hdf5, hfk5⟩, hso5⟩, hp5, hc5, hd5⟩
   · exact .inl hrun
@@ -120,7 +120,7 @@ bounds check, the count's increment, the record's `Once` word INCOMPLETE so `Onc
 into the record, and the GOT loads, to the generation load (51): `StartEnd.ready`; or the start runs at `M`. -/
 theorem adv_atHd12 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))

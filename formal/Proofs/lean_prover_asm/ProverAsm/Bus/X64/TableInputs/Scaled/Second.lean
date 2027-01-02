@@ -211,7 +211,7 @@ theorem rq2_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) 
     rw [List.take_of_length_le (by rw [psOf_length]; omega)] at hx
     exact .done _ (.inr ⟨_, AtS.edge C hA hm hpc okB2f cks.2.2.2.2.2.2.2.2.2.2.1 rfl fun _ _ _ _ _ ↦
       ⟨regs_flat C ⟨hb.g4, hb.g3, hb.g18, hb.g19⟩ rfl rfl rfl, (fun _ hq ↦ nomatch hq), tab_bound hb.g19 I.al,
-        ⟨⟨hV.1, hV.2.1, hV' hm (ww_edge okB2f)⟩, h22, h26, hx⟩, hw⟩⟩)
+        ⟨⟨hV.1, hV.2.1, hV' hm (ww_edge okB2f)⟩, h22, h26, hx, fun h0 ↦ absurd h0 (by omega)⟩, hw⟩⟩)
 
 end
 

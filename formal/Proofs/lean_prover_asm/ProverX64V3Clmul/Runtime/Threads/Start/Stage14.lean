@@ -29,7 +29,7 @@ stands at `__tls_get_addr`'s entry (`CallEnd`), the count its `v` references plu
 was. -/
 theorem tplt_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -63,7 +63,7 @@ theorem tplt_upto (hsys : lib (Kraken.label! "syscall"))
       (fun q hq ↦ hstk q (hfr q hq)) hT.mapped (hrt _ hls) (fun q hq hf ↦ hap q (hgK q hq).2 (hfr q hf))
       (fun q hq ↦ (hgK q hq).1)
       (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (.inl (hstk q (hfr q hin))) hF) (· hin))
-      (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (ThreadStart.tsOk hpl) (fun _ h ↦ CodePc.prog h.code)
+      (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (ThreadStart.tsOk hpl)
       (fun _ h ↦ .inr (.inl h.code)) hI.code
       (fun st h ↦ ⟨by rw [h.1]; exact stub_place hstub, hI.stub ks st hstub h.1 (by
         rw [h.2.2.1, hT.rsp]; unfold InRange; bv_omega)⟩))
@@ -73,7 +73,7 @@ theorem tplt_upto (hsys : lib (Kraken.label! "syscall"))
 return at 15 (stage `3`, RAX the thread's block), or the start runs at `M`. -/
 theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}

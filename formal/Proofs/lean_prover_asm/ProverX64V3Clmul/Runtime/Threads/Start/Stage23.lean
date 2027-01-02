@@ -71,7 +71,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 /-- **The loop head from 12 to `CURRENT`'s load (24)**: `WORKER_ID` and `IN_TASK` stored, the bounds check, R13 the
 record, or the start runs at `M`. -/
 theorem hd_arr (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : LibOffProg lib)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -112,7 +112,7 @@ theorem hd_arr (hsys : lib (Kraken.label! "syscall"))
   rcases wordO_upto hsys hsp hlib hy hG hcnt hown hFW hca
       (a := blockOf (L.tls i).1 (addrOf workerIdDtpoffLabel)) (len := 8) (fun q hq ↦ .inr (.inl (hid q hq)))
       (fun q hq ↦ .inr (.inl (hid q hq))) (tls_dtors' hwa workerId_mem) (Ok₀ := HeadPc)
-      (fun _ h ↦ h.prog) hok (fun _ _ ↦ trivial)
+      hok (fun _ _ ↦ trivial)
       (tls12_run hkl hpc (by rw [hrax]; rfl) (tls_map f.tlsMap workerId_mem).1 (tls_map f.tlsMap workerId_mem).2)
       hp hmM hc
       (hKi := KeptIn.a) with
@@ -134,7 +134,7 @@ theorem hd_arr (hsys : lib (Kraken.label! "syscall"))
   rcases wordO_upto hsys hsp hlib hy hG hcnt hown hFW hca
       (a := blockOf (L.tls i).1 (addrOf inTaskDtpoffLabel)) (len := 1) (fun q hq ↦ .inr (.inl (hit q hq)))
       (fun q hq ↦ .inr (.inl (hit q hq))) (tls_dtors' hwa inTask_mem) (Ok₀ := HeadPc)
-      (fun _ h ↦ h.prog) hok (fun _ _ ↦ trivial)
+      hok (fun _ _ ↦ trivial)
       (tls13_run hkl hpc1 (by rw [hregs1, hrax]; rfl) (tls_map f1.tlsMap inTask_mem).1
         (tls_map f1.tlsMap inTask_mem).2)
       hp1 hm1M hc1 (hKi := KeptIn.a) with
@@ -178,7 +178,7 @@ theorem hd_arr (hsys : lib (Kraken.label! "syscall"))
         · exact .inr (.inr (.inr (.inl (hpw ▸ h))))
         · exact hKf q h)
       (fun q hq ↦ .inl (hstk q (hfl.1 q hq))) (fun q hq hd ↦ hap q (off_dtors hd) (hfl.1 q hq))
-      (fun q hq ht ↦ hap q (off_tp (in_wide ht (by decide))) (hfl.1 q hq)) (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok
+      (fun q hq ht ↦ hap q (off_tp (in_wide ht (by decide))) (hfl.1 q hq)) (Ok₀ := HeadPc) hok
       (eventually_keepOk (sArrW_run hkl hfl.2.2 hat2 rfl hg (hpw ▸ hpn) hapw hlen2
         (by rw [hreg2, hrbx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnum]; exact hn2)))
       hp2 hm2M hc2 (hKi := KeptIn.a) with
@@ -208,7 +208,7 @@ theorem hd_arr (hsys : lib (Kraken.label! "syscall"))
 `Thread`, set, so no `init_current`), the count's `lock incq` (the thread's second reference), RAX the handle, stored
 at the frame's 24; or the start runs at `M`. -/
 theorem hd_cur (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : LibOffProg lib)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -243,7 +243,7 @@ theorem hd_cur (hsys : lib (Kraken.label! "syscall"))
   rcases wordO_upto hsys hsp hlib hy hG hcnt hown hFW hca
       (a := blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (len := 8) (fun q hq ↦ .inr (.inl (hcu q hq)))
       (fun q hq ↦ .inr (.inl (hcu q hq))) (tls_dtors' hwa current_mem) (Ok₀ := HeadPc)
-      (fun _ h ↦ h.prog) hok (fun _ _ ↦ trivial)
+      hok (fun _ _ ↦ trivial)
       (tls24_run hkl hat.pc (by rw [hrax]; rfl) (tls_map f.tlsMap current_mem).1 (tls_map f.tlsMap current_mem).2)
       hp hmM hc (hKi := KeptIn.a) with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hrax1, hregs1, hdf1, hmem1⟩, hp1, hc1, hd1⟩
@@ -254,7 +254,7 @@ theorem hd_cur (hsys : lib (Kraken.label! "syscall"))
   have hat1 : HAt kl (sp - 376#64) p 25 s1 :=
     ⟨hpc1, (hregs1 .rsp (by decide)).trans hat.rsp, (hregs1 .r14 (by decide)).trans hat.r14,
       mp_tr hat.mapped (by decide) fun q _ ↦ hmem1 q⟩
-  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok
+  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) hok
       (eventually_keepOk (sCur_run' hkl hfl.2.2 hat1 (by rw [hrax1']; unfold NoWrap at hanw; bv_omega)))
       hp1 hm1M hc1 (hKi := KeptIn.a) with
     hrun | ⟨m2, s2, hm2, hm2M, ⟨⟨hat2, hregs2, hdf2, hfk2⟩, hso2⟩, hp2, hc2, hd2⟩
@@ -304,7 +304,7 @@ theorem hd_cur (hsys : lib (Kraken.label! "syscall"))
     ⟨hpc3.trans (congrArg Host.addrOf (by omega)), (hregs3 .rsp).trans hat2.rsp, (hregs3 .r14).trans hat2.r14,
       (stkFrame f3.stack (o := 376) (len := 128) (by decide) (by decide)).2.1⟩
   -- 28 → 31: no overflow, RAX the handle, stored at 24
-  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok
+  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) hok
       (eventually_keepOk (sInc_run' hkl hfl.2.2 hat3 hsf3 hzf3)) hp3 hm3M hc3 (hKi := KeptIn.a) with
     hrun | ⟨m4, s4, hm4, hm4M, ⟨⟨hat4, hrax4, hregs4, hdf4, hw24, hk32, hk0⟩, hso4⟩, hp4, hc4, hd4⟩
   · exact .inl hrun
@@ -339,7 +339,7 @@ theorem hd_cur (hsys : lib (Kraken.label! "syscall"))
 INCOMPLETE `3` (`StartRecord.once`: only this worker initialises its record), so the cold path `.LBB576_54` (247), RDI
 the record (R13), RSI the frame's slot at 24; no byte changed; or the start runs at `M`. -/
 theorem hd_once (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : LibOffProg lib)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -372,7 +372,7 @@ theorem hd_once (hsys : lib (Kraken.label! "syscall"))
   -- 31: the `Once` word's load
   rcases wordO_upto hsys hsp hlib hy hG hcnt hown hFW hca (a := onceAddr wp num) (len := 4)
       (fun q hq ↦ .inr (.inr (.inr (.inr (.inr (.inl hq)))))) (fun q hq ↦ .inr (.inr (.inr (.inr (.inr (.inl hq))))))
-      (fun q hq ↦ rec_dtors hwa q (hin q hq)) (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok (fun _ _ ↦ trivial)
+      (fun q hq ↦ rec_dtors hwa q (hin q hq)) (Ok₀ := HeadPc) hok (fun _ _ ↦ trivial)
       (once31_run hkl hat.pc (by
           rw [hr13, show BitVec.ofInt 64 (-8) = 0#64 - 8#64 by decide]
           unfold onceAddr workerBytes workerOnce
@@ -385,7 +385,7 @@ theorem hd_once (hsys : lib (Kraken.label! "syscall"))
       mp_tr hat.mapped (by decide) fun q _ ↦ hmem1 q⟩
   have hax : reg s1.data .rax = 3#64 := by rw [hrax1, honce.2]
   -- 32 → 247: INCOMPLETE, the cold path
-  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok
+  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) hok
       (eventually_keepOk (sOnce3_run hkl hfl.2.2 hat1 hax)) hp1 hm1M hc1 (hKi := KeptIn.a) with
     hrun | ⟨m2, s2, hm2, hm2M, ⟨⟨hat2, hregs2, hdf2, hfk2⟩, hso2⟩, hp2, hc2, hd2⟩
   · exact .inl hrun
@@ -394,7 +394,7 @@ theorem hd_once (hsys : lib (Kraken.label! "syscall"))
     · exact (hfk2 q (by rw [BitVec.add_zero]; exact hx)).trans (hmem1 q)
     · exact (hso2 q hx).trans (hmem1 q)
   -- 247 → 250: RDI the record, RSI the frame's slot at 24
-  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok
+  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) hok
       (eventually_keepOk (hInit247_run hkl hfl.2.2 hat2)) hp2 hm2M hc2 (hKi := KeptIn.a) with
     hrun | ⟨m3, s3, hm3, hm3M, ⟨⟨hat3, hrdi3, hrsi3, hregs3, hdf3, hfk3⟩, hso3⟩, hp3, hc3, hd3⟩
   · exact .inl hrun

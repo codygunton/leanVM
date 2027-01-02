@@ -673,7 +673,8 @@ then at `48`
 
 - `Whole` (`0`): a `Vec<F64>` of the codeword's rows;
 - `BeforeDeep` (`1`): a `Vec<F64>` whose words, repeated, are the codeword's rows before the layers from
-  `deep_start` on (the whole buffer, or one replica of the message when every layer is deep);
+  `deep_start` on (the whole buffer, or one replica of the message when every layer is deep): a power of two of rows,
+  no fewer than a sub-block's `2^(N - deep)`;
 - `Nothing` (`2`): the lane count `nLanes` of the lane-major message `msg`, whose lanes are `lane`. -/
 def CodewordAt (d : DataMem) (p : BitVec 64) (N start numNtts : Nat) (lane : Nat → Array K)
     (msg : List K) : Prop :=
@@ -682,6 +683,7 @@ def CodewordAt (d : DataMem) (p : BitVec 64) (N start numNtts : Nat) (lane : Nat
     ((UsizeAt d p 0 ∧ ∃ w, VecKAt d (off p 48) w
         (List.ofFn (n := 2 ^ N * numNtts) fun i ↦ codewordAt N start lane (i.val / numNtts) (i.val % numNtts))) ∨
       (UsizeAt d p 1 ∧ ∃ w xs, VecKAt d (off p 48) w xs ∧ 0 < xs.length ∧
+        (∃ e, N - deep ≤ e ∧ xs.length = numNtts * 2 ^ e) ∧
         ∀ r < 2 ^ N, ∀ l < numNtts,
           xs.getD ((r * numNtts + l) % xs.length) 0 = beforeDeepAt N start deep lane r l) ∨
       (UsizeAt d p 2 ∧ ∃ nLanes, UsizeAt d (off p 48) nLanes ∧

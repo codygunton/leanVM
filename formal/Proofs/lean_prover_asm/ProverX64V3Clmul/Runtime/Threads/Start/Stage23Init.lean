@@ -138,7 +138,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-  (hlib : LibOffProg lib)
+  (hlib : TextOk lib)
   {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
   {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
   (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -155,7 +155,7 @@ writes kept. -/
 theorem sr_upto {Rd Wr : BitVec 64 → Prop}
     (hRd : ∀ q, Rd q → StackReg rt sp q ∨ RecW wp num q ∨ StartImage q)
     (hWr : ∀ q, Wr q → StackReg rt sp q ∨ RecW wp num q) {Ok₀ : Int64 → Prop}
-    (hprog : ∀ pc, Ok₀ pc → ProgPc pc) (hpl : ∀ pc, Ok₀ pc → StartPlace lib pc) {Q : MachineState → Prop}
+    (hpl : ∀ pc, Ok₀ pc → StartPlace lib pc) {Q : MachineState → Prop}
     {s : MachineState} {m : Nat} (h : Eventually (fun s P ↦ Sym.step1Acc Rd Wr Host.exe s P ∧ Ok₀ s.pc) Q s)
     (hp : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) {v : Nat}
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (v + o m)) :
@@ -183,7 +183,7 @@ theorem sr_upto {Rd Wr : BitVec 64 → Prop}
     (fun q h hd ↦ (hWr q h).elim (fun hs ↦ hap q (off_dtors hd) hs) fun hr ↦ rec_dtors hwa q hr hd)
     (fun q h ht ↦ (hWr q h).elim (fun hs ↦ hap q (off_tp (in_wide ht (by decide))) hs)
       fun hr ↦ rec_tp hwa q hr (in_wide ht (by decide)))
-    hprog hpl (eventually_keepOk h) hp hmM hc (hKi := KeptIn.a)
+    hpl (eventually_keepOk h) hp hmM hc (hKi := KeptIn.a)
 
 /-- **From the call of `initialize` (250) to `Once::call`'s entry**: the call, `initialize`'s head to its call of
 `Once::call` (`iHead3_run`, the word `3`) and that call. `initialize`'s frame holds the closure's data and
@@ -221,7 +221,7 @@ theorem init_in {kl ki ko : Nat} (hkl : Placed ProverX64V3Clmul.Pool.Closure0Clo
   have hoff : ∀ q, InRange (onceAddr wp num) 4 q → ¬ StackReg rt sp q := fun q hq ↦ hap q (ko_once hq).2
   -- 250: the call of `initialize`
   obtain ⟨hfc, hmfc, hnwfc⟩ := stkFrame hst (o := 384) (len := 136) (by decide) (by decide)
-  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfc (Ok₀ := HeadPc) (fun _ h ↦ h.prog) hok
+  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfc (Ok₀ := HeadPc) hok
       (plt_callOk hkl hdInit250 callLeaf_init250 (Nat.le_refl _) hat.pc (by rw [hat.rsp]; bv_omega) hmfc hnwfc
         (headPc_cons hkl)) hp hmM hc (hKi := KeptIn.a) with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hret1, hrsp1, hregs1, hdf1, hso1, hk1, hmf1⟩, hp1, hc1, hd1⟩
@@ -244,7 +244,7 @@ theorem init_in {kl ki ko : Nat} (hkl : Placed ProverX64V3Clmul.Pool.Closure0Clo
       (Rd := IIn (sp - 424#64) (onceAddr wp num)) (Wr := IIn (sp - 424#64) (onceAddr wp num))
       (fun q h ↦ by rcases h with h | h; exacts [.inl (hfI q h), .inr (.inl (.inr h))])
       (fun q h ↦ by rcases h with h | h; exacts [.inl (hfI q h), .inr (.inr h)])
-      (Ok₀ := CodePc) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h))
+      (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
       (iHead3_run hki hnwI hwn hapIW (hpc1.trans (hki.label (j := 0) rfl)) (by rw [hrsp1']; bv_omega)
         (by rw [hregs1 .rdi (by decide), hrdi]; unfold onceAddr workerBytes workerOnce; bv_omega) hmI1 h3_1)
       hp1 hm1M hc1 with
@@ -410,7 +410,7 @@ theorem once_body {ki ko kc : Nat} (hko : Placed ProverX64V3Clmul.Isa.OnceCall.c
   -- 0 → 14: the prologue
   rcases sr_upto hsys hsp hlib hy hFW hstk hap hwa hG hcnt hown (Rd := Once.OIn (sp - 536#64) (onceAddr wp num))
       (Wr := Once.OIn (sp - 536#64) (onceAddr wp num)) (fun q h ↦ (hOs q h).elim .inl fun h ↦ .inr (.inl h)) hOs
-      (Ok₀ := CodePc) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h))
+      (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
       (Once.oHead_run hko hnwO hwn hapOW he) hp hmM hc with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨⟨hat1, hsv1, hf24, hf16, hr12, -, -, -, hw1, hdf1, hfr1⟩, hso1⟩, hp1, hc1, hd1⟩
   · exact .inl hrun
@@ -421,7 +421,7 @@ theorem once_body {ki ko kc : Nat} (hko : Placed ProverX64V3Clmul.Isa.OnceCall.c
   have hsys1 := wa_tr (f.rtGot _ hls) (by decide) fun q hq ↦ hmem1 q (.inr (.inl ⟨_, hls, hq⟩))
   rcases sr_upto hsys hsp hlib hy hFW hstk hap hwa hG hcnt hown (Rd := InRange (gotAddr "syscall") 8)
       (Wr := fun _ ↦ False) (fun q h ↦ .inr (.inr (.inr (.inl ⟨_, hls, h⟩)))) (fun _ h ↦ h.elim)
-      (Ok₀ := CodePc) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h))
+      (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
       (oGot_run hko (.inl ⟨rfl, rfl, rfl⟩) hat1.pc hsys1 hsys1.1 (hgn _ (List.mem_append_right _ hls)))
       hp1 hm1M hc1 with
     hrun | ⟨m2, s2, hm2, hm2M, ⟨⟨hpc2, -, hregs2, hdf2, hmem2⟩, -⟩, hp2, hc2, hd2⟩
@@ -430,7 +430,7 @@ theorem once_body {ki ko kc : Nat} (hko : Placed ProverX64V3Clmul.Isa.OnceCall.c
     (hmem2 q).trans (hmem1 q (.inl ⟨_, hle, hq⟩))
   rcases sr_upto hsys hsp hlib hy hFW hstk hap hwa hG hcnt hown (Rd := InRange (gotAddr "__errno_location") 8)
       (Wr := fun _ ↦ False) (fun q h ↦ .inr (.inr (.inl ⟨_, hle, h⟩))) (fun _ h ↦ h.elim)
-      (Ok₀ := CodePc) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h))
+      (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
       (oGot_run hko (.inr ⟨rfl, rfl, rfl⟩) (hpc2.trans (congrArg Host.addrOf (by omega))) herr2 herr2.1
         (hgn _ (List.mem_append_left _ hle)))
       hp2 hm2M hc2 with
@@ -446,7 +446,7 @@ theorem once_body {ki ko kc : Nat} (hko : Placed ProverX64V3Clmul.Isa.OnceCall.c
   -- 16 → 20, 20 → 76: the state's loop, RUNNING, the closure's call
   rcases sr_upto hsys hsp hlib hy hFW hstk hap hwa hG hcnt hown (Rd := Once.OIn (sp - 536#64) (onceAddr wp num))
       (Wr := Once.OIn (sp - 536#64) (onceAddr wp num)) (fun q h ↦ (hOs q h).elim .inl fun h ↦ .inr (.inl h)) hOs
-      (Ok₀ := CodePc) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h))
+      (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
       (Once.oJmp_run hko hnwO hwn hapOW hat3 (osaved_tr hsv1 hat1.mapped fun q _ ↦ hm31 q)) hp3 hm3M hc3 with
     hrun | ⟨m4, s4, hm4, hm4M, ⟨⟨hat4, hsv4, hregs4, hw4, hf16_4, hf24_4, hdf4, hfr4⟩, hso4⟩, hp4, hc4, hd4⟩
   · exact .inl hrun
@@ -456,7 +456,7 @@ theorem once_body {ki ko kc : Nat} (hko : Placed ProverX64V3Clmul.Isa.OnceCall.c
     rw [hregs4 .r12 (by decide) (by decide) (by decide), hreg31 .r12 (by decide) (by decide), hr12, honce.2]
   rcases sr_upto hsys hsp hlib hy hFW hstk hap hwa hG hcnt hown (Rd := Once.OIn (sp - 536#64) (onceAddr wp num))
       (Wr := Once.OIn (sp - 536#64) (onceAddr wp num)) (fun q h ↦ (hOs q h).elim .inl fun h ↦ .inr (.inl h)) hOs
-      (Ok₀ := CodePc) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h))
+      (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
       (Once.oLoop_run hko hnwO hwn hapOW hat4 h12_4 h3_4 hsv4) hp4 hm4M hc4 with
     hrun | ⟨m5, s5, hm5, hm5M, ⟨⟨hat5, hone5, hrsi5, hrdi5, hrax5, hst5, -, hsv5, -, -, -, -, hdf5, hfr5⟩, hso5⟩,
       hp5, hc5, hd5⟩
@@ -489,7 +489,7 @@ theorem once_body {ki ko kc : Nat} (hko : Placed ProverX64V3Clmul.Isa.OnceCall.c
         · rw [e544] at h; exact .inl (hfC q h)
         · exact .inr (.inr (hvt q h)))
       (fun q h ↦ by rw [e544] at h; exact .inl (hfC q h))
-      (Ok₀ := CodePc) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h))
+      (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
       (oCall76_run hko hat5.pc hat5.rsp hax5 hslot5 hvn (by rw [e544]; exact hmC5) (by rw [e544]; exact hnwC)
         (by rw [e544]; exact hapCV)) hp5 hm5M hc5 with
     hrun | ⟨m6, s6, hm6, hm6M, ⟨⟨hpc6, hret6, hrsp6, hregs6, hdf6, hmC6, hfk6⟩, hso6⟩, hp6, hc6, hd6⟩
@@ -586,7 +586,7 @@ theorem once_body {ki ko kc : Nat} (hko : Placed ProverX64V3Clmul.Isa.OnceCall.c
     exacts [.inl (hfK q hq), .inl (hfA q hq), .inl (hfE q hq), .inl (hfV q hq), .inr (.inl hq)]
   rcases sr_upto hsys hsp hlib hy hFW hstk hap hwa hG hcnt hown
       (fun q h ↦ (hCs q h).elim .inl fun h ↦ .inr (.inl h)) hCs
-      (Ok₀ := CodePc) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h))
+      (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
       (Once.cWalk_run hkc (hpc6.trans (hkc.label (j := 0) rfl)) (by rw [hrsp6]; bv_omega) hdi6 hmR6 hpw ha6 he06
         (by rw [show sp - 408#64 + 8#64 = sp - 400#64 by bv_omega]; exact he86) hvs hval) hp6 hm6M hc6 with
     hrun | ⟨m7, s7, hm7, hm7M, ⟨⟨hpc7, hrsp7, hh7, hvs7, -, hrbx7, hrbp7, -, -, -, -, hdf7, hmc7⟩, hso7⟩, hp7, hc7,
@@ -631,7 +631,7 @@ theorem once_body {ki ko kc : Nat} (hko : Placed ProverX64V3Clmul.Isa.OnceCall.c
   have h1 : wordOf s7.data.dmem (onceAddr wp num) 4 = 1 := (wa_tr hone5 (by decide) hW7).2
   rcases sr_upto hsys hsp hlib hy hFW hstk hap hwa hG hcnt hown (Rd := Once.OIn (sp - 536#64) (onceAddr wp num))
       (Wr := Once.OIn (sp - 536#64) (onceAddr wp num)) (fun q h ↦ (hOs q h).elim .inl fun h ↦ .inr (.inl h)) hOs
-      (Ok₀ := CodePc) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h))
+      (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
       (Once.oAfter_run hko hnwO hwn hapOW hat7 h0 h1) hp7 hm7M hc7 with
     hrun | ⟨m8, s8, hm8, hm8M, ⟨⟨hret8, hz8, hdf8, hfr8⟩, hso8⟩, hp8, hc8, hd8⟩
   · exact .inl hrun

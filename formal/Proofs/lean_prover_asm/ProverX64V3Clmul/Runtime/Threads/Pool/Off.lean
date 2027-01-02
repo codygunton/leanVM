@@ -1353,7 +1353,7 @@ theorem cut_step {h : Bool} {m : Nat} (hm : n₀ ≤ m) (hN : NoStopBefore r T (
     obtain ⟨hq, hP⟩ := after_eq (F' := F) H ht hr htb hIS (step83 hp H.hlib hnf h1 h2 (H.aCount m hN'))
       fun u ⟨hu, h13, h12⟩ ↦ chain84 hp hnf hu h13 h12
     refine ⟨hq, hP ?_⟩
-    obtain ⟨hb0, hb1, l, -, -, -, hfl, hw, -⟩ := Start.rmw_mem H.hsys H.hsp H.hlib hp code83 incStep83.1 hIS.2 ht hr
+    obtain ⟨hb0, hb1, l, -, -, -, hfl, hw, -⟩ := Start.rmw_mem H.hsys H.hsp H.hlib.instr hp code83 incStep83.1 hIS.2 ht hr
       h1.pc (by rw [show BitVec.ofInt 64 16 = 16#64 by decide]; exact h2.2) (H.aCount m hN').1 (H.aCount m hN').2.1
     have hx0 : WordAt (r.s m).mem cur 8 x := by
       rw [← view_nil (lib := lib) (Call := Call) (Spawn := Spawn) hb0]; exact hc
@@ -1370,7 +1370,7 @@ theorem cut_step {h : Bool} {m : Nat} (hm : n₀ ≤ m) (hN : NoStopBefore r T (
       (step89 hp H.hlib hnf h1 h2 (H.aCount m hN') hc (by show 2 ≤ x + 1; omega))
       fun u ⟨hu, hz⟩ ↦ chain90 hp hnf hu hz
     refine ⟨hq, hP ?_⟩
-    obtain ⟨hb0, hb1, l, -, -, -, hfl, hw, -⟩ := Start.rmw_mem H.hsys H.hsp H.hlib hp code89 decStep89.1 hIS.2 ht hr
+    obtain ⟨hb0, hb1, l, -, -, -, hfl, hw, -⟩ := Start.rmw_mem H.hsys H.hsp H.hlib.instr hp code89 decStep89.1 hIS.2 ht hr
       h1.pc (by rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]; exact h2) (H.aCount m hN').1
       (H.aCount m hN').2.1
     have hx0 : WordAt (r.s m).mem cur 8 (x + 1) := by
