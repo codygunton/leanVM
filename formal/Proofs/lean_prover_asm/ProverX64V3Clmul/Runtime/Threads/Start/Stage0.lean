@@ -62,7 +62,7 @@ theorem off_dtors {q : BitVec 64} (h : InRange (addrOf dtorsKeyLabel) 8 q) :
 (`StartWordsApart.blocks`). -/
 theorem dtors_apart (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
     (∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) ∧
-    (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q) ∧
+    (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange ((L.tb i) + L.errnoOff) 4 q) ∧
     (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange tp 40 q) := by
   have hb := hw.blocks
   unfold startBlocks at hb
@@ -280,21 +280,23 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop}
 
 /-- **Stage `0` advances**: from `thread_start`'s entry, the prologue to directive 8 (stage `1`), or the start runs
-at `M`. -/
+at `M`; its steps, off the library's places, keep `StageLib`. -/
 theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M k : Nat}
+    {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop}
     (hpl : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {Inv : MachineState → Prop}
-    (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
-    (hcnt : CountOn r i F tp o n M) (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
-      M 0 := by
-  intro s m hmM hp hs
+    (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv) (hIB : ∀ s, Inv s → BoxLive sp s)
+    (hcnt : CountOn r i F tp o n M) (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hdo : DtorsOthers r i F K n M) (hbo : BoxOthers r i F sp box B n M) :
+    AdvanceL r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      K B M 0 := by
+  intro s m hmM hp hs hL
   cases hs with
   | entry common pc rsp rdi df boxW tls record count =>
   have hnw := common.stack.noWrap
@@ -319,13 +321,16 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
   have hu : ThreadStart.TEntry k (sp - 80#64) s :=
     ⟨hpc0, by rw [rsp]; exact (BitVec.sub_add_cancel sp 80#64).symm, hmf⟩
   have hw := eventually_keepOk (ThreadStart.head_run hpl hnwf hu)
-  rcases frame_keep hsys hsp r i n hlib hy hG (b := sp - 80#64) (len := 88)
+  rcases frame_keep hsys hsp r i n hlib hy hG.prog (b := sp - 80#64) (len := 88)
       (fun q hq ↦ hstk q (hfr q hq)) (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF)
       (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
-      (Ok := StartPlace lib) (fun _ h ↦ .inr (.inl h.code)) hI.code hw hp hmM with
-    hrun | ⟨m', s', hm, hm', ⟨⟨hT, -, hrdi, hdf⟩, hso⟩, hp2, hq2, -⟩
+      (Ok := StartPlace lib) (fun _ h ↦ .inr (.inl h.code)) (fun s h ↦ ⟨hI.code s h, h.not_lib hlib⟩) hw hp hmM with
+    hrun | ⟨m', s', hm, hm', ⟨⟨hT, -, hrdi, hdf⟩, hso⟩, hp2, hq2, -, hst⟩
   · exact .inl hrun
-  refine .inr (.inr ⟨1, s', m', by decide, hm, hm', hp2, ?_⟩)
+  have hd := dkept_of hy hG.prog (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp.1.1.1 hm' hq2 hst
+  refine .inr (.inr ⟨1, s', m', by decide, hm, hm', hp2, ?_,
+    StageLib.span (fun s h ↦ hIB s h.1) hdo hbo (by decide) hp.1.1.1 hm hm' hp2.1.1.2.1
+      (ownOn_pure hsys hsp hst hd) hst hL⟩)
   have hoff : ∀ q, KO L i box tp dp p wp np nl num q → s'.data.dmem.get? q = s.data.dmem.get? q :=
     fun q hq ↦ hso q fun hf ↦ hap q hq.2 (hfr q hf)
   have hcnt' : Mapped s'.data.dmem tp 8 := mp_tr common.handle.cnt (by decide) fun q hq ↦

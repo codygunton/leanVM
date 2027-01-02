@@ -180,14 +180,14 @@ def PcsOpenArgs.taken (a : PcsOpenArgs) (d : DataMem) : List (BitVec 64 × Nat) 
     a.committed, a.dataBufs, 0, ⟨0, 0, 0⟩, 0, [], [], a.ring, a.ringBufs, a.layout, a.point, a.slices, a.owned⟩ d
 
 /-- The regions the call reads or writes besides the heap blocks it takes: the `ProverState`, the
-`Committed`, the stack's `Vec`, the claims and their points, the `RingSwitchOpen`, its claim, the
-claim's point and slices. -/
+`Committed`, the stack's `Vec`, the claims and their points (but for an empty one, as in `OpenArgs.regions`), the
+`RingSwitchOpen`, its claim, the claim's point and slices. -/
 def PcsOpenArgs.regions (a : PcsOpenArgs) : List (BitVec 64 × Nat) :=
   [(a.ps, proverStateBytes), (a.committed, committedBytes), (a.stackVec, 24),
     (a.claims, stackClaimBytes * a.rest.length), (a.ring, ringOpenBytes),
     (a.ringBufs.claims, ringClaimBytes), (a.ringBufs.point, 24 * a.point.length),
     (a.ringBufs.slices, 24 * a.slices.length)] ++
-    (List.zip a.claimPtrs a.rest).map fun pc ↦ (pc.1, 24 * (pointOf a.μ pc.2).lowPoint.length)
+    ((List.zip a.claimPtrs a.rest).map fun pc ↦ (pc.1, 24 * (pointOf a.μ pc.2).lowPoint.length)).filter (0 < ·.2)
 
 /-- The query counts' array that the call puts into the `WhirConfig`: the opening's third configuration buffer. -/
 def PcsOpenArgs.queryArray [Kraken.Labels] (a : PcsOpenArgs) : BitVec 64 × Nat :=

@@ -100,7 +100,7 @@ theorem free_own (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : ¬ sT.own q
   · have := win_low hF h
     omega
 
-theorem free_got (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : 648 ≤ q.toNat := by
+theorem free_got (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : 4744 ≤ q.toNat := by
   rcases h with h | ⟨l, -, h⟩
   · unfold Area at h
     omega
@@ -113,7 +113,7 @@ theorem free_busy (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : ¬ Busy q 
   · exact busy_win hl.2.1 h (win_low hF h).2 hb
 
 /-- A byte that a worker's start only reads: of a GOT slot, or in the window of one of its labels. -/
-theorem ro_at (hF : HostFacts G C) {q : BitVec 64} (h : ThreadRo q) : q.toNat < 648 ∨ ∃ l ∈ roLabels, Win l q := by
+theorem ro_at (hF : HostFacts G C) {q : BitVec 64} (h : ThreadRo q) : q.toNat < 4744 ∨ ∃ l ∈ roLabels, Win l q := by
   have hv : startVtableLabel ∈ proveLabels ∧ handleVtableLabel ∈ proveLabels :=
     ⟨read_label vtables_read.1, read_label vtables_read.2⟩
   rcases h with (⟨l, hl, h⟩ | h | h) | ⟨l, hl, h⟩
@@ -347,7 +347,7 @@ theorem StackAt.rtPre (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C 
 
 /-- **`RodataSafe`** for objects of the image. -/
 theorem rodata_safe (hD : Data es) {rl : List (BitVec 64 × Nat)}
-    (h : ∀ r ∈ rl, ∀ q, InRange r.1 r.2 q → 648 ≤ q.toNat ∧ q.toNat < 0x5000000) :
+    (h : ∀ r ∈ rl, ∀ q, InRange r.1 r.2 q → 4744 ≤ q.toNat ∧ q.toNat < 0x5000000) :
     RodataSafe sT pE wE 2 (dT G C es) rl := fun r hr =>
   ⟨fun i hi => dT_some hD (by have := h r hr _ (ProverAsm.Runtime.inRange_add hi); omega), fun i hi =>
     ⟨fun ho => by

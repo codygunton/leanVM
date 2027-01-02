@@ -40,17 +40,18 @@ theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
-    (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
-      M 11 := by
+    (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q) (hIB : ∀ s, Inv s → BoxLive sp s)
+    (hdo : DtorsOthers r i F K n M) (hbo : BoxOthers r i F sp box B n M) :
+    AdvanceL r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      K B M 11 := by
   subst htbL
-  intro s m hmM hp hs
+  intro s m hmM hp hs hL0
   cases hs with
   | @at49 _ _ k hpl common pc rsp rbp rbx r14 r15 rdi rsi rdx df boxW hooks current record count dtors nul =>
   obtain ⟨hfr, hmf, hnwf⟩ := tFrame common.stack
@@ -72,10 +73,11 @@ theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
   let Wn : BitVec 64 → Prop := InRange (sp - 80#64 + 24#64) (nameCopy nl)
   let Qp : MachineData → Prop := fun m' ↦ (∀ r, calleeSaved r = true → reg m' r = reg s.data r) ∧ m'.df = false ∧
     ∀ q, StkOf L i q → (s.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome
-  rcases tcall_upto (Kx := fun _ ↦ True) (Wn := Wn) (Qp := Qp) hsys hsp hlib hy hFW hstk hap hwa hG hI hcnt hnr hown
-      hpl tsMem49 callLeaf_sites.2.2.1 (by decide) hls hl hlf hT common.stack common.image common.rtGot
-      common.gotNoWrap df common.dtors hp hmM count dtors (fun _ _ _ ↦ trivial) (fun q h ↦ hfr q (hdst q h))
-      (fun _ h ↦ h) (fun s2 hce hsite ↦ by
+  have hstepF : ∀ s2, CallEnd k 49 (sp - 80#64) 88 8 (Kraken.label! "memcpy") s s2 →
+      SiteOk L i rt (sp - 80#64) 88 8 s →
+      Lift.StepA lib Call Spawn (L.tb i) (callF F L i rt s.data Wn) (callW L i box)
+        (StartRd L i box tp dp p wp np nl num) R (fun g ↦ Lg g ∧ True) s2
+        (LibBack k 49 rt.budget s.data (StkOf L i) Wn Qp) := fun s2 hce hsite ↦ by
         -- the call's state: the site's registers but RSP, its memory the site's but the return address
         have hreg2 : ∀ g, g ≠ .rsp → reg s2.data g = reg s.data g := hce.2.2.2.1
         have hrsp2 : rspOf s2.data = sp - 80#64 := by rw [hce.2.2.1, hT.rsp]; bv_omega
@@ -125,7 +127,7 @@ theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
           · rcases hq with h | h
             · exact .inr (by rw [hrdi2, hn2] at h; exact h)
             · exact .inl (scratch_callStk hce.2.2.1 h)
-        have hst := Site.stepAt_mem (tb := (L.tls i).1) (F := callF F L i rt s.data Wn) (Lg := fun g ↦ Lg g ∧ True)
+        have hst := Site.stepAt_mem (tb := (L.tb i)) (F := callF F L i rt s.data Wn) (Lg := fun g ↦ Lg g ∧ True)
           hL.mem hL.libApart hL.memLib hL.spawnMem (wl := allAddrs) hAg
           (fun g _ q hq ↦ hstko g q (hstk q (hWrS q hq)))
           (fun g d₁ d₂ d₃ hg ↦ hy.lib g d₁ d₂ d₃ hg.1)
@@ -151,8 +153,16 @@ theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
           fun q hq hu ↦ hkept q (hsite.view_isSome hy hce (hy.refl _) hq hu)
         exact ⟨hpc'.trans hce.2.1, by rw [hrsp', hce.2.2.1, BitVec.sub_add_cancel], fun q _ hc hw ↦ hmem q hc hw,
           fun q hq _ hu ↦ hmp q hq hu,
-          fun g hg ↦ (hsv g hg).trans (hreg2 g fun e ↦ by subst e; exact absurd hg (by decide)), hdf', hmp⟩) with
-    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hoff3, hstk3, hmap3, hc3, hd3, hD3⟩
+          fun g hg ↦ (hsv g hg).trans (hreg2 g fun e ↦ by subst e; exact absurd hg (by decide)), hdf', hmp⟩
+  rcases tcall_upto (Kx := fun _ ↦ True) (Wn := Wn) (Qp := Qp) hsys hsp hlib hy hFW hstk hap hwa hG hI hcnt hnr hown
+      hpl tsMem49 callLeaf_sites.2.2.1 (by decide) hls hl hlf hT common.stack common.image common.rtGot
+      common.gotNoWrap df common.dtors hp hmM count dtors (fun _ _ _ ↦ trivial) (fun q h ↦ hfr q (hdst q h))
+      (fun _ h ↦ h) hstepF hIB hdo hbo
+      (fun s2 hce hsite g d hg hd ↦ call_keeps ((hL.mem (L.tb i) g (view s2 d) (.inl hce.1)).2.2.1)
+        ((((hstepF s2 hce hsite).1.resolve_left fun h ↦ h.1 (hce.1 ▸ hl)).2.2 g d hg hd).2.2.2.2.2.2
+          (fun _ _ ↦ True) fun _ _ _ _ _ ↦ trivial))
+      (Nat.le_refl 11) hL0 with
+    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hoff3, hstk3, hmap3, hc3, hd3, hD3, hL3⟩
   · exact .inl hrun
   -- back at 50, on the view: `self_run` to 53
   have hal : (sp - 80#64).toNat % 16 = 8 := by have := common.stack.align; bv_omega
@@ -162,10 +172,12 @@ theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
     ⟨hback.pc, hback.rsp.trans hT.rsp, (hback.post.1 .rbp rfl).trans hT.rbp, hfm3⟩
   obtain ⟨common3, boxW3, hooks3, record3, current3⟩ := facts_call htls hwa hoff3 hmap3 hc3.1 hD3 common boxW
     hooks record current
-  rcases fr_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfr (fun _ h ↦ h.code) hI.code
+  rcases fr_upto_st hsys hsp hlib hy hG.prog hcnt hown hFW hstk hap hfr (fun _ h ↦ h.code)
+      (fun s h ↦ ⟨hI.code s h, h.not_lib hlib⟩)
       (eventually_keepOk (ThreadStart.self_run hpl hnwf hal hu50)) hp3 hm3M hc3 with
-    hrun | ⟨m4, s4, hm4, hm4M, ⟨⟨hT53, hsv4, hnul4, hdf4⟩, hso4⟩, hp4, hc4, hd4⟩
+    hrun | ⟨m4, s4, hm4, hm4M, ⟨⟨hT53, hsv4, hnul4, hdf4⟩, hso4⟩, hp4, hc4, hd4, hst4, hdk4⟩
   · exact .inl hrun
+  have hL4 := StageLib.pure (j' := 12) hsys hsp hIB hdo hbo (by decide) hp3.1.1.1 hm4 hm4M hp4.1.1.2.1 hst4 hdk4 hL3
   obtain ⟨common4, boxW4, hooks4, record4, current4⟩ := facts_frame htls hwa hap hso4 hT53.mapped common3 boxW3
     hooks3 record3 current3
   -- the buffer's last byte: on the stack, above the call's stack, past the copy
@@ -180,7 +192,7 @@ theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
   exact .inr (.inr ⟨12, s4, m4, by decide, by omega, hm4M, hp4, StartAt.at53 hpl common4 hT53.pc hT53.rsp
     hT53.rbp (hsv4.1.trans ((hsv .rbx rfl).trans rbx)) (hsv4.2.2.2.1.trans ((hsv .r14 rfl).trans r14))
     (hsv4.2.2.2.2.trans ((hsv .r15 rfl).trans r15)) (hdf4.trans hback.post.2.1) boxW4 hooks4 current4
-    record4 hc4 (hd4 hd3) (hnul4.trans hnul3)⟩)
+    record4 hc4 (hd4 hd3) (hnul4.trans hnul3), hL4⟩)
 
 end
 

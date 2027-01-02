@@ -36,13 +36,13 @@ theorem adv_atHkReg (hsys : lib (Kraken.label! "syscall"))
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
     (hnr : StartNoRead r i F L box n M) (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
-    (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
+    (hEo : ∀ g q, InRange ((L.tb i) + L.errnoOff) 4 q → ¬ Call.own g q)
     (hln : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0)
     {kr : Nat} (hkr : Placed ProverX64V3Clmul.Runtime.Register.code kr) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
@@ -79,17 +79,19 @@ theorem adv_atHkReg (hsys : lib (Kraken.label! "syscall"))
   have hls : "__cxa_thread_atexit_impl" ∈ startRtSyms := by simp [startRtSyms]
   have hgI : ∀ q, InRange (gotAddr "__cxa_thread_atexit_impl") 8 q → StartImage q := fun q hq ↦
     .inr (.inl ⟨_, hls, hq⟩)
-  rcases sr_upto hsys hsp hlib hy hFW hstk hap hwa hG hcnt hown
+  rcases mix_upto hsys hsp hlib hy hG hcnt hown hFW
       (Rd := fun q ↦ InRange (sp - 424#64) 64 q ∨ InRange (gotAddr "__cxa_thread_atexit_impl") 8 q)
       (Wr := InRange (sp - 424#64) 64)
-      (fun q h ↦ h.elim (fun h ↦ .inl (hfrG q h)) fun h ↦ .inr (.inr (hgI q h)))
-      (fun q h ↦ .inl (hfrG q h)) (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
-      (rg_run hkr hln (hpc1.trans (hkr.label (j := 0) rfl)) (by rw [hrsp1']; bv_omega) (common1.rtGot _ hls)
+      (fun q h ↦ h.elim (fun h ↦ h.elim (fun h ↦ .inl (hstk q (hfrG q h))) fun h ↦ KeptIn.a.img q (hgI q h))
+        fun h ↦ .inl (hstk q (hfrG q h)))
+      (fun q h ↦ .inl (hstk q (hfrG q h))) (fun q h hd ↦ hap q (off_dtors hd) (hfrG q h))
+      (fun q h ht ↦ hap q (off_tp (in_wide ht (by decide))) (hfrG q h)) (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
+      (eventually_keepOk <| rg_run hkr hln (hpc1.trans (hkr.label (j := 0) rfl)) (by rw [hrsp1']; bv_omega) (common1.rtGot _ hls)
         (common1.gotNoWrap _ (List.mem_append_right _ hls))
         (stkFrame common1.stack (o := 424) (len := 64) (by decide) (by decide)).2.1 hnwG
         (apart_of_not (by decide) (by decide) fun j hj hf ↦
           hap _ (off_img (hgI _ (LibcWitness.inRange_ofNat hj (by decide)))) (hfrG _ hf)))
-      hp1 hm1M hc1 with
+      hp1 hm1M hc1 (hKi := KeptIn.a) with
     hrun | ⟨m2, s2, hm2, hm2M, ⟨⟨hpc2, hrsp2, -, -, hrdx2, hsv2, -, hdf2, hso2, hmap2⟩, hso2'⟩, hp2, hc2, hd2⟩
   · exact .inl hrun
   obtain ⟨common2, hooks2, record2, current2⟩ :=
@@ -123,18 +125,18 @@ theorem adv_atHkReg (hsys : lib (Kraken.label! "syscall"))
     ∃ g g' m, (Lg g ∧ True) ∧ (∀ r, r ≠ .rsp → reg m r = reg u.data r) ∧
       (startKeep Call B K g g' m m' ∧ (reg m' .rax).setWidth 32 = 0)
   have hdfu : u.data.df = false := hdf2.trans (hdf1.trans df)
-  rcases lcall_upto_kf (Kx := fun _ ↦ True) (Lw := fun _ ↦ True) (Wn := InRange ((L.tls i).1 + L.errnoOff) 4)
+  rcases lcall_upto_kf (Kx := fun _ ↦ True) (Lw := fun _ ↦ True) (Wn := InRange ((L.tb i) + L.errnoOff) 4)
       (Fat := CallFatal lib rt.budget u.data) (Qp := Qp) hsys hsp hy hstk hap hwa hG hcnt hnr hown hl hfrT hnwfT
       (Nat.le_refl _) (by decide) (e := 360) (by decide) (by decide) (by rw [hursp]; bv_omega) hursp
       common2.stack hdfu common2.dtors hce2 trivial hp2 hm2M hc2 (fun _ _ _ ↦ trivial) (fun _ h ↦ .inr h)
       (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩) (fun hsite ↦
         ⟨stepAt_true (lib_atF (Lg := fun g ↦ Lg g ∧ True) (Rl := fun _ ↦ noBytes)
-            (Wl := fun _ _ ↦ InRange ((L.tls i).1 + L.errnoOff) 4) (Rel := fun _ ↦ noBytes)
+            (Wl := fun _ _ ↦ InRange ((L.tb i) + L.errnoOff) 4) (Rel := fun _ ↦ noBytes)
             (Pre := fun _ m ↦ reg m .rdx = addrOf dsoHandleWordLabel)
             (Post := fun g g' m m' ↦ startKeep Call B K g g' m m' ∧ (reg m' .rax).setWidth 32 = 0)
-            (Wn := InRange ((L.tls i).1 + L.errnoOff) 4) hyL hl (hL.start_ne_sys hlm)
+            (Wn := InRange ((L.tb i) + L.errnoOff) 4) hyL hl (hL.start_ne_sys hlm)
             (fun g s' _ hpc' ↦
-              have h := hL.start (L.tls i).1 g s' ⟨_, hlm, hpc'⟩
+              have h := hL.start (L.tb i) g s' ⟨_, hlm, hpc'⟩
               ⟨fun q hq ↦ by
                   rw [h.2.1, hpc'] at hq
                   exact hq.imp id fun h' ↦ h'.elim (fun h ↦ absurd h.1 hneK) fun h ↦ h.2,
@@ -143,7 +145,7 @@ theorem adv_atHkReg (hsys : lib (Kraken.label! "syscall"))
             (fun g hg ↦ hL.ok g hg.1) hstko (fun _ _ _ h ↦ h) (fun _ _ _ _ h ↦ h.1.2)
             (fun q hq hc ↦ hq.elim (fun hF ↦ hFW q (.inl (hsite.stk q hc)) hF) (fun h ↦ h.1 hc)) hsite hce2
             (fun g _ _ _ q hq ↦ hq.elim False.elim (hEo g q)) (fun _ _ _ _ _ h ↦ h)
-            (fun q hq he ↦ hq.elim (fun hF ↦ hFW q (.inr (.inr (.inr (.inr (.inr (.inr (.inr he))))))) hF)
+            (fun q hq he ↦ hq.elim (fun hF ↦ hFW q (.inr (.inr (.inr (.inr (.inr he))))) hF)
               fun h ↦ h.2.1 he)
             (fun g _ q hq ↦ hEo g q hq) (fun _ _ _ _ ↦ hrdx2) KeptIn.a),
           start_atom (Lg := fun g ↦ Lg g ∧ True) hL.start hlm hyL hsite hce2 (hce2.1 ▸ hl)
@@ -168,7 +170,7 @@ theorem adv_atHkReg (hsys : lib (Kraken.label! "syscall"))
     facts_callA htls hwa hba hoff3 hmap3 hc3.1 hD3 common2 hooks2 record2 current2
   have hnotCS : ∀ q, InRange (sp - 360#64) 360 q → ¬ callStk u.data rt.budget q := fun q hq ↦
     not_callStk (n := 360) (by rw [hursp]; bv_omega) (by rw [hursp]; bv_omega) (by rw [hursp]; exact hq)
-  have hstkE : ∀ q, StackReg rt sp q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q := fun q hq he ↦
+  have hstkE : ∀ q, StackReg rt sp q → ¬ InRange ((L.tb i) + L.errnoOff) 4 q := fun q hq he ↦
     hap q (.inr (.inl he)) hq
   have hkeep3 : ∀ q, InRange (sp - 360#64) 360 q → StackReg rt sp q → V3.get? q = s2.data.dmem.get? q :=
     fun q hq hs ↦ hstk3 q (hstk q hs) (hnotCS q hq) (hstkE q hs)

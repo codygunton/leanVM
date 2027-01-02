@@ -94,7 +94,7 @@ theorem deep_premises_two [Host] [End] {G C : Label → Nat} (hF : HostFacts G C
     (hlive : ∀ s, Host.library.entry s.pc → ∃ t, Host.library.ans s t) :
     ∃ (c : Call) (Ss k Sc St Sg Sr : Nat) (σ0 : RtState) (sc0 : Scratches) (mCommit : MachineData) (msg : List K)
       (b w : Nat) (buf : BitVec 64) (pin : JPins), DeepPremises c Ss k Sc St Sg Sr σ0 sc0 mCommit msg b w buf pin ∧
-        Eventually (step1 Host.exe) (fun st => (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨ c.AtM k c.inTask c842 (fun _ => True) st)
+        Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.MemoryAbort st ∨ c.AtM k c.inTask c842 (fun _ => True) st)
           ⟨c.m0, Host.addrOf k⟩ := by
   obtain ⟨m, _, kt, Sc, St, Sg, Sm, -, htb, H, -, b, w, buf, σ, lines, cx, pin, a, -, -, -, -, -, hsink, hst, hC, hfr,
     hP⟩ := keep_window_premises_two hF hT hP hR hbc hroom hcr hb hlive

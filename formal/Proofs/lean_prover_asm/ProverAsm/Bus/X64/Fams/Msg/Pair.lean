@@ -32,7 +32,7 @@ summand added to the accumulators (`Rms.sumAt_succ`); the next pair, or the bloc
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_low edgeOk2_low)
@@ -74,6 +74,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 omit [Host] in
 /-- The stage's element `e`. -/
@@ -191,6 +192,20 @@ theorem cov_base {σ : List (Nat × Sym)} {A B : Cut2} {la lb : Nat} (hA : A.rs.
   rw [hAd]
   simp [covered, hBd, r0, r7, limM]
 
+/-- The pair's rows are in the stage. -/
+theorem wr_pair (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {V : Array E} {p0 p : Nat} {g : Nat → BitVec 64} {d : MachineData} (hf : Fixed m0 48 g) (h22 : g 22 = g 17 - BitVec.ofNat 64 3784)
+    (tq : TQ pairs rows index m0 g) (hK : BlkF pairs identityPairs eq V index m0 p0 p g d) :
+    (∀ i < 96, C.Wr (g 63 + BitVec.ofNat 64 i)) ∧ ∀ i < 96, C.Wr (g 63 + BitVec.ofNat 64 96 + BitVec.ofNat 64 i) := by
+  obtain ⟨hp1, hp16, -⟩ := pair_lt hpre tq hK
+  obtain ⟨ts, -⟩ := stg_toNat hpre hS hf h22
+  have hst := TaskPre.stack hpre.1
+  have e : (g 63).toNat = (rspOf m0).toNat - 3120 + 24 * (8 * (p - 16 * index)) := by
+    rw [row63 hpre hf hK, toNat_add_ofNat _ _ (by omega), ts]
+  have e2 : (g 63 + BitVec.ofNat 64 96).toNat = (g 63).toNat + 96 := toNat_add_ofNat _ _ (by omega)
+  exact ⟨wIn_kind (S := S) (labs := labRs) hpre.1 (by omega) (kd := .stk 48 3120) rfl (inK_stk hpre.1 (by omega) le_rfl (by omega) (by omega) (by omega)),
+    wIn_kind (S := S) (labs := labRs) hpre.1 (by omega) (kd := .stk 48 3120) rfl (inK_stk hpre.1 (by omega) le_rfl (by omega) (by omega) (by omega))⟩
+
 /-- **A step of the pair's body**: a walk from `A` with one leaf at `B`, its edge and facts checked. -/
 theorem mstep (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {A B : Cut2} {twoA twoB : Bool} {sA sB : Option Nat}
@@ -205,8 +220,11 @@ theorem mstep (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity valu
     (hf : factsOk (msgArith sA (fun _ => 0) 0) (σAt lf.S B fresh) F F' (fun _ _ _ => []) = true)
     {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 A
-      (QB4 pairs rows identity values r identityPairs eq index m0 p0 p sA F) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 B
+      (QB4 pairs rows identity values r identityPairs eq index m0 p0 p sA F) g st)
+    (hAs : twoA = true → sA = some 19 := by decide)
+    (hAw : wrIn A.toCut ([(17, 56), (5, 96), (22, 712), (22, 3784), (23, 8)] ++
+      (if twoA then [(109, 96), (110, 96)] else [(109, 96)])) = true := by decide) :
+    Eventually C.tr (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 B
       (QB4 pairs rows identity values r identityPairs eq index m0 p0 p sB F') g' st' ∧ g' 42 = g 42) st := by
   obtain ⟨hB, tq, mq, hK, hidx, h108, h109, h110, hsec, hF, hacc⟩ := hA.p
   have hfx := hA.fixed
@@ -217,7 +235,17 @@ theorem mstep (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity valu
     omega
   have hA17 : A.rs.take 17 = baseRs 712 := by rw [hAr]; cases twoA <;> rfl
   have hB17 : B.rs.take 17 = baseRs 712 := by rw [hBr]; cases twoB <;> rfl
-  refine At2.walk hp hA hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hfx hB _ hAw fun q hq => by
+      obtain ⟨w1, w2⟩ := wr_pair (C := C) hpre hS hfx hB.g22 tq hK
+      have q1 : ∀ i < 96, C.Wr (g 109 + BitVec.ofNat 64 i) := by rw [h109]; exact w1
+      cases twoA with
+      | false => rw [List.mem_singleton.mp hq]; exact q1
+      | true =>
+        simp only [ite_true, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl
+        · exact q1
+        · show ∀ i < 96, C.Wr (g 110 + BitVec.ofNat 64 i)
+          rw [h110 (hAs rfl)]; exact w2) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   set σ := σAt lf.S B fresh
@@ -259,24 +287,24 @@ theorem body_s (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
     (hS : 3840 ≤ S) {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 b501s
       (QB4 pairs rows identity values r identityPairs eq index m0 p0 p (some 19) Fb501) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 c759
+    Eventually C.tr (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 c759
       (QB4 pairs rows identity values r identityPairs eq index m0 p0 p none Fc759) g' st' ∧ g' 42 = g 42) st := by
   refine (mstep (twoA := true) (twoB := true) (sA := some 19) (sB := some 19) hp hpre hS rfl rfl rfl rfl rfl rfl (fun _ => rfl) (.inl rfl)
-    (by decide) (by decide) w1s rfl edge1s facts1s hA).bind fun _ ⟨_, h1, e1⟩ => ?_
+    (by decide) (by decide) w1s rfl edge1s facts1s hA).bindR fun _ ⟨_, h1, e1⟩ => ?_
   refine (mstep (twoA := true) (twoB := true) (sA := some 19) (sB := some 19) hp hpre hS rfl rfl rfl rfl rfl rfl (fun _ => rfl) (.inl rfl)
-    (by decide) (by decide) w2s rfl edge2s facts2s h1).bind fun _ ⟨_, h2, e2⟩ => ?_
+    (by decide) (by decide) w2s rfl edge2s facts2s h1).bindR fun _ ⟨_, h2, e2⟩ => ?_
   refine (mstep (twoA := true) (twoB := true) (sA := some 19) (sB := some 19) hp hpre hS rfl rfl rfl rfl rfl rfl (fun _ => rfl) (.inl rfl)
-    (by decide) (by decide) w3s rfl edge3s facts3s h2).bind fun _ ⟨_, h3, e3⟩ => ?_
+    (by decide) (by decide) w3s rfl edge3s facts3s h2).bindR fun _ ⟨_, h3, e3⟩ => ?_
   refine (mstep (twoA := true) (twoB := true) (sA := some 19) (sB := some 19) hp hpre hS rfl rfl rfl rfl rfl rfl (fun _ => rfl) (.inl rfl)
-    (by decide) (by decide) w4s rfl edge4s facts4s h3).bind fun _ ⟨_, h4, e4⟩ => ?_
+    (by decide) (by decide) w4s rfl edge4s facts4s h3).bindR fun _ ⟨_, h4, e4⟩ => ?_
   refine (mstep (twoA := true) (twoB := true) (sA := some 19) (sB := some 19) hp hpre hS rfl rfl rfl rfl rfl rfl (fun _ => rfl) (.inl rfl)
-    (by decide) (by decide) w5s rfl edge5s facts5s h4).bind fun _ ⟨_, h5, e5⟩ => ?_
+    (by decide) (by decide) w5s rfl edge5s facts5s h4).bindR fun _ ⟨_, h5, e5⟩ => ?_
   refine (mstep (twoA := true) (twoB := false) (sA := some 19) (sB := none) hp hpre hS rfl rfl rfl rfl rfl rfl (fun _ => rfl) (.inr rfl)
-    (by decide) (by decide) w6s rfl edge6s facts6s h5).bind fun _ ⟨_, h6, e6⟩ => ?_
+    (by decide) (by decide) w6s rfl edge6s facts6s h5).bindR fun _ ⟨_, h6, e6⟩ => ?_
   refine (mstep (twoA := false) (twoB := false) (sA := none) (sB := none) hp hpre hS rfl rfl rfl rfl rfl rfl (fun h => nomatch h) (.inl rfl)
-    (by decide) (by decide) w7 rfl edge7 facts7 h6).bind fun _ ⟨_, h7, e7⟩ => ?_
+    (by decide) (by decide) w7 rfl edge7 facts7 h6).bindR fun _ ⟨_, h7, e7⟩ => ?_
   refine (mstep (twoA := false) (twoB := false) (sA := none) (sB := none) hp hpre hS rfl rfl rfl rfl rfl rfl (fun h => nomatch h) (.inl rfl)
-    (by decide) (by decide) w8 rfl edge8 facts8 h7).mono fun _ ⟨_, h8, e8⟩ => ⟨_, h8, ?_⟩
+    (by decide) (by decide) w8 rfl edge8 facts8 h7).monoR fun _ ⟨_, h8, e8⟩ => ⟨_, h8, ?_⟩
   rw [e8, e7, e6, e5, e4, e3, e2, e1]
 
 /-- **The pair's body**, its second row the identity row: from `b501o` to `c759`. -/
@@ -284,24 +312,24 @@ theorem body_o (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
     (hS : 3840 ≤ S) {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 b501o
       (QB4 pairs rows identity values r identityPairs eq index m0 p0 p (some 5) Fb501) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 c759
+    Eventually C.tr (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index S k m0 c759
       (QB4 pairs rows identity values r identityPairs eq index m0 p0 p none Fc759) g' st' ∧ g' 42 = g 42) st := by
   refine (mstep (twoA := false) (twoB := false) (sA := some 5) (sB := some 5) hp hpre hS rfl rfl rfl rfl rfl rfl (by simp) (.inl rfl)
-    (by decide) (by decide) w1o rfl edge1o facts1o hA).bind fun _ ⟨_, h1, e1⟩ => ?_
+    (by decide) (by decide) w1o rfl edge1o facts1o hA).bindR fun _ ⟨_, h1, e1⟩ => ?_
   refine (mstep (twoA := false) (twoB := false) (sA := some 5) (sB := some 5) hp hpre hS rfl rfl rfl rfl rfl rfl (by simp) (.inl rfl)
-    (by decide) (by decide) w2o rfl edge2o facts2o h1).bind fun _ ⟨_, h2, e2⟩ => ?_
+    (by decide) (by decide) w2o rfl edge2o facts2o h1).bindR fun _ ⟨_, h2, e2⟩ => ?_
   refine (mstep (twoA := false) (twoB := false) (sA := some 5) (sB := some 5) hp hpre hS rfl rfl rfl rfl rfl rfl (by simp) (.inl rfl)
-    (by decide) (by decide) w3o rfl edge3o facts3o h2).bind fun _ ⟨_, h3, e3⟩ => ?_
+    (by decide) (by decide) w3o rfl edge3o facts3o h2).bindR fun _ ⟨_, h3, e3⟩ => ?_
   refine (mstep (twoA := false) (twoB := false) (sA := some 5) (sB := some 5) hp hpre hS rfl rfl rfl rfl rfl rfl (by simp) (.inl rfl)
-    (by decide) (by decide) w4o rfl edge4o facts4o h3).bind fun _ ⟨_, h4, e4⟩ => ?_
+    (by decide) (by decide) w4o rfl edge4o facts4o h3).bindR fun _ ⟨_, h4, e4⟩ => ?_
   refine (mstep (twoA := false) (twoB := false) (sA := some 5) (sB := some 5) hp hpre hS rfl rfl rfl rfl rfl rfl (by simp) (.inl rfl)
-    (by decide) (by decide) w5o rfl edge5o facts5o h4).bind fun _ ⟨_, h5, e5⟩ => ?_
+    (by decide) (by decide) w5o rfl edge5o facts5o h4).bindR fun _ ⟨_, h5, e5⟩ => ?_
   refine (mstep (twoA := false) (twoB := false) (sA := some 5) (sB := none) hp hpre hS rfl rfl rfl rfl rfl rfl (by simp) (.inr rfl)
-    (by decide) (by decide) w6o rfl edge6o facts6o h5).bind fun _ ⟨_, h6, e6⟩ => ?_
+    (by decide) (by decide) w6o rfl edge6o facts6o h5).bindR fun _ ⟨_, h6, e6⟩ => ?_
   refine (mstep (twoA := false) (twoB := false) (sA := none) (sB := none) hp hpre hS rfl rfl rfl rfl rfl rfl (fun h => nomatch h) (.inl rfl)
-    (by decide) (by decide) w7 rfl edge7 facts7 h6).bind fun _ ⟨_, h7, e7⟩ => ?_
+    (by decide) (by decide) w7 rfl edge7 facts7 h6).bindR fun _ ⟨_, h7, e7⟩ => ?_
   refine (mstep (twoA := false) (twoB := false) (sA := none) (sB := none) hp hpre hS rfl rfl rfl rfl rfl rfl (fun h => nomatch h) (.inl rfl)
-    (by decide) (by decide) w8 rfl edge8 facts8 h7).mono fun _ ⟨_, h8, e8⟩ => ⟨_, h8, ?_⟩
+    (by decide) (by decide) w8 rfl edge8 facts8 h7).monoR fun _ ⟨_, h8, e8⟩ => ⟨_, h8, ?_⟩
   rw [e8, e7, e6, e5, e4, e3, e2, e1]
 
 
@@ -321,7 +349,7 @@ theorem c759_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     (hS : 3840 ≤ S) {p0 p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 c759
       (QB4 pairs rows identity values r identityPairs eq index m0 p0 p none Fc759) g st) :
-    Eventually (step1 Host.exe) (PairEnd4 pairs rows identity values r identityPairs eq dst index S k m0 p0 p g) st := by
+    Eventually C.tr (PairEnd4 pairs rows identity values r identityPairs eq dst index S k m0 p0 p g) st := by
   obtain ⟨hB, tq, mq, hK, hidx, h108, h109, -, -, hF, hacc⟩ := hA.p
   have hfx := hA.fixed
   obtain ⟨hp1, hp16, hsm⟩ := pair_lt hpre tq hK
@@ -355,7 +383,11 @@ theorem c759_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     constructor
     · intro h; rw [h, BitVec.toNat_add]; simp; rw [hK.cur]; omega
     · intro h; apply BitVec.eq_of_toNat_eq; rw [h, BitVec.toNat_add, hK.cur]; simp; omega
-  refine At2.walk hp hA (cuts := [h994.i, e1034.i]) (jt := jumpTargets) w9 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hfx hB [(109, 96)] (by decide) fun q hq => by
+      rw [List.mem_singleton.mp hq]
+      show ∀ i < 96, C.Wr (g 109 + BitVec.ofNat 64 i)
+      rw [h109]
+      exact (wr_pair (C := C) hpre hS hfx hB.g22 tq hK).1) (cuts := [h994.i, e1034.i]) (jt := jumpTargets) w9 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the block's end
     have c := hc.1

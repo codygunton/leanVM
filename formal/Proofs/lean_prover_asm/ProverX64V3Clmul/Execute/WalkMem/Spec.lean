@@ -47,7 +47,7 @@ theorem pieces_of_ends [Host] {K : MemWalkKit} {rt : Runtime} {S k : Nat}
   head := fun c a L n st hK hrt hS h ↦ by
     subst hK hrt hS
     exact head_piece hnew hbaby hpl c a L n st rfl rfl rfl h
-  top := fun _ _ _ _ _ _ _ _ _ h ↦ top_step hpl h
+  top := fun _ _ _ _ _ _ _ _ _ h ↦ (top_step hpl h).mono fun _ ↦ .inl
   next := fun _ _ _ _ _ _ _ _ _ h ↦ next_step hpl h
   disp := disp_piece hpl hext hbaby
   back := fun _ _ _ _ _ _ _ _ h ↦ back_step hpl h

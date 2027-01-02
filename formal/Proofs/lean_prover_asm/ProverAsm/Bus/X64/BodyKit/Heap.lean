@@ -44,7 +44,7 @@ variable [LocalArea] [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : 
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own own' : List (BitVec 64 × Nat)} {f : Nat} {q : BitVec 64}
 
 theorem own_live (h : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines' own m) {b : BitVec 64 × Nat} (hb : b ∈ own) :
-    Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 := h.la.2.2 b (h.own.live b hb)
+    Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 := h.la.2.2 b (h.own.live b hb)
 
 /-- The held blocks are each once in the list. -/
 theorem own_nodup (h : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines' own m) : own.Nodup :=

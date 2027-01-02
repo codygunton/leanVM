@@ -48,7 +48,7 @@ local notation "Kept'" => KeptAt rt S σ T pool wp tb cell sc
 local notation "Home'" => Home rt S σ T pool wp tb cell sc blocks rw W m0
 local notation "Ro'" => RoAt S σ T pool wp tb cell sc blocks rw m0
 
-omit [Host] in
+omit [LocalArea] [Host] in
 theorem inRange_lt' {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]

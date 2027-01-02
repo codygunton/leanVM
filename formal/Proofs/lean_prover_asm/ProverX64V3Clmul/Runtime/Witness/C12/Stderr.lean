@@ -23,7 +23,7 @@ open ProverAsm.Witness ProverAsm.Witness.StopLib ProverAsm.Witness.EntryProve
 attribute [local instance high] instLabelsOfHost
 attribute [local instance high] hostS
 
-private theorem cell_near {l : Label} {k : Nat} (h : (l, k) ∈ Place.All.cellsAt) (hk : k ≤ 4096) : NoWrap (addrOf l) 8 := by
+private theorem cell_near {l : Label} {k : Nat} (h : (l, k) ∈ Place.All.cellsAt) (hk : k ≤ 8192) : NoWrap (addrOf l) 8 := by
   unfold NoWrap
   rw [cellsS h, BitVec.toNat_ofNat]
   omega

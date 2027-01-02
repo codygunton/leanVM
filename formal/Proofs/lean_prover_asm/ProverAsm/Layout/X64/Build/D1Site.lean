@@ -84,6 +84,17 @@ structure AtOpen [Host] (k : Nat) (rt : Runtime) (σ : RtState) (T : Nat) (pool 
   panic : ∀ q, InRange (addrOf globalPanicCountLabel) 8 q → st.data.dmem.get? q = m0.dmem.get? q
   buf : n = 0 ∨ FreshK σ σ' m0 (base, 8 * n) st.data
 
+/-- **The dispatch's job at the opening `o`**, `m` the sequential view of `drain`'s call: the dispatch for the pool's contract
+(`DispatchAt`), the job's words and buffer (`GPowersInv`) off the dispatcher's `WORKER_ID`, and the job's bytes (`JobOk`). -/
+def AtJob [Host] (rt : Runtime) (σ' : RtState) (T : Nat) (wp cell : BitVec 64) (sc : Scratches) (F : BitVec 64) (Sd : Nat)
+    (base : BitVec 64) (n : Nat) (o : MachineState) (m : MachineData) : Prop :=
+  ∃ (slot : BitVec 64 → Prop) (out : Int64) (J I : MachineState → Prop),
+    DispatchAt rt Sd T sc.tbs sc.off (d1Job F n) cell σ' sc.lines wp o m slot (fun _ ↦ False) out J I (fun _ ↦ False) ∧
+    GPowersInv (envA F) (pairA F) (viewA F) base n m.dmem ∧
+    (∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i) ∧ ¬ GPowersR (envA F) (pairA F) (viewA F) (cell + BitVec.ofNat 64 i)) ∧
+    ∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off (d1Job F n) cell σ' sc.lines 0 m slot (fun _ ↦ False) (fun _ ↦ False) stk mem)
+      (GPowersJ (envA F) (pairA F) (viewA F) base n) (fun _ ↦ GPowersR (envA F) (pairA F) (viewA F)) (gPowersW base n)
+
 /-- The site at the opening `o`, for the check of the window. -/
 def openCtx [Host] (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
   p := pool
@@ -251,6 +262,7 @@ theorem d1_coreB (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed P
       ¬ PoolBytes σ T pool wp cell sc.tbs m0.dmem q ∧ ¬ InRegions a.taken q) ∧ (m0.dmem.get? q).isSome ∧ ¬ σ.own q)
     (hcw : WordAt m0.dmem (addrOf gPowersConst) 16 gPowersConstWord) (hca : (addrOf gPowersConst).toNat % 16 = 0)
     (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
+    AtJob rt σ' T wp cell sc (rspOf m0) Sd base n o (d1View k pool wp (rspOf m0) T Sd σ'.thr o.data) ∧
     Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem
       (d1View k pool wp (rspOf m0) T Sd σ'.thr o.data)) o := by
   have L : CallSince T pool wp a.taken σ sc.lines mE.dmem σ' sc.lines o.data.dmem := by rw [ed]; exact h.since
@@ -271,7 +283,7 @@ theorem d1_coreB (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed P
   -- The view of `drain`'s call.
   obtain ⟨fw, hfrag, hchk⟩ := open_frag hp
   let KO := openCtx pool wp (rspOf m0) T Sd σ'.thr o.data
-  show Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem (KO.view openFin (Host.addrOf (k + 272)) o.data)) o
+  show AtJob rt σ' T wp cell sc (rspOf m0) Sd base n o (KO.view openFin (Host.addrOf (k + 272)) o.data) ∧ Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem (KO.view openFin (Host.addrOf (k + 272)) o.data)) o
   obtain ⟨m, hm⟩ : ∃ m, m = KO.view openFin (Host.addrOf (k + 272)) o.data := ⟨_, rfl⟩
   rw [← hm]
   have hvr := Open.viewRegs_get (K := KO) (fin := openFin) o.data.regs
@@ -560,31 +572,34 @@ theorem d1_coreB (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed P
     stops := stopsOk_false
     slots := fun _ _ ↦ slotsOk_rt (slotsOk_since (job := d1Job (rspOf m0) n) hT E Lm hSO)
     pool := fun _ _ ↦ barFix_rt (barFix_of_since (job := d1Job (rspOf m0) n) hT E Lm hSO) }
-  refine (gPowers_dispatch hpT hd h40 hDA hinv hcell fun stk mem ↦ ⟨fun q hq ↦ ?_, fun q hq ↦ ?_, fun _ q _ hq ↦ .inl (.inr hq),
-    fun c q _ hq ↦ ?_⟩).mono fun st3 h3 ↦ ?_
-  · rcases hq with hq | hq | hq
-    · exact hk1 q (hbuf q hq).2.1
-    · exact hk1 q (hstk q (henv q hq).1).1
-    · show (m.dmem.get? q).isSome
-      rw [hno q (.inr (.inr (.inr hq)))]
-      exact (hco q hq).2.1
-  · obtain ⟨b1, b2, b3⟩ := hJ q hq
-    obtain ⟨h1, h2⟩ := free_byte (job := d1Job (rspOf m0) n) (S' := Sd) (c0 := 0) (stk := stk) (mem := mem) (slot := K.Slot)
-      (priv := fun _ ↦ False) (stop := fun _ ↦ False) hT E Lm hSO.rdi b1 b2.2.1 not_false
-    exact ⟨fun hs ↦ b3 (ProverX64V3Clmul.Trace.scratchRet_of_scratch hs), h2, h1, b2⟩
-  · have hq := ProverX64V3Clmul.Pool.GPowers.inTasks_buf hq
-    obtain ⟨b1, b2, b3⟩ := hJ q (.inl hq)
-    refine ⟨.inl hq, free_write (rt := rt) (S' := Sd) (σ := σ') (sc := sc) (md := m) (job := d1Job (rspOf m0) n) (lines := sc.lines) (c0 := 0)
-      (stk := stk) (mem := mem) (slot := K.Slot) (priv := fun _ ↦ False) (stop := fun _ ↦ False) b1 b2.2.1 (fun hv ↦ ?_) (fun hr ↦ ?_) (fun hsl ↦ ?_) fun hr ↦ ?_⟩
-    · have := E.vt q hv
-      rw [ed] at this
-      exact nb q this.1 this.2.1 hq
-    · rw [hrspm] at hr
-      have := hstk0 q (hrow hr).1
-      exact nb q this.1 this.2 hq
-    · have := hstk0 q (hSO.slot q (.inl hsl)).1
-      exact nb q this.1 this.2 hq
-    · exact nb q (hro q hr).1 (hro q hr).2.1 hq
+  have hJO : ∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off (d1Job (rspOf m0) n) cell σ' sc.lines 0 m K.Slot (fun _ ↦ False)
+      (fun _ ↦ False) stk mem) (GPowersJ (envA (rspOf m0)) (pairA (rspOf m0)) (viewA (rspOf m0)) base n)
+      (fun _ ↦ GPowersR (envA (rspOf m0)) (pairA (rspOf m0)) (viewA (rspOf m0))) (gPowersW base n) := by
+    refine fun stk mem ↦ ⟨fun q hq ↦ ?_, fun q hq ↦ ?_, fun _ q _ hq ↦ .inl (.inr hq), fun c q _ hq ↦ ?_⟩
+    · rcases hq with hq | hq | hq
+      · exact hk1 q (hbuf q hq).2.1
+      · exact hk1 q (hstk q (henv q hq).1).1
+      · show (m.dmem.get? q).isSome
+        rw [hno q (.inr (.inr (.inr hq)))]
+        exact (hco q hq).2.1
+    · obtain ⟨b1, b2, b3⟩ := hJ q hq
+      obtain ⟨h1, h2⟩ := free_byte (job := d1Job (rspOf m0) n) (S' := Sd) (c0 := 0) (stk := stk) (mem := mem) (slot := K.Slot)
+        (priv := fun _ ↦ False) (stop := fun _ ↦ False) hT E Lm hSO.rdi b1 b2.2.1 not_false
+      exact ⟨fun hs ↦ b3 (ProverX64V3Clmul.Trace.scratchRet_of_scratch hs), h2, h1, b2⟩
+    · have hq := ProverX64V3Clmul.Pool.GPowers.inTasks_buf hq
+      obtain ⟨b1, b2, b3⟩ := hJ q (.inl hq)
+      refine ⟨.inl hq, free_write (rt := rt) (S' := Sd) (σ := σ') (sc := sc) (md := m) (job := d1Job (rspOf m0) n) (lines := sc.lines) (c0 := 0)
+        (stk := stk) (mem := mem) (slot := K.Slot) (priv := fun _ ↦ False) (stop := fun _ ↦ False) b1 b2.2.1 (fun hv ↦ ?_) (fun hr ↦ ?_) (fun hsl ↦ ?_) fun hr ↦ ?_⟩
+      · have := E.vt q hv
+        rw [ed] at this
+        exact nb q this.1 this.2.1 hq
+      · rw [hrspm] at hr
+        have := hstk0 q (hrow hr).1
+        exact nb q this.1 this.2 hq
+      · have := hstk0 q (hSO.slot q (.inl hsl)).1
+        exact nb q this.1 this.2 hq
+      · exact nb q (hro q hr).1 (hro q hr).2.1 hq
+  refine ⟨⟨_, _, _, _, hDA, hinv, hcell, hJO⟩, (gPowers_dispatch hpT hd h40 hDA hinv hcell hJO).mono fun st3 h3 ↦ ?_⟩
   · rcases h3 with hstop | ⟨hpc3, hI3, hw3, hend, hwk⟩
     · exact hstop.elim
     obtain ⟨o1, o2, o3, o4, o5⟩ := wait_out hp hI3 hpc3
@@ -608,7 +623,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
     (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
     Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem
       (d1View k pool wp (rspOf m0) T Sd σ'.thr o.data)) o :=
-  d1_coreB hp hpT hd h40 hSd hbud hT E ed hSF hF h16 hsc hvo hvw hco hcw hca h
+  (d1_coreB hp hpT hd h40 hSd hbud hT E ed hSF hF h16 hsc hvo hvw hco hcw hca h).2
 
 /-- What `BuildPre` says of the trampoline's constant: its bytes are data memory and none of the runtime's; its value; its alignment. -/
 theorem const_facts (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) :
@@ -636,11 +651,12 @@ theorem constOff (h : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuil
   obtain ⟨h1, -, h3⟩ := region_off h (List.mem_append_right _ hr) hq
   exact ⟨h1, h3, back_scratch h hr hq, back_free h hr hq, back_taken h hr hq⟩
 
-/-- **`g_powers`' dispatch**, from the store that opens it (259) to the locks' release (292), from the build's entry facts. -/
-theorem d1_dispatch (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+/-- **`g_powers`' dispatch with its job**, from the store that opens it (259), from the build's entry facts. -/
+theorem d1_job (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ T) (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
+    AtJob rt σ' T wp cell sc (rspOf m0) Sd base n o (d1View k pool wp (rspOf m0) T Sd σ'.thr o.data) ∧
     Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem
       (d1View k pool wp (rspOf m0) T Sd σ'.thr o.data)) o := by
   have hv : (gPowersVtableLabel, gPowersTrampoline) ∈ buildJobVtables := List.mem_cons_self
@@ -663,6 +679,15 @@ theorem d1_dispatch (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Place
   clear hpre hv hvm
   exact d1_coreB hp hpT hd h40 hSd hbud hT E ed h1 h2 h3 hsc (fun q hq ↦ ⟨(hoff q hq).1, hvf q hq⟩) h4
     (fun q hq ↦ ⟨hconst q hq, c1 q hq, c2 q hq⟩) c3 c4 h
+
+/-- **`g_powers`' dispatch**, from the store that opens it (259) to the locks' release (292), from the build's entry facts. -/
+theorem d1_dispatch (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
+    (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
+    (hT : 2 ≤ T) (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
+    Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem
+      (d1View k pool wp (rspOf m0) T Sd σ'.thr o.data)) o :=
+  (d1_job hp hpT hpre hd h40 hSd hbud hT h).2
 
 end
 

@@ -38,27 +38,27 @@ theorem FactsOff.or {X Y : BitVec 64 → Prop} (h₁ : FactsOff L i box tp dp p 
 /-- **The common facts, the worker's record and `CURRENT` after the box's free, carried to `d'` across a library
 call**: the kept bytes (`StartKept`) off the stack and the `errno` word as at `d`, the stack, the count and `DTORS`
 mapped. The box, freed, is not kept, and none of the facts' regions meets it (`factsOff_box`). -/
-theorem factsD_callA {rt : Runtime} {sp : BitVec 64} (htls : StartTlsIn L i (L.tls i).1)
-    (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
+theorem factsD_callA {rt : Runtime} {sp : BitVec 64} (htls : StartTlsIn L i (L.tb i))
+    (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
     {d d' : DataMem}
     (hoff : ∀ q, StartKept L i box tp dp p wp np nl num q → StartOff L i box tp dp p wp np nl num q →
-      ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q → d'.get? q = d.get? q)
+      ¬ InRange ((L.tb i) + L.errnoOff) 4 q → d'.get? q = d.get? q)
     (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)) (hcnt : Mapped d' tp 8)
     (hD : Mapped d' (addrOf dtorsKeyLabel) 8)
-    (common : StartCommon rt sp (L.tls i).1 tp p wp np nl d) (record : StartRecord d p wp num)
-    (current : WordAt d (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
-    StartCommon rt sp (L.tls i).1 tp p wp np nl d' ∧ StartRecord d' p wp num ∧
-      WordAt d' (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat := by
+    (common : StartCommon rt sp (L.tb i) tp p wp np nl d) (record : StartRecord d p wp num)
+    (current : WordAt d (blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
+    StartCommon rt sp (L.tb i) tp p wp np nl d' ∧ StartRecord d' p wp num ∧
+      WordAt d' (blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat := by
   have hX := (factsOff_errno hwa).or (factsOff_box hba hwa)
   have hoffX : ∀ q, KO L i box tp dp p wp np nl num q →
-      ¬ (InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange box 24 q) → d'.get? q = d.get? q := fun q hq hx ↦
+      ¬ (InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange box 24 q) → d'.get? q = d.get? q := fun q hq hx ↦
     hq.1.cases.elim (fun hk ↦ hoff q hk hq.2 fun he ↦ hx (.inl he)) fun hb ↦ absurd (.inr hb) hx
-  have hXt : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf (L.tls i).1 (addrOf w.1)) w.2 q →
-      ¬ (InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange box 24 q) := fun w hw q hq hx ↦
+  have hXt : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf (L.tb i) (addrOf w.1)) w.2 q →
+      ¬ (InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange box 24 q) := fun w hw q hq hx ↦
     hx.elim ((errno_pairs hwa).1 w hw q hq) fun hb ↦
       (hwa.reads _ List.mem_cons_self _ (List.mem_map_of_mem hw) q hq).1 hb
   have hc0 : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
-  have htm : ∀ w ∈ startTlsWords, Mapped d' (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
+  have htm : ∀ w ∈ startTlsWords, Mapped d' (blockOf (L.tb i) (addrOf w.1)) w.2 := fun w hw ↦
     mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
       fun q hq ↦ hoffX q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
   exact ⟨common_trX hX hoffX common htm hmap hcnt hD, record_trX hX hoffX record,
@@ -67,22 +67,22 @@ theorem factsD_callA {rt : Runtime} {sp : BitVec 64} (htls : StartTlsIn L i (L.t
 /-- **The facts of a stage after the box's free, carried to `d'` across a library call**: the kept bytes
 (`StartKept`) off the stack and the `errno` word as at `d`, the stack, the count and `DTORS` mapped. The box, freed,
 is not kept, and none of the facts' regions meets it (`factsOff_box`). -/
-theorem facts_callA {rt : Runtime} {sp : BitVec 64} (htls : StartTlsIn L i (L.tls i).1)
-    (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
+theorem facts_callA {rt : Runtime} {sp : BitVec 64} (htls : StartTlsIn L i (L.tb i))
+    (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
     {d d' : DataMem}
     (hoff : ∀ q, StartKept L i box tp dp p wp np nl num q → StartOff L i box tp dp p wp np nl num q →
-      ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q → d'.get? q = d.get? q)
+      ¬ InRange ((L.tb i) + L.errnoOff) 4 q → d'.get? q = d.get? q)
     (hmap : Mapped d' (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)) (hcnt : Mapped d' tp 8)
     (hD : Mapped d' (addrOf dtorsKeyLabel) 8)
-    (common : StartCommon rt sp (L.tls i).1 tp p wp np nl d) (hooks : HooksTls d (L.tls i).1)
+    (common : StartCommon rt sp (L.tb i) tp p wp np nl d) (hooks : HooksTls d (L.tb i))
     (record : StartRecord d p wp num)
-    (current : WordAt d (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
-    StartCommon rt sp (L.tls i).1 tp p wp np nl d' ∧ HooksTls d' (L.tls i).1 ∧ StartRecord d' p wp num ∧
-      WordAt d' (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat := by
+    (current : WordAt d (blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat) :
+    StartCommon rt sp (L.tb i) tp p wp np nl d' ∧ HooksTls d' (L.tb i) ∧ StartRecord d' p wp num ∧
+      WordAt d' (blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat := by
   obtain ⟨c, r, cu⟩ := factsD_callA htls hwa hba hoff hmap hcnt hD common record current
   have hh0 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  have hk : ∀ q, InRange (blockOf (L.tls i).1 (addrOf spawnHooksDtpoffLabel)) 9 q → d'.get? q = d.get? q :=
+  have hk : ∀ q, InRange (blockOf (L.tb i) (addrOf spawnHooksDtpoffLabel)) 9 q → d'.get? q = d.get? q :=
     fun q hq ↦
       have hko : KO L i box tp dp p wp np nl num q := ko_tls (htls _ hh0 q hq)
       hoff q (hko.1.cases.resolve_right fun hb ↦ tls_box hwa hh0 q hb hq) hko.2 ((errno_pairs hwa).1 _ hh0 q hq)
@@ -142,14 +142,14 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hca : StartCountApart L i box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
     (hnr : StartNoRead r i F L box n M) (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
-    (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
+    (hEo : ∀ g q, InRange ((L.tb i) + L.errnoOff) 4 q → ¬ Call.own g q)
     {kh kst : Nat} (hkh : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code kh)
     (hstub : Placed tlsStubCode kst) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
@@ -258,9 +258,9 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
     in_sub (o := 8) (LibcWitness.inRange_ofNat hx (by decide)) (by decide) (by decide)
   let Qp : MachineData → Prop := fun m' ↦ (∀ r, calleeSaved r = true → reg m' r = reg s4.data r) ∧ m'.df = false ∧
     (∀ q, StkOf L i q → (s4.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
-    reg m' .rax = (L.tls i).1 + BitVec.ofNat 64 (wordOf s4.data.dmem (reg s4.data .rdi + 8#64) 8)
+    reg m' .rax = (L.tb i) + BitVec.ofNat 64 (wordOf s4.data.dmem (reg s4.data .rdi + 8#64) 8)
   have hy' := hy.mono_lg (Lg' := fun g ↦ Lg g ∧ True) fun _ h ↦ h.1
-  rcases lcall_upto_k (Kx := fun _ ↦ True) (Lw := fun _ ↦ True) (Wn := InRange ((L.tls i).1 + L.errnoOff) 4)
+  rcases lcall_upto_k (Kx := fun _ ↦ True) (Lw := fun _ ↦ True) (Wn := InRange ((L.tb i) + L.errnoOff) 4)
       (Qp := Qp) hsys hsp hy hstk hap hwa hG hcnt hnr hown hL.tlsLib hfrT hnwfT (Nat.le_refl _) (by decide)
       (e := 360) (by decide) (by decide) hrsp4 hat4.rsp common4.stack
       (hdf4.trans (hdf3.trans (hdf2.trans (hdf1.trans df))))
@@ -274,7 +274,7 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
             (tls_at hL.tls hy' hL.tlsLib hL.tls_ne_sys
               (fun g _ g' st' o hpc hS ↦ (hL.spawnOff _ _ _ _ _ _ hS).2.1 hpc) (fun g h ↦ hL.ok g h.1) hstko
               (fun q hq hc ↦ hq.elim (fun hF ↦ hFW q (.inl (hsite.stk q hc)) hF) fun h ↦ h.1 hc) hEo
-              (fun q hq he ↦ hq.elim (fun hF ↦ hFW q (.inr (.inr (.inr (.inr (.inr (.inr (.inr he))))))) hF)
+              (fun q hq he ↦ hq.elim (fun hF ↦ hFW q (.inr (.inr (.inr (.inr (.inr he))))) hF)
                 fun h ↦ h.2.1 he) hsite hce5
               (fun g d _ hd ↦ by
                 have hm := common4.roMapped.1 spawnHooksTlsIndexLabel hcur
@@ -297,7 +297,7 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
     unfold NoWrap startDepth startFrames at hnw4
     exact not_callStk (n := 360) (by rw [hat4.rsp]; bv_omega) (by rw [hat4.rsp]; bv_omega)
       (by rw [hat4.rsp]; exact hq)
-  have hstkE : ∀ q, StackReg rt sp q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q := fun q hq he ↦
+  have hstkE : ∀ q, StackReg rt sp q → ¬ InRange ((L.tb i) + L.errnoOff) 4 q := fun q hq he ↦
     hap q (.inr (.inl he)) hq
   have hkeep6 : ∀ q, InRange (sp - 360#64) 360 q → StackReg rt sp q → V6.get? q = s4.data.dmem.get? q :=
     fun q hq hs ↦ hstk6 q (hstk q hs) (hnotCS q hq) (hstkE q hs)
@@ -307,7 +307,7 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
   have hret6 := ret_tr hret4 fun q hq ↦ hkeep6 q (by unfold InRange at hq ⊢; bv_omega)
     (hfb.1 q (in_sub (o := 104) (hretR q hq) (by decide) (by decide)))
   have hsv6 : ∀ g, calleeSaved g = true → reg s6.data g = reg s4.data g := hback.post.1
-  have hrax6 : reg s6.data .rax = (L.tls i).1 := by
+  have hrax6 : reg s6.data .rax = (L.tb i) := by
     rw [hback.post.2.2.2, hrdi4,
       show (Kraken.label! Hooks.hooksTlsldLabel).toBitVec = addrOf spawnHooksTlsIndexLabel from rfl,
       (common4.image.2.2.2 spawnHooksTlsIndexLabel hcur).2]
@@ -325,7 +325,7 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
     factsC_frame htls hwa hap hfb.1 hso7 hat7.mapped common6 hooks6 record6 current6
   have clos7 := closure_tr clos6 fun q hq ↦ hso7 q (hcpyF q hq)
   have hret7 := ret_tr hret6 fun q hq ↦ hrk7 q (hretR q hq)
-  have hcell : reg s7.data .r14 = blockOf (L.tls i).1 (addrOf spawnHooksDtpoffLabel) := by
+  have hcell : reg s7.data .r14 = blockOf (L.tb i) (addrOf spawnHooksDtpoffLabel) := by
     rw [hr147]; show reg s6.data .rax + _ = _; rw [hrax6]; rfl
   -- 15: the state byte, `1`
   have hh0 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
@@ -333,10 +333,10 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
   have hcellT := htls _ hh0
   have hcellM := common7.tlsMap _ hh0
   have hax7 : reg s7.data .rax + addrOf Hooks.hooksDtpoffLabel =
-      blockOf (L.tls i).1 (addrOf spawnHooksDtpoffLabel) := by
+      blockOf (L.tb i) (addrOf spawnHooksDtpoffLabel) := by
     rw [hrax7, ← hcell, hr147]; rfl
-  rcases word_upto hsys hsp hlib hy hG hcnt hown hFW hca (a := blockOf (L.tls i).1 (addrOf spawnHooksDtpoffLabel))
-      (len := 9) (fun q hq ↦ .inr (.inl (hcellT q hq))) (fun q hq ↦ .inr (.inl (hcellT q hq)))
+  rcases word_upto hsys hsp hlib hy hG hcnt hown hFW hca (a := blockOf (L.tb i) (addrOf spawnHooksDtpoffLabel))
+      (len := 9) (fun q hq ↦ .inr (.inl (hcellT q hq))) (fun q hq ↦ StartWrO.tls htls hh0 hq)
       (fun q hq ↦ hwa.tls_dtors _ hh0 q hq) (Ok₀ := CodePc) (fun _ h ↦ h) (fun _ _ ↦ trivial)
       (Hooks.state15_run hkh hat7.pc hax7 hcellM.1 hcellM.2) hp7 hm7M hc7 (hKi := KeptIn.a) with
     hrun | ⟨m8, s8, hm8, hm8M, ⟨hpc8, hrax8, hrg8, hdf8, hmem8⟩, hp8, hc8, hd8⟩
@@ -358,7 +358,7 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
     (hso9 q hq).trans (hmem8 q)
   obtain ⟨common9, hooks9, record9, current9⟩ :=
     factsC_frame htls hwa hap hfb.1 hso89 hat9.mapped common7 hooks7 record7 current7
-  have hr148 : reg s8.data .r14 = blockOf (L.tls i).1 (addrOf spawnHooksDtpoffLabel) :=
+  have hr148 : reg s8.data .r14 = blockOf (L.tb i) (addrOf spawnHooksDtpoffLabel) :=
     (hrg8 .r14 (by decide)).trans hcell
   exact .inr (.inr ⟨19, s9, m9, by decide, by omega, hm9M, hp9,
     StartAt.atHkReg hks hkh common9 hat9.pc hat9.rsp

@@ -1,10 +1,12 @@
 module
 
+public import ProverAsm.Contract.Prove.PoolStays
 public import ProverAsm.Contract.Prove.ReadyStart
 public import ProverAsm.Contract.Prove.StartStaticsAt
 public import ProverAsm.Contract.Prove.HoldExtra
 public meta import ProverX64V3Clmul.Shim.Main
 import ProverX64V3Clmul.Shim.ProgramNew.Valid.Facts
+import ProverAsm.Contract.Prove.ReadyNames
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
@@ -537,12 +539,9 @@ theorem buf_same (Z : Restart b tb σ' L m1 m d) (he : EntryBase b x R) (himg : 
     b.SameBuf b.m0 m := fun q hq ↦ by
   have hob := obj_byte he (.inr (.inr hq))
   refine Z.old_same he hob.1 hob.2 (fun h ↦ ?_) fun h ↦ (writes_facts himg h).2.2.2.2 (.inr (.inr (.inl (by rw [Nat.one_mul]; exact hq))))
-  have hp := he.apart
-  have hnw := he.noWrap
-  simp only [Ctx.objs, List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hp hnw
-  obtain ⟨⟨-, -, -, hSB⟩, ⟨-, -, -⟩, ⟨-, hOB⟩, -, -⟩ := hp
-  obtain ⟨hnS, -, hnO, -, hnB⟩ := hnw
-  exact h.elim (fun h ↦ Fragment.not_apart hnS hnB h hq hSB) fun h ↦ Fragment.not_apart hnO hnB h hq hOB
+  obtain ⟨⟨-, -, -, hSB, -, -, -, -, hOB, -⟩, hnS, -, hnO, -, hnB⟩ := objs_apart he
+  have hc : 0 < b.cap := by unfold InRange at hq; omega
+  exact h.elim (fun h ↦ Fragment.not_apart hnS hnB h hq (hSB hc)) fun h ↦ Fragment.not_apart hnO hnB h hq (hOB hc)
 
 /-- A byte of a block that is new since the entry was the runtime's or not data memory. -/
 theorem new_byte (Z : Restart b tb σ' L m1 m d) (hc : c ∈ σ'.live) (hn : c ∉ b.σ₀.live) (hq : InRange c.1 c.2 q) :
@@ -893,7 +892,7 @@ theorem tables_written [Host] {i : Nat} (hi : i < 56) :
 
 /-- **The entry restarted at `start`'s return** `m`, with the runtime at `σ'`, in the memory `d` without the blocks `L` that the call made for its caller (`Restart`): the entry's
 hypotheses, the image, the ready state with the buffers of `TABLES` there, and that its shared memory is off the call's objects. `blocks`: it has no byte of another block of the
-caller's than before. `post`: `start`'s result, from any state without `L`. -/
+caller's than before. `words`: the count of the threads and the pool, once set, stay. `post`: `start`'s result, from any state without `L`. -/
 structure Restarted (PR : ProgramRepr) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (x : Input) (R M : BitVec 64 → Prop)
     (t : Option ProverX64V3Clmul.Hints.GPowHdr) (σ' : RtState) (m1 m : MachineData) (L : List HeapBlock) (d : DataMem) : Prop where
   at_ : Restart b tb σ' L m1 m d
@@ -908,6 +907,7 @@ structure Restarted (PR : ProgramRepr) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell 
   apart : ∀ q, HeldMem (σ'.without L) (sharedMem tb (withTables M d) t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q
   hole : HoleUnmapped d
   blocks : ∀ c ∈ b.σ₀.live, ¬ Meets (sharedMem tb M t) c → ¬ Meets (sharedMem tb (withTables M d) t) c
+  words : WordsStay b.m0.dmem d
 
 /-- **At `start`'s return** in the run of Prove from its entry `b`: the cut after the call, with what `start` left since the call's state `m1` (`QLeaves`: `StartPost` for the
 representation `PR`, and what `start` wrote). -/
@@ -915,12 +915,28 @@ representation `PR`, and what `start` wrote). -/
   ∃ g m1, AtStart b m1 ∧ KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧ At2 b.k b.m0 frameSize (outK b tb) NoH started (QLeaves PR b tb x m1) g st (rtRel b.σ₀.own)
 
 /-- **The entry restarted at `start`'s return, at the call of `cpu::prove`** with the runtime at `σ`: `Restarted`; the shared memory and the live blocks that have a byte of it are those of the
-restarted entry; each live block is one of its, or new; and Prove's frame there (`CallFrame`). -/
+restarted entry; each live block is one of its, or new; the count of the threads and the pool, once set at Prove's entry, are there (`WordsStay`); and Prove's frame there (`CallFrame`). -/
 @[expose] def CallRestart (PR : ProgramRepr) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (x : Input) (R M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr)
     (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (st : MachineState) : Prop :=
   ∃ (σ' : RtState) (m1 m : MachineData) (L : List HeapBlock) (d : DataMem), Restarted PR b tb cell off x R M t σ' m1 m L d ∧ withTables M st.data.dmem = withTables M d ∧
-    (∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) ∧ NewOrOld (b.restart d (σ'.without L)) σ.live ∧
+    (∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) ∧ NewOrOld (b.restart d (σ'.without L)) σ.live ∧ WordsStay b.m0.dmem st.data.dmem ∧
     CallFrame PR (b.restart d (σ'.without L)) x σ program bl st
+
+/-- **`start` leaves the count of the threads and the pool alone.** -/
+theorem start_words {cell : BitVec 64} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {σ1 : RtState} {d : DataMem}
+    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hla : LiveApart b.σ₀ b.m0.dmem) (S : StartStep tb b.σ₀ σ1 b.m0.dmem d) : WordsStay b.m0.dmem d := by
+  have stat : ∀ l : Label × Nat, l ∈ readyStatics → (Obj.static l).In proveImageAll → Obj.static l ∉ writtenObjs → ∀ q, InRange (addrOf l.1) l.2 q → d.get? q = b.m0.dmem.get? q := fun l h1 h2 h3 q hq ↦ by
+    obtain ⟨⟨k1, k2, -⟩, -⟩ := writable_facts himg (stat_image (stat_ready h1 hq))
+    exact S.same _ k1 k2 (off_written himg (a := .static l) h2 h3 hq)
+  refine WorkersStay.words (fun T p wp h2 hT hp ↦ hp.2.2.of_agree fun i hi ↦ ?_) (fun _ ↦ stat (topologyLabel, 24) (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    fun _ _ ↦ stat (poolLabel, 16) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  obtain ⟨T', p', wp', sc, -, -, hr, -, -⟩ := hr.pool.resolve_left fun hc ↦ hp.not_uninit hc.once
+  obtain rfl := topologyAt_unique hT hr.1.1
+  obtain ⟨rfl, rfl⟩ := hp.eq hr h2
+  have hl := (hr.1.2.2.2.2.2.2.1 h2).1
+  have hb : poolWorkers + i < poolBytes := by unfold poolWorkers poolBytes; omega
+  rw [ProverAsm.Runtime.add_ofNat_add]
+  exact S.same _ ((hla.2.2 _ hl).1 _ hb) (hla.1 _ hl _ hb) fun hw ↦ writes_live himg hw _ hl (inRange_offset hb)
 
 /-- **`Restarted` from what `start`'s call says.** The premises are those of `prove_to_cpu_prove_in`. -/
 theorem restarted {PR : ProgramRepr} {cell : BitVec 64} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {σ' : RtState} {m1 m : MachineData}
@@ -1043,7 +1059,7 @@ theorem restarted {PR : ProgramRepr} {cell : BitVec 64} {M : BitVec 64 → Prop}
         exact .inl (.inl (hr.tablesMem p h))
       · obtain ⟨c', hc', hy⟩ := h
         exact absurd hc0 (EntryImage.live_eq S.apart (hbl c' hc') hc hy hx' ▸ hn c' hc')
-  refine ⟨L, d, Z, hsp', S, hT56, he1, himg1, hr1, hs1, hm1, hcall1, (Z.hole he' hh).2, fun c hc hn ⟨q, hq, hx⟩ ↦ ?_⟩
+  refine ⟨L, d, Z, hsp', S, hT56, he1, himg1, hr1, hs1, hm1, hcall1, (Z.hole he' hh).2, fun c hc hn ⟨q, hq, hx⟩ ↦ ?_, start_words himg hr hla S⟩
   -- a new buffer of `TABLES` is none of the entry's blocks
   rcases hq with ((hq | hq) | hq) | hq
   · exact hn ⟨q, .inl (.inl hq), hx⟩
@@ -1116,7 +1132,8 @@ theorem Restarted.called {PR : ProgramRepr} {cell : BitVec 64} {M X : BitVec 64 
     rw [gPowBlocks_same hTs]
   refine ⟨hpc, σ, program, bl, hG', h1, h2.1, ?_, ?_, hoff', ⟨hsl.ret, hsl.rsp, hsl.res, hsl.prog, hsl.pub⟩, hpa,
     { hXk with same := fun q hq ↦ (hXk.same q hq).trans (hXs q hq) }, ZR.entryBlocks he himg hstk hlk hcs hM',
-    σ', m1, m, L, d, ZR, hM', fun c hc ⟨p, hq, hin⟩ ↦ Classical.byContradiction fun hn ↦ ?_, hnew, hfr⟩
+    σ', m1, m, L, d, ZR, hM', fun c hc ⟨p, hq, hin⟩ ↦ Classical.byContradiction fun hn ↦ ?_, hnew,
+      ZR.words.trans (hr1.toReadyState.wordsStay fun q hq ↦ h2.2.1.same q (.inr (.inr (.inl (.inl hq))))), hfr⟩
   · rw [hM']
     exact { hSC with shared := ⟨ready_since hSC.shared.1 ht, hSC.shared.2⟩ }
   · refine hw.of_agree fun i hi ↦ ?_

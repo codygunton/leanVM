@@ -105,8 +105,8 @@ theorem tables_from [Host] {tb cell : BitVec 64} {off : Nat} {σs σ r : RtState
     GPowTablesAt r d ∧ ProverAsm.Runtime.WordAt d (addrOf gPowTablesLabel + 48#64) 4 0 ∧
       ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → d.get? q = m.dmem.get? q := by
   obtain ⟨⟨H1, ⟨hr, hk⟩, -, -, -⟩, -, -⟩ := h
-  have ha := (hk hb).1
-  have hc := (hm hb).1
+  have ha := (hk.1 hb).1
+  have hc := (hm.1 hb).1
   obtain ⟨M, t, hv, -⟩ := vocab_iff.1 hr
   have e : gPowBlocks m.dmem = gPowBlocks w0 := gPowBlocks_same fun i hi ↦ (hc _ (.inl (inRange_offset hi))).2
   have same : ∀ q, TablesMem m.dmem q → d.get? q = m.dmem.get? q := fun q hq ↦ by

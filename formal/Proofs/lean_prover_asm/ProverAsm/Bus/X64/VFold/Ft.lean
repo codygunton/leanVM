@@ -17,7 +17,7 @@ tasks' end (not reached: the entry's task is below the tasks' count), else to `f
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
 open ProverX64V3Clmul.Bus.FoldClosure4
@@ -48,6 +48,7 @@ structure Pft [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- Where `f`'s walk goes. -/
 def FOut (k S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64) (i : Nat)
@@ -102,10 +103,10 @@ theorem shl4 {i : Nat} (h : 16 * i < 2 ^ 64) : BitVec.ofNat 64 i <<< 4 = BitVec.
 theorem f_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f (Penv S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (FOut k S inputs dst i m0) st := by
+    Eventually C.tr (FOut k S inputs dst i m0) st := by
   have hB := hA.p
   have h21 := g21_of hA rfl rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.toBase) (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- `panic_bounds_check`: the task below the tasks' count, so not reached
     have c := hc.1

@@ -366,7 +366,7 @@ theorem apart3 (hF : HostFacts G C) : LiveApart σ3 (d3 s G C) := by
 
 theorem got3 (hF : HostFacts G C) : GotSlots σ3 (d3 s G C) := by
   obtain ⟨g1, -, g3⟩ := (heapL (G := G) (C := C) hF).2.2
-  have hg : ∀ {l}, l ∈ runtimeSyms → ∀ i < 8, 160 ≤ (gotAddr l + BitVec.ofNat 64 i).toNat ∧ (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := fun {l} hl i hi ↦ by
+  have hg : ∀ {l}, l ∈ runtimeSyms → ∀ i < 8, 160 ≤ (gotAddr l + BitVec.ofNat 64 i).toNat ∧ (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := fun {l} hl i hi ↦ by
     obtain ⟨e, h1, h2⟩ := hF.slot l (List.mem_append_right _ hl)
     rw [e, nat_add (by omega)]
     omega

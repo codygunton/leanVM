@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Count
 public import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Values
 public import ProverAsm.Bus.X64.Coarsen.Vec
+public import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `from_iter<F192>`: the cuts' facts
@@ -82,10 +83,10 @@ def PRq (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (v : List E) (r : E) (
 
 end
 
-/-- Where a run of `from_iter` ends: the return with `FoldHalvesPost`, or a stop entry. -/
+/-- Where a run of `from_iter` ends: the return with `FoldHalvesPost`, or the entry of a refused allocation. -/
 def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (v : List E) (r : E) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FoldHalvesPost rt S σ0 v r m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FoldHalvesPost rt S σ0 v r m0 st.data) ∨ AllocStop st
 
 /-! ## Words -/
 

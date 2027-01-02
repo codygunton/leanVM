@@ -181,7 +181,7 @@ theorem blocks_split {s : Nat} {p : BitVec 64} {n : Nat} (hfb : (fb b)[s]? = som
 theorem Inp.blocks_nodup : b.blocks.Nodup := by
   have hsub : b.blocks.Sublist (preRegs m0 ly b) := by
     simp only [preRegs]
-    exact ((List.Sublist.refl _).cons _ |>.cons _).trans (List.sublist_append_right _ _)
+    exact ((List.sublist_append_right _ _).cons _).trans (List.sublist_append_right _ _)
   refine (I.pairwise.sublist hsub).imp_of_mem fun hx _ hap he ↦ ?_
   subst he
   have hpos : 0 < _ := (List.mem_filter.mp hx).2 |> of_decide_eq_true
@@ -289,14 +289,14 @@ theorem Inp.f_free (hfree : FreeSpec rt Sr) (hSr : Sr + 256 ≤ S) {A B : Cut2} 
   rw [hgC]
   refine ⟨hdf2, hK, hg26, ⟨σ', ⟨hpost.rtAt, hrt.2.1.trans hhk, hpost.threads.1.trans hrt.2.2.1,
       hpost.threads.2.trans hrt.2.2.2⟩, fun a ho ↦ ?_, hl1',
-    fun x hx hxb ↦ ?_, fun x hx ↦ ?_, ⟨fun i hi ↦ hk2.getRt (fun h ↦ bmiss hi (h.elim .inl fun h ↦ .inr (.inr (.inl h)))) (hB.1 i hi), hB.2.1,
+    ⟨fun x hx hxb ↦ ?_, fun x hx ↦ hl2.2 x (List.mem_of_mem_erase (hl ▸ hx))⟩, fun x hx ↦ ?_, ⟨fun i hi ↦ hk2.getRt (fun h ↦ bmiss hi (h.elim .inl fun h ↦ .inr (.inr (.inl h)))) (hB.1 i hi), hB.2.1,
       fun i hi ↦ ⟨(hB.2.2 i hi).1, hpost.2.2.1.1 _ hl1' i hi⟩⟩⟩, fun i hi t ht ↦ ?_, fun u hu ↦ ?_⟩
   · rcases hpost.2.2.2.2.1 a ho with h | h | h
     · exact hown a h
     · exact (hk0.isNoneRt h).elim (fun h ↦ h.imp_right .inr) fun h ↦ .inr (.inl h)
     · exact .inr (.inr ⟨(p, n), hpn, h⟩)
   · rw [hl]
-    exact (List.mem_erase_of_ne fun he ↦ hxb (by rw [he]; exact hpn)).mpr (hl2 x hx hxb)
+    exact (List.mem_erase_of_ne fun he ↦ hxb (by rw [he]; exact hpn)).mpr (hl2.1 x hx hxb)
   · rw [hl]
     have e : List.drop (s + 1) (fb b) = List.drop 1 (List.drop s (fb b)) := by rw [List.drop_drop]
     have hx' := hx

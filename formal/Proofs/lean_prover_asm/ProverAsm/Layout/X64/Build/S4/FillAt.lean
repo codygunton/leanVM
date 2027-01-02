@@ -201,7 +201,7 @@ theorem ColdIn.heads : ∀ k j t g st, j + k = t → t < 6 →
     exact .done _ (.inl ⟨g, hA⟩)
   | succ k ih =>
     intro j t g st hk ht hA
-    refine (C.table_step hp hst hSf hτ hSr hfree hnc hSp hpad hmem hcf (fun _ _ _ _ _ _ h ↦ h) (by omega) hA).bind fun s hx ↦ ?_
+    refine (C.table_step hp ⟨hst.panic⟩ hSf hτ hSr hfree hnc hSp (.of_fail hst.fail hpad) hmem hcf (fun _ _ _ _ _ _ h ↦ h) (by omega) hA).bind fun s hx ↦ ?_
     rcases hx with ⟨-, ⟨-, g', hx⟩ | ⟨h5, -⟩⟩ | ⟨line, rt₀, σn, p, wp, sc, m1, rfl, e2, e3, K, W, ⟨-, g', hx⟩ | ⟨h5, -⟩⟩ | hx | hx
     · exact ih (j + 1) t g' s (by omega) ht hx
     · omega

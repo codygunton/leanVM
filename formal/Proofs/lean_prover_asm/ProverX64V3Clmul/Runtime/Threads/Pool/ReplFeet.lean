@@ -82,28 +82,28 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hPF0 : ∀ j, 1 ≤ j → j < L.T →
       ParkFeet Call k r L rt j (num j) 0 (sp0 j) (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0))
     (hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
-      ¬ Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      ¬ Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) j → ParkStart0 k r L rt j (num j) (sp0 j))
     (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j)
     (mapF : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
     (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)))
     (hb0e : ∀ j, 1 ≤ j → j < L.T → (r.s 0).buf j = [])
     (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
-      ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
-      t₀.mode = .run ∧ t₀.tb = (L.tls j).1)
+      t₀.mode = .run ∧ t₀.tb = (L.tb j))
     (hBo : ∀ j, 1 ≤ j → j < L.T → ∀ q, ParkWr ⟨sp0 j - 376#64, L.p,
-      Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num j), 0#64⟩ rt (L.record j) L.wp
-      (L.tls j).1 L.errnoOff q → Bo j q)
+      Start.blockOf (L.tb j) (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num j), 0#64⟩ rt (L.record j) L.wp
+      (L.tb j) L.errnoOff q → Bo j q)
     (x0w : ∀ j, 1 ≤ j → j < L.T →
-      Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) j → XAtL r L j 0)
     (xF : ∀ j, 1 ≤ j → j < L.T →
-      ∀ q, XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
+      ∀ q, XB (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
         ¬ InRange (wframe (sp0 j - 376#64)) 80 q ∧ ¬ WordByte L.p q)
     -- the starts
     (hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
-    (hS : ∀ j, St j → StartIn k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+    (hS : ∀ j, St j → StartIn k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * num j)) (L.record j) j (OffFs L.p (sp0 j - 376#64) (Bo j))
       fun m ↦ StartRl (K j) (L.record j) (Kb j m))
     (hfK : ∀ j, St j → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q → K j q)
@@ -113,7 +113,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hRw : ∀ j m, 1 ≤ j → j < L.T → m < b → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q ∨
       InRange (L.p + BitVec.ofNat 64 0) 8 q ∨ InRange (L.p + BitVec.ofNat 64 256) 8 q → RoW j m q)
     (hrd : ∀ j m, 1 ≤ j → j < L.T → m < b →
-      (∃ n₀, n₀ ≤ m ∧ OffFrom k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      (∃ n₀, n₀ ≤ m ∧ OffFrom k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) (Bo j) j n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r j m') →
       IS r j m → ∀ t, (r.s m).thr j = some t →
         ∀ q, Reads lib Call t.tb (r.s m).lib t.st ((r.s m).view (arch lib Call Spawn) j) q → RoW j m q)
@@ -127,12 +127,12 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (h0A : ∀ m q, m < b → InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ W0 m q)
     (h0C : ∀ i, 1 ≤ i → i < L.T → ∀ m q, m < b → InRange (L.record i) 8 q → ¬ W0 m q)
     (h0U : ∀ i, 1 ≤ i → i < L.T → ∀ m q, m < b →
-      InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ W0 m q)
+      InRange (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q → ¬ W0 m q)
     (hDS : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i → InRange (L.stack i).1 (L.stack i).2 q → ¬ Dw j m q)
     (hDA : ∀ j m q, m < b → InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Dw j m q)
     (hDC : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i → InRange (L.record i) 8 q → ¬ Dw j m q)
     (hDU : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i →
-      InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q)
+      InRange (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q)
     (hlib : ∀ i m, St i → m < b → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i m q) ∨ DtorsB q →
       ¬ Call.own (r.s (m + 1)).lib q)
     (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
@@ -142,7 +142,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hm0 : Mapped (r.s a).mem ctr 8) (hJs : ∀ m, a < m → m ≤ b → SomeOn r (replJ env cp) m)
     (hDT : ∀ u, D u → th u < L.T)
     (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
-      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u)
+      (fun j ↦ Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u)
     (hnD : ∀ u, D u → n u = drN L.T (n 0) u)
     (hwin : OpenWindow r L.p a b)
     (hoff : ∀ cl, (∀ i < 8, ¬ InRange cp.dst cp.winBytes (cl + BitVec.ofNat 64 i)) →
@@ -190,7 +190,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     -- out of `drain` and `Q`
     (hent : ∀ j n' t, 1 ≤ j → j < L.T → n' < b → (r.s n').thr j = some t →
       AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
-        FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
           (BitVec.ofNat 64 (3 * num j)) j n' →
       ∃ u, D u ∧ th u = j ∧ n u = n' ∧ X u = (view t.st ((r.s n').view (arch lib Call Spawn) j)).data)
     (hmX : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (exitedAt L.p) 8)

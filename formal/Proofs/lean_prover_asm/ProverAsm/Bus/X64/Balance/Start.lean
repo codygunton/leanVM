@@ -85,7 +85,7 @@ theorem regions_left {σ : RtState} {m : MachineData} {S : Nat} {l1 l2 : List (B
 
 /-- What the start needs of `BalanceEntry`. -/
 theorem pre_frame (h : BalanceEntry rt S σ0 a m0) :
-    m0.df = false ∧ RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 120 ∧ (rspOf m0).toNat + 72 ≤ 2 ^ 64 ∧
+    m0.df = false ∧ RtPre (looseRt rt) S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 120 ∧ (rspOf m0).toNat + 72 ≤ 2 ^ 64 ∧
       Mapped m0.dmem (off (rspOf m0) 8) 64 ∧ Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) ::
         a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) :=
   ⟨h.df, h.rt, h.result, h.top, h.args, regions_left h.regions⟩

@@ -36,7 +36,7 @@ record. -/
 def FirstData [Host] : Prop :=
   ∀ (c : Call) (Ss k Sc St Sg Sr : Nat),
     c.exe = Host.exe → c.Parts Ss k Sc St Sg Sr → c.Entry c.inTask →
-    Eventually (step1 Host.exe) (fun st => (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨
+    Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.MemoryAbort st ∨
       (ReadsLanes c.T c.a.N c.a.numNtts c.a.start ∧ ∃ g, c.AtTls k g st) ∨
       (¬ ReadsLanes c.T c.a.N c.a.numNtts c.a.start ∧ c.a.windowRows = 2 ^ c.a.N ∧
         c.TpEnd k c.inTask st ∧

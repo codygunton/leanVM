@@ -29,12 +29,13 @@ import ProverX64V3Clmul.Runtime.Threads.Start.Stage23Adv
 
 `start_safe`: `StartSafe`'s conclusion from its premises, its library contracts at `L.errnoOff` (`LibContracts`, of
 `StartSafe`'s `LibModel`, condition C1), and the start's internal premises (`Start/Hyps.lean`: the library in order on
-`Lg`, `pthread_create` at none of the start's entries, `DtorsLive`, `KeysHeld`, `StackGotApart`, `BoxBlock`,
+`Lg`, `pthread_create` at none of the start's entries, `DtorsOthers`, `KeysHeld`, `StackGotApart`, `BoxOthers`,
 `StartNoRead`; `CxaThreadAtexitLinked`; the start's functions placed in the image, `register`'s followed by an
 instruction), each discharged at the pool's setup. The library's places are off the start's code by the library's
 text (`TextOk`, of `LibContracts`; `Start/TextOff.lean`). Every stage advances (`Stage0` to `Stage23Adv`), within
-its rely (`startRs`: `boxRel box R` up to the box's `free`, stage `15`, then `R`), so `startSafeAt_of` gives
-`StartSafeAt`.
+its rely (`startRs`: `boxRel box R` up to the box's `free`, stage `15`, then `R`), carrying the library's state
+(`StageLib`: `DTORS`' key up to `lazy_init`'s install, the box's block up to its `free`; the stages' own calls keep
+them by their contracts, the others by `DtorsOthers` and `BoxOthers`), so `startSafeAt_of` gives `StartSafeAt`.
 -/
 
 namespace ProverAsm.Threads.Start
@@ -73,10 +74,10 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {R : DataMem → DataMem → Prop} {F Rd : BitVec 64 → Prop} {r : Run (arch lib Call Spawn)} {i n : Nat}
   {tb : BitVec 64} {rt : Runtime} {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
 
-/-- A stage before the free, within `boxRel box R`, among `startRs`. -/
-theorem adv_pre {j : Nat} (hj : j ≤ 14)
-    (h : Advance r i n tb F Rd (fun _ ↦ boxRel box R) rt sp box tp dp p wp np x0 num nl o M j) :
-    Advance r i n tb F Rd (startRs box R) rt sp box tp dp p wp np x0 num nl o M j :=
+/-- A stage before the free, within `boxRel box R`, among `startRs`, carrying the library's state. -/
+theorem adv_pre {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop} {j : Nat} (hj : j ≤ 14)
+    (h : AdvanceL r i n tb F Rd (fun _ ↦ boxRel box R) rt sp box tp dp p wp np x0 num nl o K B M j) :
+    AdvanceL r i n tb F Rd (startRs box R) rt sp box tp dp p wp np x0 num nl o K B M j :=
   h.rel (startRs_pre (by omega)) fun j' _ d d' hd ↦ by
     unfold startRs
     split
@@ -99,6 +100,43 @@ end
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+
+omit [Host] in
+/-- The start's thread-local labels end in `@DTPOFF`, as lists of characters. -/
+theorem startTls_suffix : ∀ w ∈ startTlsWords, "@DTPOFF".toList <:+ w.1.toList := by
+  decide +kernel
+
+/-- **The start's thread-locals are in the thread's block** (`StartTlsIn`), from `ThreadsAt`'s `TlsIn` and the labels'
+`StartTlsFit`: each word lies between its place and the block pointer. -/
+theorem startTlsIn_of {L : PoolLayout} {i : Nat} (hT : TlsIn L) (hi : i < L.T) (hf : StartTlsFit) :
+    StartTlsIn L i (L.tb i) := by
+  intro w hw q hq
+  obtain ⟨a, ha, hle⟩ := hf w hw
+  have hl : w.1.endsWith "@DTPOFF" = true := by
+    rw [String.endsWith_eq_endsWith_toSlice, String.Slice.endsWith_string_iff, String.copy_toSlice]
+    exact startTls_suffix w hw
+  refine hT i hi w.1 a hl ha q ?_
+  have e : addrOf w.1 = a.toBitVec := by
+    show (Kraken.label! w.1).toBitVec = _
+    rw [Kraken.Labels.label!_of_label? ha]
+  simp only [blockOf, e, InRange] at hq ⊢
+  omega
+
+/-- **The box is live at the stages up to its `free`** (`BoxLive`): `thread_start`'s entry, its directives before 67,
+and `free`'s entry, RSP in the 160 bytes below `sp` (`free_rsp`), no place of the start's code there (the library's
+text). -/
+theorem StartAt.boxLive (hlib : TextOk lib) (hR : RegTail lib) (hfree : lib (Kraken.label! glibcAlloc.free))
+    {rt : Runtime} {sp tb box tp dp p wp np : BitVec 64} {num nl c j : Nat} {st : MachineState} {d : DataMem}
+    (h : StartAt rt sp tb box tp dp p wp np num nl c j st d) (hj : j ≤ 15) : BoxLive sp st := by
+  cases h with
+  | @entry _ _ _ pc => exact .inl pc
+  | @atFree _ _ _ _ common pc _ rsp =>
+    exact .inr (.inr (.inr ⟨.inl fun hc ↦ not_lib_codePc hlib hR hc (pc ▸ hfree),
+      (free_rsp common.stack rsp).2.2.2.2⟩))
+  | _ =>
+    first
+    | omega
+    | (refine .inr (.inl ⟨_, _, ‹Placed ProverX64V3Clmul.Runtime.ThreadStart.code _›, ?_, ‹_›⟩); decide)
 
 /-- **A thread's start is safe** (`StartSafe`'s conclusion, `start_safe`): for the library's contracts at the layout's
 `errno` offset (`LibContracts … L.errnoOff B K`, `StartSafe`'s `LibModel`) and the start's internal premises, thread
@@ -126,7 +164,7 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
     (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
     (hko : Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (hkc : Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code kc)
-    (hkrT : ∃ i, Host.prog[kr + ProverX64V3Clmul.Runtime.Register.code.length]? = some (.instr i))
+    (hkrT : ¬ lib (Host.addrOf (kr + ProverX64V3Clmul.Runtime.Register.code.length)))
     -- `StartSafe`'s premises, its `LibModel` at `B` and `K`
     (hTh : ThreadsAt lib Call Spawn L S0) (hC : LibContracts rt Call lib L.errnoOff B K)
     (hO : OwnApart Call (ThreadsOwn L))
@@ -137,7 +175,7 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0)
     (ht0 : (r.s n).thr i = some t0) (hrun : t0.mode = .run)
-    (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i t0.tb)
+    (hstk : StartStackIn L i rt sp) (hfit : StartTlsFit)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hca : StartCountApart L i box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
     (hwa : StartWordsApart L i t0.tb box tp dp p wp np nl num)
@@ -146,20 +184,21 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
     (hk : Lift.KeepOn r i F R n n M) (hox : o n ≤ x0) (hcnt : CountOn r i F tp o n M)
     (hbo : BoxOn r i F sp box n M) (hbl : BoxNotLib r i sp box n M)
     -- the start's internal premises about the run
-    (hlive : DtorsLive r i K n M) (hkeys : KeysHeld r i K n M) (hgot : StackGotApart rt sp)
-    (hblk : BoxBlock r i sp box B n M) (hnr : StartNoRead r i F L box n M) :
+    (hdo : DtorsOthers r i F K n M) (hkeys : KeysHeld r i K n M) (hgot : StackGotApart rt sp)
+    (hbx : BoxOthers r i F sp box B n M) (hnr : StartNoRead r i F L box n M) :
     StartSafeAt r i n F sp t0.tb p wp tp x0 num M := by
   -- thread `i` is one of `L`'s, its block `L`'s
   obtain ⟨hi, htbL⟩ := hTh.1 (r.s n) (hr0 ▸ reach_run r n) i t0 ht0
+  have htls : StartTlsIn L i t0.tb := by rw [htbL]; exact startTlsIn_of hTh.2.2.2 hi hfit
   have hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg :=
     { hC with ok := hok, spawnLib := hspL, spawnMem := hspM, spawnOff := hspO }
   have hLB : StartLibs lib Call Spawn rt L.errnoOff B K (LgBox Call Lg box) :=
     { hC with ok := fun g h ↦ hok g h.1, spawnLib := hspL, spawnMem := hspM, spawnOff := hspO }
   have hsys := hL.sys
   have hlib : TextOk lib := hC.text
-  have hR : RegTail := regTail_of hkr hkrT
+  have hR : RegTail lib := regTail_of hkr hkrT
   have hstko : ∀ g q, StkOf L i q → ¬ Call.own g q := stk_not_own hO hi
-  have hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q := fun g q hq ↦
+  have hEo : ∀ g q, InRange ((L.tb i) + L.errnoOff) 4 q → ¬ Call.own g q := fun g q hq ↦
     hO g q ⟨i, hi, .inr (.inr hq)⟩
   have hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q := fun k q hk hq ↦
     hy.not_own_mapped (hLg (k + 1) hk) (.inr hq)
@@ -167,54 +206,66 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
   have hyB := hy.box
   have hGB := box_guard hk hLg hbo hbl
   have hIB := boxInv_ok hlib hR hL.freeLib sp
+  have hIL : ∀ s, BoxInv sp s → BoxLive sp s := fun _ h ↦ h.1
   -- after it: within `R`
   have hGA := Guard.of_all hk hLg
-  have hadv : ∀ j, Advance r i n t0.tb F (StartRd L i box tp dp p wp np nl num) (startRs box R) rt sp box tp dp p
-      wp np x0 num nl o M j := fun j ↦ by
+  have hFWO : ∀ q, StartWrO L i t0.tb box tp wp num q → ¬ F q := fun q h ↦ hFW q h.wr
+  have hadv : ∀ j, AdvanceL r i n t0.tb F (StartRd L i box tp dp p wp np nl num) (startRs box R) rt sp box tp dp p
+      wp np x0 num nl o K B M j := fun j ↦ by
     match j with
-    | 0 => exact adv_pre (by decide) (adv_entry hsys hspL hlib hkts hyB hFW hstk htls hap hGB hIB hcnt hown)
-    | 1 => exact adv_pre (by decide) (adv_at8 hsys hspL hlib hyB hFW hstk htls hap hca hwa hGB hIB hcnt hown hox hx0)
-    | 2 => exact adv_pre (by decide) (adv_at14 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
-        hstko hEo hkst)
-    | 3 => exact adv_pre (by decide) (adv_at15 hsys hspL hlib hyB hFW hstk htls hap hca hwa hGB hIB hcnt hown)
-    | 4 => exact adv_pre (by decide) (adv_at85 hsys hspL hlib hyB hFW htls hap hca hwa hGB hIB hcnt hown)
-    | 5 => exact adv_pre (by decide) (adv_at86 hsys hspL hlib hyB hstk htls hGB hIB hcnt hown hal)
-    | 6 => exact adv_pre (by decide) (adv_at87 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
-        hstko hEo hlive)
-    | 7 => exact adv_pre (by decide) (adv_at90 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
-        hstko hEo hlive hkeys hgot hal hklz)
-    | 8 => exact adv_pre (by decide) (adv_at30 hsys hspL hlib hyB hFW hstk htls hap hGB hIB hcnt hown)
-    | 9 => exact adv_pre (by decide) (adv_at35 hsys hspL hlib hyB hFW hstk htls hap hca hwa hGB hIB hcnt hown)
-    | 10 => exact adv_pre (by decide) (adv_at40 hsys hspL hlib hyB hFW hstk htls hap hGB hIB hcnt hown)
-    | 11 => exact adv_pre (by decide) (adv_at49 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
-        hstko)
-    | 12 => exact adv_pre (by decide) (adv_at53 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
-        hstko)
-    | 13 => exact adv_pre (by decide) (adv_at56 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
-        hstko)
-    | 14 => exact adv_pre (by decide) (adv_at58 hsys hspL hlib hyB hFW hstk htls hap hca hwa htbL hGB hIB hcnt hown)
-    | 15 => exact (adv_atFree hsys hspL hlib hR hL hy hFW hstk htls hap hba hwa htbL hk hLg hbo hblk hcnt hnr hown
+    | 0 => exact adv_pre (by decide) (adv_entry hsys hspL hlib hkts hyB hFWO hstk htls hap hGB hIB hIL hcnt hown hdo
+        hbx)
+    | 1 => exact adv_pre (by decide) (adv_at8 hsys hspL hlib hyB hFWO hstk htls hap hca hwa hGB hIB hIL hcnt hown hox
+        hx0 hdo hbx)
+    | 2 => exact adv_pre (by decide) (adv_at14 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko hEo hkst hIL hdo hbx)
+    | 3 => exact adv_pre (by decide) (adv_at15 hsys hspL hlib hyB hFWO hstk htls hap hca hwa hGB hIB hcnt hown hIL hdo
+        hbx)
+    | 4 => exact adv_pre (by decide) (adv_at85 hsys hspL hlib hyB hFWO htls hap hca hwa hGB hIB hcnt hown hIL hdo hbx)
+    | 5 => exact adv_pre (by decide) (adv_at86 hsys hspL hlib hyB hstk htls hGB hIB hcnt hown hal hIL hdo hbx)
+    | 6 => exact adv_pre (by decide) (adv_at87 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko hEo hIL hdo hbx)
+    | 7 => exact adv_pre (by decide) (adv_at90 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko hEo hkeys hgot hal hklz hIL hdo hbx)
+    | 8 => exact adv_pre (by decide) (adv_at30 hsys hspL hlib hyB hFWO hstk htls hap hGB hIB hcnt hown hIL hdo hbx)
+    | 9 => exact adv_pre (by decide) (adv_at35 hsys hspL hlib hyB hFWO hstk htls hap hca hwa hGB hIB hcnt hown hIL hdo
+        hbx)
+    | 10 => exact adv_pre (by decide) (adv_at40 hsys hspL hlib hyB hFWO hstk htls hap hGB hIB hcnt hown hIL hdo hbx)
+    | 11 => exact adv_pre (by decide) (adv_at49 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko hIL hdo hbx)
+    | 12 => exact adv_pre (by decide) (adv_at53 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko hIL hdo hbx)
+    | 13 => exact adv_pre (by decide) (adv_at56 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko hIL hdo hbx)
+    | 14 => exact adv_pre (by decide) (adv_at58 hsys hspL hlib hyB hFWO hstk htls hap hca hwa htbL hGB hIB hcnt hown hIL
+        hdo hbx)
+    | 15 => exact (adv_atFree hsys hspL hlib hR hL hy hFWO hstk htls hap hba hwa htbL hk hLg hbo hbx hcnt hnr hown
         hstko (startRs_pre (by decide)) (startRs_post (by decide)))
-    | 16 => exact adv_post (by decide) (adv_at67 hsys hspL hlib hy hFW hstk htls hap hwa htbL hGA hcnt hown hks)
-    | 17 => exact adv_post (by decide) (adv_atShim hsys hspL hlib hy hFW hstk htls hap hwa htbL hGA hcnt hown)
-    | 18 => exact adv_post (by decide) (adv_atHooks hsys hspL hlib hL hy hFW hstk htls hap hca hba hwa htbL hGA hcnt hnr
-        hown hstko hEo hkh hkst)
-    | 19 => exact adv_post (by decide) (adv_atHkReg hsys hspL hlib hL hy hFW hstk htls hap hba hwa htbL hGA hcnt hnr
-        hown hstko hEo hln hkr)
-    | 20 => exact adv_post (by decide) (adv_atHk92 hsys hspL hlib hy hFW hstk htls hap hca hwa htbL hGA hcnt hown
-        hkd hkg)
-    | 21 => exact adv_post (by decide) (adv_atSh24 hsys hspL hlib hy hFW hstk htls hap hwa htbL hGA hcnt hown hkl)
-    | 22 => exact adv_post (by decide) (adv_atHd11 hsys hspL hlib hL hy hFW hstk htls hap hba hwa htbL hGA hcnt hnr hown
-        hstko hEo hkst)
-    | 23 => exact adv_post (by decide) (adv_atHd12 hsys hspL hlib hy hFW hstk htls hap hca hwa htbL hGA hcnt hown hox
-        hx0 hki hko hkc)
-    | j + 24 => exact adv_none (by unfold startStages; omega)
+    | 16 => exact (adv_post (by decide) (adv_at67 hsys hspL hlib hy hFWO hstk htls hap hwa htbL hGA hcnt hown
+        hks)).toL (by decide)
+    | 17 => exact (adv_post (by decide) (adv_atShim hsys hspL hlib hy hFWO hstk htls hap hwa htbL hGA hcnt
+        hown)).toL (by decide)
+    | 18 => exact (adv_post (by decide) (adv_atHooks hsys hspL hlib hL hy hFWO hstk htls hap hca hba hwa htbL hGA hcnt
+        hnr hown hstko hEo hkh hkst)).toL (by decide)
+    | 19 => exact (adv_post (by decide) (adv_atHkReg hsys hspL hlib hL hy hFWO hstk htls hap hba hwa htbL hGA hcnt hnr
+        hown hstko hEo hln hkr)).toL (by decide)
+    | 20 => exact (adv_post (by decide) (adv_atHk92 hsys hspL hlib hy hFWO hstk htls hap hca hwa htbL hGA hcnt hown
+        hkd hkg)).toL (by decide)
+    | 21 => exact (adv_post (by decide) (adv_atSh24 hsys hspL hlib hy hFWO hstk htls hap hwa htbL hGA hcnt hown
+        hkl)).toL (by decide)
+    | 22 => exact (adv_post (by decide) (adv_atHd11 hsys hspL hlib hL hy hFWO hstk htls hap hba hwa htbL hGA hcnt hnr
+        hown hstko hEo hkst)).toL (by decide)
+    | 23 => exact (adv_post (by decide) (adv_atHd12 hsys hspL hlib hy hFW hstk htls hap hca hwa htbL hGA hcnt hown hox
+        hx0 hki hko hkc)).toL (by decide)
+    | j + 24 => exact (adv_none (by unfold startStages; omega)).toL (by omega)
   have hRs : ∀ j d, startRs box R j d d := fun j d ↦ by
     unfold startRs
     split
     · exact ⟨hy.refl d, fun _ _ ↦ rfl⟩
     · exact hy.refl d
-  exact startSafeAt_of hadv hRs ht0 rfl hrun hmid hnM
+  -- at `n`: `DTORS`' key by `DtorsOthers`, the box's block by `BoxOthers` where the stage is before its `free`
+  refine startSafeAt_of hadv hRs ht0 rfl hrun hmid (fun j hj ↦ ⟨fun _ ↦ hdo.1, fun h15 ↦ hbx.1 ⟨t0, ht0, ?_⟩⟩) hnM
+  exact hj.boxLive hlib hR hL.freeLib h15
 
 variable (lib Call Spawn) in
 /-- **The start's statement holds** (`StartSafe`), from the start's internal premises (`start_safe`'s) and the run's
@@ -242,7 +293,7 @@ theorem startSafe_of {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState Data
     (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
     (hko : Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (hkc : Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code kc)
-    (hkrT : ∃ i, Host.prog[kr + ProverX64V3Clmul.Runtime.Register.code.length]? = some (.instr i))
+    (hkrT : ¬ lib (Host.addrOf (kr + ProverX64V3Clmul.Runtime.Register.code.length)))
     (hrun : ∃ (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop), LibContracts rt Call lib L.errnoOff B K ∧
       ∀ (r : Run (arch lib Call Spawn)), r.s 0 = S0 → ∀ (i M : Nat) (t0 : Thr MachineState)
         (sp box tp dp p wp np : BitVec 64) (x0 num nl c : Nat), (r.s 0).thr i = some t0 →
@@ -252,17 +303,17 @@ theorem startSafe_of {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState Data
         (∀ j, j < M → NoStop (EndStop lib) (r.s j)) →
         (∀ j, j < M → ∀ t', (r.s j).thr i = some t' →
           ¬ StartEnd lib sp t0.tb p wp tp x0 num (view t'.st ((r.s j).view (arch lib Call Spawn) i))) →
-      DtorsLive r i K 0 M ∧ KeysHeld r i K 0 M ∧ StackGotApart rt sp ∧ BoxBlock r i sp box B 0 M ∧
+      DtorsOthers r i F K 0 M ∧ KeysHeld r i K 0 M ∧ StackGotApart rt sp ∧ BoxOthers r i F sp box B 0 M ∧
         StartNoRead r i F L box 0 M) :
     StartSafe lib Call Spawn rt L S0 Lg R F := by
   intro hTh _ hO _hSp r hr0 i M t0 sp box tp dp p wp np x0 num nl o hLg hy hFW hx0 hal ht0 hmode
-    hstk htls hap hca hba hwa hmid hst hend hk hox hcnt hbo hbl
+    hstk hfit hap hca hba hwa hmid hst hend hk hox hcnt hbo hbl
   obtain ⟨B, K, hC, hrun⟩ := hrun
-  obtain ⟨hlive, hkeys, hgot, hblk, hnr⟩ := hrun r hr0 i M t0 sp box tp dp p wp np x0 num nl (o 0) ht0 hstk hmid
+  obtain ⟨hdo, hkeys, hgot, hbx, hnr⟩ := hrun r hr0 i M t0 sp box tp dp p wp np x0 num nl (o 0) ht0 hstk hmid
     hst hend
   exact start_safe hok hspL hspM hspO hln hkts hkst hklz hks hkh hkr hkd hkg hkl hki hko hkc hkrT hTh hC hO r hr0
-    hLg (Nat.zero_le M) hy hFW hx0 hal ht0 hmode hstk htls hap hca hba hwa hmid hk hox hcnt hbo hbl hlive hkeys hgot
-    hblk hnr
+    hLg (Nat.zero_le M) hy hFW hx0 hal ht0 hmode hstk hfit hap hca hba hwa hmid hk hox hcnt hbo hbl hdo hkeys hgot
+    hbx hnr
 
 end
 

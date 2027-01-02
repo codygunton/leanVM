@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 |---|---|---|---|
 | the entry | the call of `leaf::prove_balance` | `BusCallInputs` | C8.01 |
 | that call | its return | `BytecodeShareReturn` | C8.07 |
-| that return | the call of `table_sumcheck::prove` | `BusToTables` | C8.08 |
+| that return | the call of `table_sumcheck::prove` | `BusToTables`, proved (`busToTables`, `BusTables/WholeTarget.lean`) | C8.08 |
 | that call | its return | `TableReturn` | C8.10 |
 | that return | the call of `Witness::from_committed` | `TablesToRebuild` | C9.11:toKeccak |
 | that call | the call of `Witness::prove` | `RebuildToReduction` | C9.12:proveEntry |
@@ -98,10 +98,6 @@ end
 
 /-- The directive after the call of `prove_balance`. -/
 def busNext : Nat := balanceCall + 1
-
-/-- **C8.08, the stretch**: from the bus's return to the call of the table sumcheck. It draws `ξ` and makes the six inputs. -/
-def BusToTables [Host] : Prop := Stretch busNext tableCall (fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j ↦ BusReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j)
-  fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r _ j ↦ TablesCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j
 
 /-- **C9.11:toKeccak, the stretch**: from the table sumcheck's return to the call of `from_committed`: the drops, the eight draws, the output claim, `finish_claims`. -/
 def TablesToRebuild [Host] : Prop := Stretch (tableCall + 1) fromCommittedCall (fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j ↦ TablesReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j)

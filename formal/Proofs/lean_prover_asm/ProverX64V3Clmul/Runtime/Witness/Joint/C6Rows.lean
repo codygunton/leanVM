@@ -75,7 +75,7 @@ theorem claimTable_consts [Host] {K : WalkMem.MemWalkKit} {E : DispatchEnv} {rt 
 /-- The contracts of the callees of `walk::<Mem>` on the host, at each runtime that also owns bytes of the hole. -/
 theorem ExecPremises.walkCallees [Host] {k ks ke km Sw : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
     {bl : List ProverAsm.Model.End.HeapBlock} {tb : BitVec 64} {off S0 : Nat} {H0 : BitVec 64 → Prop} {m : MachineData} {m1 : ProverAsm.Model.Execute.Mem ProverAsm.Model.Hints.GPow}
-    {y : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow} {es : List ProverAsm.Model.Trace.Emit} (P : ExecPremises k ks ke km Sw σ x program bl tb off S0 H0 m m1 y es)
+    {y : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow} {es : List ProverAsm.Model.Trace.Emit} (P : ExecPremises 1312 k ks ke km Sw σ x program bl tb off S0 H0 m m1 y es)
     {S : Nat} (hS : 1312 + 3344 ≤ S) : ∀ H, (∀ p, H p → InHole p) → WalkMemCallees (((wrt 1312).withBudget 1312).holed H) S := by
   intro H hH
   have hsub : WalkMem.walkMemCode ⊆ (WalkMem.walkMemCode.map fun b ↦ (("", b) : Kraken.Label × List Directive)).map Prod.snd := by

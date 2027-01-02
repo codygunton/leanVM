@@ -53,6 +53,7 @@ LIMIT = 11000          # directives in one module of functions; a longer functio
 OWNER_FILES = 6        # the modules `Owners<k>`
 CHUNK_FILES = 4        # the modules `Chunks<k>`
 CHUNK, CHUNKS = 64, 64  # the data labels: `CHUNKS` chunks of `CHUNK`
+PAGE = 4096            # no process has data in the lowest page, so the GOT slots are above it
 CODE_END = 0x1000000   # the functions and the cells end below the data (`PlaceHost.dataAt`)
 
 # `CURRENT`, last among the thread-locals: so its offset is the one that the C library's runtime has.
@@ -377,8 +378,10 @@ def generate():
     cells = [(f"{s}@DTPOFF", lit(f"{s}@DTPOFF"), size) for s, size in asm.tls]
     cells += [(f"{s}@GOTPCREL", f'gotLabel "{s}"', 8) for s in asm.got]
     tls = sum(size for _, size in asm.tls)
-    low = tls + 8 * len(asm.got)
+    low = tls + PAGE + 8 * len(asm.got)
     need(asm.tls[-1][1] == 8 and tls - 8 == CURRENT_AT, "`CURRENT` is not at the offset that the C library has")
+    # `CURRENT`'s range has one page more: the GOT slots come after it.
+    cells[len(asm.tls) - 1] = (*cells[len(asm.tls) - 1][:2], asm.tls[-1][1] + PAGE)
     body = "".join(f"def s{i} : Label :=\n  {e}\n\ntheorem ok{i} : fnOk s{i} \".LCell{i}\" 1 {size} "
                    f"[.label s{i}, .nops {size}] = true := by decide +kernel\n\n"
                    f"def f{i} : Fn := ⟨s{i}, \".LCell{i}\", 1, {size}, _, ok{i}⟩\n\n"
@@ -390,7 +393,7 @@ def generate():
         "# The labels of the thread-locals' offsets and of the GOT slots\n\n"
         f"One cell for each of the {len(asm.tls)} `@DTPOFF` and {len(asm.got) - 1} `@GOTPCREL` labels of the pinned "
         "assembly: the label and its bytes. One more\nGOT slot is `__tls_get_addr`'s, which the linker's `@PLT` stub "
-        f"reads. The thread-locals take the addresses below `{tls}`,\nthe GOT slots those from there to `{low}`. "
+        f"reads. The thread-locals take the addresses below `{tls}`,\nthe GOT slots, above the lowest page, those from `{tls + PAGE}` to `{low}`. "
         "Written by a script from the assembly.",
         "open NativeRustcX64 ProverAsm.Witness.SeqHost", body, ["fns"])
 

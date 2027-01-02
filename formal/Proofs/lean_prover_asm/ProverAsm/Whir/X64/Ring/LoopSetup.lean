@@ -151,7 +151,7 @@ theorem tab_apart (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc s
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := h.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1
   have hfb := fragBase_toNat (m := m0) hR8
   have h17 : g 17 = fragBase m0 := base17 hA
-  obtain ⟨⟨⟨⟨-, hbase, -, -, σ1, -, hfresh, -⟩, -⟩, -⟩, -⟩ := hA.p.1
+  obtain ⟨⟨⟨⟨-, hbase, -, -, σ1, -, -, hfresh, -⟩, -⟩, -⟩, -⟩ := hA.p.1
   intro r2 b2 n2 hb2 hro
   have hro' : r2 ∉ [1, 2, 3, 6, 7] := hro
   rcases cL_regions hk40 hb2 with ⟨rfl, rfl, rfl⟩ | ⟨h0, h6, hr2⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, rfl, rfl⟩

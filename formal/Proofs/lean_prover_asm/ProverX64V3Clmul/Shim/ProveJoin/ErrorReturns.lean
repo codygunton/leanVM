@@ -146,7 +146,7 @@ end
 public section
 
 /-- What `start`'s refusal writes: nothing but the status. -/
-private theorem refused_written {x : Input} {outp buf : BitVec 64} {cap : Nat} {m : MachineData} (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (cap ≠ 0 ∧ buf.toNat = 0))
+theorem refused_written {x : Input} {outp buf : BitVec 64} {cap : Nat} {m : MachineData} (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (cap ≠ 0 ∧ buf.toNat = 0))
     (h : ProverAsm.Model.End.EntryPost (noRun (Block := Unit)) x outp buf cap m) (h4 : status m = 4) : OutputWritten m.dmem outp 0 0 := by
   obtain ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, pf, -, he, hmf, hI, hH, hA, hNB, hNL, hS, hE, hV, hw⟩ := h
   dsimp only at hw
@@ -232,14 +232,14 @@ theorem prove_errors {r : Nat → MachineState} {Sw S Sc kp ke : Nat} {V : Seen}
     cases ends with
     | layoutStop _ _ _ stop _ _ =>
       obtain ⟨_, _, _, stop⟩ := stop
-      exact ⟨_, .inr (.inl (.memory stop.2.1))⟩
+      exact ⟨_, .inr (.inl (.memory stop.1.2.1))⟩
     | publishedStop _ _ stop _ _ => exact ⟨_, .inr (.inl (listed stop))⟩
     | stopped _ _ stop _ _ _ => exact ⟨_, .inr (.inl (listed stop))⟩
     | faultStop _ _ _ stop _ _ => exact ⟨_, .inr (.inl (listed stop))⟩
     | @reached z reached _ _ =>
       have whole := reached
       cases reached with
-      | built at23 at69 _ order pc _ _ _ ready => exact ⟨_, .inr (.inr ⟨i, c, σ, program, bl, m, at_, taken, at23.order.trans (at69.order.trans order), pc, whole, _, _, _, _, _, ready⟩)⟩
+      | built at23 at69 _ order pc _ _ _ ready _ => exact ⟨_, .inr (.inr ⟨i, c, σ, program, bl, m, at_, taken, at23.order.trans (at69.order.trans order), pc, whole, _, _, _, _, _, ready⟩)⟩
       | large at23 at69 _ order _ _ _ _ _ ret after =>
         obtain ⟨n, hfn, back, h18⟩ := after
         have core : CoreCall r b c z n m := ⟨⟨by have := at23.order; omega, hfn⟩, hc, at_.ret, ret.1, ret.2.1⟩

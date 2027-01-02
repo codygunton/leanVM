@@ -281,7 +281,7 @@ def CallsCorrect [Host] (p : Thread) (entry : Int64) : Prop :=
 
 A memory leak is not excluded: the text says which blocks are still there after the return, not that the prover has freed its own.
 
-Two things on what it assumes. `Library` is not only the C library: that `drain`, the dispatch to the thread pool, runs each task once and comes back, and that the two setups of the pool do what their contracts say, is assumed here until the theorem on the threads proves it.
+Three things on what it assumes. `Library` includes that the allocator never hands out a block of `2 ^ 56` bytes or more, as each live block is shorter (`LiveMapped`, in each contract's `RtPre` and `RtPost`). `Library` is not only the C library: that `drain`, the dispatch to the thread pool, runs each task once and comes back, and that the two setups of the pool do what their contracts say, is assumed here until the theorem on the threads proves it.
 And on today's model of the machine no real process meets `Library`, as the model has no instruction that calls the system; the contracts of the C library are to change for that.
 
 Two premises of each call (`Proper`) come from the C library beside the program. `thread`: the call is made by a thread whose FS base is `Host.tp`; as the theorem is for each host, that is the real thread's own base, whatever it is.

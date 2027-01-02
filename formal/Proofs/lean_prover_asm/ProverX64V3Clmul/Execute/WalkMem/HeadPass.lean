@@ -162,8 +162,8 @@ theorem head_G (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
   · -- no hints: the dispatch
     have H' := H.leaf hwf hm' r1sp r1bp r114 w1 f1
     have hnil : l.hints = [] := List.eq_nil_of_length_eq_zero hc.1
-    refine .done _ (.inr (.inr ⟨hpc', s, A.pass, ?_, ⟨rfl, rfl, rfl, rfl⟩,
-      H'.on, hon.iter_keep hwf hm' w1 (by decide) A.iter, H'.rbp, H'.acc⟩))
+    refine .done _ (.inr ⟨(hintsAt_of hl).trans hnil, hpc', s, A.pass, ?_, ⟨rfl, rfl, rfl, rfl⟩,
+      H'.on, hon.iter_keep hwf hm' w1 (by decide) A.iter, H'.rbp, H'.acc⟩)
     rw [hintsAt_of hl, hnil]
     rfl
   · -- the first hint's body
@@ -181,10 +181,10 @@ theorem head_G (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       (fun j hj ↦ by rw [m2]; interval_cases j <;> rfl) (by decide)
       (by rw [eSp, BitVec.ofNat_toNat, BitVec.setWidth_eq])
       (by have := (c.ph.streams + BitVec.ofNat 64 (4 * first)).isLt; simpa using this) (by decide)
-    exact .done _ (.inr (.inl ⟨hpc', s, l, c.ph.lhp (c.ph.atv s.r.pc - 1),
+    exact .done _ (.inl ⟨hpc', s, l, c.ph.lhp (c.ph.atv s.r.pc - 1),
       c.ph.streams + BitVec.ofNat 64 (4 * first), by omega, A.pass, hl, hintsUpTo_zero _ _ _,
       ⟨rfl, rfl, rfl, rfl⟩, ⟨hat0, rfl, rfl⟩, H'.on, hon.iter_keep hwf hm' w2 (by decide) A.iter,
-      w1016, w744, w968, by rw [rg hm' d2]; rfl, H'.rbp, H'.acc⟩))
+      w1016, w744, w968, by rw [rg hm' d2]; rfl, H'.rbp, H'.acc⟩)
 
 /-! ## Stage F: `at[pc]` again -/
 
@@ -291,8 +291,8 @@ theorem head_F (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       cases hl : c.plan.lists s.r.pc with
       | none => rfl
       | some l => rw [hl] at hatM; omega
-    refine .done _ (.inr (.inr ⟨hpc', s, A.pass, ?_, ⟨rfl, rfl, rfl, rfl⟩,
-      H'.on, iterF hm' m0 w0, H'.rbp, H'.acc⟩))
+    refine .done _ (.inr ⟨by simp only [Plan.hintsAt, hnone], hpc', s, A.pass, ?_, ⟨rfl, rfl, rfl, rfl⟩,
+      H'.on, iterF hm' m0 w0, H'.rbp, H'.acc⟩)
     simp only [Plan.hintsAt, hnone]
     rfl
   · -- `panic_bounds_check`: dead, the entry names a list
@@ -319,12 +319,75 @@ theorem head_F (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
 
 /-! ## Stage E: the step limit -/
 
+/-- **The step limit, not reached** (182): the pc, the program, the step count and the `Mem`'s pc written (`head_F`), and a pass begins. -/
+theorem head_E_go (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + 182)) (A : At182 c a L s st.data) (hne : s.r.steps ≠ L) :
+    Eventually (step1 Host.exe) (PassGoal k (c.withPc (some s.r.pc)) a L s) st := by
+  have H := A.core
+  have hon := H.on
+  have hpcL := H.pcLt
+  set env := c.env st.data [] [] (Host.addrOf (k + 7951)).toBitVec with henv
+  have hwf : env.WFRo := hon.env_wf (by simp) (by simp) (by simp)
+  have hm : Match env (handlerS [] [] hdR []) st.data :=
+    hon.handler_match (by simp) (by simp) (hdR_regs H.toPassCore) (by simp) (by simp)
+  have hr0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have wL := hon.slotWord (o := 2128) (n := 8) (v := L) (by simp [slotWords])
+  have eL : (Sym.load 0 2136 8).eval env = BitVec.ofNat 64 L := load_slot' wL
+  have eRcx : (Sym.reg .rcx).eval env = BitVec.ofNat 64 s.r.steps := A.rcx
+  have hL64 : L < 2 ^ 64 := by have := lt_of_wordAt wL; simpa using this
+  have hlim := H.lim
+  have cS := eq64 (show s.r.steps < 2 ^ 64 by unfold LimitOk at hlim; omega) hL64
+  obtain ⟨m0, i0, c0, s0, dx0, sp0, w0, f0⟩ := wE_S0
+  obtain ⟨m1, c1, r1sp, r1bp, r114, w1, f1⟩ := wE_S1
+  have rg : ∀ {S : SState} {m' : MachineData}, Match env S m' → ∀ {r : Reg64} {v : Sym},
+      S.reg r = some v → reg m' r = v.eval env := fun hm' _ _ h ↦ hm'.regs _ _ h
+  refine walk_then hpl wE hwf ⟨rfl, trivial, trivial⟩ hpc hm
+    ⟨fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, fun st' ⟨hm', hc, hpc'⟩ ↦ ?_, trivial⟩ <;>
+    simp only [CondsOk, AllOf, SBool.eval, eRcx, eL, cS, decide_eq_false_iff_not,
+      decide_eq_true_eq, and_true] at hc
+  · exact absurd hc hne
+  · -- on: the pass's locals
+    unfold LimitOk at hlim
+    have H' := H.leaf hwf hm' r1sp r1bp r114 w1 f1
+    have e28 : (Sym.load 0 28 4).eval env = BitVec.ofNat 64 s.r.pc := load_slot' A.w20
+    have e48 : (Sym.load 0 48 8).eval env = BitVec.ofNat 64 c.ph.program.toNat :=
+      load_slot' (hon.slotWord (o := 40) (n := 8) (v := c.ph.program.toNat) (by simp [slotWords]))
+    have kp : ∀ {o n v : Nat}, limMiss [(0, 80, 92), (0, 1240, 1248), (2, 764, 768)] o n = true →
+        o + 8 + n ≤ frameBytes → 0 < n → WordAt st.data.dmem (c.slot o) n v →
+        WordAt st'.data.dmem (c.slot o) n v := fun hmiss ho hn hv ↦ hon.slot_keep hwf hm' w1 hmiss ho hn hv
+    have w20 : WordAt st'.data.dmem (c.slot 20) 4 s.r.pc :=
+      kp (by decide) (by decide) (by decide) A.w20
+    have w80 : WordAt st'.data.dmem (c.slot 80) 4 s.r.pc :=
+      slot_write' (c := c) hm' hr0 (o := 80) (n := 4) (v := .load 0 28 4)
+        (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) e28
+        (lt_of_lt_of_le hpcL (by decide)) (by decide)
+    have w764 : WordAt st'.data.dmem (c.ma + 764#64) 4 s.r.pc :=
+      region_write hm' (r := 2) (b := c.ma) (sz := memBytes) rfl (o := 764) (n := 4)
+        (v := .load 0 28 4) (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) e28
+        (lt_of_lt_of_le hpcL (by decide)) (by decide)
+    exact head_F (c := c.withPc (some s.r.pc)) hpl hpc'
+      ⟨H'.toPassCore.withCtxPc fun q hq ↦ by cases hq; exact ⟨w20, w80, w764⟩,
+        ⟨rfl, H.rel, A.head, A.notReached, ⟨by omega, hlim.2.2 (by omega)⟩, A.pcLt, H.fpLt, H.wf,
+          H.ins, H.cnt, H.rows, H.streams, H.sizes⟩,
+      by rw [rg hm' c1]; show env.load 0 (432 + 8) 8 = _; exact load_slot' A.w432,
+      w20, w80, kp (by decide) (by decide) (by decide) A.w432,
+      slot_write' (c := c) hm' hr0 (o := 1232) (n := 8) (v := .reg .rcx)
+        (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) eRcx
+        (by have : s.r.steps < 2 ^ 64 := by omega
+            simpa using this) (by decide),
+      slot_write' (c := c) hm' hr0 (o := 72) (n := 8) (v := .load 0 48 8)
+        (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) e48
+        (by have := c.ph.program.isLt; simpa [Ctx.withPc] using this) (by decide)⟩
+
 /-- **The step limit** (182): at the limit, `ExecError::new` of `StepLimit` and the error exit;
 else the pc, the program, the step count and the `Mem`'s pc written (`head_F`). -/
 theorem head_E (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
     (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 182)) (A : At182 c a L s st.data) :
     Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+  by_cases hne : s.r.steps = L
+  swap
+  · exact (head_E_go hpl hpc A hne).mono fun _ h ↦ .inr (.inr (.inr ⟨s, rfl, h.imp_right And.right⟩))
   have H := A.core
   have hon := H.on
   have hpcL := H.pcLt
@@ -353,39 +416,7 @@ theorem head_E (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
       (fun p hp ↦ let h := hon.headW H.pcNone f0 p hp; ⟨h.1, h.2.2.2.2.2, h.2.2.2.2.1⟩) (t := 8) (by decide)
       (fun j hj ↦ by rw [m0]; interval_cases j <;> rfl) (by decide) wErrS wErrS_leaf
       (walk_limit (prog := c.prog) A.head A.notReached (by omega)).1 dx0 (load_slot' A.w20) hpcL rfl
-  · -- on: the pass's locals
-    unfold LimitOk at hlim
-    have H' := H.leaf hwf hm' r1sp r1bp r114 w1 f1
-    have e28 : (Sym.load 0 28 4).eval env = BitVec.ofNat 64 s.r.pc := load_slot' A.w20
-    have e48 : (Sym.load 0 48 8).eval env = BitVec.ofNat 64 c.ph.program.toNat :=
-      load_slot' (hon.slotWord (o := 40) (n := 8) (v := c.ph.program.toNat) (by simp [slotWords]))
-    have kp : ∀ {o n v : Nat}, limMiss [(0, 80, 92), (0, 1240, 1248), (2, 764, 768)] o n = true →
-        o + 8 + n ≤ frameBytes → 0 < n → WordAt st.data.dmem (c.slot o) n v →
-        WordAt st'.data.dmem (c.slot o) n v := fun hmiss ho hn hv ↦ hon.slot_keep hwf hm' w1 hmiss ho hn hv
-    have w20 : WordAt st'.data.dmem (c.slot 20) 4 s.r.pc :=
-      kp (by decide) (by decide) (by decide) A.w20
-    have w80 : WordAt st'.data.dmem (c.slot 80) 4 s.r.pc :=
-      slot_write' (c := c) hm' hr0 (o := 80) (n := 4) (v := .load 0 28 4)
-        (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) e28
-        (lt_of_lt_of_le hpcL (by decide)) (by decide)
-    have w764 : WordAt st'.data.dmem (c.ma + 764#64) 4 s.r.pc :=
-      region_write hm' (r := 2) (b := c.ma) (sz := memBytes) rfl (o := 764) (n := 4)
-        (v := .load 0 28 4) (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) e28
-        (lt_of_lt_of_le hpcL (by decide)) (by decide)
-    refine (head_F (c := c.withPc (some s.r.pc)) hpl hpc'
-      ⟨H'.toPassCore.withCtxPc fun q hq ↦ by cases hq; exact ⟨w20, w80, w764⟩,
-        ⟨rfl, H.rel, A.head, A.notReached, ⟨by omega, hlim.2.2 (by omega)⟩, A.pcLt, H.fpLt, H.wf,
-          H.ins, H.cnt, H.rows, H.streams, H.sizes⟩,
-      by rw [rg hm' c1]; show env.load 0 (432 + 8) 8 = _; exact load_slot' A.w432,
-      w20, w80, kp (by decide) (by decide) (by decide) A.w432,
-      slot_write' (c := c) hm' hr0 (o := 1232) (n := 8) (v := .reg .rcx)
-        (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) eRcx
-        (by have : s.r.steps < 2 ^ 64 := by omega
-            simpa using this) (by decide),
-      slot_write' (c := c) hm' hr0 (o := 72) (n := 8) (v := .load 0 48 8)
-        (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) e48
-        (by have := c.ph.program.isLt; simpa [Ctx.withPc] using this) (by decide)⟩).mono fun _ h ↦ ?_
-    exact h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inr (.inr ⟨s, rfl, h⟩))
+  · exact absurd hne hc
 
 /-! ## The head -/
 
@@ -409,7 +440,7 @@ theorem head_step (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
   have kE : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
       Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st' :=
     fun st' hp A ↦ head_E hS hbaby hpl hp A
-  refine head_A hpl hpc hI hnone (fun st' hp H' hrdi hrcx hrax w20 hlt hhd ↦ ?_)
+  refine head_A hpl hpc hI hnone (fun _ _ h ↦ .inl h) (fun st' hp H' hrdi hrcx hrax w20 hlt hhd ↦ ?_)
     (fun st' hm' hp hret hgt ↦ ?_)
   · refine head_B hpl hp H' hrdi hrcx hrax w20 hlt hhd kE (fun st2 hp2 A2 hst ↦ ?_)
       (fun st2 hp2 A2 hst hrdi2 hrax2 hr12 ↦ head_C hpl hp2 A2 hst hrdi2 hrax2 hr12 kE
@@ -430,6 +461,18 @@ theorem head_step (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
       (by decide) (fun j hj ↦ by rw [m1]; interval_cases j <;> rfl) (by decide) wErrH wErrH_leaf
       (walk_haltErr (prog := c.prog) hhd).1 dx1 hI.regs.2.1
       (show c.plan.prog.size - 1 < 2 ^ 32 by have := H.size; omega) rfl
+
+/-- **The head with no stop** (`Stop::Never`), where the program goes on and the step limit is not reached: a pass begins. -/
+theorem head_never (hpl : Placed ExecuteMem.code k) (hnone : c.pc = none) {s : LS} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 126)) (hI : LoopInv c a L s st.data)
+    (hstop : c.stop = .never) (hgo : walkHead c.plan s.r = .ok false) (hne : s.r.steps ≠ L) :
+    Eventually (step1 Host.exe) (PassGoal k (c.withPc (some s.r.pc)) a L s) st := by
+  refine head_A hpl hpc hI hnone (fun _ h _ ↦ by rw [hgo] at h; cases h) (fun st' hp H' hrdi hrcx hrax w20 hlt hhd ↦ ?_) fun _ _ _ _ hgt ↦ ?_
+  · exact head_B hpl hp H' hrdi hrcx hrax w20 hlt hhd (fun _ hp A ↦ head_E_go hpl hp A hne) (fun _ _ _ ⟨_, _, _, h⟩ ↦ by rw [hstop] at h; cases h)
+      fun _ _ _ h ↦ by rw [hstop] at h; cases h
+  · unfold walkHead at hgo
+    dsimp only at hgo
+    simp only [show ¬ (s.r.pc = c.plan.prog.size - 1 ∧ s.r.fp = 0) by omega, hgt, ↓reduceIte] at hgo
+    cases hgo
 
 /-- **`Pieces.head`**, for the runtime `rt` and stack `S` whose `ExecError::new` holds its
 contract. -/

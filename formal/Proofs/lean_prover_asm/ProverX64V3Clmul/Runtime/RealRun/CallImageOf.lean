@@ -170,7 +170,7 @@ theorem proveInput_of (h : callB R s D = true) (hinv : rt.Inv (s.σC R D) s.data
   have hb := o7.resolve_left hcap
   refine
     { input := ?_, output := ?_, align := by rw [show (callCtx R s D rt k).m0 = s.data from rfl, Stop.rsp_data]; exact h3, df := df_of h4, rt := rtPreT_of h5 hinv, hole := hole_of h6 h6'
-      areas := fun p hp ↦ ?_, out := fun p hp ↦ ?_, buf := fun p hp ↦ ?_, outWrap := ?_, empty := fun h ↦ absurd h hcap, got := fun p hp ↦ ?_, live := fun b hb ↦ ?_ }
+      areas := fun p hp ↦ ?_, out := fun p hp ↦ ?_, buf := fun p hp ↦ ?_, outWrap := ?_, got := fun p hp ↦ ?_, live := fun b hb ↦ ?_ }
   · show InputAt (InRegions D.regs) s.data.dmem (reg s.data .rdi) D.x
     rw [show reg s.data .rdi = s.reg .rdi from Stop.reg_data s .rdi]
     exact inputAt_of h1

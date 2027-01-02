@@ -43,15 +43,26 @@ def TupleAt (d : DataMem) (p bc : BitVec 64) (n j : Nat) : Prop :=
   UsizeAt d (p + BitVec.ofNat 64 (16 * j)) (bc + BitVec.ofNat 64 (8 * n * j)).toNat ∧
     UsizeAt d (p + BitVec.ofNat 64 (16 * j + 8)) n
 
+/-- The offsets' block of layout `l` is apart from the tuples' and from those of the layouts before it. -/
+def LayApart (a : BalanceArgs) (g : Nat → BitVec 64) (l : Nat) : Prop :=
+  Apart (g 33) 256 (g (43 + 4 * l)) (8 * (sideBs a l).length) ∧ ∀ j < l, sideBs a j ≠ [] →
+    Apart (g (43 + 4 * j)) (8 * (sideBs a j).length) (g (43 + 4 * l)) (8 * (sideBs a l).length)
+
+theorem LayApart.congr {a : BalanceArgs} {g g' : Nat → BitVec 64} {l : Nat} (he : ∀ i < 44 + 4 * l, g' i = g i)
+    (h : LayApart a g l) : LayApart a g' l := by
+  refine ⟨by rw [he 33 (by omega), he (43 + 4 * l) (by omega)]; exact h.1, fun j hj hne => ?_⟩
+  rw [he (43 + 4 * j) (by omega), he (43 + 4 * l) (by omega)]
+  exact h.2 j hj hne
+
 /-- **Layout `l` in the frame** (ghosts `42 + 4 l` to `45 + 4 l`): its offsets' capacity and length side `l`'s
-block count, its `μ` the model's, its offsets at ghost `43 + 4 l`, in a live block handed out since the entry unless
-the side has no blocks. -/
+block count, its `μ` the model's, its offsets at ghost `43 + 4 l`, an aligned address that is not zero, in a live block handed out since the entry unless
+the side has no blocks, apart from the blocks before it. -/
 def LayAt (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (σ : RtState) (d : MachineData)
     (g : Nat → BitVec 64) (l : Nat) : Prop :=
   (g (42 + 4 * l)).toNat = (sideBs a l).length ∧ (g (44 + 4 * l)).toNat = (sideBs a l).length ∧
-    (g (45 + 4 * l)).toNat = (layout (sideBs a l)).mu ∧
+    ((g (45 + 4 * l)).toNat = (layout (sideBs a l)).mu ∧ g (43 + 4 * l) ≠ 0 ∧ (g (43 + 4 * l)).toNat % 8 = 0) ∧
     UsizesAt d.dmem (g (43 + 4 * l)) (layout (sideBs a l)).offsets ∧
-    (sideBs a l = [] ∨ (g (43 + 4 * l), 8 * (sideBs a l).length) ∈ σ.live ∧
+    (sideBs a l = [] ∨ ((g (43 + 4 * l), 8 * (sideBs a l).length) ∈ σ.live ∧ LayApart a g l) ∧
       NewBlk σ0 m0 σ d (g (43 + 4 * l)) (8 * (sideBs a l).length))
 
 /-- **After `l` layouts, the runtime at `σ`**: the tuples' block (ghost 33) live and in place, the bytecode's length
@@ -223,10 +234,11 @@ theorem psm_keep (h : BalanceEntry rt S σ0 a m0) {Q : (Nat → BitVec 64) → P
 omit [Host] in
 theorem LayAt.congr {σ : RtState} {d : MachineData} {g g' : Nat → BitVec 64} {l : Nat} (hl : l < 3)
     (he : ∀ i < 78, g' i = g i) (h : LayAt σ0 m0 a σ d g l) : LayAt σ0 m0 a σ d g' l := by
+  have hA : LayApart a g l → LayApart a g' l := LayApart.congr fun i hi => he i (by omega)
   unfold LayAt at h ⊢
   rw [he (42 + 4 * l) (by omega), he (44 + 4 * l) (by omega), he (45 + 4 * l) (by omega),
     he (43 + 4 * l) (by omega)]
-  exact h
+  exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.imp id fun h => ⟨⟨h.1.1, hA h.1.2⟩, h.2⟩⟩
 
 /-- **`LysAt` with other ghosts from 78 on.** -/
 theorem LysAt.congr {n l : Nat} (hl : l ≤ 3) {σ : RtState} {d : MachineData} {g g' : Nat → BitVec 64}
@@ -245,13 +257,13 @@ theorem WApart.congr {g g' : Nat → BitVec 64} (he : ∀ i < 80, g' i = g i) (h
     rw [he (43 + 4 * l) (by omega), e79]; exact h.2 l hl hne⟩
 
 /-- **`PSb` with other ghosts from 80 on**, `Q` blind to those from 78. -/
-theorem PSb.congr {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g')
+theorem PSb.congr {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 79, g' i = g i) → Q g → Q g')
     {n : Nat} {σ : RtState} {d : MachineData} {g g' : Nat → BitVec 64} (he : ∀ i < 80, g' i = g i)
     (h : PSb rt σ0 m0 a Q n σ g d) : PSb rt σ0 m0 a Q n σ g' d := by
   have e : ∀ i < 78, g' i = g i := fun i hi => he i (by omega)
   obtain ⟨hL, hk, hw, hnbw, hap, hq, hrc⟩ := h
   have e79 := he 79 (by omega)
-  exact ⟨hL.congr (le_refl _) e, hk, by rw [e79]; exact hw, by rw [e79]; exact hnbw, hap.congr he, hQ g g' e hq, hrc⟩
+  exact ⟨hL.congr (le_refl _) e, hk, by rw [e79]; exact hw, by rw [e79]; exact hnbw, hap.congr he, hQ g g' (fun i hi => he i (by omega)) hq, hrc⟩
 
 omit [Host] in
 theorem resD_eq (o j : Nat) :

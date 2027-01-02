@@ -8,7 +8,7 @@ public import ProverAsm.Bus.X64.Balance.TuplesStep
 # `leaf::prove_balance`: the three `layout` calls (75 to 84)
 
 From `c75` with the sixteen tuples (`P75`) the walks `w75`, `wL0`, `wL1` reach the calls of `layout` on the push,
-pull and count blocks; by `LeafLayoutSpec` each returns to `cL l` (`layout_call`), or stops. After call `l` the
+pull and count blocks; by `LeafLayoutOr` each returns to `cL l` (`layout_call`), or ends at a state of `Stp`. After call `l` the
 facts are `PLy (l + 1)`: the tuples' block as before, and layout `j ≤ l` in the frame (`LayAt`): its offsets'
 capacity and length the side's block count, its `μ`, its offsets in a block handed out during the call (none for no
 blocks). `layouts_step` takes the run from `c75` to `cL 2`.
@@ -34,6 +34,13 @@ set_option Elab.async false
 def PLy [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n l : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ, LysAt rt σ0 m0 a n l σ g d ∧ PsKept σ0 m0 a σ d
+
+/-- **`leaf::layout`'s contract with its ends named**: it returns as `LeafLayoutPost` says, or ends at a state of `Stp`.
+
+With `AllocAbort` for `Stp` it is proved from the placed code (`leafLayout_abort`). -/
+def LeafLayoutOr [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bs m, LeafLayoutPre rt S σ bs m → Eventually (step1 Host.exe) (fun st ↦
+    (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LeafLayoutPost rt S σ bs m st.data) ∨ Stp st) ⟨m, Kraken.label! leafLayoutLabel⟩
 
 theorem ply_of_p75 [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {n : Nat}
     {g : Nat → BitVec 64} {d : MachineData} (h : P75 rt σ0 m0 a n g d) : PLy rt σ0 m0 a n 0 g d := by
@@ -109,10 +116,10 @@ theorem heap_not_ret (h : BalanceInputs rt S σ0 a m0) {x : BitVec 64} (hx : σ0
   · unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm; cases hm
 
 /-- **The call of `layout` `l`** from a leaf of a walk from a cut `A` (the start's regions, the frame and the
-result dirty) with `PLy l`: to `cL l` with `PLy (l + 1)`, or `layout` stops. -/
-theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
+result dirty) with `PLy l`: to `cL l` with `PLy (l + 1)`, or `layout` ends at a state of `Stp`. -/
+theorem layout_call {Stp : MachineState → Prop} (hlay : LeafLayoutOr Stp rt Sr) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     (hSr : Sr + fsz ≤ S) {l n : Nat} (hl : l < 3) {A : Cut2} (hrs : A.rs = rsF) (hlab : A.labels = labsF)
-    (hdirty : A.dirty = dirtyF) {g : Nat → BitVec 64} {st : MachineState}
+    (hdirty : A.dirty = dirtyE) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (PLy rt σ0 m0 a n l) g st (rtRel σ0.own))
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call leafLayoutLabel (76 + 4 * l)))
@@ -124,7 +131,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a 
     (hw : writesWithin Sy limE = true) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL l) (PLy rt σ0 m0 a n (l + 1)) g' st' (rtRel σ0.own)) ∨
-        AtStop st') st1 := by
+        Stp st') st1 := by
   have hfz : fsz = 2464 := rfl
   obtain ⟨hS0, hS1⟩ := stack_facts h.toBalanceEntry
   obtain ⟨σ, ⟨hdf, hargs, h33, h16, h27, h40, htup, hrt, hlv, hnb, hlays⟩, hpk⟩ := hA.p
@@ -134,10 +141,9 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a 
       (q.1 ∈ A.born ∧ ∃ j n, A.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n) := by
     rw [hdirty]
     intro q hq
-    simp only [dirtyF, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl
+    simp only [dirtyE, List.mem_cons, List.not_mem_nil, or_false] at hq
+    subst hq
     · exact .inl ⟨rfl, by decide⟩
-    · exact .inr (.inl ⟨rfl, le_refl _⟩)
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hw' : writesWithin Sy [(0, 0, fsz)] = true := hw
@@ -183,7 +189,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a 
     · rw [e1] at hu
       rw [Option.isNone_iff_eq_none.mp hu] at hmx
       cases hmx
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (hlay σ (sideBs a l)) hPc rfl
+  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc (hlay σ (sideBs a l)) hPc rfl
     (σ := []) (res := []) (resM := resL l) (p := 7) (lim := limE) (clim := climL l) (cp := [])
     (Rc := fun x => σ.own x ∨ scratch st1.data Sr x ∨ (st1.data.dmem.get? x).isNone)
     (H' := Hp σ0 m0) (P' := PLy rt σ0 m0 a n (l + 1)) hok ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
@@ -257,12 +263,24 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a 
         -- layout `l`, from `layout`'s return
         refine ⟨by rw [show 42 + 4 * l = 42 + 4 * l + 0 from rfl, g0, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64],
           by rw [show 44 + 4 * l = 42 + 4 * l + 2 by omega, g2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64],
-          by rw [show 45 + 4 * l = 42 + 4 * l + 3 by omega, g3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hmu.1],
+          ⟨by rw [show 45 + 4 * l = 42 + 4 * l + 3 by omega, g3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hmu.1],
+            by rw [show 43 + 4 * l = 42 + 4 * l + 1 by omega, g1]; exact ⟨hq0, hq8⟩⟩,
           by rw [show 43 + 4 * l = 42 + 4 * l + 1 by omega, g1]; exact hoffs, ?_⟩
         rw [show 43 + 4 * l = 42 + 4 * l + 1 by omega, g1]
         rcases hcase2 with ⟨hn0, -⟩ | ⟨-, hH, hl2⟩
         · exact .inl (List.eq_nil_of_length_eq_zero hn0)
-        · refine .inr ⟨by rw [hl2]; exact List.mem_cons_self, hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩
+        · have hdis : ∀ b ∈ σ.live, Apart b.1 b.2 q (8 * (sideBs a l).length) := by
+            have := hrt2.2.1.1.2.1
+            unfold LiveDisjoint at this
+            rw [hl2] at this
+            exact fun b hb => apart_flip ((List.pairwise_cons.mp this).1 b hb)
+          have hap : LayApart a g' l := by
+            refine ⟨?_, fun j hj hne => ?_⟩
+            · rw [hkeep 33 (by omega), show 43 + 4 * l = 42 + 4 * l + 1 by omega, g1]
+              exact hdis _ hlv
+            · rw [hkeep (43 + 4 * j) (by omega), show 43 + 4 * l = 42 + 4 * l + 1 by omega, g1]
+              exact hdis _ ((hlays j hj).2.2.2.2.resolve_left hne).1.1
+          refine .inr ⟨⟨by rw [hl2]; exact List.mem_cons_self, hap⟩, hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩
           rcases (hH.2.2 i hi).1 with h1 | h1 | h1
           · exact hrt1.2.2 _ h1
           · exact hk0.isNoneRt h1
@@ -272,7 +290,8 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a 
         have hk : ∀ i < 4, g' (42 + 4 * j + i) = g (42 + 4 * j + i) := fun i hi => hkeep _ (by omega)
         refine ⟨by rw [show 42 + 4 * j = 42 + 4 * j + 0 from rfl, hk 0 (by decide)]; exact l0,
           by have := hk 2 (by decide); rw [show 42 + 4 * j + 2 = 44 + 4 * j by omega] at this; rw [this]; exact l2,
-          by have := hk 3 (by decide); rw [show 42 + 4 * j + 3 = 45 + 4 * j by omega] at this; rw [this]; exact l3,
+          ⟨by have := hk 3 (by decide); rw [show 42 + 4 * j + 3 = 45 + 4 * j by omega] at this; rw [this]; exact l3.1,
+            by rw [hkeep (43 + 4 * j) (by omega)]; exact l3.2⟩,
           ?_, ?_⟩
         · rw [show 43 + 4 * j = 42 + 4 * j + 1 by omega, hk 1 (by decide), show 42 + 4 * j + 1 = 43 + 4 * j by omega]
           refine usizesAt_of_eq lu fun i hi => ?_
@@ -283,7 +302,7 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a 
         · rw [show 43 + 4 * j = 42 + 4 * j + 1 by omega, hk 1 (by decide), show 42 + 4 * j + 1 = 43 + 4 * j by omega]
           rcases lb with he | ⟨hm', hb⟩
           · exact .inl he
-          · exact .inr ⟨hlive _ hm', hnew hb⟩
+          · exact .inr ⟨⟨hlive _ hm'.1, hm'.2.congr fun i hi => hkeep i (by omega)⟩, hnew hb⟩
     · -- the slot is the entry's stack, the `ProverState` off it
       rw [inRange_iff (by rw [slot_toNat h hS hl]; omega), slot_toNat h hS hl] at hg
       obtain ⟨j, hj, he⟩ := addr_of_range (b := slotA m0 l) (a := p) (n := 32)
@@ -303,30 +322,32 @@ theorem layout_call (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a 
       · exact h1.elim
 
 /-- **The three `layout` calls**: from `c75` with the sixteen tuples, the run reaches `cL 2` with the three layouts
-in the frame, or a stop. -/
-theorem layouts_step (hp : Placed code k) (hlay : LeafLayoutSpec rt Sr) (h : BalanceInputs rt S σ0 a m0)
+in the frame, or one of the calls ends at a state of `Stp`. -/
+theorem layouts_step {Stp : MachineState → Prop} (hp : Placed code k) (hlay : LeafLayoutOr Stp rt Sr) (h : BalanceInputs rt S σ0 a m0)
     (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c75 (P75 rt σ0 m0 a n) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' => (∃ c, Reaches st c ∧ c.pc = Kraken.label! leafLayoutLabel ∧ Reaches c st' ∧
+        Stp st') ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PLy rt σ0 m0 a n 3) g' st' (rtRel σ0.own)) st := by
   have hA0 : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c75 (PLy rt σ0 m0 a n 0) g st (rtRel σ0.own) :=
     { hA with p := ply_of_p75 hA.p }
-  refine At2.walk hp hA0 (cuts := cutsA) (jt := jumpTargets) w75 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  refine Eventually.bind (layout_call hlay h hS hSr (l := 0) (by decide) (A := c75) rfl rfl rfl hA0 hm hpc w_args.1
+  refine At2.walkReach hp hA0 (cuts := cutsA) (jt := jumpTargets) w75 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ r1 => ?_, trivial⟩
+  refine Eventually.bind (eventually_reaches <| layout_call hlay h hS hSr (l := 0) (by decide) (A := c75) rfl rfl rfl hA0 hm hpc w_args.1
       w_args.2.1
-    w_args.2.2.1 w_args.2.2.2.1 e75.1 e75.2.1 e75.2.2) fun st2 h2 => ?_
+    w_args.2.2.1 w_args.2.2.2.1 e75.1 e75.2.1 e75.2.2) fun st2 ⟨h2, r2⟩ => ?_
   rcases h2 with ⟨g2, hA2⟩ | hs
-  swap; · exact .done _ (.inl hs)
-  refine At2.walk hp hA2 (cuts := cutsA) (jt := jumpTargets) wL0 ⟨rfl, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ => ?_, trivial⟩
-  refine Eventually.bind (layout_call hlay h hS hSr (l := 1) (by decide) (A := cL 0) rfl rfl rfl hA2 hm3 hpc3
+  swap; · exact .done _ (.inl ⟨st1, r1, hpc.1, r2, hs⟩)
+  refine At2.walkReach hp hA2 (cuts := cutsA) (jt := jumpTargets) wL0 ⟨rfl, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ r3 => ?_, trivial⟩
+  refine Eventually.bind (eventually_reaches <| layout_call hlay h hS hSr (l := 1) (by decide) (A := cL 0) rfl rfl rfl hA2 hm3 hpc3
       w_args.2.2.2.2.1
-    w_args.2.2.2.2.2.1 w_args.2.2.2.2.2.2.1 w_args.2.2.2.2.2.2.2.1 eL0.1 eL0.2.1 eL0.2.2) fun st4 h4 => ?_
+    w_args.2.2.2.2.2.1 w_args.2.2.2.2.2.2.1 w_args.2.2.2.2.2.2.2.1 eL0.1 eL0.2.1 eL0.2.2) fun st4 ⟨h4, r4⟩ => ?_
   rcases h4 with ⟨g4, hA4⟩ | hs
-  swap; · exact .done _ (.inl hs)
-  refine At2.walk hp hA4 (cuts := cutsA) (jt := jumpTargets) wL1 ⟨rfl, trivial⟩ ⟨fun st5 ⟨hm5, _, hpc5⟩ => ?_, trivial⟩
-  exact (layout_call hlay h hS hSr (l := 2) (by decide) (A := cL 1) rfl rfl rfl hA4 hm5 hpc5 w_args.2.2.2.2.2.2.2.2.1
+  swap; · exact .done _ (.inl ⟨st3, (r1.trans r2).trans r3, hpc3.1, r4, hs⟩)
+  refine At2.walkReach hp hA4 (cuts := cutsA) (jt := jumpTargets) wL1 ⟨rfl, trivial⟩ ⟨fun st5 ⟨hm5, _, hpc5⟩ r5 => ?_, trivial⟩
+  exact (eventually_reaches <| layout_call hlay h hS hSr (l := 2) (by decide) (A := cL 1) rfl rfl rfl hA4 hm5 hpc5 w_args.2.2.2.2.2.2.2.2.1
     w_args.2.2.2.2.2.2.2.2.2.1 w_args.2.2.2.2.2.2.2.2.2.2.1 w_args.2.2.2.2.2.2.2.2.2.2.2 eL1.1 eL1.2.1
-    eL1.2.2).mono fun _ h => h.symm
+    eL1.2.2).mono fun _ ⟨h, r6⟩ => h.symm.imp_left fun h =>
+      ⟨st5, (((r1.trans r2).trans r3).trans r4).trans r5, hpc5.1, r6, h⟩
 
 end
 

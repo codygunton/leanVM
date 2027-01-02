@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.BuildFrame
+public import ProverAsm.Contract.Prove.RegOk
 public import ProverAsm.Contract.Prove.LateImage
 public import ProverAsm.Contract.Prove.CommitSizes
 import ProverAsm.Heavy
@@ -34,39 +35,10 @@ open LeanVM.Parameters
 
 @[expose] public section
 
-/-- What a dispatch reads and what the pool's threads use. -/
-abbrev Shared [Host] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (d : DataMem)
-    (q : BitVec 64) : Prop :=
-  DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q
-
-/-- **A region that the commitment's facts may speak of.** -/
-structure RegOk [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
-    (m : MachineData) (r : BitVec 64 × Nat) : Prop where
-  pos : 0 < r.2
-  noWrap : NoWrap r.1 r.2
-  got : GotApart r.1 r.2
-  some : ∀ q, InRange r.1 r.2 q → (m.dmem.get? q).isSome
-  own : ∀ q, InRange r.1 r.2 q → ¬ σ.own q
-  stack : ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q
-  shared : ∀ q, InRange r.1 r.2 q → ¬ Shared σ T pool wp cell sc m.dmem q
-  scratch : ∀ q, InRange r.1 r.2 q → ¬ InRegions (sc.regions T) q
-
 section
 variable {cold : Option Nat}
 variable [Host] {rt : Runtime} {S T : Nat} {σ σe : RtState} {pool wp cell tb : BitVec 64} {sc : Scratches}
   {me m : MachineData} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {r r' : BitVec 64 × Nat}
-
-theorem RegOk.offStack (h : RegOk S σ T pool wp cell sc m r) (hstk : StackOk m S) : OffStack m S r.1 r.2 := by
-  refine ⟨h.noWrap, Fragment.apart_of_disjoint h.pos (Nat.succ_pos _) h.noWrap ?_ h.stack⟩
-  have h0 := hstk.1
-  have h1 := hstk.2.1
-  unfold NoWrap
-  rw [Fragment.sub_toNat h0]
-  omega
-
-theorem RegOk.apart (h : RegOk S σ T pool wp cell sc m r) (h' : RegOk S σ T pool wp cell sc m r')
-    (hd : ∀ q, InRange r.1 r.2 q → ¬ InRange r'.1 r'.2 q) : Apart r.1 r.2 r'.1 r'.2 :=
-  Fragment.apart_of_disjoint h.pos h'.pos h.noWrap h'.noWrap hd
 
 /-! ## The image's bytes -/
 

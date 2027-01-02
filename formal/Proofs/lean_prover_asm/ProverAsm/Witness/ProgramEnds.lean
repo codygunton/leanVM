@@ -75,6 +75,7 @@ structure ProgramPremises [Host] (rt : Runtime) (T Sw S Sc ke kp k ks kw : Nat) 
   call : ProgramCall shimShape rt T σ x program bl tb off H m
   made : ProverX64V3Clmul.Shim.StartProgram x program
   trace : Trace r
+  base : (r 0).data.fsBase = Host.tp
   entry : r 0 = ⟨m, Host.addrOf kp⟩
   start : PublishStart rt tb off T x program bl x.rho σ H m
   completed : Completed x program y es
@@ -87,14 +88,14 @@ variable [Host] {rt : Runtime} {T Sw S Sc ke kp k ks kw : Nat} {σ : RtState} {x
 /-! ## They are the premises of the end theorems -/
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  program_execution_path (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (h0 := h.entry)
+  program_execution_path (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (hbase := h.base) (h0 := h.entry)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  program_call_row (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (h0 := h.entry)
+  program_call_row (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call.pre.2.1 h.call h.made (hr := h.trace) (hbase := h.base) (h0 := h.entry)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  call_row (Block := Block) (b := progCtx kp rt T σ m) (c := 0) (Hm := fun _ ↦ H) (X := fun _ _ ↦ True) (Y := fun _ _ _ _ _ _ ↦ True) h.fits (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) h.trace h.library) h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E
-    h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.trace (h.entry.trans (by rw [show Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel = Host.addrOf kp from h.cpuProve.label (j := 0) rfl])) (fun n _ ↦ h.entry ▸ Trace.runs h.trace (Nat.zero_le n)) h.call.pre.2.1 (h.call.atProve h.made kp) h.start h.call.loaded h.call.tables
+  call_row (Block := Block) (b := progCtx kp rt T σ m) (c := 0) (Hm := fun _ ↦ H) (X := fun _ _ ↦ True) (Y := fun _ _ _ _ _ _ ↦ True) h.fits (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) h.trace h.base h.library) h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E
+    h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.trace h.base (h.entry.trans (by rw [show Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel = Host.addrOf kp from h.cpuProve.label (j := 0) rfl])) (fun n _ ↦ h.entry ▸ Trace.runs h.trace (Nat.zero_le n)) h.call.pre.2.1 (h.call.atProve h.made kp) h.start h.call.loaded h.call.tables
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial) (start := fun _ _ _ _ _ ↦ trivial)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
@@ -143,6 +144,7 @@ theorem warm_program : ∃ rt T Sw S Sc ke kp k ks kw σ bl tb off H m r y es,
     call := P.call
     made := P.made
     trace := hr
+    base := by rw [h0]; rfl
     entry := h0
     start := publish_start P.call.pre P.call.shared P.call.apart P.rate P.link.path
     completed := ⟨hser.frame, by decide, m1, hser.start, hser.walk, hser.rows⟩

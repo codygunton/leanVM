@@ -103,7 +103,7 @@ variable [Host]
 /-- **From the call of `cpu::prove` to that of `execute_with`**, with its precondition. -/
 theorem to_with_call {k ks ke km Sw kp cd T Te : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl Lw : List HeapBlock}
     {tb : BitVec 64} {off : Nat} {H : BitVec 64 → Prop} {m : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
-    (P : CallPremises shimShape (wrt 1312) T Sw kp cd σ x program bl tb off H m Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off T H m m1 y es) (hT : Te + 1024 ≤ T) :
+    (P : CallPremises shimShape (wrt 1312) T Sw kp cd σ x program bl tb off H m Lw) (E : ExecPremises 1312 k ks ke km Sw σ x program bl tb off T H m m1 y es) (hT : Te + 1024 ≤ T) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! executeWithLabel ∧
       ProverX64V3Clmul.Shim.ExecuteWith.In (publishVocab tb off σ m m.dmem) (fun q ↦ callMine T m q ∨ HeldMem σ H q) σ m (callRepr.only (· = program)) ((wrt 1312).withBudget 1312) Te σ H x program bl st.data)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by

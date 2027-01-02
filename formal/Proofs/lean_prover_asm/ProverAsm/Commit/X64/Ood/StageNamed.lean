@@ -31,12 +31,12 @@ open ProverAsm.Contract.Commit.MleEvalPar
 public section
 
 /-- **From 2656 to 3267**: the growth of the proof, `finish_grow` at `kh`. -/
-@[expose] def transcriptStage [Host] (kh : Nat) : Stage := ⟨[], [SubSite.stage reserveSym (growStage kh)], []⟩
+@[expose] def transcriptStage [Host] (kh : Nat) : Stage := ⟨[], [SubSite.stage reserveSym (growStage kh)], [], []⟩
 
 /-- **From 3673 to 3748**: `add_root` (3676), whose stop is one of the growth of the proof; `sample_vec` (3680) at `kv`; `mle_eval_par` (3689) with the ends `M`;
 and the growth of the proof for the claimed value. `finish_grow` is at `kh`. -/
 @[expose] def oodCallStage [Host] (kh kv : Nat) (M : SubSite) : Stage :=
-  ⟨[], [SubSite.stage addRootSym (transcriptStage kh), SubSite.stage sampleVecSym (sampleStage kv), M, SubSite.stage reserveSym (growStage kh)], []⟩
+  ⟨[], [SubSite.stage addRootSym (transcriptStage kh), SubSite.stage sampleVecSym (sampleStage kv), M, SubSite.stage reserveSym (growStage kh)], [], []⟩
 
 /-- **`mle_eval_par` with its ends `M`**: from each call with its precondition it returns with its postcondition, or the run from the call has an end of `M`. -/
 @[expose] def MleEnds [Host] (M : SubSite) (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off T len n : Nat) : Prop :=

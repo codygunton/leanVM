@@ -110,7 +110,7 @@ theorem cold_start_ends [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : R
     obtain ⟨σb, T', pool, wp, sc, w, hEnd, t, htb, hoff, rfl, hK, hY⟩ := Cx.Ended.backReady (rt := rt) (σ := σ)
       (c := coldCxS G rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m) rfl rfl W.hole_owned n1 F.dispatcher
       hseed (fun q hq ↦ (F.seedOff q hq).2.2.2.1) (F.rate.1 ▸ F.rate.2) hkeep n6 h2 hT hR hQ hE
-    exact retained_of_build K B F hpow W hpc hEnd t hK hY htb hoff hT hle
+    exact retained_of_build K B F hpow W hpc hEnd t hK hY htb hoff hT hle ⟨fun _ h ↦ topologyAt_unique ht h, fun hu ↦ absurd hc.once hu⟩
 
 /-- The run with no pool and two threads or more: `run_two`, with the memory that the process keeps. The setup of `POOL` ends in `Ep` only (`hE`). -/
 private theorem retained_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Steps.GroupSort
+public import ProverAsm.Bus.X64.Balance.DeltaModel
 
 /-!
 # `prove_balance`'s groups: `filled` started
@@ -344,55 +345,6 @@ theorem GrpV.sorted_one {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d
   exact offSorted_one (by rw [ptrs_length, h1]) (offKey_lbs hlb fun j hj => List.mem_range.mp (List.mem_filter.mp hj).1)
 
 /-! ## The clone's fields -/
-
-/-- The word of limb `k` (`0`, `1`, `2`) of `x`. -/
-def limbW (x : LeanVM.Parameters.E) : Nat → Nat
-  | 0 => x.c0.lane.toNat
-  | 1 => x.c1.lane.toNat
-  | _ => x.c2.lane.toNat
-
-theorem wordBytes_len (u : UInt64) : (LeanVM.Protocol.KeccakHash.wordBytes u).length = 8 := by
-  simp [LeanVM.Protocol.KeccakHash.wordBytes]
-
-theorem limbW_lt (x : LeanVM.Parameters.E) (k : Nat) : limbW x k < 2 ^ 64 := by
-  unfold limbW
-  split <;> exact UInt64.toNat_lt _
-
-/-- Byte `t` of limb `k` of `x`'s bytes. -/
-theorem limb_bytes (x : LeanVM.Parameters.E) {k t : Nat} (hk : k < 3) (ht : t < 8) :
-    x.toBytes[8 * k + t]? = (LeanVM.Protocol.KeccakHash.wordBytes (limbW x k).toUInt64)[t]? := by
-  have e : x.toBytes = LeanVM.Protocol.KeccakHash.wordBytes x.c0.lane ++
-      LeanVM.Protocol.KeccakHash.wordBytes x.c1.lane ++ LeanVM.Protocol.KeccakHash.wordBytes x.c2.lane := rfl
-  rw [e]
-  have l0 := wordBytes_len x.c0.lane
-  have l1 := wordBytes_len x.c1.lane
-  interval_cases k
-  · rw [List.getElem?_append_left (by simp only [List.length_append]; omega),
-      List.getElem?_append_left (by omega)]
-    simp [limbW, UInt64.ofNat_toNat]
-  · rw [List.getElem?_append_left (by simp only [List.length_append]; omega),
-      List.getElem?_append_right (by omega), l0]
-    simp [limbW, UInt64.ofNat_toNat]
-  · rw [List.getElem?_append_right (by simp only [List.length_append]; omega)]
-    simp [limbW, UInt64.ofNat_toNat, l0, l1]
-
-/-- An `E`'s bytes are its three limbs' words. -/
-theorem e_usize {d : DataMem} {a : BitVec 64} {x : LeanVM.Parameters.E} (h : BytesAt d a x.toBytes) {k : Nat}
-    (hk : k < 3) : UsizeAt d (off a (8 * k)) (limbW x k) := by
-  refine ⟨limbW_lt x k, fun t ht => ?_⟩
-  have hl : t < 8 := by rw [wordBytes_len] at ht; exact ht
-  rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, h (8 * k + t) (by rw [LayoutTables.E_toBytes_length]; omega),
-    ← List.getElem?_eq_getElem, ← List.getElem?_eq_getElem, limb_bytes x hk hl]
-
-/-- An `E`'s bytes, from its three limbs' words. -/
-theorem usize_e {d : DataMem} {a : BitVec 64} {x : LeanVM.Parameters.E}
-    (h : ∀ k < 3, UsizeAt d (off a (8 * k)) (limbW x k)) : BytesAt d a x.toBytes := fun t ht => by
-  rw [LayoutTables.E_toBytes_length] at ht
-  have hk := (h (t / 8) (by omega)).2 (t % 8) (by rw [wordBytes_len]; omega)
-  rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (t / 8) + t % 8 = t by omega,
-    ← List.getElem?_eq_getElem] at hk
-  rw [hk, ← List.getElem?_eq_getElem, ← limb_bytes x (by omega) (by omega), show 8 * (t / 8) + t % 8 = t by omega]
-
 
 /-! ## The facts -/
 

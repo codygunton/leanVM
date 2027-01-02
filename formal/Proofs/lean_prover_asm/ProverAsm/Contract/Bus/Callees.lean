@@ -83,6 +83,9 @@ def leaveGroupsLabel : Label :=
 /-- `vertical::Message::flush`. -/
 def flushLabel : Label := "_RNvMNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr8verticalNtB2_7Message5flush"
 
+/-- The heap block of a buffer of `c` elements of `n` bytes at `p`: none for `0`. -/
+def bufBlock (p : BitVec 64) (n c : Nat) : List (BitVec 64 × Nat) := if c = 0 then [] else [(p, n * c)]
+
 /-! ## Lanes -/
 
 /-- The 192 bytes at `a` hold an `F192x8` of the lanes `v`: lanes `0..4`, then `4..8`. -/
@@ -218,8 +221,8 @@ def accumulateRodata [Host] : List (BitVec 64 × Nat) :=
 
 /-- `accumulate_form`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `80` more for each level of a `Sum` (`accumulate_form`
 recurses on a `Sum`'s children: five pushes, 32 bytes of locals and the callee's return address a level; its caller bounds the coordinates' height): the
-calling rule; the runtime at `σ`; the coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `base` in RDX; the form `f` at RCX, its products' buffer
-of `cap` entries at `pp`, a live heap block; the read-only data `accumulateRodata` in place, none of the runtime's. -/
+calling rule; the runtime at `σ`; the coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `base` in RDX; the form `f` at RCX, its coefficients'
+buffer of exactly their number of entries and its products' buffer of `cap` entries at `pp` live heap blocks, the latter below `2 ^ 63` bytes; the read-only data `accumulateRodata` in place, none of the runtime's. -/
 def AccumulatePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord) (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
@@ -228,26 +231,34 @@ def AccumulatePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → Balance.CoordAt d (reg m .rdi) c) ∧
     BytesAt m.dmem (reg m .rsi) w.toBytes ∧ (reg m .rdx).toNat = base ∧
     Balance.BusFormAt m.dmem (reg m .rcx) f ∧ UsizeAt m.dmem (off (reg m .rcx) 32) pp.toNat ∧
-    UsizeAt m.dmem (off (reg m .rcx) 24) cap ∧ (cap = 0 ∨ (pp, 40 * cap) ∈ σ.live) ∧
+    UsizeAt m.dmem (off (reg m .rcx) 24) cap ∧ (cap = 0 ∨ (pp, 40 * cap) ∈ σ.live) ∧ 40 * cap < 2 ^ 63 ∧
+    (f.coeffs.size = 0 ∨ (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size) ∈ σ.live) ∧
     Statement.TableDataAt m.dmem accumulateTable ∧ ProverX64V3Clmul.Shim.RelJtAt m.dmem accumulateFormJT accumulateFormArms ∧
-    Regions σ m S' ([(reg m .rcx, 72), (reg m .rsi, 24), (pp, 40 * cap)] ++
-      [(BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size)] ++ accumulateRodata) ∧
+    RegionsRo σ m S' ([(reg m .rcx, 72), (reg m .rsi, 24)] ++ bufBlock pp 40 cap ++
+      bufBlock (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8)) 24 f.coeffs.size) accumulateRodata ∧
     ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S' p ∧ ¬ InRange (reg m .rcx) 72 p ∧ ¬ InRange pp (40 * cap) p ∧
       ¬ InRange (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8)) (24 * f.coeffs.size) p
 
-/-- `accumulate_form`'s return: the form is the model's `accumulateForm`, its products' buffer kept or grown into a
-fresh one; every other live block kept; the direction flag clear. The runtime does not own the form's 72 bytes or its coefficients' buffer:
-only the old products' buffer may be freed. -/
+/-- `accumulate_form`'s return: the form is the model's `accumulateForm`, its coefficients in the same buffer (the form's first 24 bytes kept), its
+products in a buffer of `cap'` entries at `pp'`, live, below `2 ^ 63` bytes: the old one, or one that took its place (`Moved`), the old one then
+freed, and maybe unmapped. Every other live block is kept and no other is new; the direction flag is clear. The runtime owns neither the form's 72 bytes
+nor the coefficients. -/
 def AccumulatePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord)
     (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat) (m m' : MachineData) :
     Prop :=
-  ∃ σ', RtPost rt (S + 80 * coordHeight c) σ σ' (fun p ↦ InRange (reg m .rcx) 72 p ∨ InRange pp (40 * cap) p ∨
-      InRange (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8)) (24 * f.coeffs.size) p) m m' ∧ m'.df = false ∧
-    (∀ b ∈ σ.live, b ≠ (pp, 40 * cap) → b ∈ σ'.live) ∧
-    Statement.TranscriptTier.NotOwned σ' [(reg m .rcx, 72),
-      (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size)] ∧
-    Balance.BusFormAt m'.dmem (reg m .rcx) (ProverAsm.Model.Bus.Balance.accumulateForm base c w f)
+  let S' := S + 80 * coordHeight c
+  let cf := (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size)
+  ∃ σ' pp' cap', RtPostRel rt S' σ σ' (fun p ↦ InRange (reg m .rcx) 72 p ∨ InRegions (bufBlock pp 40 cap) p ∨ InRange cf.1 cf.2 p)
+      (InRegions (bufBlock pp 40 cap)) m m' ∧ m'.df = false ∧
+    σ'.live.Perm (bufBlock pp' 40 cap' ++ (bufBlock pp 40 cap).foldl List.erase σ.live) ∧
+    Statement.TranscriptTier.BlocksLive σ' m'.dmem (bufBlock pp' 40 cap') ∧
+    Statement.TranscriptTier.Moved S' σ σ' m m' (bufBlock pp 40 cap) (bufBlock pp' 40 cap') ∧
+    Statement.TranscriptTier.NotOwned σ' [(reg m .rcx, 72), cf] ∧
+    Balance.BusFormAt m'.dmem (reg m .rcx) (ProverAsm.Model.Bus.Balance.accumulateForm base c w f) ∧
+    (∀ i < 24, m'.dmem.get? (reg m .rcx + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rcx + BitVec.ofNat 64 i)) ∧
+    UsizeAt m'.dmem (off (reg m .rcx) 32) pp'.toNat ∧ UsizeAt m'.dmem (off (reg m .rcx) 24) cap' ∧
+    40 * cap' < 2 ^ 63 ∧ (cap' = 0 → pp' = pp)
 
 /-- **`accumulate_form`'s contract.** -/
 def AccumulateSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -303,7 +314,7 @@ of a `Sum` (`push_terms` recurses on a `Sum`'s children: six pushes, 56 bytes of
 address a level; its caller bounds the coordinates' height): the calling rule; the runtime at `σ`; the
 coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `public` in RDX, each `Public(s)` of `c` naming a column
 `public + s` below `2^64` (the code adds them in 64 bits; its caller has them from the stacked bytecode's width); the
-terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k` at R8; the read-only
+terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block (with no entry its address is not stated); the constant `k` at R8; the read-only
 data `pushTermsRodata` in place, none of the runtime's. -/
 def PushTermsPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
@@ -315,27 +326,25 @@ def PushTermsPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.M
     TermsAt m.dmem (reg m .rcx) tp ts ∧ UsizeAt m.dmem (reg m .rcx) cap ∧ (cap = 0 ∨ (tp, 48 * cap) ∈ σ.live) ∧
     BytesAt m.dmem (reg m .r8) k.toBytes ∧
     Statement.TableDataAt m.dmem pushTermsTable ∧ ProverX64V3Clmul.Shim.RelJtAt m.dmem pushTermsJT pushTermsArms ∧
-    Regions σ m S' ([(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] ++ pushTermsRodata) ∧
+    RegionsRo σ m S' ([(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24)] ++ bufBlock tp 48 cap) pushTermsRodata ∧
     ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S' p ∧ ¬ InRange (reg m .rcx) 24 p ∧ ¬ InRange (reg m .r8) 24 p ∧
       ¬ InRange tp (48 * cap) p
 
-/-- `push_terms`'s return: the terms and the constant are the model's `pushTerms`, the terms' buffer of `cap'`
-entries the old one or a fresh one handed out during the call (`Owned`), live; every other live block kept; the
-direction flag clear. The runtime does not own the terms' 24 bytes or the constant's: only the old terms' buffer
-may be freed. -/
+/-- `push_terms`'s return: the terms and the constant are the model's `pushTerms`, the terms in a buffer of `cap'` entries at `tp'`, live: the old one, or
+one that took its place (`Moved`), the old one then freed, and maybe unmapped. Every other live block is kept and no other is new; the direction flag
+is clear. The runtime owns neither the terms' 24 bytes nor the constant's. -/
 def PushTermsPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (m m' : MachineData) : Prop :=
   let r := ProverAsm.Model.Bus.Leaves.pushTerms pub w c (ts, k)
   let S' := S + 112 * c.height
-  ∃ σ' tp' cap', RtPost rt S' σ σ' (fun p ↦ InRange (reg m .rcx) 24 p ∨ InRange (reg m .r8) 24 p ∨
-      InRange tp (48 * cap) p) m m' ∧ m'.df = false ∧
-    (∀ b ∈ σ.live, b ≠ (tp, 48 * cap) → b ∈ σ'.live) ∧
+  ∃ σ' tp' cap', RtPostRel rt S' σ σ' (fun p ↦ InRange (reg m .rcx) 24 p ∨ InRange (reg m .r8) 24 p ∨
+      InRegions (bufBlock tp 48 cap) p) (InRegions (bufBlock tp 48 cap)) m m' ∧ m'.df = false ∧
+    σ'.live.Perm (bufBlock tp' 48 cap' ++ (bufBlock tp 48 cap).foldl List.erase σ.live) ∧
+    Statement.TranscriptTier.BlocksLive σ' m'.dmem (bufBlock tp' 48 cap') ∧
+    Statement.TranscriptTier.Moved S' σ σ' m m' (bufBlock tp 48 cap) (bufBlock tp' 48 cap') ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rcx, 24), (reg m .r8, 24)] ∧
-    TermsAt m'.dmem (reg m .rcx) tp' r.1 ∧
-    UsizeAt m'.dmem (reg m .rcx) cap' ∧ (cap' = 0 ∨ (tp', 48 * cap') ∈ σ'.live) ∧
-    ((tp', cap') = (tp, cap) ∨ Owned S' σ σ' (InRange tp (48 * cap)) m m' tp' (48 * cap')) ∧
-    BytesAt m'.dmem (reg m .r8) r.2.toBytes
+    TermsAt m'.dmem (reg m .rcx) tp' r.1 ∧ UsizeAt m'.dmem (reg m .rcx) cap' ∧ BytesAt m'.dmem (reg m .r8) r.2.toBytes
 
 /-- **`push_terms`' contract.** -/
 def PushTermsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -434,9 +443,10 @@ def messageSmallRo [Host] : List (BitVec 64 × Nat) :=
   Statement.tableRegions messageSmallTables ++ Statement.vtableRegions (Statement.dispatchVtables messageSmallVtables)
 
 /-- `message_small`'s entry state, with `S` bytes of stack: the calling rule; the runtime at `σ`; the result's 48 bytes at RDI;
-the summand `s` at RSI; its state, one `F192x8` a column of its width, at RDX, RCX, not wrapping around; `eqr` at R8, R9; `half` and
+the summand `s` at RSI, its 96 bytes not wrapping around; its state, one `F192x8` a column of its width, at RDX, RCX, not wrapping around; `eqr` at R8, R9; `half` and
 `at_one` on the stack. The summand, the state, `eqr`, the table and the vtables (`messageSmallRo`) are in the bytes `inputs`, off the stack, apart from
-the result and not the runtime's.
+the result and not the runtime's. Nor are the two words of the arguments on the stack, which the code reads after its allocations, and they are apart
+from the result.
 
 `half ≤ 4` and `half ≤ |eqr|` are the bounds checks of the closures, which read `v[half + i]` of a row's eight scalars and `eqr[i]` for every `i < half`.
 Both callers pass the length of `eqr` as `half`: `1`, `2` or `4`. -/
@@ -447,10 +457,10 @@ def MessageSmallPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAs
     (∀ c < s.width, X8At d (off (reg m .rdx) (192 * c)) (state c)) ∧ EsAt d (reg m .r8) eqr
   CallRule m ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 48 ∧ inp m.dmem ∧
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → inp d) ∧
-    (reg m .rcx).toNat = s.width ∧ NoWrap (reg m .rdx) (192 * s.width) ∧ (reg m .r9).toNat = eqr.length ∧ stackArg m 1 = half ∧
+    (reg m .rcx).toNat = s.width ∧ NoWrap (reg m .rdx) (192 * s.width) ∧ NoWrap (reg m .rsi) 96 ∧ (reg m .r9).toNat = eqr.length ∧ stackArg m 1 = half ∧
     half ≤ 4 ∧ half ≤ eqr.length ∧ stackArg m 2 % 256 = (if atOne then 1 else 0) ∧ Mapped m.dmem (off (rspOf m) 8) 16 ∧
     (∀ t ∈ messageSmallTables, Statement.TableDataAt m.dmem t) ∧ VtablesAt m.dmem messageSmallVtables ∧
-    Regions σ m S [(reg m .rdi, 48)] ∧ (∀ p, InRegions messageSmallRo p → inputs p) ∧
+    Regions σ m S [(reg m .rdi, 48), (off (rspOf m) 8, 16)] ∧ (∀ p, InRegions messageSmallRo p → inputs p) ∧
     ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange (reg m .rdi) 48 p
 
 /-- `message_small`'s return: the model's `messageSmall`, its two scalars at the result; memory changed only in the
@@ -507,13 +517,16 @@ def LayerBufs.At (d : DataMem) (a : BitVec 64) (b : LayerBufs) : Prop :=
     UsizeAt d (off a 32) b.gp.toNat ∧ UsizeAt d (off a 48) b.scap ∧ UsizeAt d (off a 56) b.sp.toNat ∧
     UsizeAt d (off a 80) b.op.toNat
 
+/-- The bytes of the runs of ones that the state names, if there is a run. With none, the pointer is of no block and nothing is read there. -/
+def LayerBufs.onesRegion (b : LayerBufs) (st : Layer) : List (BitVec 64 × Nat) := [(b.op, 16 * st.ones.length)].filter (0 < ·.2)
+
 /-- The constant `leave_groups` reads: `F192::ONE` (its first 16 bytes, the identity's rows). -/
 def leaveGroupsRodata : List (Label × List UInt8) := [(oneLabel, wordsLE [1, 0, 0])]
 
 /-- `leave_groups`' entry state: the runtime at `σ`; the calling rule; the
 state `st` at RDI with the buffers `b`, its 104 bytes data memory, its blocks live; the groups' bytes below `2^63` (the rows' block, which
 `malloc` takes unchecked); its constant in place (`TablesAt`); the constant, the state, the `ones` and the blocks
-apart, off the stack, none of the runtime's; the `ones` sorted, and every group the fold left unwritten covered
+apart, off the stack, none of the runtime's (the address of an empty `ones` is not stated); the `ones` sorted, and every group the fold left unwritten covered
 by them (the Rust reads only written groups, `assume_init`'s obligation): the model's layers have both
 (`Model.Gkr.Vertical.sorted_ones`, `none_covered`). -/
 def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
@@ -522,24 +535,26 @@ def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st :
     Mapped m.dmem (reg m .rdi) 104 ∧
     (∀ x ∈ b.blocks, x ∈ σ.live) ∧ 1536 * st.groups.size < 2 ^ 63 ∧ Statement.TablesAt m S leaveGroupsRodata ∧
     Regions σ m S (Statement.tableRegions leaveGroupsRodata ++
-      (reg m .rdi, 104) :: (b.op, 16 * st.ones.length) :: b.blocks) ∧
+      (reg m .rdi, 104) :: (b.onesRegion st ++ b.blocks)) ∧
     ProverAsm.Model.Gkr.Sorted st.ones ∧ ∀ i (h : i < st.groups.size), st.groups[i] = none →
       ProverAsm.Model.Gkr.Vertical.covered st.ones (16 * i) (16 * i + 16) = true
 
 /-- `leave_groups`' return: the state is the model's `leaveGroups`, with the buffers `b'`, its blocks live. With no
-groups the code returns at once and `b' = b`; otherwise it writes the rows in a
-fresh block from `malloc`, frees `b`'s blocks and leaves no `groups` or
-`spare` and the same `ones`. Every live block but `b`'s kept; memory changed only in the state, `b`'s blocks, the
+groups the code returns at once, `b' = b` and the state's bytes are the same; otherwise it writes the rows in a
+fresh block from `malloc`, frees `b`'s blocks and leaves `groups` and
+`spare` as two empty `Vec`s (their pointers dangle at `64`) and the same `ones`. Every live block but `b`'s kept, and no new one but `b'`'s; memory changed only in the state, `b`'s blocks, the
 runtime's memory and the stack; the hole left alone (`HoleKept`); the direction flag clear. The runtime does not own the state's 104 bytes: only its
 old blocks may be freed, and `free` may unmap them. -/
 def LeaveGroupsPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
     (b : LayerBufs) (m m' : MachineData) : Prop :=
   ∃ σ' b', RtPostRel rt S σ σ' (InRegions ((reg m .rdi, 104) :: b.blocks)) (InRegions b.blocks) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
-    (∀ x ∈ σ.live, x ∉ b.blocks → x ∈ σ'.live) ∧ (∀ x ∈ b'.blocks, x ∈ σ'.live) ∧
+    (∀ x ∈ σ.live, x ∉ b.blocks → x ∈ σ'.live) ∧ (∀ x ∈ σ'.live, x ∈ σ.live ∨ x ∈ b'.blocks) ∧ (∀ x ∈ b'.blocks, x ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, 104)] ∧
     LayerAt m'.dmem (reg m .rdi) b'.vp b'.vcap (ProverAsm.Model.Gkr.LayerState.leaveGroups st) ∧
     b'.At m'.dmem (reg m .rdi) ∧ b'.op = b.op ∧
-    (b' = b ∨ b'.gcap = 0 ∧ b'.scap = 0 ∧ Fresh S σ σ' m m' b'.vp (24 * b'.vcap))
+    (b' = b ∧ (∀ i < 104, m'.dmem.get? (off (reg m .rdi) i) = m.dmem.get? (off (reg m .rdi) i)) ∨
+      b'.gcap = 0 ∧ b'.scap = 0 ∧ b'.gp = 64 ∧ b'.sp = 64 ∧ UsizeAt m'.dmem (off (reg m .rdi) 64) 0 ∧
+        (∀ i < 104, 72 ≤ i → m'.dmem.get? (off (reg m .rdi) i) = m.dmem.get? (off (reg m .rdi) i)) ∧ Fresh S σ σ' m m' b'.vp (24 * b'.vcap))
 
 /-- **`leave_groups`' contract**. It returns, or stops at a refused
 allocation of the rows (`AllocStop`); no check of the Rust fails. -/

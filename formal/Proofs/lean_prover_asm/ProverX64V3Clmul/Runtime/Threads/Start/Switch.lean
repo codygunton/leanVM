@@ -11,8 +11,8 @@ directives before the free, and the library's entries at the calls before it).
 
 The free itself is the switch (`free_upto`, by `Lift.step_upto3`): the thread waits at `free`'s entry within `boxRel`
 and reads the box atomically there; the step is within `boxRel` from the library's states of `Lg` where the box is a
-live block (`BoxBlock`, what `free`'s contract asks), and its end is within `R`, after which the stages run within `R`
-again.
+live block (`BoxOthers` from the block at its entry, what `free`'s contract asks), and its end is within `R`, after
+which the stages run within `R` again.
 -/
 
 namespace ProverAsm.Threads.Start
@@ -41,7 +41,7 @@ abbrev LgBox (Lg : G → Prop) (box : BitVec 64) (g : G) : Prop :=
 is live and no library place is there (`not_lib_codePc`, from the library's text); at a library's entry other than
 `free`'s, or at the placed stub `__tls_get_addr@PLT` (not a place of the library, so not `free`'s), RSP in the 160
 bytes below `sp`, the box is live. -/
-theorem boxInv_ok (hlib : TextOk lib) (hR : RegTail) (hfree : lib (Kraken.label! glibcAlloc.free))
+theorem boxInv_ok (hlib : TextOk lib) (hR : RegTail lib) (hfree : lib (Kraken.label! glibcAlloc.free))
     (sp : BitVec 64) : InvOk lib sp (BoxInv sp) where
   code s h := by
     have hc := h.code
@@ -72,8 +72,9 @@ variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spa
 
 include hsys hsp in
 /-- **The box's `free`, the switch** (`Lift.step_upto3`, as `call_upto`): thread `i` stands at `free`'s entry at the
-fresh moment `m`, a position within `boxRel box R`, its box live there (`BoxLive`). It waits within `boxRel` (`BoxOn`),
-the box a live block of 24 bytes of the library's states there (`BoxBlock`), and reads the box atomically there
+fresh moment `m`, a position within `boxRel box R`, its box live there (`BoxLive`) and a live block of 24 bytes of
+the library's state (`B`). It waits within `boxRel` (`BoxOn`), the others keeping the box a live block while it waits
+there (`BoxOthers`, with `box_span`), and reads the box atomically there
 (`AtomAt` within `boxRel`, from the states of `Lg` where the box is a block of `B`). Its step, `free`'s, is within
 `boxRel` from those states and keeps `F₂` (`StepAt`), and its end is within `R`, which ignores the bytes of the
 library's states of `Lg` (`hRo`), the state after it being one (`hg`). It runs at `M` from a place of `Ok`, or it took
@@ -83,7 +84,7 @@ library state owns stays mapped. The thread stood where its box is live from `m`
 theorem free_upto {sp box : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
     (htr : ∀ a b c, boxRel box R a b → boxRel box R b c → boxRel box R a c) {M : Nat}
     (hk : Lift.KeepOn r i F R n n M) (hg : ∀ k, k ≤ M → Lg (r.s k).lib) (hbo : BoxOn r i F sp box n M)
-    (hblk : BoxBlock r i sp box B n M)
+    (hbx : BoxOthers r i F sp box B n M)
     (hRo : ∀ g', Lg g' → ∀ d₁ d₂ d₃, R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃)
     {F₂ K W Rd : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q)
     (hK : ∀ d d', R d d' → ∀ q, K q → d'.get? q = d.get? q) (hno : ∀ g, Lg g → ∀ q, K q → ¬ Call.own g q)
@@ -91,7 +92,7 @@ theorem free_upto {sp box : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
     (hS : Lift.StepAt lib Call Spawn tb F₂ (boxRel box R) (fun g ↦ Lg g ∧ B g box 24) s mid)
     (hA : Lift.AtomAt lib Call tb W Rd (boxRel box R) (fun g ↦ Lg g ∧ B g box 24) s) (hok : Ok s.pc)
     (hlive : BoxLive sp s) {m : Nat} (hp : SPos r i n tb F Rd (boxRel box R) s m) (hmM : m ≤ M)
-    (hnr : Lift.NoReadOn r i F W n m M) :
+    (hB0 : B (r.s m).lib box 24) (hnr : Lift.NoReadOn r i F W n m M) :
     RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
       Lift.Quiet r i F₂ m (m' + 1) ∧
       (∀ q, K q → F₂ q → ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q =
@@ -114,7 +115,10 @@ theorem free_upto {sp box : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
     exact DrainWalk.noReadOn_restart r i n hF hnr hq
   -- while it stands there, the box is a block of the library's state
   have hgB : ∀ k, m ≤ k → k ≤ M → (∀ j, m ≤ j → j < k → ¬ Lift.IS r i j) → Lg (r.s k).lib ∧ B (r.s k).lib box 24 :=
-    fun k h1 h2 hno ↦ ⟨hg k h2, hblk k (by omega) h2 (hlv k h1 hno) box 24 (List.mem_singleton_self _)⟩
+    fun k h1 h2 hno ↦ ⟨hg k h2, by
+      obtain ⟨e, rfl⟩ := Nat.exists_eq_add_of_le h1
+      exact box_span hbx hn h2 (quiet_wait hq hno) (fun k' h1' h2' hIS ↦ absurd hIS (hno k' h1' h2'))
+        (fun j h1' h2' ↦ hlv j h1' fun j' a b ↦ hno j' a (by omega)) hB0 e (Nat.le_refl _)⟩
   rcases Lift.step_upto3 hsys hsp r i htr m n (R₀ := boxRel box R) (R' := R) (Lg₂ := Lg) (fun _ _ h ↦ h)
       (fun _ _ h ↦ h.1) hS hA (fun _ g' hg₂ ↦ hRo g' hg₂) (M - m) m t
       (fun k h1 h2 hno ↦ hgB k h1 (by omega) hno) (fun k h1 h2 _ ↦ hg k (by omega))

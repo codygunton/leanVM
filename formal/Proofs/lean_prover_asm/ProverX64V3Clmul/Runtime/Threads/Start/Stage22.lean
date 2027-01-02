@@ -28,13 +28,13 @@ theorem adv_atHd11 (hsys : lib (Kraken.label! "syscall"))
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
     (hnr : StartNoRead r i F L box n M) (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
-    (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
+    (hEo : ∀ g q, InRange ((L.tb i) + L.errnoOff) 4 q → ¬ Call.own g q)
     {kst : Nat} (hstub : Placed tlsStubCode kst) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 22 := by
@@ -68,9 +68,9 @@ theorem adv_atHd11 (hsys : lib (Kraken.label! "syscall"))
     in_sub (o := 8) (LibcWitness.inRange_ofNat hx (by decide)) (by decide) (by decide)
   let Qp : MachineData → Prop := fun m' ↦ (∀ r, calleeSaved r = true → reg m' r = reg s.data r) ∧ m'.df = false ∧
     (∀ q, StkOf L i q → (s.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
-    reg m' .rax = (L.tls i).1 + BitVec.ofNat 64 (wordOf s.data.dmem (reg s.data .rdi + 8#64) 8)
+    reg m' .rax = (L.tb i) + BitVec.ofNat 64 (wordOf s.data.dmem (reg s.data .rdi + 8#64) 8)
   have hy' := hy.mono_lg (Lg' := fun g ↦ Lg g ∧ True) fun _ h ↦ h.1
-  rcases lcall_upto_k (Kx := fun _ ↦ True) (Lw := fun _ ↦ True) (Wn := InRange ((L.tls i).1 + L.errnoOff) 4)
+  rcases lcall_upto_k (Kx := fun _ ↦ True) (Lw := fun _ ↦ True) (Wn := InRange ((L.tb i) + L.errnoOff) 4)
       (Qp := Qp) hsys hsp hy hstk hap hwa hG hcnt hnr hown hL.tlsLib hfrT hnwfT (Nat.le_refl _) (by decide)
       (e := 376) (by decide) (by decide) hrsp rsp common.stack df
       common.dtors hce5 trivial hp5 hm5M hc5 (fun _ _ _ ↦ trivial) (fun _ h ↦ .inr h)
@@ -83,7 +83,7 @@ theorem adv_atHd11 (hsys : lib (Kraken.label! "syscall"))
             (tls_at hL.tls hy' hL.tlsLib hL.tls_ne_sys
               (fun g _ g' st' o hpc hS ↦ (hL.spawnOff _ _ _ _ _ _ hS).2.1 hpc) (fun g h ↦ hL.ok g h.1) hstko
               (fun q hq hc ↦ hq.elim (fun hF ↦ hFW q (.inl (hsite.stk q hc)) hF) fun h ↦ h.1 hc) hEo
-              (fun q hq he ↦ hq.elim (fun hF ↦ hFW q (.inr (.inr (.inr (.inr (.inr (.inr (.inr he))))))) hF)
+              (fun q hq he ↦ hq.elim (fun hF ↦ hFW q (.inr (.inr (.inr (.inr (.inr he))))) hF)
                 fun h ↦ h.2.1 he) hsite hce5
               (fun g d _ hd ↦ by
                 have hm := common.roMapped.1 workerIdTlsIndexLabel hcur
@@ -102,7 +102,7 @@ theorem adv_atHd11 (hsys : lib (Kraken.label! "syscall"))
   obtain ⟨common6, record6, current6⟩ :=
     factsD_callA htls hwa hba hoff6 hmap6 hc6.1 hD6 common record current
   have hsv6 : ∀ g, calleeSaved g = true → reg s6.data g = reg s.data g := hback.post.1
-  have hrax6 : reg s6.data .rax = (L.tls i).1 := by
+  have hrax6 : reg s6.data .rax = (L.tb i) := by
     rw [hback.post.2.2.2, rdi, (common.image.2.2.2 workerIdTlsIndexLabel hcur).2]
     simp
   exact .inr (.inr ⟨23, view s6 V6, m6 + 1, by decide, by omega, by omega, hp6,

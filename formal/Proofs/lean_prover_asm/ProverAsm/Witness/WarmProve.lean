@@ -171,8 +171,8 @@ theorem static_one (hF : HostFacts G C) {a b : Label × Nat} (ha : a ∈ proveIm
     have := static_rg hF hb h'
     omega
 
-/-- A byte from `648` on is off the runtime's GOT slots. -/
-theorem got_off (hF : HostFacts G C) {a : BitVec 64} {n : Nat} (h : ∀ q, InRange a n q → 648 ≤ q.toNat) :
+/-- A byte from `4744` on is off the runtime's GOT slots. -/
+theorem got_off (hF : HostFacts G C) {a : BitVec 64} {n : Nat} (h : ∀ q, InRange a n q → 4744 ≤ q.toNat) :
     GotApart a n :=
   fun l hl i hi hin => by
     obtain ⟨e, h1, h2⟩ := hF.slot l (List.mem_append_right _ hl)
@@ -188,7 +188,7 @@ theorem byte_one {p q : BitVec 64} (h : InRange p 1 q) : q = p := by
     omega)
   exact (BitVec.sub_eq_iff_eq_add.mp h0).trans (BitVec.zero_add p)
 
-theorem got_byte (hF : HostFacts G C) {p : BitVec 64} (h : 648 ≤ p.toNat) : GotApart p 1 :=
+theorem got_byte (hF : HostFacts G C) {p : BitVec 64} (h : 4744 ≤ p.toNat) : GotApart p 1 :=
   got_off hF fun q hq => by
     rw [byte_one hq]
     exact h

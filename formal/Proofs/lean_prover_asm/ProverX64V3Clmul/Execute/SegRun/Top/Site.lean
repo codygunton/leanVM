@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.PoolWords
 public import ProverX64V3Clmul.Execute.SegRun.Top.PassPre
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Stack
 public import ProverX64V3Clmul.Pool.FinishCall.FinCtx
@@ -49,11 +50,15 @@ def SiteW (F : SiteG) (q : BitVec 64) : Prop :=
 def EnvW (c : Ctx) (q : BitVec 64) : Prop :=
   c.E.writes c.m0 q ∨ c.σ0.own q ∨ (c.m0.dmem.get? q).isNone ∨ InRegions c.bl0 q
 
+/-- **The pool's place `P` is the one of the link and of the entry**: its `SCRATCH` is at the link's offset, and with two threads or more the entry's memory names its pool, or the environment writes `POOL`, as it does where the call sets the pool up. -/
+def SiteNamed (c : Ctx) (P : PoolPlace) : Prop := ScratchDtpoff P.off ∧ (2 ≤ c.threads → ProverAsm.Contract.Prove.EntryImage.PoolWords P.p P.wp c.m0.dmem ∨ c.E.writes c.m0 (addrOf poolLabel))
+
 /-- **What a dispatch may change of the pool the call may write**, beside `PoolSite`: `fit`, the pool's `SCRATCH` is at the offset of the link; `wr`, at the entry a
-fact of the caller's environment, later kept: a line or a thread's record that comes later is the runtime's memory. -/
+fact of the caller's environment, later kept: a line or a thread's record that comes later is the runtime's memory; `named`: the pool is the one that the entry's memory names, or the environment writes `POOL`. -/
 structure PoolHeld (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
   fit : ScratchDtpoff P.off
   wr : ∀ q, SiteW (site c P σ l d) q → EnvW c q
+  named : 2 ≤ c.threads → ProverAsm.Contract.Prove.EntryImage.PoolWords P.p P.wp c.m0.dmem ∨ c.E.writes c.m0 (addrOf poolLabel)
 
 /-- **The pool at a point of `segments::run`**, from its entry on, for the call's blocks `lv`, `TABLE` at `tb`, memory `d`, the runtime at `σ`, the
 scratches' lines `l`. Producers:

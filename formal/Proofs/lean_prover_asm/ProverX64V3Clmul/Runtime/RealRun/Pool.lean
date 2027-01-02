@@ -30,7 +30,7 @@ open ProverAsm.Statement.Commit.X64 (OffStack Regions RegionsRo InRegions Region
 @[expose] public section
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-! ## The ghosts -/
 

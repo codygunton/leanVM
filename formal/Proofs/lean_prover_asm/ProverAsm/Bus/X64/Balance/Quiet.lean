@@ -139,9 +139,9 @@ theorem ArgsG.gOf {g : Nat → BitVec 64} {m0 : MachineData} (h : ArgsG g m0) {�
 
 theorem c0_regions (m0 : MachineData) : c0.regions (startG m0) = startRegions m0 := rfl
 
-/-- The runtime at the entry. -/
-theorem rtAt_entry (h : BalanceEntry rt S σ0 a m0) : RtAt rt σ0 m0 σ0 m0 :=
-  ⟨(pre_rt h).2.1, ⟨(pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1, rfl, rfl⟩,
+/-- The runtime at the entry, whose own state the invariant holds of (`hi`). -/
+theorem rtAt_entry (h : BalanceEntry rt S σ0 a m0) (hi : rt.Inv σ0 m0.dmem) : RtAt rt σ0 m0 σ0 m0 :=
+  ⟨hi, ⟨(pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1, rfl, rfl⟩,
       fun _ h => .inl h⟩
 
 omit [Host] in

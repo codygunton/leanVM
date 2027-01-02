@@ -416,7 +416,7 @@ theorem l0_handoff_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 655
     rw [show wordOf (dT G C esL) pkL 8 = 2 from wordOfL 5 (by decide)]
     rfl
   have hts : tableRegions runLayersTables = (tabParts runLayersTables).map partOf := tab_parts _
-  have low : ∀ r ∈ (tabParts runLayersTables).map partOf, ∀ q, InRange r.1 r.2 q → 648 ≤ q.toNat ∧ q.toNat < 0x5000000 :=
+  have low : ∀ r ∈ (tabParts runLayersTables).map partOf, ∀ q, InRange r.1 r.2 q → 4744 ≤ q.toNat ∧ q.toNat < 0x5000000 :=
     fun r hr q hq => by
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
       have := win_low hF (win_of hF (run_quiet.1 p hp).1.1 (run_quiet.1 p hp).2 hq)

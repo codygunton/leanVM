@@ -18,7 +18,7 @@ group goes to the next group (`h`) or, the last, to the exit (`x0`); the others 
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -437,6 +437,7 @@ end
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- A ghost an edge does not set keeps its value. -/
 theorem gOf_keep (c : Cut2) (σ : List (Nat × Sym)) {k : Nat} {g : Nat → BitVec 64} {d : MachineData}
@@ -506,7 +507,7 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp 
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) h
       (fun g d => Ph S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X p1 Pp1 st ∨
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X p1 Pp1 st ∨
       AtCX k S inputs dst i m0 X f1 Pf1 st ∨ AtCX k S inputs dst i m0 X n9 Pn9 st) st := by
   have hB := hA.p.1
   have hx := hA.p.2
@@ -523,7 +524,7 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp 
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
   have h30 : (g 30).toNat < 3 := by rw [hB.t]; exact ht3
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wH ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wH ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no run: not covered
     have c := hc.1
@@ -642,7 +643,7 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p1
       (fun g d => Pp1 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCXlt k S inputs dst i m0 X p1 Pp1 (g 41).toNat st ∨
+    Eventually C.tr (fun st => AtCXlt k S inputs dst i m0 X p1 Pp1 (g 41).toNat st ∨
       AtCX k S inputs dst i m0 X f1 Pf1 st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
@@ -657,7 +658,7 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       Mem S inputs dst i m0 st'.data := fun hm hw => mem_dirty hpre hS rfl hA hP.toBase hm hw
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match env Sy st'.data → Kept m0.dmem st'.data.dmem :=
     fun hm => hA.kept.trans (hm.kept_ro hA.wf)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the probe again
     have hQ := hagain hc.1
@@ -697,7 +698,7 @@ theorem f1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f1
       (fun g d => Pf1 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X n9 Pn9 st ∨
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X n9 Pn9 st ∨
       AtCX k S inputs dst i m0 X e1 Pe1 st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
@@ -715,7 +716,7 @@ theorem f1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       Mem S inputs dst i m0 st'.data := fun hm hw => mem_dirty hpre hS rfl hA hP.toBase hm hw
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match env Sy st'.data → Kept m0.dmem st'.data.dmem :=
     fun hm => hA.kept.trans (hm.kept_ro hA.wf)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the index 0: not covered
     refine .done _ (.inl ⟨_, hA.next (B := n9) (H' := Hv inputs dst i m0) (P' := fun G d => Pn9 S inputs dst i m0 G d ∧ X G d)
@@ -753,7 +754,7 @@ theorem e1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) e1
       (fun g d => Pe1 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 (XAdv S inputs i m0 X) x0 Px0 st ∨
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 (XAdv S inputs i m0 X) x0 Px0 st ∨
       AtCX k S inputs dst i m0 (XAdv S inputs i m0 X) h Ph st ∨ AtCX k S inputs dst i m0 X n9 Pn9 st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
@@ -786,7 +787,7 @@ theorem e1_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       XAdv S inputs i m0 X (gOf σN env) st'.data := fun hm hw hc =>
     ⟨g, st.data, hx, e31, hc, gOf_keep e1 σN rfl, fun j hj => gOf_keep e1 σN (keepsM_none (by decide) j hj),
       stk_leaf hpre hS rfl hA hP.loc hm hw⟩
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wE1 ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wE1 ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- covered, the task's last group: the exit
     have c1 := hc.1

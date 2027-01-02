@@ -68,6 +68,9 @@ def baseW : List Write := gotWords 1 gotSyms ++ argW ++ pushW
 too: they were the caller's stack), the result. -/
 def dirtyF : List (Nat × Nat × Nat) := [(0, 0, fsz), (1, 0, 120)]
 
+/-- The bytes that a cut before 777 may have changed: the frame below the return address. The result is as at the entry. -/
+def dirtyE : List (Nat × Nat × Nat) := [(0, 0, fsz)]
+
 /-- The frame slot `o(%rsp)`'s word: offset `o + 8` of region 0. -/
 def slotW (o : Nat) (v : Sym) : Write := ⟨0, o + 8, 8, v⟩
 

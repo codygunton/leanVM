@@ -21,7 +21,7 @@ the runs that end at or before `2 first` (`Q80`).
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup ptr_word endsL sorted_endsL pp_endsL endsL_getD keep_iff
@@ -172,6 +172,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 omit [Host] in
 theorem within_sub {a : BitVec 64} {n o m : Nat} (h : Within inp a n) (h2 : o + m ≤ n) : Within inp (off a o) m :=
@@ -337,6 +338,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 omit [Host] in
 theorem ofNat_beq {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
@@ -401,7 +403,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f
       (Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g' st' ∨
@@ -416,7 +418,7 @@ theorem f_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
   obtain ⟨-, -, eP, eL⟩ := env_loads (k := k) (A := f) (loc := 3784) hpre (by omega) rfl hB (d := st.data)
   obtain ⟨-, -, -, hl⟩ := sizes hpre
   have hL := ofNat_toNat_of (a := identity.length) (by omega)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p) (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no run: the search done
     have h0 : identity.length = 0 := by
@@ -645,7 +647,7 @@ theorem p1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) p1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
         TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q70 identity (32 * index) (runsP m0) g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       (At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) p1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q70 identity (32 * index) (runsP m0) g) g' st' ∧
@@ -661,7 +663,7 @@ theorem p1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (row0_toNat (g3_index hpre hf) (by omega))
     (fun j hj e => probe_end (k := k) (B := p1) hpre (by omega) rfl hB (env_runs hpre) hj
       (by rw [hq.2.2.2.2.2, hq.2.2.2.2.1, hq.2.2.2.1, ← e]))
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wP1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · obtain ⟨hq', hlt, jm, hjm, e39⟩ := more hc.1 (gOf σP0 env) (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
       (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
@@ -690,7 +692,7 @@ theorem f1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) f1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
         TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q78 identity (32 * index) (runsP m0) g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) e1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g' st') st := by
@@ -701,7 +703,7 @@ theorem f1_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have hfin := last_vals (env := env) (g := g) (key := row0) rfl hpre.2.2.2.2.1 hl hq
     (row0_toNat (g3_index hpre hf) (by omega))
     (fun j hj e => probe_end (k := k) (B := f1) hpre (by omega) rfl hB (env_runs hpre) hj (by rw [hq.2.2, hq.2.1, ← e]))
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨tq', sq'⟩ := tq_keep (σ := σFin) (env := env) rfl (by decide) tq sq
   refine .done _ ⟨_, fstep hpre hS hA (fun h => h.1) (A := f1) (B := e1) (locA := 3784) (locB := 3784)

@@ -105,7 +105,7 @@ theorem PoolSite.withPlace (h : PoolSite c P σ l tb lv d) (hs : Sd + drainFrame
       table := fun q hq ↦ quiet (h.table q hq) }
 
 theorem PoolHeld.withPlace (h : PoolHeld c P σ l d) (e : BitVec.ofNat 64 off = BitVec.ofNat 64 P.off) : PoolHeld c { P with Sd := Sd, off := off } σ l d :=
-  ⟨e.trans h.fit, fun q hq ↦ h.wr q (hq.imp_right (Or.imp_right fun ⟨i, hi, h⟩ ↦ ⟨i, hi, scratchCell_off e (P.tbs i) ▸ h⟩))⟩
+  ⟨e.trans h.fit, fun q hq ↦ h.wr q (hq.imp_right (Or.imp_right fun ⟨i, hi, h⟩ ↦ ⟨i, hi, scratchCell_off e (P.tbs i) ▸ h⟩)), h.named⟩
 
 /-- **The process with no pool, with another offset of the same word.** -/
 theorem ColdSite.withOff {I : Image} {tls : BitVec 64} {line : BitVec 64 × Nat} (h : ColdSite I c σ tls off' line d) (e : BitVec.ofNat 64 off = BitVec.ofNat 64 off') :

@@ -73,7 +73,7 @@ structure NewBlock [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData)
   noWrap : NoWrap p n
   top : p.toNat + n < 2 ^ 64
   off : ∀ q, InRange p n q → ¬ AllocRd S R W m bs q
-  size : n < 2 ^ 61
+  size : n < 2 ^ 56
   hole : ∀ q, InRange p n q → ¬ InHole q
   got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange p n (gotAddr l + BitVec.ofNat 64 i)
 

@@ -201,11 +201,11 @@ theorem stack_room : (bX G C).rt.budget + 128448 ≤ (bX G C).S ∧ 2 * (bX G C)
 /-! ## The five parts of the image -/
 
 theorem windowsX (hF : HostFacts G C) (hX : InWindows) :
-    Windows (labels entryImage) (entryImage.got ++ entryImage.weak) (idxAddr entryLabels) (fun _ ↦ 0x4000) G 160 648 := by
+    Windows (labels entryImage) (entryImage.got ++ entryImage.weak) (idxAddr entryLabels) (fun _ ↦ 0x4000) G 160 4744 := by
   have gs : ∀ {l}, l ∈ entryImage.got ++ entryImage.weak → l ∈ proveImageAll.got ++ proveImageAll.weak := fun h ↦
     (List.mem_append.1 h).elim (fun h ↦ List.mem_append_left _ (mem_nil h)) fun h ↦ List.mem_append_right _ (mem_nil h)
   have hn := few_labels
-  have W : Windows entryLabels (entryImage.got ++ entryImage.weak) (idxAddr entryLabels) (fun _ ↦ 0x4000) G 160 648 :=
+  have W : Windows entryLabels (entryImage.got ++ entryImage.weak) (idxAddr entryLabels) (fun _ ↦ 0x4000) G 160 4744 :=
     idxWindows (by omega) (by decide) hX
       (fun l hl ↦ hF.slot l ((List.mem_append.1 hl).elim (fun h ↦ List.mem_append_left _ (gs h)) (List.mem_append_right _)))
       fun a ha b hb ↦ (hF.slots a (List.mem_append_left _ (gs ha)) b (List.mem_append_right _ hb)).resolve_left fun he ↦ syms_got b hb (he ▸ gs ha)
@@ -441,7 +441,6 @@ theorem inputX (hF : HostFacts G C) : ProveInput (bX G C) wInput argR := by
       omega
     buf := fun _ hp ↦ absurd hp fun h ↦ no_buf (unit := 1) h
     outWrap := show (0x28000300#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := fun p hp l hl i hi hx ↦ by
       have hp : 0x28000000 ≤ p.toNat := by
         rcases hp with hp | hp | hp
@@ -578,7 +577,7 @@ theorem host_windows : @InWindows (@instLabelsOfHost hostX) := fun l hl ↦ by
 /-- The address of the GOT slot of `l`. -/
 def slotOf (l : Label) : Nat := startOf cellsAt (gotLabel l)
 
-theorem slots_in : ∀ l ∈ slotLabels, (gotLabel l, slotOf l) ∈ cellsAt ∧ 160 ≤ slotOf l ∧ slotOf l + 8 ≤ 648 := by decide +kernel
+theorem slots_in : ∀ l ∈ slotLabels, (gotLabel l, slotOf l) ∈ cellsAt ∧ 160 ≤ slotOf l ∧ slotOf l + 8 ≤ 4744 := by decide +kernel
 
 theorem locals_in : (∀ c ∈ proveImageAll.locals, (c.1, startOf cellsAt c.1) ∈ cellsAt ∧ startOf cellsAt c.1 + c.2 ≤ 160) ∧
     ∀ a ∈ proveImageAll.locals, ∀ b ∈ proveImageAll.locals, a ≠ b →
