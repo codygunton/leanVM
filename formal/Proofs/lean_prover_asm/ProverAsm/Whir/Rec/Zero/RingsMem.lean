@@ -9,6 +9,7 @@ import ProverAsm.Heavy
 # The rings' tables in held blocks, and what the cuts of the lift keep
 
 - `EntryH`: an entry of the rings' tables with its blocks held. `entryH_of`, `EntryH.entry`: to and from `RingEntry`. `EntryH.keep`: it stays while the blocks keep their bytes.
+- `zero_keep`, `more_keep`, `lanes_keep`, `vec_keep`: the parts of a cut over a stretch (`Mid`).
 - `LiftBase.keep`: a stretch that leaves the lanes, the rings' tables, the terms and the transcript as they are goes from a cut of the lift to the next.
 -/
 
@@ -202,67 +203,95 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ2 : RtState} {T : Nat} {pool 
 @[expose] def liftClear (q : Nat) (L : List (Nat × Nat)) : Bool :=
   [216, 368, 536, 544, 736, 2064, 2072, 2080, 2648, 7824, 72, 8, 160, 680, 928, 336, 208].all (fun o ↦ clear L o) && clear L 688 24 && clear L 1168 248 && clear L q 24
 
-/-- **From a cut of the lift to the next**, over a stretch that keeps the lanes, the rings' tables, the terms and the transcript. -/
-theorem LiftBase.keep (h : LiftBase rt S σ T pool wp tb cell sc a m0 σ' lines pb sp threads q X m) (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m')
-    (how : own' = X' ++ ringsBlocks a m0 q m ++ laneBlocks m0 1168 m ++ (stayBlocks a m0.dmem ++ pb.blocks)) (h2 : ∀ b ∈ ringsBlocks a m0 q m ++ laneBlocks m0 1168 m ++ (stayBlocks a m0.dmem ++ pb.blocks), b ∈ own2)
-    (hc : liftClear q L = true) (hq : q + 24 ≤ frN) (r13 : reg m' .r13 = tb + addrOf inTaskDtpoffLabel) : LiftBase rt S σ T pool wp tb cell sc a m0 σ2 l2 pb sp threads q X' m' := by
+omit [Host] in
+/-- What `liftClear` gives. -/
+theorem liftClear_parts (hc : liftClear q L = true) : (∀ o ∈ [216, 368, 536, 544, 736, 2064, 2072, 2080, 2648, 7824, 72, 8, 160, 680, 928, 336, 208], clear L o = true) ∧ clear L 688 24 = true ∧ clear L 1168 248 = true ∧ clear L q 24 = true := by
   simp only [liftClear, Bool.and_eq_true, List.all_eq_true] at hc
-  obtain ⟨⟨⟨c1, c2⟩, c3⟩, c4⟩ := hc
-  obtain ⟨x, hx, hxr⟩ := h.rings
-  have hfrN : frN = 7832 := rfl
-  have m1 : ∀ b ∈ ringsBlocks a m0 q m, b ∈ own2 := fun b hb ↦ h2 b (List.mem_append_left _ (List.mem_append_left _ hb))
-  have m2 : ∀ b ∈ laneBlocks m0 1168 m, b ∈ own2 := fun b hb ↦ h2 b (List.mem_append_left _ (List.mem_append_right _ hb))
-  have m3 : ∀ b ∈ stayBlocks a m0.dmem, b ∈ own2 := fun b hb ↦ h2 b (List.mem_append_right _ (List.mem_append_left _ hb))
-  have m4 : ∀ b ∈ pb.blocks, b ∈ own2 := fun b hb ↦ h2 b (List.mem_append_right _ (List.mem_append_right _ hb))
-  have e1 : ringsBlocks a m0 q m' = ringsBlocks a m0 q m := ringsBlocks_same hM.frame c4 hq hx (hM.same.sub fun b hb ↦ m1 b (List.mem_append_right _ hb))
-  have e2 : laneBlocks m0 1168 m' = laneBlocks m0 1168 m := laneBlocks_same hM.frame (by
+  exact ⟨hc.1.1.1, hc.1.1.2, hc.1.2, hc.2⟩
+
+/-- **A `Vec` of field elements with its words in the frame** stays. -/
+theorem vec_keep (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m') {o : Nat} {xs : List E} (h : ∃ p, VecEAt m.dmem (fr m0 o) p xs) (hc : clear L o 24 = true) (ho : o + 24 ≤ frN)
+    (hbs : ∀ b ∈ blkAt m.dmem (fr m0 o) 24, b ∈ own2) : ∃ p, VecEAt m'.dmem (fr m0 o) p xs := by
+  obtain ⟨p, hv, he⟩ := h
+  obtain ⟨cap, v0, v8, v16, v1, v2, v3, v4⟩ := id hv
+  refine ⟨p, (hM.frame.fr hc ho).vec hv, (Eqs.ofOwn hM.same ?_).es he⟩
+  by_cases h0 : cap = 0
+  · exact .inl (by omega)
+  · refine .inr ⟨(p, 24 * cap), hbs _ ?_, rfl, Nat.mul_le_mul_left _ v1⟩
+    unfold blkAt
+    rw [usize_word v0, ite_eq_right h0, usize_word v8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    exact List.mem_singleton_self _
+
+/-- **Three words of the frame in a row** stay. -/
+theorem words_keep (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m') {o x y z : Nat} (h : FrWords m0 o [x, y, z] m) (hc : clear L o 24 = true) (ho : o + 24 ≤ frN) : FrWords m0 o [x, y, z] m' := fun i hi ↦ by
+  have hi3 : i < 3 := hi
+  exact hM.frame.frWord (h i hi) (clear_sub hc (by omega) (by omega)) (by omega)
+
+/-- **The lanes' blocks are the same.** -/
+theorem lanes_same (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m') (hc : liftClear q L = true) : laneBlocks m0 1168 m' = laneBlocks m0 1168 m := by
+  obtain ⟨-, c2, c3, -⟩ := liftClear_parts hc
+  exact laneBlocks_same hM.frame (by
     simp only [Bool.and_eq_true]
     exact ⟨⟨⟨clear_sub c3 (by decide) (by decide), clear_sub c3 (by decide) (by decide)⟩, clear_sub c3 (by decide) (by decide)⟩, c2⟩) (by decide) (by decide)
+
+/-- **What all cuts share** stays, with other blocks held. -/
+theorem zero_keep {ps : ProverAsm.Model.Transcript.ProverState} (hb : ZeroBase rt S σ T pool wp tb cell sc a m0 σ' lines pb sp X ps m) (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m')
+    (how : own' = X' ++ (stayBlocks a m0.dmem ++ pb.blocks)) (h2 : ∀ b ∈ stayBlocks a m0.dmem ++ pb.blocks, b ∈ own2) (hc : liftClear q L = true) : ZeroBase rt S σ T pool wp tb cell sc a m0 σ2 l2 pb sp X' ps m' := by
+  obtain ⟨c1, -⟩ := liftClear_parts hc
   have wd : ∀ {o v : Nat}, FrWord m0 o v m → o ∈ [216, 368, 536, 544, 736, 2064, 2072, 2080, 2648, 7824, 72, 8, 160, 680, 928, 336, 208] → o + 8 ≤ frN → FrWord m0 o v m' := fun hw ho h8 ↦ hM.frame.frWord hw (c1 _ ho) h8
+  refine ⟨how ▸ hM.kept, hb.same.trans (hM.same.sub fun b hb ↦ h2 b (List.mem_append_left _ hb)), fun w hw ↦ wd (hb.words w hw) (by revert w; simp [zeroWords1]) (by revert w; simp [zeroWords1]), wd hb.tag (by decide) (by decide), hb.holds, ?_⟩
+  exact Eqs.proverState (Eqs.ofOwn hM.held (.inr ⟨_, List.mem_cons_self, rfl, Nat.le_refl _⟩)) hM.same (fun b hb ↦ h2 b (List.mem_append_right _ hb)) hb.state
+
+theorem more_keep (h : ∀ w ∈ zeroWords2 a tb, FrWord m0 w.1 w.2 m) (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m') (hc : liftClear q L = true) :
+    ∀ w ∈ zeroWords2 a tb, FrWord m0 w.1 w.2 m' := fun w hw ↦
+  hM.frame.frWord (h w hw) ((liftClear_parts hc).1 _ (by revert w; simp [zeroWords2])) (by revert w; simp [zeroWords2])
+
+/-- **The lanes and the second copy of the challenges** stay. -/
+theorem lanes_keep {lr : ProverAsm.Model.Whir.Induce.LaneRounds} {xs : List E} {v : Nat} (h : LanesAt a m0 1168 lr m) (hr : ∃ p, VecEAt m.dmem (fr m0 688) p xs ∧ FrWord m0 688 v m)
+    (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m') (h2 : ∀ b ∈ laneBlocks m0 1168 m, b ∈ own2) (hc : liftClear q L = true) :
+    LanesAt a m0 1168 lr m' ∧ ∃ p, VecEAt m'.dmem (fr m0 688) p xs ∧ FrWord m0 688 v m' := by
+  obtain ⟨-, c2, c3, -⟩ := liftClear_parts hc
+  have hfrN : frN = 7832 := rfl
   have lw : ∀ {o v : Nat}, FrWord m0 o v m → 1168 ≤ o → o + 8 ≤ 1416 → FrWord m0 o v m' := fun hw h1 h2 ↦ hM.frame.frWord hw (clear_sub c3 h1 h2) (by omega)
   have lm : ∀ {p : BitVec 64} {o n : Nat}, Moves m0.dmem m.dmem p (fr m0 o) n → 1168 ≤ o → o + n ≤ 1416 → Moves m0.dmem m'.dmem p (fr m0 o) n := fun hw h1 h2 i hi ↦ (hM.frame.fr (clear_sub c3 h1 h2) (by omega) i hi).trans (hw i hi)
-  have hb := h.base
-  have vec : ∀ {o s : Nat} {xs : List E}, (∃ p, VecEAt m.dmem (fr m0 o) p xs) → clear L o 24 = true → o + 24 ≤ frN → (∀ b ∈ blkAt m.dmem (fr m0 o) 24, b ∈ own2) → ∃ p, VecEAt m'.dmem (fr m0 o) p xs := by
-    intro o s xs ⟨p, hv, he⟩ hc ho hbs
-    obtain ⟨cap, v0, v8, v16, v1, v2, v3, v4⟩ := id hv
-    refine ⟨p, (hM.frame.fr hc ho).vec hv, (Eqs.ofOwn hM.same ?_).es he⟩
-    by_cases h0 : cap = 0
-    · exact .inl (by omega)
-    · refine .inr ⟨(p, 24 * cap), hbs _ ?_, rfl, Nat.mul_le_mul_left _ v1⟩
-      unfold blkAt
-      rw [usize_word v0, ite_eq_right h0, usize_word v8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-      exact List.mem_singleton_self _
-  have lb : ∀ {o : Nat}, o = 1168 + 160 ∨ o = 1168 + 184 ∨ o = 1168 + 208 ∨ o = 688 → ∀ b ∈ blkAt m.dmem (fr m0 o) 24, b ∈ own2 := fun ho b hb ↦ m2 b (by
+  have lb : ∀ {o : Nat}, o = 1168 + 160 ∨ o = 1168 + 184 ∨ o = 1168 + 208 ∨ o = 688 → ∀ b ∈ blkAt m.dmem (fr m0 o) 24, b ∈ own2 := fun ho b hb ↦ h2 b (by
     simp only [laneBlocks, List.mem_append]
     rcases ho with rfl | rfl | rfl | rfl
     · exact .inl (.inl (.inl hb))
     · exact .inl (.inl (.inr hb))
     · exact .inl (.inr hb)
     · exact .inr hb)
+  refine ⟨⟨lm h.stack (by decide) (by decide), lm h.terms (by decide) (by decide), vec_keep hM h.rowsA (clear_sub c3 (by decide) (by decide)) (by decide) (lb (.inl rfl)),
+    vec_keep hM h.rowsP (clear_sub c3 (by decide) (by decide)) (by decide) (lb (.inr (.inl rfl))), vec_keep hM h.rs (clear_sub c3 (by decide) (by decide)) (by decide) (lb (.inr (.inr (.inl rfl)))),
+    lw h.block (by decide) (by decide), lw h.nTerms (by decide) (by decide)⟩, ?_⟩
+  obtain ⟨p, hv, hw⟩ := hr
+  exact (vec_keep hM ⟨p, hv⟩ c2 (by decide) (lb (.inr (.inr (.inr rfl))))).imp fun p h ↦ ⟨h, hM.frame.frWord hw (clear_sub c2 (by decide) (by decide)) (by decide)⟩
+
+/-- **From a cut of the lift to the next**, over a stretch that keeps the lanes, the rings' tables, the terms and the transcript. -/
+theorem LiftBase.keep (h : LiftBase rt S σ T pool wp tb cell sc a m0 σ' lines pb sp threads q X m) (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m')
+    (how : own' = X' ++ ringsBlocks a m0 q m ++ laneBlocks m0 1168 m ++ (stayBlocks a m0.dmem ++ pb.blocks)) (h2 : ∀ b ∈ ringsBlocks a m0 q m ++ laneBlocks m0 1168 m ++ (stayBlocks a m0.dmem ++ pb.blocks), b ∈ own2)
+    (hc : liftClear q L = true) (hq : q + 24 ≤ frN) (r13 : reg m' .r13 = tb + addrOf inTaskDtpoffLabel) : LiftBase rt S σ T pool wp tb cell sc a m0 σ2 l2 pb sp threads q X' m' := by
+  obtain ⟨c1, -, -, c4⟩ := liftClear_parts hc
+  obtain ⟨x, hx, hxr⟩ := h.rings
+  have m1 : ∀ b ∈ ringsBlocks a m0 q m, b ∈ own2 := fun b hb ↦ h2 b (List.mem_append_left _ (List.mem_append_left _ hb))
+  have e1 : ringsBlocks a m0 q m' = ringsBlocks a m0 q m := ringsBlocks_same hM.frame c4 hq hx (hM.same.sub fun b hb ↦ m1 b (List.mem_append_right _ hb))
+  obtain ⟨l1, l3⟩ := lanes_keep h.lanes h.rs hM (fun b hb ↦ h2 b (List.mem_append_left _ (List.mem_append_right _ hb))) hc
   refine {
-    base := ⟨?_, hb.same.trans (hM.same.sub m3), fun w hw ↦ wd (hb.words w hw) (by revert w; simp [zeroWords1]) (by revert w; simp [zeroWords1]), wd hb.tag (by decide) (by decide), hb.holds, ?_⟩
-    more := fun w hw ↦ wd (h.more w hw) (by revert w; simp [zeroWords2]) (by revert w; simp [zeroWords2])
-    lanes := ⟨lm h.lanes.stack (by decide) (by decide), lm h.lanes.terms (by decide) (by decide), vec (s := 0) h.lanes.rowsA (clear_sub c3 (by decide) (by decide)) (by decide) (lb (.inl rfl)),
-      vec (s := 0) h.lanes.rowsP (clear_sub c3 (by decide) (by decide)) (by decide) (lb (.inr (.inl rfl))), vec (s := 0) h.lanes.rs (clear_sub c3 (by decide) (by decide)) (by decide) (lb (.inr (.inr (.inl rfl)))),
-      lw h.lanes.block (by decide) (by decide), lw h.lanes.nTerms (by decide) (by decide)⟩
-    rs := ?_
+    base := zero_keep h.base hM (by rw [how, e1, lanes_same hM hc]) (fun b hb ↦ h2 b (List.mem_append_right _ hb)) hc
+    more := more_keep h.more hM hc
+    lanes := l1
+    rs := l3
     r13 := r13
     rings := ?_
-    size := wd h.size (by decide) (by decide)
-    vars := wd h.vars (by decide) (by decide)
+    size := hM.frame.frWord h.size (c1 _ (by decide)) (by decide)
+    vars := hM.frame.frWord h.vars (c1 _ (by decide)) (by decide)
   }
-  · rw [e1, e2, ← how]
-    exact hM.kept
-  · exact Eqs.proverState (Eqs.ofOwn hM.held (.inr ⟨_, List.mem_cons_self, rfl, Nat.le_refl _⟩)) hM.same m4 hb.state
-  · obtain ⟨p, hv, hw⟩ := h.rs
-    have h6 := vec (s := 0) ⟨p, hv⟩ c2 (by decide) (lb (.inr (.inr (.inr rfl))))
-    exact h6.imp fun p h ↦ ⟨h, hM.frame.frWord hw (clear_sub c2 (by decide) (by decide)) (by decide)⟩
-  · refine ⟨x, fun i hi ↦ ?_, hxr.1, hxr.2.1, fun i r hi ↦ ?_⟩
-    · have hi2 : i < 2 := hi
-      exact hM.frame.frWord (hx i hi) (clear_sub c4 (by omega) (by omega)) (by omega)
-    · refine ((entries_of hx hxr hi).keep (hM.same.sub m1) ?_).entry
-      have hl := (List.getElem?_eq_some_iff.mp hi).1
-      exact (Eqs.ofOwn (hM.same.sub fun b hb ↦ m1 b (List.mem_append_right _ hb)) (rings_held hx).1).sub (by omega)
+  refine ⟨x, fun i hi ↦ ?_, hxr.1, hxr.2.1, fun i r hi ↦ ?_⟩
+  · have hi2 : i < 2 := hi
+    exact hM.frame.frWord (hx i hi) (clear_sub c4 (by omega) (by omega)) (by omega)
+  · refine ((entries_of hx hxr hi).keep (hM.same.sub m1) ?_).entry
+    have hl := (List.getElem?_eq_some_iff.mp hi).1
+    exact (Eqs.ofOwn (hM.same.sub fun b hb ↦ m1 b (List.mem_append_right _ hb)) (rings_held hx).1).sub (by omega)
 
 end
 

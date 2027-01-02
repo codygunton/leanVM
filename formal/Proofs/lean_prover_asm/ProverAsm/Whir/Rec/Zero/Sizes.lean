@@ -5,6 +5,7 @@ import ProverAsm.Model.Whir.StackOpen.Weight
 import ProverAsm.Model.Whir.Induce.LanesEquiv
 import ProverAsm.Model.Whir.StackOpen.OpenEq
 import ProverAsm.Model.Whir.Recursive.LevelFacts
+import ProverAsm.Model.Whir.StackOpen.LiftEq
 import ProverAsm.Heavy
 
 /-!
@@ -43,6 +44,11 @@ theorem laneIter_sizes {x : LaneRounds × ProverState} {k n : Nat} (hn : 0 < n) 
     · show ((laneIter π x j).1.rs ++ [_]).length = _
       rw [List.length_append, a3]
       rfl
+
+/-- The lifted weight has an element for each word of a lane. -/
+theorem size_lift (T : ProverAsm.Model.Whir.StackOpen.Terms) (y : Array E) (h : T.lowVars ≤ T.laneVars) : (T.lift y).size = 2 ^ T.laneVars := by
+  refine (ProverAsm.Model.Whir.StackOpen.flatMap_range_getD (2 ^ T.lowVars) _ (fun l ↦ (ProverAsm.Model.Whir.StackOpen.foldl_addRing _ l _ _ (by rw [Array.size_ofFn])).1) T.nBlocks).1.trans ?_
+  rw [ProverAsm.Model.Whir.StackOpen.Terms.nBlocks, ← Nat.pow_add, Nat.sub_add_cancel h]
 
 theorem ladder_low : ∀ μ < 31, ∀ ρ < 5, (Whir.ladder μ ρ).isSome = true → 16 ≤ μ := by decide +kernel
 
