@@ -153,7 +153,7 @@ structure OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
   result : Mapped m.dmem (reg m .rdi) 48
   dim : 0 < a.N
   fits : rowWords * 2 ^ a.N ≤ 2 ^ 61
-  few : a.qs.length * 2 ^ cutOf a.N < 2 ^ 51
+  few : a.qs.length * 2 ^ cutOf a.N < 2 ^ 38
   tables : TablesAt m S openTables
   vtables : VtablesAt m.dmem rowsVtables
   rodata : RodataSafe σ pool wp T m.dmem (tableRegions openTables ++ [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8)])
