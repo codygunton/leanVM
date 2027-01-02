@@ -178,10 +178,10 @@ def x64Lg (L : PoolLayout) (P : Gen.Site) (g : G) : Prop := x64Lw Call L g ∧ N
 site `P` of a site at the layout `L`): `x64Rd` reads the machine faithfully; a free worker may write `x64Own`; the
 site's threads and the pool's words are `L`'s; the site's static premises; every step of a thread at a phase is
 classified, and names no byte a thread holds (`held`, with the library's bytes `Call.own`); a thread's private bytes
-are its regions of `L` (`x64Pv`); a thread stands at `out` only at the
-site's `out`; a free worker, running with an empty buffer, steps or
-stands at a stop; a measure falls at each move that stays at a phase (`Gen.Dec`: the claims' termination, the loops'
-bounds), and only a free worker's state waits on a futex (what `Gen.live_out` asks). -/
+are its regions of `L` (`x64Pv`); a thread stands at `out` only at the site's `out`; a free worker of the pool's
+legal state (`Gen.PoolOk`, at any start predicate), running with an empty buffer, steps or stands at a stop; a
+measure falls at each move that stays at a phase (`Gen.Dec`: the claims' termination, the loops' bounds), and only a
+free worker's state waits on a futex (what `Gen.live_out` asks). -/
 structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (out : Int64) (Lg : G → Prop) :
     Prop where
   laws : Gen.Laws (arch lib Call Spawn) x64Rd
@@ -196,8 +196,10 @@ structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (ou
   cls : Gen.Classified (arch lib Call Spawn) x64Rd C P Lg (x64Lw Call L)
   held : Gen.HeldCls (arch lib Call Spawn) x64Rd C P Call.own
   out : ∀ l, C.ph l = some .out → l.pc = out
-  freeSafe : ∀ (S : Sys MachineState DataMem Ent G) i t p, S.thr i = some t → t.mode = .run → S.buf i = [] →
-    C.ph t.st = some p → p.free → (∃ S', Step (arch lib Call Spawn) i S S') ∨ EndStop lib t.st ∨ PanicStop lib t.st
+  freeSafe : ∀ (St : Nat → (Nat → BitVec 64 → Prop) → Sys MachineState DataMem Ent G → Prop)
+    (S : Sys MachineState DataMem Ent G) i t p, Gen.PoolOk (arch lib Call Spawn) x64Rd C P St S → 1 ≤ i → i < P.T →
+    S.thr i = some t → t.mode = .run → S.buf i = [] → C.ph t.st = some p → p.free →
+    (∃ S', Step (arch lib Call Spawn) i S S') ∨ EndStop lib t.st ∨ PanicStop lib t.st
   sleep : ∀ l p, C.ph l = some p → (arch lib Call Spawn).wait l ≠ none → p.free
 
 /-- **A worker's start at `S0`** (`StartSafe`'s premises of the start's first moment, at the layout `L`): it stands at

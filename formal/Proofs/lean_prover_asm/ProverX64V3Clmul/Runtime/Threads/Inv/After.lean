@@ -716,8 +716,11 @@ theorem after_libOff {n k : Nat} (hn : NotOut lib Call Spawn r out 0 n)
   obtain ⟨hS, hinj, hT0⟩ := aft_start hX hW hTA h0 hn hat
   intro t hw hs ht hnl
   have hSk := aft_run hX hW hTA hSO h0 hD hinj hT0 hS k hnk le_rfl
-  obtain ⟨p, hp, hf⟩ | ⟨H, hH⟩ := pool_ph hSk.pool (by omega) (thr_bnd hX hTA h0 ht).1 ht
-  · exact hW.freeOff _ _ _ _ (ok_along hSO r (by rw [h0]; exact (hW.lgIdle _ hW.lg0).1) k) hSk.idle hp hf hnl
+  have hiT := (thr_bnd hX hTA h0 ht).1
+  obtain ⟨p, hp, hf⟩ | ⟨H, hH⟩ := pool_ph hSk.pool (by omega) hiT ht
+  · obtain ⟨-, -, -, -, hpw⟩ := hSk.pool
+    exact hW.freeOff _ _ _ _ _ (ok_along hSO r (by rw [h0]; exact (hW.lgIdle _ hW.lg0).1) k) hSk.idle hSk.arr hp hf
+      (hpw.sm i (by omega) hiT t ht) (hpw.ro_view hX.laws hiT hf) hnl
   · exact hW.stOff r h0 i k H hH t hw hs ht hnl
 
 omit hTA hSO in
@@ -783,7 +786,7 @@ theorem win_after (H : List (BitVec 64 × Nat)) : ∀ n, NotOut lib Call Spawn r
       after_libOff hX hW hTA hSO h0 hn hat hnk hD hi0⟩, fun i t h1 hi ht hr hb ↦ ?_,
     ⟨fun j hj e he x hx hM ↦ ?_, fun _ hst ↦ ?_⟩, hSk.pool⟩
   · exact Gen.pool_safe (Stp := fun l ↦ EndStop lib l ∨ PanicStop lib l)
-      (fun S i t p ht hr hb hp hf ↦ hX.freeSafe S i t p ht hr hb hp hf) (hW.stSafe _) hSk.pool h1
+      (fun S i t p hpo h1 hi ht hr hb hp hf ↦ hX.freeSafe St S i t p hpo h1 hi ht hr hb hp hf) (hW.stSafe _) hSk.pool h1
       (by rw [hX.T]; exact hi) ht hr hb
   · by_cases hjT : j < P.T
     · refine Gen.pool_keep hownM (fun i H' h1 hH e he x hn ↦ ?_) hSk.pool (by omega) hjT e he x.1

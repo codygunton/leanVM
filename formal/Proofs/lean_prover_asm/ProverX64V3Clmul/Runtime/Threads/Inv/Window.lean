@@ -89,8 +89,12 @@ structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : 
     (p : Gen.Ph), C.ph s = some p → p.free → Call.ok g →
     NoOwn Call (InRange (L.p + BitVec.ofNat 64 poolWorkers) 16) g → Moves A tb g (s, m) g' (l, es) →
     NoOwn Call (InRange (L.p + BitVec.ofNat 64 poolWorkers) 16) g'
-  freeOff : ∀ (g : G) (s : MachineState) (m : DataMem) (p : Gen.Ph), Call.ok g → NoOwn Call (IdleW L) g →
-    C.ph s = some p → p.free → ¬ lib s.pc →
+  /-- A free worker's step off the library, at a view agreeing with its state (`SmAg`) and with the read-only
+  values (`RoAg`), the library in order owning no byte of `IdleW L` nor the array's pointer and length, touches no
+  byte the library owns. -/
+  freeOff : ∀ (tb : BitVec 64) (g : G) (s : MachineState) (m : DataMem) (p : Gen.Ph), Call.ok g →
+    NoOwn Call (IdleW L) g → NoOwn Call (InRange (L.p + BitVec.ofNat 64 poolWorkers) 16) g →
+    C.ph s = some p → p.free → Gen.SmAg x64Rd C tb m s → Gen.RoAg x64Rd C (C.roOf p) m → ¬ lib s.pc →
     stepS Host.exe (view s m) fun _ rs ws ↦ ∀ sp ∈ rs ++ ws, ∀ a ∈ addrs sp, ¬ Call.own g a
   ro : (∀ tb x, C.own tb x → ¬ ThreadRo x) ∧ ∀ x, ThreadRo x → ¬ Gen.In8 P.ent x
   safe : ∀ S, Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC Call.own St S → ∀ i t, S.thr i = some t → t.mode = .run →

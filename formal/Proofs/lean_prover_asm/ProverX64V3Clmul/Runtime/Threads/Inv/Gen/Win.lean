@@ -424,19 +424,20 @@ theorem pool_run (hL : Laws A R) (hcls : Classified A R C P Lc Lw) (hSW : Starts
 /-- **Each free worker steps as a free worker does**: at the pool's legal state, a worker running with an empty
 buffer steps or stands at a stop, given that of every free phase's state, and of a worker in its start (`hss`). -/
 theorem pool_safe {Stp : L → Prop}
-    (hfs : ∀ (S : Sys L M B G) i t p, S.thr i = some t → t.mode = .run → S.buf i = [] → C.ph t.st = some p →
-      p.free → (∃ S', Step A i S S') ∨ Stp t.st)
+    (hfs : ∀ (S : Sys L M B G) i t p, PoolOk A R C P St S → 1 ≤ i → i < P.T → S.thr i = some t → t.mode = .run →
+      S.buf i = [] → C.ph t.st = some p → p.free → (∃ S', Step A i S S') ∨ Stp t.st)
     {S : Sys L M B G} (hss : ∀ i t H, St i H S → S.thr i = some t → t.mode = .run → S.buf i = [] →
       (∃ S', Step A i S S') ∨ Stp t.st)
     (hp : PoolOk A R C P St S) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T) {t : Thr L}
     (ht : S.thr i = some t) (hr : t.mode = .run) (hb : S.buf i = []) : (∃ S', Step A i S S') ∨ Stp t.st := by
-  obtain ⟨ps, ls, hth, hlg, -⟩ := hp
+  obtain ⟨ps, ls, hth, hlg, hpw⟩ := hp
   by_cases hps : ps i = .start
   · obtain ⟨H, hH⟩ := (hth i h1 hi).2.2 hps
     exact hss i t H hH ht hr hb
   have h := (hth i h1 hi).1
   rw [ht, Option.map_some, Option.some.injEq] at h
-  exact hfs S i t (ps i) ht hr hb (by rw [h]; exact (hth i h1 hi).2.1 hps) (hlg.free i h1 hi)
+  exact hfs S i t (ps i) ⟨ps, ls, hth, hlg, hpw⟩ h1 hi ht hr hb (by rw [h]; exact (hth i h1 hi).2.1 hps)
+    (hlg.free i h1 hi)
 
 /-- **No worker's buffer holds a byte of `Mine`** at the pool's legal state, when no byte a free worker may write
 (`Cls.own`) is one and no worker in its start buffers one (`hsb`). -/
