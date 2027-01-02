@@ -386,7 +386,7 @@ theorem last_alloc (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
   simp only [rdi, rsi] at hrun
   rw [show (⟨st.data, Kraken.label! rustAllocLabel⟩ : MachineState) = st by rw [← hpc]] at hrun
   refine (eventually_reaches (h.pre.alloc (Sr := S0 + 16) (L := frOf [(0, 0, 8), (1, 0, 24)]) (Y := []) (k := k) (i := 5482) (fun b hb ↦ by cases hb) (by omega) hE g1 g2 (by simpa only [List.append_nil] using g3) (by decide) (by decide) hret hrun)).bind fun st2 ⟨⟨hpc2, hsp2, s1, s2, reg2, σ2, hc2⟩, hr2⟩ ↦ ?_
-  rcases hc2 with ⟨h0, hb2⟩ | ⟨h0, -, hb2⟩
+  rcases hc2 with ⟨h0, why, hb2⟩ | ⟨h0, -, hb2⟩
   swap
   · exact .done _ (.inl ⟨hpc2, σ2, lines, reg st2.data .rax, hb2, rfl, h0, s1.fw h.buf (by decide) (by omega), (Eqs.ofOwn s2.own (.inr ⟨_, List.mem_singleton_self _, rfl, by rw [slots_len]⟩)).es g4⟩)
   have msym : "memcpy" ∈ runtimeSyms := by decide +kernel
@@ -397,7 +397,7 @@ theorem last_alloc (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
     ⟨trivial, rfl, trivial⟩ ⟨fun st3 hl3 hr3 ↦ ?_, fun st3 hl3 hr3 ↦ ?_, trivial⟩
   · obtain ⟨q1, -⟩ := hb2.walk (wb := []) (bs := []) (lim := []) hE hS2 hrs hg (List.pairwise_singleton _ _) hl3 (by decide +kernel) (by decide +kernel) (fun p hp ↦ by cases hp) (fun b hb ↦ by cases hb) (fun b hb ↦ by cases hb) (by decide)
     refine (eventually_reaches (null_exit hE hS2 hp q1 (.inr hl3.2.2))).mono fun st4 ⟨h4, hr4⟩ ↦ .inr ?_
-    exact null_stop hB rust_site rfl hr hpc hret hr2 hpc2 hsp2 h0 (hr3.trans hr4) h4
+    exact null_stop hB rust_site rfl hr hpc hret hr2 hpc2 hsp2 h0 (hr3.trans hr4) (h4.exit why)
   · have := hl3.2.1.1
     simp only [SBool.eval, Sym.eval] at this
     rw [and_self64] at this
