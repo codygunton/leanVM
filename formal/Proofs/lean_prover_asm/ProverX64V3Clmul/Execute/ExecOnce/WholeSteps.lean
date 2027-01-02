@@ -285,7 +285,7 @@ theorem RunStop.allocOnly {Et Ep At : MachineState → Prop} {tb : BitVec 64} {o
     AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ∃ (m : MachineData) (Si : Nat), At ⟨m, Host.addrOf (cd + 118)⟩ ∧
       ProverAsm.Contract.Prove.EntryImage.PoolStopInOf Ep (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st := by
   cases h with
-  | alloc h => exact .inl (h.elim id fun h ↦ h.elim allocAbort_of_allocation fun h ↦ .of_raw h.1 h.2)
+  | alloc h => exact .inl (h.elim id fun h ↦ h.elim allocAbort_of_allocation fun h ↦ .of_raw h.1 h.2.1 h.2.2)
   | setup h => exact .inr (.inl h)
   | pool hm h => exact .inr (.inr ⟨_, _, hm, h⟩)
   | segment h => exact .inl h

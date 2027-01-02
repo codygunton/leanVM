@@ -96,7 +96,7 @@ def P06SeedFixed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runt
   SeedLinked fns → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off → SeedStacks startStack libcStack workerStack →
   -- In each execution `r`, `start` returns with the program and with `TABLES` built, or an allocation fails, or a request for random bytes does not give them.
   (∀ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k →
-    ∀ (r : Nat → MachineState) (i : Nat) (V : Seen) (e : BitVec 64), Trace r → HrkCallsOn r rt libcStack e V →
+    ∀ (r : Nat → MachineState) (i : Nat) (V : Seen) (e : BitVec 64), Trace r → (r 0).data.fsBase = Host.tp → HrkCallsOn r rt libcStack e V →
     ∀ σ x R buf cap m, r i = ⟨m, Host.addrOf k⟩ → σ.tls 0 = tls → StartPreK rt startStack (StartWrites tls) tls σ x R buf cap m → PathMaskAt m.dmem →
       ∃ j, i ≤ j ∧ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ StartPostTables rt startStack σ x m (r j).data ∨
         AllocationAbort (r j) ∨ RandomBytesEnd r V e i j)) ∧
@@ -175,7 +175,7 @@ private theorem start_fixed (hRC : RuntimeContracts rt libcStack workerStack tls
   have hend : ∀ st, (P st ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ Later r i G st) → Later r i G st := fun st h ↦ by
     rcases h with h | h | h
     · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inl (hs ▸ h)⟩
-    · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inr (.inl (hs ▸ h))⟩
+    · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inr (.inl (hs ▸ ⟨h.1, h.2.1⟩))⟩
     · exact h
   have hleaf : LeafLater r i G rt libcStack := leafLater_on hF.random hL hr hbase (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
     fun h j _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2))
@@ -192,7 +192,7 @@ open ProverAsm.Contract.Prove.EntryImage ProverX64V3Clmul.Execute.ExecOnce in
 theorem p06_seedFixed : P06SeedFixed fns rt startStack libcStack workerStack tls cell off := by
   intro hRC hG hF hdk hSt
   have P := hF.placed
-  refine ⟨fun k hk r i V e hr hL σ x R buf cap m hi ht hpre hmask ↦ start_fixed hRC hF hSt.start hk hr hL hi ht hpre hmask, WalkMem.rowsHeld, rowsHeld_events, ?_⟩
+  refine ⟨fun k hk r i V e hr hbase hL σ x R buf cap m hi ht hpre hmask ↦ start_fixed hRC hF hSt.start hk hr hbase hL hi ht hpre hmask, WalkMem.rowsHeld, rowsHeld_events, ?_⟩
   intro x p c seg k ke ks pool w kl hrt htls hroom hk hke hks hsp hT hmf hmax hnames hP ⟨hv, hw, hel⟩ hC
   obtain ⟨rt', S', σ, names, mf, m⟩ := c
   obtain rfl : rt' = rt := hrt
@@ -220,9 +220,9 @@ theorem p06_seedFixed : P06SeedFixed fns rt startStack libcStack workerStack tls
   let Ep := OrUnmet (PoolSetupEnd kl StartRefused ⟨m, Host.addrOf k⟩) ⟨m, Host.addrOf k⟩
   have hN : PoolUninit w.m0.dmem → SetupsEnd Et Ep rt' (σ.tls 0) off := fun hu ↦ (hC hu).ends
   let G (st : MachineState) : Prop := AllocationAbort st ∨ PoolUninit w.m0.dmem ∧ SetupStopOf Et Ep rt' (σ.tls 0) off ⟨m, Host.addrOf k⟩ st
-  have seed := seed_blocks (rt := rt') (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨m, Host.addrOf k⟩ st) (Cs := AllocationAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC hdk henv
-    (Nat.le_refl _) h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) SegRun.Top.Prep.allocAbort_ok
-    ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (setupsEnd_up (hN hu) hbud) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨hu, setupStop_down h hbud⟩⟩ { hw.pre with } hel
+  have seed := seed_blocks (rt := rt') (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨m, Host.addrOf k⟩ st) (Cs := ProverX64V3Clmul.Runtime.AllocAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC hdk henv
+    (Nat.le_refl _) h2 h3 (fun _ h ↦ .inl (.inl ⟨h.1, h.2.1⟩)) (fun _ h ↦ h) SegRun.Top.Prep.allocAbort_ok
+    ⟨fun _ h ↦ .inl (.inl ⟨h.1, h.2.1⟩), fun hu ↦ setupStops_ends (setupsEnd_up (hN hu) hbud) (fun _ h _ ↦ .inl ⟨h.1, h.2.1⟩) fun _ h ↦ .inr ⟨hu, setupStop_down h hbud⟩⟩ { hw.pre with } hel
     (fun V d keep ↦ elems_src (rt := rt'.withBudget libcStack) { hw.pre with } hel keep) hT hP
   refine (eventually_tied (seed.mono fun _ h ↦ h.symm)).mono fun st a ↦ ?_
   rcases a with ⟨T, r, t, ht, a1, a2, pbs, bl, a3, a4⟩ | a | a

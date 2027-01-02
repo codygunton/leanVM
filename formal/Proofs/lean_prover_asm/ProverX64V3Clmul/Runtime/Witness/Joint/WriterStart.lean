@@ -77,10 +77,10 @@ variable [Host] [End] (G C : Label → Nat)
 @[irreducible] noncomputable def dK : DataMem := storeAll (dT G C) entsK
 
 /-- The state at 118. -/
-noncomputable def mK : MachineData := { regs := sB.regs, dmem := dK G C }
+noncomputable def mK : MachineData := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := sB.regs, dmem := dK G C }
 
 /-- A state at the entry of the function whose frame this is. -/
-noncomputable def mE : MachineData := { regs := { rsp := 0x100B48, rsi := 0x300000 }, dmem := dK G C }
+noncomputable def mE : MachineData := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := { rsp := 0x100B48, rsi := 0x300000 }, dmem := dK G C }
 
 end
 
