@@ -74,10 +74,10 @@ theorem exec_namesAllocs : NamesAllocs execCode := by decide +kernel
 def PaddingRefused [Host] (s0 st : MachineState) : Prop :=
   ∃ v ∈ ProverAsm.Statement.Build.X64.tableVtables, ∃ c, Reaches s0 c ∧ c.pc = Kraken.label! v.padding ∧ Reaches c st ∧ ProverX64V3Clmul.Runtime.AllocAbort st
 
-/-- **The ends of a run of `prove_execution` from `s0` before directive `hi`**, `jobs` the lists of its claims' allocations: a refused allocation of the function, of a function that it calls by its name or through a table's vtable (`PaddingRefused`), or of a claim;
+/-- **The ends of a run of `prove_execution` from `s0`**, `jobs` the lists of its claims' allocations: a refused allocation of the function, of a function that it calls by its name or through a table's vtable (`PaddingRefused`), or of a claim;
 or, where the process has no pool yet, an end of a setup of the pool that the execution `r` itself calls (`TopoOwn`, `PoolOwn`). -/
-def ExecRefused [Host] (jobs : List LibSite → Prop) (cd hi : Nat) (cold : Option Nat) (r : Nat → MachineState) (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
-  (∃ calls, jobs calls ∧ (StageStop { stageOf execCode cd 0 hi with disps := [⟨Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel, calls⟩] } s0 st ∨ PaddingRefused s0 st)) ∨ (cold.isSome ∧ (ProverX64V3Clmul.DispKit.TopoOwn r rt tb st ∨ ProverX64V3Clmul.DispKit.PoolOwn r rt tb off st))
+def ExecRefused [Host] (jobs : List LibSite → Prop) (cd : Nat) (cold : Option Nat) (r : Nat → MachineState) (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
+  (∃ calls, jobs calls ∧ (StageStop { stageOf execCode cd 0 execCode.length with disps := [⟨Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel, calls⟩] } s0 st ∨ PaddingRefused s0 st)) ∨ (cold.isSome ∧ (ProverX64V3Clmul.DispKit.TopoOwn r rt tb st ∨ ProverX64V3Clmul.DispKit.PoolOwn r rt tb off st))
 
 /-! ## The state at a cut -/
 
@@ -259,8 +259,8 @@ structure BusCall [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtim
 input (`FrontErr`: a read of an unwritten cell, or a witness too large); or an allocation was refused; or std ended the process for its threads (`ManyThreads`: `mle_eval_par` runs before the bus). The premises are those of `prove_execution_ends`,
 that all the prover's functions are placed, since the run goes on past the code that `RunCode` names, that a worker has the stack for the largest job of the leaves (`buildLeaves_sufficient`), and that the library's model has the hole unmapped (`HoleOff`).
 
-`hi` bounds the calls of the ends by their place in the text, and not in the run: the compiler puts the calls that let a `Vec` grow at the end of the code, so a row whose run can make one takes `execCode.length`. -/
-def FromExecution [Host] (jobs : List LibSite → Prop) (hi : Nat)
+The ends name each call of the whole code, also in a row whose cut is early: the compiler puts the calls that let a `Vec` grow after the last return, so a bound on the directives would leave out calls that the run makes. -/
+def FromExecution [Host] (jobs : List LibSite → Prop)
     (Cut : (cd : Nat) → (x : ProverAsm.Statement.Input) → (rt : Runtime) → (S : Nat) → (σ : RtState) → (cold : Option Nat) → (T : Nat) → (pool wp tb cell : BitVec 64) → (off : Nat) → (sc : Scratches) →
       (ebl kbl : List HeapBlock) → (mx : MachineData) → MachineState → Prop) : Prop :=
   ∀ {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Statement.Input) (tb cell : BitVec 64) (off : Nat)
@@ -268,7 +268,7 @@ def FromExecution [Host] (jobs : List LibSite → Prop) (hi : Nat)
     ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68848 ≤ Sw → HoleOff b.rt → InputModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
     AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc →
     ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → (r 0).data.fsBase = Host.tp → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧ (Cut cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨
-      FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused jobs cd hi cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j)
+      FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused jobs cd cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j)
 
 /-- **C8.01, the bus's inputs** (`cpu/mod.rs`): from the entry of `prove_execution` to its call of `leaf::prove_balance`, over the witness's build, the stack's commitment and the out-of-domain value.
 
@@ -293,13 +293,13 @@ are as the opening will take them.
 The ends are the cut, a return with an error of the input before the build, a refused allocation, an end for the count of threads, and, only where the process has no pool yet, an end of the pool's setup. The call is made once, so the run comes to
 the cut once. -/
 def BusCallInputs [Host] : Prop :=
-  FromExecution execJobAllocs execCode.length fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
+  FromExecution execJobAllocs fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
     ∃ W z ps σ' T' pool' wp' sc' own a q stack bufs zb, BusCall cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx W z ps σ' T' pool' wp' sc' own a q stack bufs zb st
 
 /-- **C7.09, the columns' views**: the same run to the same call, and of it the columns alone: each committed column of the specification's witness lies in the stack at its placement, each virtual one in a held
 block, and the call's blocks, owners and spans are the layout's (`InputsAt`). `BusCallInputs` gives it (`viewHandoff_of`), so the two rows have one proof. -/
 def ViewHandoff [Host] : Prop :=
-  FromExecution execJobAllocs execCode.length fun _ x _ _ _ _ _ _ _ _ _ _ _ _ _ mx st ↦ st.pc = Kraken.label! proveBalanceLabel ∧
+  FromExecution execJobAllocs fun _ x _ _ _ _ _ _ _ _ _ _ _ _ _ mx st ↦ st.pc = Kraken.label! proveBalanceLabel ∧
     ∃ (t : LeanVM.Semantics.Execution x.prog) (W : Witness) (own : List (BitVec 64 × Nat)) (a : BalanceArgs) (q : BitVec 64) (stack : List K), x.execution = .ok t ∧ witness? x.prog x.input t = some W ∧
       a.L = W.layout ∧ a.colsA = W.cols ∧ Views own W q a ∧ VecKAt st.data.dmem (xf mx 1824) q stack ∧ ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog ∧ a.InputsAt st.data st.data.dmem
 

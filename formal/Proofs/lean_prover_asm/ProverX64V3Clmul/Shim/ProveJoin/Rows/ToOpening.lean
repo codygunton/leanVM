@@ -59,7 +59,7 @@ At the call:
 The ends are those of C8.10 at the caller, with the allocations of the new stretch. No panic is an end: the asserts on the layout's columns hold for the layout of a witness. The call is made once, so the run comes to the
 cut once. -/
 def ToKeccak [Host] : Prop :=
-  FromExecution execJobAllocsAfter fromCommittedCall fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦ ∃ v r o σ' T' pool' wp' sc' own q stack bufs zb sp bytes b ptrs,
+  FromExecution execJobAllocsAfter fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦ ∃ v r o σ' T' pool' wp' sc' own q stack bufs zb sp bytes b ptrs,
     RebuildAt cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx v r o σ' T' pool' wp' sc' own q stack bufs zb sp bytes b ptrs st
 
 /-- **The state at the call of `pcs::open`**, in the run of `prove_execution` entered at `mx`. `ToPcsOpen` says what it is. -/
@@ -87,7 +87,7 @@ At the call:
 
 The ends are those of `ToKeccak` with the allocations of the Keccak reduction and of its jobs. The call is made once, so the run comes to the cut once. -/
 def ToPcsOpen [Host] : Prop :=
-  FromExecution execJobAllocsKeccak pcsOpenCall fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦ ∃ v r o op σ' T' pool' wp' sc' own q stack bufs zb sp bytes a,
+  FromExecution execJobAllocsKeccak fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦ ∃ v r o op σ' T' pool' wp' sc' own q stack bufs zb sp bytes a,
     OpeningAt cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx v r o op σ' T' pool' wp' sc' own q stack bufs zb sp bytes a st
 
 /-! ## The checks -/
@@ -96,7 +96,7 @@ section checks
 
 /-- **The state at the table sumcheck's return is a `LateHeld`**: C8.10 at the caller gives the record that the two rows end in, with the run up to there. -/
 theorem lateHeld_of_tables [Host] (h : TableClaimsInExecution) :
-    FromExecution execJobAllocsAfter (tableCall + 1) fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦
+    FromExecution execJobAllocsAfter fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦
       st.pc = Host.addrOf (cd + (tableCall + 1)) ∧ ∃ v σ' T' pool' wp' sc' own q stack bufs zb sp bytes, TablesRun x v sp bytes ∧
         LateHeld x rt S σ cold T pool wp tb cell offS sc ebl kbl mx v σ' T' pool' wp' sc' own q stack bufs zb sp bytes 0 st.data ∧
         TableClaimsHeld own st.data.dmem (xf mx 1712) v.chi v.ts ∧ ClaimsHeld own st.data.dmem (xf mx 480) v.busClaims := by

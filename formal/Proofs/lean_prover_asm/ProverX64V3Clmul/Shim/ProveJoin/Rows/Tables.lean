@@ -71,13 +71,13 @@ of a table is the sum of its push, pull and count forms at the weights `1`, `ξ`
 
 The ends are those of `BusCallInputs`, with the allocations of the bus. The call is made once, so the run comes to the cut once. -/
 def TableCallInputs [Host] : Prop :=
-  FromExecution execJobAllocsTable tableCall fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦ ∃ W z ps sp0 σ' T' pool' wp' sc' own a s xi sp bytes ta q stack bufs zb,
+  FromExecution execJobAllocsTable fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦ ∃ W z ps sp0 σ' T' pool' wp' sc' own a s xi sp bytes ta q stack bufs zb,
     TablesAt cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx W z ps sp0 σ' T' pool' wp' sc' own a s xi sp bytes ta q stack bufs zb st
 
 /-- **C8.10 at the caller**: from the entry of `prove_execution` to the return of `table_sumcheck::prove` (the directive after the call). The transcript is the specification's after the bus, the draw and the table
 sumcheck; the six tables' claims are at 1712; and the commitment, the columns and the bus's five claims are still there for the opening. -/
 def TableClaimsInExecution [Host] : Prop :=
-  FromExecution execJobAllocsAfter (tableCall + 1) fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦
+  FromExecution execJobAllocsAfter fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦
     st.pc = Host.addrOf (cd + (tableCall + 1)) ∧
       ∃ W z ps sp0 σ' T' pool' wp' sc' own a s xi chi ts sp bytes psv q stack bufs zb, BusStart x W z ps ∧ ProverAsm.Model.Transcript.Holds ps.fs sp0 ∧ ts.map ProverAsm.Contract.Bus.toInput = busInputs a s xi ∧
         transcriptRun ((tableStart a.L a.colsA).bind fun y ↦ (tableSumcheckA y.1.point ts).bind fun c ↦ .ret (y, c)) sp0 = some (((s, xi), chi, ts.flatMap fun t ↦ (tableClaim chi t).2), sp, bytes) ∧

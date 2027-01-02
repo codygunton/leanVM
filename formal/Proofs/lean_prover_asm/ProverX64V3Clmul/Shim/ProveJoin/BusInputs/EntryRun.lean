@@ -53,7 +53,7 @@ def PacketReached (cd : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Opt
 theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : ProverAsm.Contract.Prove.EntryImage.LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {Rel : OnceRel RunTrace Block} (X : InputModel C Rel x)
     (A : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc) {r : Nat → MachineState} {i : Nat} (ht : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hi : r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩) :
     ∃ j, i ≤ j ∧ ((∃ t, x.execution = .ok t ∧ ∃ R : ProverAsm.Model.End.ReplayFacts x.prog x.input t, RunKnownAt x.prog t.memory R.steps e program ks ∧ PacketReached cd b.rt (execStack b + 8) σ cold T pool wp tb cell off sc e program ks (fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList) (publicInputDigest x.input) x.prog t.memory R.steps ebl kbl mx (r j)) ∨
-      FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused execJobAllocs cd execCode.length cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j) := by
+      FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused execJobAllocs cd cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j) := by
   have pick : ∀ {f : String × Program}, f ∈ ProverAsm.Statement.X64.proverFunctions → ∃ k, Placed f.2 k := fun hf ↦ hl _ hf
   obtain ⟨ka, hka⟩ := K.alloc
   obtain ⟨kR, hkR⟩ : ∃ kR, Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR := let ⟨_, _, kR, _, _, _, _, _, _, _, _, hcb, _⟩ := K.build; ⟨kR, hcb.run⟩

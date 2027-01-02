@@ -23,7 +23,7 @@ theorem keccakJobCodes_eq : keccakJobCodes = [WitnessWitnessClosure0.code, OpenS
 /-- **C9.17, the hand-over** (`SlicePcsHandoff`): from the entry of `prove_execution` to its call of `pcs::open`. The transcript is the specification's after the whole Keccak stage (`KeccakRun`), so nothing is sent or drawn between the
 opening's last slice and this call; the call's ring claim is the opening's result `op`, its point and its 64 slices, at the offset of `q_keccak`. -/
 def SlicePcsHandoff [Host] : Prop :=
-  FromExecution execJobAllocsKeccak pcsOpenCall fun cd x _ _ _ _ _ _ _ _ _ _ _ _ _ mx st ↦
+  FromExecution execJobAllocsKeccak fun cd x _ _ _ _ _ _ _ _ _ _ _ _ _ mx st ↦
     st.pc = Kraken.label! pcsLabel ∧ retOf st.data = Host.addrOf (cd + (pcsOpenCall + 1)) ∧
       ∃ v r o op σ' own sp bytes b, KeccakRun x v r o op sp bytes ∧ (∃ h, TranscriptNow own σ' st.data.dmem (xf mx 960) ⟨v.sp0, v.ps.proof, [], h⟩ sp bytes) ∧ reg st.data .rdi = xf mx 960 ∧ reg st.data .r9 = xf mx 848 ∧
         RingOpenAt st.data.dmem (xf mx 848) b (ringBlock v.W.layout.stackLog v.W.layout) op.point op.slices ∧ op.slices.length = 64

@@ -120,7 +120,7 @@ drawn or sent between. The opening's claims and the commitment are still held.
 
 The ends are those of `ToKeccak`, with the allocations of `from_committed` and of its job. The call is made once. -/
 def ToKeccakProve [Host] : Prop :=
-  FromExecution execJobAllocsKeccak keccakProveCall fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦ ∃ v r o σ' T' pool' wp' sc' own q stack bufs zb sp bytes b ptrs c,
+  FromExecution execJobAllocsKeccak fun cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx st ↦ ∃ v r o σ' T' pool' wp' sc' own q stack bufs zb sp bytes b ptrs c,
     ReductionAt cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx v r o σ' T' pool' wp' sc' own q stack bufs zb sp bytes b ptrs c st
 
 /-! ## The return of `prove_execution` -/

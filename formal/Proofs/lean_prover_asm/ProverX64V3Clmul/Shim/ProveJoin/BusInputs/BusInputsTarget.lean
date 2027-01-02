@@ -62,7 +62,7 @@ and the call has the witness's layout and columns (`BusCall`).
 Or it ends before: with an error of the input (`FrontErr`), at a refused allocation of a call that the code names, at an end of the pool's setup where the process has no pool yet (`ExecRefused`), or for the count of the threads (`ManyThreads`).
 The premises are those of `FromExecution`; `fromExecution_two` has all of them on one state with two threads. It is the row `BusCallInputs`. -/
 def BusInputsReached [Host] : Prop :=
-  FromExecution execJobAllocs execCode.length fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
+  FromExecution execJobAllocs fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
     ∃ W z ps σ' T' pool' wp' sc' own a q stack bufs zb, BusCall cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx W z ps σ' T' pool' wp' sc' own a q stack bufs zb st
 
 theorem BusInputsReached_holds [Host] : BusInputsReached := by

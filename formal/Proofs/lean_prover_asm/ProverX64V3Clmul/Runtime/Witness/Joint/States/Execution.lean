@@ -121,7 +121,7 @@ theorem inExecution_two : ∃ (cd : Nat) (x : ProverAsm.Statement.Input) (rt : R
 #guard_axioms inExecution_two
 
 /-- The structure is `FromExecution`'s list: each row of this form applies at these premises. -/
-example [Host] {jobs : List ProverAsm.Runtime.LibSite → Prop} {hi : Nat} {Cut} (row : FromExecution jobs hi Cut) {Block : Type} {C : Callees (EntryTypes RunTrace Block)} {Rel : OnceRel RunTrace Block}
+example [Host] {jobs : List ProverAsm.Runtime.LibSite → Prop} {Cut} (row : FromExecution jobs Cut) {Block : Type} {C : Callees (EntryTypes RunTrace Block)} {Rel : OnceRel RunTrace Block}
     {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64} {off : Nat} {Hm : DataMem → BitVec 64 → Prop} {Sw So cd : Nat} {σ0 : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
     {m : MachineData} {σ : RtState} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ebl kbl : List HeapBlock} {mx : MachineData} {cold : Option Nat} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {r : Nat → MachineState} {i : Nat}
     (h : EntryPremises C Rel b x tb cell off Hm Sw So cd σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc r i) :=
